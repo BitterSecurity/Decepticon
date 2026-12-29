@@ -865,13 +865,14 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
     if hashes(&open_source(&store.dir)?) != before {
         return Err(io::Error::other("SOURCE hashes changed during migrate"));
     }
-    verify_target(target, &decoded, true, false)?;
+    verify_target(target, &decoded, true)?;
     require_stopped(&target.uri, "target")?;
     if hashes(&open_source(&store.dir)?) != before {
         return Err(io::Error::other(
             "SOURCE hashes changed before receipt commit",
         ));
     }
+    seal_assistant_import(target, &intent.source_sha256)?;
     write_receipt(target, &intent, &decoded.assistants)?;
     verify(source, target)?;
     let mut readable = 0usize;
@@ -926,32 +927,52 @@ fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
         return Err(io::Error::other("SOURCE changed during verification"));
     }
     let decoded = decode_copy(&work)?;
-    if let Some(baseline) = &recorded.assistant_baseline
-        && !assistant_baseline_matches(baseline, &decoded.assistants)?
-    {
+    let baseline = recorded.assistant_baseline.as_ref().ok_or_else(|| {
+        io::Error::other("assistant import baseline is missing; live integrity cannot be verified")
+    })?;
+    if !assistant_baseline_matches(baseline, &decoded.assistants)? {
         return Err(io::Error::other(
             "imported assistant baseline differs from SOURCE; preserve SOURCE and target, then inspect the receipt digests",
         ));
     }
-    verify_target(
-        target,
-        &decoded,
-        false,
-        recorded.assistant_baseline.is_some(),
-    )?;
+    verify_assistant_import_anchor(target, &source_manifest_sha256(&store.files)?)?;
+    verify_target(target, &decoded, false)?;
     if open_source(&store.dir)?.files != recorded.files {
         return Err(io::Error::other("SOURCE changed during verification"));
     }
-    println!("migration receipt verified");
+    println!("migration receipt verified; live assistant journal verified");
     Ok(())
 }
 
-fn verify_target(
-    target: &TargetDb,
-    decoded: &DecodedStore,
-    initial: bool,
-    has_assistant_baseline: bool,
-) -> io::Result<()> {
+fn seal_assistant_import(target: &TargetDb, source_sha256: &str) -> io::Result<()> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        let meta = PgMeta::connect(&target.uri, 1)
+            .await
+            .map_err(io::Error::other)?;
+        meta.seal_assistant_import(source_sha256)
+            .await
+            .map_err(io::Error::other)
+    })
+}
+
+fn verify_assistant_import_anchor(target: &TargetDb, source_sha256: &str) -> io::Result<()> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        let meta = PgMeta::connect(&target.uri, 1)
+            .await
+            .map_err(io::Error::other)?;
+        meta.verify_assistant_import_anchor(source_sha256)
+            .await
+            .map_err(io::Error::other)
+    })
+}
+
+fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io::Result<()> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?;
@@ -968,8 +989,8 @@ fn verify_target(
                 .await
                 .map_err(io::Error::other)?;
         tokio::spawn(async move { let _ = connection.await; });
-        if initial || !has_assistant_baseline {
-            verify_assistants(&write_client, &decoded.assistants, initial).await?;
+        if initial {
+            verify_assistants(&write_client, &decoded.assistants, true).await?;
         }
         for thread in &decoded.threads {
             if matches!(classify(thread), ThreadDisposition::Unsupported { .. }) {
@@ -3466,6 +3487,9 @@ async fn write_target_async(target: &TargetDb, decoded: &DecodedStore) -> io::Re
         .setup(None)
         .await
         .map_err(|error| io::Error::other(error.to_string()))?;
+    meta.enable_assistant_mutation_journal()
+        .await
+        .map_err(io::Error::other)?;
     write_assistants(&target.uri, &decoded.assistants).await?;
 
     for thread in &decoded.threads {
@@ -3515,6 +3539,13 @@ async fn write_assistants(uri: &str, assistants: &[DecodedAssistant]) -> io::Res
         let _ = connection.await;
     });
     let transaction = client.transaction().await.map_err(io::Error::other)?;
+    transaction
+        .query_one(
+            "SELECT set_config('quantum.assistant_mutation_cause', 'migration_import', true)",
+            &[],
+        )
+        .await
+        .map_err(io::Error::other)?;
     for assistant in assistants {
         transaction
             .execute(

@@ -9,6 +9,6 @@
     "quantum-agent-sdk": "=0.0.5"
   },
   "source_repository": "https://github.com/BitterSecurity/QuantumAgent",
-  "source_revision": "99b31c2fd208fe1a0698f0816fdffe507bca2af3",
-  "source_tree": "2c60629e7fbfcc222d32a1d3a67d9731a944316a"
+  "source_revision": "8b8cf636d84e4c5c656fdecb38d000f4ad223274",
+  "source_tree": "4e5b1f28a2e1f769cac77bef5f49e1514c0dc7af"
 }

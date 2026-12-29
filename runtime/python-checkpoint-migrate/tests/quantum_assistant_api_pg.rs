@@ -22,19 +22,18 @@ fn duplicate_versions_keep_api_order_and_first_match() {
         let id = "b4beb031-4e87-5408-99e1-66c7ab19cfeb";
         let count = client.query_one("SELECT count(*) FROM lgs_assistant_version WHERE assistant_id=$1 AND version=1", &[&id]).await.unwrap();
         assert_eq!(count.get::<_, i64>(0), 3, "expected published 21/43 clone");
-        for (ordinal, name) in [(0_i64, "first-source-row"), (21, "later-source-row"), (32, "last-source-row")] {
-            let changed = client.execute(
-                "UPDATE lgs_assistant_version SET data=jsonb_set(data,'{name}',to_jsonb($3::text)) WHERE assistant_id=$1 AND version=1 AND ordinal=$2",
-                &[&id, &ordinal, &name],
-            ).await.unwrap();
-            assert_eq!(changed, 1);
-        }
+        let source_rows = client.query(
+            "SELECT ordinal, data->>'name' FROM lgs_assistant_version WHERE assistant_id=$1 AND version=1 ORDER BY ordinal",
+            &[&id],
+        ).await.unwrap();
+        assert_eq!(source_rows.iter().map(|row| row.get::<_, i64>(0)).collect::<Vec<_>>(), [0, 21, 32]);
+        let source_names = source_rows.iter().map(|row| row.get::<_, String>(1)).collect::<Vec<_>>();
         let meta = PgMeta::connect(&uri, 1).await.unwrap();
         let rows = meta.assistant_versions(id, &|_| true).await.unwrap().unwrap();
-        assert_eq!(rows.iter().map(|row| row.name.as_str()).collect::<Vec<_>>(), ["first-source-row", "later-source-row", "last-source-row"]);
+        assert_eq!(rows.iter().map(|row| row.name.as_str()).collect::<Vec<_>>(), source_names.iter().map(String::as_str).collect::<Vec<_>>());
         let result = meta.assistant_set_latest(id, 1, &|_| true).await.unwrap();
         let SetLatest::Set(current) = result else { panic!("version 1 was not selected") };
-        assert_eq!(current.name, "first-source-row");
+        assert_eq!(current.name, source_names[0]);
     });
 }
 
@@ -85,6 +84,16 @@ fn framework_update_appends_a_new_version_without_reordering_source() {
             versions[0].description.as_deref(),
             Some("disposable framework update")
         );
+        let source = std::env::var("DECEPTICON_ASSISTANT_SOURCE").expect("stopped SOURCE path");
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_python_checkpoint_migrate"))
+            .args(["verify", &source, &uri])
+            .output()
+            .expect("run migration verifier after API update");
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
     });
 }
 
@@ -128,5 +137,18 @@ fn framework_delete_removes_live_assistant_without_touching_receipt() {
             .unwrap();
         let baseline: serde_json::Value = receipt.get(0);
         assert_eq!(baseline["rows"].as_array().unwrap().len(), 21);
+        let source = std::env::var("DECEPTICON_ASSISTANT_SOURCE").expect("stopped SOURCE path");
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_python_checkpoint_migrate"))
+            .args(["verify", &source, &uri])
+            .output()
+            .expect("run migration verifier after API deletion");
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(
+            String::from_utf8_lossy(&output.stdout).contains("live assistant journal verified")
+        );
     });
 }

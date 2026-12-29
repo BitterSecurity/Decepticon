@@ -207,3 +207,62 @@ restarted and became ready, and a separate `verify` exited 0. The receipt
 remained digest-v1 with 21 assistant entries and no `config` field text.
 This is a database restart check only; it does not prove launcher, server or
 user-session restart behavior.
+
+## 2026-12-29 KST: source-to-live journal integration in the draft
+
+The false success had two causes: `verify` compared the assistant receipt
+baseline only with the unchanged SOURCE, then `verify_target` skipped live
+assistant rows whenever that baseline existed. A same-database delete left both
+inputs intact. Strictly comparing the live rows with SOURCE on every start
+would instead reject legitimate Quantum API updates and deletes.
+
+This draft now pins QuantumAgent `8b8cf636` (merged assistant journal #61) in
+the server and migrator. On an empty target the importer enables row triggers
+before inserting assistants, labels the import transaction, checks all imported
+rows, seals the journal against the seven-file source manifest SHA-256, then
+commits the receipt and completed intent. A failure between seal and receipt
+leaves an incomplete intent and no successful verification. `verify` requires
+the receipt baseline and the source-bound journal anchor; old receipts without
+that anchor fail closed for the stronger live claim. The journal permits
+classified Quantum API edits and deletions after the seal. It records only row
+keys and JSONB digests, not a second settings payload.
+
+Measured on disposable PostgreSQL 16.16:
+
+- A 21-assistant/43-version stopped synthetic source imported with 64 journal
+  events. Receipt, anchor and live-row verification passed; all seven source
+  file hashes stayed unchanged. After a container restart with a task-owned
+  named volume, a separate `verify` passed with the same 21/43/64 counts and
+  unchanged seven hashes.
+- An unlabelled direct assistant deletion was rejected by the trigger without
+  changing live counts. Disabling both triggers, deleting one assistant and
+  cascading versions, then re-enabling them made `verify` exit 1 because live
+  rows differed from the journal. Disabling one trigger with unchanged live
+  rows also made `verify` exit 1; re-enabling it restored success. This
+  reproduces and closes the observed receipt-only false-success path.
+- Quantum API update and set-latest on a 21/43 target retained duplicate
+  version ordering and passed a subsequent helper `verify`. Quantum API delete
+  on another imported target passed `verify` while the source receipt retained
+  its 21-row baseline. The changed live state was classified in the journal.
+- The PostgreSQL-backed Python migration suite passed 11/11, including the
+  negative deletion case and modified system assistant payload preservation.
+  A focused twelfth case removed the receipt baseline column and confirmed
+  `verify` failed closed instead of accepting the older receipt shape.
+  The standalone Rust helper default suite passed 20 unit and 14 CLI tests,
+  with 4 database-only unit and 3 API integration tests ignored by default;
+  three API cases were then run explicitly against disposable databases.
+  Helper and server all-target checks, helper fmt, and helper Clippy with
+  `-D warnings` passed. The changed Work graph pin's focused Rust library
+  tests passed 9/9, including exact-pin refusal; they do not cover old paused
+  production WorkV1 continuation.
+
+The journal is a same-database diagnostic, not an authentication or external
+backup anchor. A writer with privileges to set the custom transaction cause,
+alter triggers and journal rows, or roll back the whole database can forge a
+consistent state. PostgreSQL role separation, an external durable anchor,
+whole-volume rollback, and source-backed installed restore remain unproved.
+Changing the Quantum source updates the Work graph API contract and pin from
+`4ace7b41` to `59cc89d4`; old paused WorkV1 resume is still blocked by #2044.
+This draft is not qualified for merge or v3 RC publication until that behavior,
+the full installed migration path, and remaining unsupported data classes are
+resolved. Earlier measurements in this file refer to pre-journal helper heads.
