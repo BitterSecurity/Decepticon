@@ -683,8 +683,8 @@ jobs:
           if-no-files-found: ignore
 
   # Build arm64 images before release; LiteLLM executes its Prisma CLI
-  # during the build. Public-web compiles Rust on a native arm64 runner;
-  # the QEMU build exceeded 30 minutes. Sandbox is validated in release.
+  # during the build. Sandbox compiles the Rust web CLI on a native arm64
+  # runner; its former standalone QEMU build exceeded 30 minutes.
   #
   # No Trivy step here: `load: false` means the image stays
   # in the buildx cache and isn't materialized into the host Docker, so
