@@ -283,6 +283,7 @@ dated version section and add a comparison link.
 - fix\(telemetry\): disclose what research telemetry can include before consent ([PR #1827](https://github.com/BitterSecurity/Decepticon/pull/1827)).
 - fix\(telemetry\): count custom model cohorts instead of dropping them ([PR #1826](https://github.com/BitterSecurity/Decepticon/pull/1826)).
 - docs\(design\): track Rust Quantum port obligations ([PR #1825](https://github.com/BitterSecurity/Decepticon/pull/1825)).
+- Proposed privacy guidance for service logs, conversation transcripts, and support previews ([PR #2183](https://github.com/BitterSecurity/Decepticon/pull/2183)).
 - docs: ask for sanitized diagnostics instead of engagement logs ([PR #1824](https://github.com/BitterSecurity/Decepticon/pull/1824)).
 - fix\(llm\): keep inner timeouts distinct from the request guard ([PR #1823](https://github.com/BitterSecurity/Decepticon/pull/1823)).
 - fix\(llm\): surface Claude OAuth refusals as content\_filter ([PR #1822](https://github.com/BitterSecurity/Decepticon/pull/1822)).
