@@ -268,6 +268,32 @@ backup restoration. It refuses to continue when a source volume has the wrong
 Compose ownership label or when bytes differ. A disposable seven-file Docker
 fixture confirmed stable hashes and detection of one changed file; a separate
 wrong-owner volume was refused before reading its files. These new
-assertions were added after the hosted run above and need their own installed
-measurement; they do not retroactively establish source byte preservation for
-`5247cbf2`.
+assertions were added after the hosted run above; they do not retroactively
+establish source byte preservation for `5247cbf2`.
+
+## Hosted source-byte preservation run, 2026-12-30 KST
+
+The exact PR head `54eb4074979262763e462140da6d3718033caf5d` ran the
+[same installed workflow](https://github.com/BitterSecurity/Decepticon/actions/runs/52603325783)
+on a new isolated Ubuntu 24.04 runner. The four source candidate images and
+launcher built, the published v2.2.2 installer succeeded, the old stack
+completed an ordinary stubbed chat run, and the stopped installation was
+archived. The harness reported **45 passed, 4 failed**.
+
+The stopped v2 source volume had the expected Compose owner. All seven
+checkpoint/store files were hashed through a read-only mount. Their SHA-256
+values matched immediately after the refused migration attempt, after the
+candidate's new chat and before in-place rollback restart, and in the
+separate restored volume before backup rollback restart. Both v2 rollback
+paths reopened the original conversation identically and accepted new writes.
+These checks establish byte preservation for this synthetic installed source
+and backup, not a target import or successful resume.
+
+The four failed checks were the same as in the preceding run: migration
+refused unsupported SOURCE data before target creation; the old thread was
+404 on the candidate after choosing `No, start fresh`; the candidate-only
+thread was 404 under both restored v2.2.2 installations. The launcher only
+surfaced the safe generic preflight refusal. This run did not directly query
+the target database before startup or expose the helper's private first
+refusal. It does not qualify migration, candidate-only work preservation
+through rollback, or published candidate artifacts.
