@@ -79,6 +79,13 @@ const MitreTechnique = z.string().regex(/^T\d{4}(\.\d{3})?$/);
 const MitreTactic = z.string().regex(/^TA\d{4}$/);
 const Cwe = z.string().regex(/^CWE-\d{1,5}$/);
 const Cve = z.string().regex(/^CVE-\d{4}-\d{4,7}$/);
+/**
+ * Local keyed finding identity: HMAC-SHA256(private local key, session hash,
+ * normalized finding reference) truncated to 32 hex chars. The HMAC key and
+ * raw finding id never leave the machine; this key exists only
+ * so repeated/cross-path `finding.created` emissions dedupe by distinct key.
+ */
+const FindingKey = z.string().regex(/^[0-9a-f]{32}$/);
 
 /**
  * One telemetry event. Every field is non-identifying and optional except
@@ -119,6 +126,8 @@ export const TelemetryEvent = z
     severity: Slug.optional(),
     /** Finding confidence: verified/probable/unverified. */
     confidence: Slug.optional(),
+    /** Hashed finding identity for dedup counting (never a raw finding id). */
+    finding_key: FindingKey.optional(),
     /** Purple-team detection flag: yes / no. */
     detected: Slug.optional(),
     /** Kill-chain phase: recon/initial-access/post-exploit/c2/exfiltration. */

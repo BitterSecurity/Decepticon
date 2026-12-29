@@ -31,6 +31,10 @@ static MITRE_TECHNIQUE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^T\d{4}(\.\d{3})?$").expect("technique"));
 static CWE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^CWE-\d{1,5}$").expect("cwe"));
 static CVE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^CVE-\d{4}-\d{4,7}$").expect("cve"));
+// Salted-hash finding identity (see sink::record_finding): exactly 32
+// lowercase hex chars. A raw finding id here is dropped, never forwarded.
+static FINDING_KEY: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[0-9a-f]{32}$").expect("finding key"));
 
 struct TierCPattern {
     klass: &'static str,
@@ -174,6 +178,11 @@ pub fn event_to_tier_a(record: &Value) -> Option<Value> {
                 if let Some(value) = slug(payload.get(key)) {
                     event.insert(key.into(), json!(value));
                 }
+            }
+            if let Some(key) = payload.get("finding_key").and_then(Value::as_str)
+                && FINDING_KEY.is_match(key)
+            {
+                event.insert("finding_key".into(), json!(key));
             }
         }
         "opplan.update" => {

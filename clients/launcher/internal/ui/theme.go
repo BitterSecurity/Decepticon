@@ -12,7 +12,7 @@ import (
 	"golang.org/x/term"
 )
 
-// Neutral graphite/silver ramp, mirrored by clients/cli/src/utils/theme.ts.
+// Neutral graphite/silver ramp, mirrored by clients/tui/src/utils/theme.ts.
 const (
 	ColorGround  = "#101010"
 	ColorSurface = "#1c1c1c"

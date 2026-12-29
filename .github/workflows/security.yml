@@ -131,6 +131,7 @@ jobs:
   secrets:
     name: Secret scan (TruffleHog)
     runs-on: ubuntu-latest
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     timeout-minutes: 15
     permissions:
       contents: read

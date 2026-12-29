@@ -46,6 +46,9 @@ _MITRE_TACTIC = re.compile(r"^TA\d{4}$")
 _MITRE_TECHNIQUE = re.compile(r"^T\d{4}(\.\d{3})?$")
 _CWE = re.compile(r"^CWE-\d{1,5}$")
 _CVE = re.compile(r"^CVE-\d{4}-\d{4,7}$")
+# Salted-hash finding identity (see sink.record_finding): exactly 32 lowercase
+# hex chars. A raw finding id in this field is dropped, never forwarded.
+_FINDING_KEY = re.compile(r"^[0-9a-f]{32}$")
 _SLUG = re.compile(r"^[a-z0-9][a-z0-9._-]*$", re.IGNORECASE)
 # A slug plus at most one ``:tag`` / ``@version`` suffix (``qwen3-coder:30b``,
 # ``claude-sonnet-4-5@20250929``). One suffix keeps URL residue such as
@@ -153,6 +156,9 @@ def event_to_tier_a(record: dict[str, Any]) -> dict[str, Any] | None:
             value = slug(p.get(key))
             if value:
                 ev[key] = value
+        finding_key = p.get("finding_key")
+        if isinstance(finding_key, str) and _FINDING_KEY.match(finding_key):
+            ev["finding_key"] = finding_key
         # cwe / mitre_techniques come from the shared id-list block below.
     elif etype == "opplan.update":
         phase = slug(p.get("phase"))

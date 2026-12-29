@@ -27,6 +27,9 @@ $Repo        = 'BitterSecurity/Decepticon'
 $Branch      = if ($env:BRANCH) { $env:BRANCH } else { 'main' }
 $RawBase     = "https://raw.githubusercontent.com/$Repo/$Branch"
 $ReleaseBase = "https://github.com/$Repo/releases/download"
+# Pinned upstream verifier for Docker-only hosts. It receives public assets,
+# not the host Docker socket or installation secrets.
+$CosignImage = 'ghcr.io/sigstore/cosign/cosign@sha256:14c59b6bf8c81a92558aef3628978860e0ca4997797cff8d1bb363d61266134d'
 
 function Write-Info    { param($m) Write-Host $m -ForegroundColor DarkGray }
 function Write-Success { param($m) Write-Host $m -ForegroundColor Green }
@@ -109,6 +112,26 @@ function Test-VersionAtLeast {
 }
 
 $script:UnsignedWarned = $false
+function Invoke-CosignContainerVerification {
+    param($Bundle, $Path, $Identity)
+    $stage = Join-Path $env:TEMP ('decepticon-verifier-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $stage | Out-Null
+    try {
+        Copy-Item -LiteralPath $Bundle -Destination (Join-Path $stage 'bundle')
+        Copy-Item -LiteralPath $Path -Destination (Join-Path $stage 'blob')
+        docker run --rm --read-only --cap-drop=ALL `
+            --security-opt no-new-privileges --tmpfs '/tmp:rw,mode=1777' `
+            --mount "type=bind,source=$stage,target=/verify,readonly" `
+            -e HOME=/tmp $CosignImage verify-blob `
+            --bundle /verify/bundle --certificate-identity $Identity `
+            --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' `
+            /verify/blob
+        if ($LASTEXITCODE -ne 0) { throw "Containerized cosign verification failed with exit code $LASTEXITCODE" }
+    } finally {
+        Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
 function Assert-AssetSignature {
     param($Name, $Path, $Version)
     $bundleUrl = "$ReleaseBase/v$Version/$Name.bundle"
@@ -120,26 +143,27 @@ function Assert-AssetSignature {
         $found = $false
     }
     if ($found) {
-        if (-not (Test-Command 'cosign')) {
-            Remove-Item $bundle -ErrorAction SilentlyContinue
-            Write-Err "v$Version publishes a Sigstore bundle for $Name, but cosign is not on PATH."
-            Write-Err 'Install cosign: https://docs.sigstore.dev/cosign/system_config/installation/'
-            if (Test-SkipVerify) { Write-SkipVerify; return }
-            exit 1
-        }
         $ok = $false
+        $usedContainer = $false
+        $identity = "https://github.com/BitterSecurity/Decepticon/.github/workflows/release.yml@refs/tags/v$Version"
         try {
-            & cosign verify-blob --yes `
-                --bundle $bundle `
-                --certificate-identity-regexp '^https://github.com/BitterSecurity/Decepticon/\.github/workflows/release\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$' `
-                --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' `
-                $Path
+            if (Test-Command 'cosign') {
+                & cosign verify-blob `
+                    --bundle $bundle --certificate-identity $identity `
+                    --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' `
+                    $Path
+            } else {
+                $usedContainer = $true
+                Write-Info "Verifying $Name with a digest-pinned cosign container."
+                Invoke-CosignContainerVerification $bundle $Path $identity
+            }
             if ($LASTEXITCODE -eq 0) { $ok = $true }
         } catch {
             $ok = $false
         }
         Remove-Item $bundle -ErrorAction SilentlyContinue
         if (-not $ok) {
+            if ($usedContainer -and (Test-SkipVerify)) { Write-SkipVerify; return }
             Write-Err "Sigstore verification failed for $Name. Refusing to continue."
             exit 1
         }
@@ -244,7 +268,11 @@ function Invoke-ComposePullWithRenderOnlySecrets {
             $previous[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
             [Environment]::SetEnvironmentVariable($key, 'decepticon-render-only-placeholder', 'Process')
         }
+        $global:LASTEXITCODE = 0
         docker compose --profile cli pull
+        if ($LASTEXITCODE -ne 0) {
+            throw "Docker image pull failed with exit code $LASTEXITCODE"
+        }
     } finally {
         foreach ($key in $previous.Keys) {
             [Environment]::SetEnvironmentVariable($key, $previous[$key], 'Process')
@@ -327,7 +355,9 @@ function Main {
         try {
             Invoke-ComposePullWithRenderOnlySecrets
         } catch {
-            Write-Warn 'Warning: failed to pull some images - run "decepticon update" later.'
+            Write-Err 'Docker image pull failed; Decepticon installation is incomplete.'
+            Write-Err 'Rerun the installer to fetch the missing versioned images.'
+            throw
         } finally {
             Pop-Location
         }

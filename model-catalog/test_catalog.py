@@ -96,7 +96,7 @@ def test_embedding_routes_remain_available_but_not_in_agent_picker(tmp_path: Pat
         check=True,
         capture_output=True,
     )
-    picker = (tmp_path / "clients/cli/src/commands/currentProdModels.ts").read_text()
+    picker = (tmp_path / "clients/tui/src/commands/currentProdModels.ts").read_text()
     routes = json.loads((tmp_path / "config/litellm_prod_catalog.json").read_text())["routes"]
     routes += yaml.safe_load((tmp_path / "config/litellm.yaml").read_text())["model_list"]
     available = {row["model_name"] for row in routes}

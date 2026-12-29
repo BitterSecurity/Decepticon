@@ -44,7 +44,7 @@ env -i PATH="$PATH" HOME="$HOME" DECEPTICON_VERSION="${GITHUB_REF_NAME#v}" \
   BHCE_NEO4J_PASSWORD=decepticon-render-only-placeholder \
   BHCE_DEFAULT_ADMIN_PASSWORD=decepticon-render-only-placeholder \
   BHCE_JWT_SIGNING_KEY=decepticon-render-only-placeholder \
-  docker compose --project-directory "$work" -f "$work/docker-compose.yml" config --format json > "$work/rendered.json"
+  docker compose --project-directory "$work" -f "$work/docker-compose.yml" --profile openshell config --format json > "$work/rendered.json"
 registry="ghcr.io/${GITHUB_REPOSITORY,,}"
 registry=${registry%/*}
 python3 scripts/maintenance/candidate_identity.py "$work" "$work/release-candidate.txt" "$work/rendered.json" "$GITHUB_REF_NAME" "$registry"
