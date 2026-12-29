@@ -20,6 +20,157 @@ fn cli(args: &[&str]) -> std::process::Output {
         .expect("run python_checkpoint_migrate")
 }
 
+fn system_seed_source(source: &std::path::Path) {
+    let script = r#"
+import pickle, sys
+from datetime import datetime, timezone
+from pathlib import Path
+from uuid import UUID, uuid5
+root = Path(sys.argv[1]); root.mkdir()
+graph_ids = 'decepticon recon autohunt soundwave exploit finding_verifier finding_reporter postexploit analyst reverser contract_auditor cloud_hunter ad_operator phisher mobile_operator wireless_operator osint_operator iot_operator ics_operator forensicator supply_chain_operator'.split()
+namespace = UUID('6ba7b821-9dad-11d1-80b4-00c04fd430c8')
+now = datetime.now(timezone.utc)
+assistants, versions = [], []
+for graph_id in graph_ids:
+    name = 'verifier' if graph_id == 'finding_verifier' else graph_id
+    seed = {'assistant_id': uuid5(namespace, graph_id), 'graph_id': graph_id,
+            'config': {}, 'context': {}, 'metadata': {'created_by': 'system'},
+            'name': name, 'created_at': now, 'version': 1, 'description': None}
+    assistants.append(dict(seed, updated_at=now))
+    versions.append(seed)
+files = {name: {} for name in ('.langgraph_checkpoint.1.pckl',
+    '.langgraph_checkpoint.2.pckl', '.langgraph_checkpoint.3.pckl',
+    '.langgraph_retry_counter.pckl', 'store.pckl', 'store.vectors.pckl')}
+files['.langgraph_ops.pckl'] = {'runs': [], 'threads': [],
+    'assistants': assistants, 'assistant_versions': versions, 'crons': []}
+for name, data in files.items():
+    (root / name).write_bytes(pickle.dumps(data, protocol=2))
+"#;
+    assert!(
+        Command::new("python3")
+            .args(["-c", script, source.to_str().unwrap()])
+            .status()
+            .unwrap()
+            .success()
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "requires a disposable empty PostgreSQL database named pcm_run_*"]
+fn successful_v222_run_migrates_and_verifies_in_postgres() {
+    use quantum_agent_api::meta::MetaStore;
+    use quantum_agent_api::pg::PgMeta;
+    use sha2::{Digest, Sha256};
+
+    let uri = std::env::var("DECEPTICON_TERMINAL_RUN_PG_URI").expect("disposable PostgreSQL URI");
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(&uri, tokio_postgres::NoTls)
+            .await
+            .unwrap();
+        let connection = tokio::spawn(async move { connection.await.unwrap() });
+        let database: String = client
+            .query_one("SELECT current_database()", &[])
+            .await
+            .unwrap()
+            .get(0);
+        assert!(
+            database.starts_with("pcm_run_"),
+            "refuse non-fixture database"
+        );
+        let tables: i64 = client
+            .query_one(
+                "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'",
+                &[],
+            )
+            .await
+            .unwrap()
+            .get(0);
+        assert_eq!(tables, 0, "refuse nonempty target");
+        drop(client);
+        connection.await.unwrap();
+    });
+
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("source");
+    system_seed_source(&source);
+    let fixture = r#"
+import pickle, sys
+from datetime import datetime, timezone
+from pathlib import Path
+from uuid import UUID, uuid5
+root = Path(sys.argv[1])
+run_id = UUID('11111111-1111-4111-8111-111111111111')
+thread_id = UUID('22222222-2222-4222-8222-222222222222')
+assistant_id = uuid5(UUID('6ba7b821-9dad-11d1-80b4-00c04fd430c8'), 'decepticon')
+now = datetime(2026, 12, 29, tzinfo=timezone.utc)
+ops_path = root / '.langgraph_ops.pckl'
+ops = pickle.loads(ops_path.read_bytes())
+ops['threads'] = [{'thread_id': str(thread_id), 'status': 'idle',
+                   'created_at': now, 'updated_at': now, 'state_updated_at': now,
+                   'metadata': {}, 'config': {}, 'values': {},
+                   'interrupts': None, 'error': None}]
+ops['runs'] = [{'run_id': run_id, 'thread_id': thread_id,
+                'assistant_id': assistant_id, 'created_at': now,
+                'updated_at': now, 'status': 'success', 'metadata': {},
+                'kwargs': {'input': 'fixture'}, 'multitask_strategy': 'reject'}]
+ops_path.write_bytes(pickle.dumps(ops, protocol=2))
+(root / '.langgraph_retry_counter.pckl').write_bytes(
+    pickle.dumps({run_id: 2}, protocol=2))
+"#;
+    assert!(
+        Command::new("python3")
+            .args(["-c", fixture, source.to_str().unwrap()])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let source_hashes = [".langgraph_ops.pckl", ".langgraph_retry_counter.pckl"]
+        .map(|name| Sha256::digest(fs::read(source.join(name)).unwrap()).to_vec());
+    let preflight = cli(&["preflight", source.to_str().unwrap()]);
+    assert!(
+        preflight.status.success(),
+        "{}",
+        String::from_utf8_lossy(&preflight.stderr)
+    );
+    let migrated = cli(&["migrate", source.to_str().unwrap(), &uri]);
+    assert!(
+        migrated.status.success(),
+        "{}",
+        String::from_utf8_lossy(&migrated.stderr)
+    );
+    assert!(String::from_utf8_lossy(&migrated.stdout).contains("empty-written 1"));
+    let verified = cli(&["verify", source.to_str().unwrap(), &uri]);
+    assert!(
+        verified.status.success(),
+        "{}",
+        String::from_utf8_lossy(&verified.stderr)
+    );
+    assert_eq!(
+        source_hashes,
+        [".langgraph_ops.pckl", ".langgraph_retry_counter.pckl"]
+            .map(|name| Sha256::digest(fs::read(source.join(name)).unwrap()).to_vec())
+    );
+    runtime.block_on(async {
+        let meta = PgMeta::connect(&uri, 1).await.unwrap();
+        let run = meta
+            .run_of_thread(
+                "22222222-2222-4222-8222-222222222222",
+                "11111111-1111-4111-8111-111111111111",
+            )
+            .await
+            .unwrap()
+            .expect("migrated run");
+        assert_eq!(run.status.as_str(), "success");
+        assert_eq!(run.attempt, 2);
+        assert_eq!(run.kwargs["input"], "fixture");
+    });
+}
+
 #[test]
 fn inspect_refuses_a_missing_store() {
     let output = cli(&["inspect", "/tmp/pcm-missing-store-does-not-exist"]);
@@ -72,28 +223,17 @@ fn inspect_prints_hashes_and_no_pickle_values() {
 
 #[cfg(target_os = "linux")]
 #[test]
-fn v222_retry_uuid_count_is_refused_before_target_connection() {
+fn v222_orphan_retry_count_is_refused_before_target_connection() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("source");
-    fs::create_dir(&source).unwrap();
-    let empty_dict = b"\x80\x02}q\x00.";
-    for name in [
-        ".langgraph_checkpoint.1.pckl",
-        ".langgraph_checkpoint.2.pckl",
-        ".langgraph_checkpoint.3.pckl",
-        ".langgraph_ops.pckl",
-        "store.pckl",
-        "store.vectors.pckl",
-    ] {
-        fs::write(source.join(name), empty_dict).unwrap();
-    }
+    system_seed_source(&source);
     let retry = include_bytes!("fixtures/v222_retry_uuid_protocol2.pckl");
     fs::write(source.join(".langgraph_retry_counter.pckl"), retry).unwrap();
     let preflight = cli(&["preflight", source.to_str().unwrap()]);
     assert!(!preflight.status.success());
     assert!(
         String::from_utf8_lossy(&preflight.stderr)
-            .contains(".langgraph_retry_counter.pckl contains unmapped data"),
+            .contains("orphan retry counter needs a separate preservation mapping"),
         "{}",
         String::from_utf8_lossy(&preflight.stderr)
     );
@@ -105,7 +245,7 @@ fn v222_retry_uuid_count_is_refused_before_target_connection() {
     assert!(!output.status.success());
     assert!(
         String::from_utf8_lossy(&output.stderr)
-            .contains(".langgraph_retry_counter.pckl contains unmapped data"),
+            .contains("orphan retry counter needs a separate preservation mapping"),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
@@ -146,22 +286,18 @@ fn preflight_decodes_a_stopped_official_source_without_a_target() {
 }
 
 #[test]
-fn v222_nonempty_run_is_refused_after_supported_pickle_shapes() {
+fn v222_incomplete_run_is_refused_after_supported_pickle_shapes() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("source");
+    system_seed_source(&source);
     let script = r#"
 import pickle, sys, uuid
 from pathlib import Path
-root = Path(sys.argv[1]); root.mkdir()
-empty = pickle.dumps({}, protocol=2)
-for name in ('.langgraph_checkpoint.1.pckl', '.langgraph_checkpoint.2.pckl',
-             '.langgraph_checkpoint.3.pckl', '.langgraph_retry_counter.pckl',
-             'store.pckl', 'store.vectors.pckl'):
-    (root / name).write_bytes(empty)
+root = Path(sys.argv[1])
 run = {'run_id': uuid.UUID('12345678-1234-5678-1234-567812345678'),
        'status': 'pending', 'kwargs': {'input': b''}}
-ops = {'runs': [run], 'threads': [], 'assistants': [],
-       'assistant_versions': [], 'crons': []}
+ops = pickle.loads((root / '.langgraph_ops.pckl').read_bytes())
+ops['runs'] = [run]
 (root / '.langgraph_ops.pckl').write_bytes(pickle.dumps(ops, protocol=2))
 "#;
     assert!(
@@ -180,7 +316,7 @@ ops = {'runs': [run], 'threads': [], 'assistants': [],
     assert!(!output.status.success());
     assert!(
         String::from_utf8_lossy(&output.stderr)
-            .contains("ops runs is not an empty list; migration refused before target writes"),
+            .contains("terminal run has unknown or missing fields"),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
@@ -405,7 +541,7 @@ for name in ('.langgraph_checkpoint.1.pckl', '.langgraph_checkpoint.2.pckl',
     assert!(!refused.status.success());
     assert!(
         String::from_utf8_lossy(&refused.stderr)
-            .contains(".langgraph_retry_counter.pckl contains unmapped data")
+            .contains("retry counter key is not a UUID; migration refused")
     );
     assert_eq!(source_bytes(), retry_before);
     fs::write(

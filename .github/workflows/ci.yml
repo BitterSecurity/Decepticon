@@ -231,6 +231,18 @@ jobs:
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: pcm-fixture-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/runtime/quantum-agent/target
     defaults:
@@ -254,6 +266,13 @@ jobs:
         run: cargo +1.100 check --locked --all-targets --manifest-path ../python-checkpoint-migrate/Cargo.toml
       - name: Test migration helper
         run: cargo +1.100 test --locked --all-targets --manifest-path ../python-checkpoint-migrate/Cargo.toml
+      - name: Verify terminal run migration in disposable PostgreSQL
+        env:
+          PGPASSWORD: pcm-fixture-password
+          DECEPTICON_TERMINAL_RUN_PG_URI: postgresql://postgres:pcm-fixture-password@127.0.0.1:5432/pcm_run_ci
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE pcm_run_ci'
+          cargo +1.100 test --locked --manifest-path ../python-checkpoint-migrate/Cargo.toml --test python_checkpoint_migrate successful_v222_run_migrates_and_verifies_in_postgres -- --ignored
       - name: Lint migration helper
         run: cargo +1.100 clippy --locked --all-targets --manifest-path ../python-checkpoint-migrate/Cargo.toml -- -D warnings
 
