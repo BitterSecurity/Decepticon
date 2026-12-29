@@ -2640,6 +2640,56 @@
         "max_output_tokens": 128000,
         "pricing_note": "Adaptive thinking always on; provider migration and data-retention requirements apply."
       }
+    },
+    {
+      "model_name": "gemini/gemini-4-neon",
+      "litellm_params": {
+        "model": "gemini/gemini-4-neon",
+        "additional_drop_params": [
+          "temperature",
+          "top_p",
+          "top_k",
+          "thinking_budget",
+          "candidate_count"
+        ],
+        "api_key": "os.environ/GEMINI_API_KEY"
+      },
+      "model_info": {
+        "supports_function_calling": true,
+        "supports_reasoning": true,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 1048576,
+        "input_cost_per_token": 3e-06,
+        "output_cost_per_token": 1.4999999999999999e-05,
+        "cache_read_input_token_cost": 1.5e-07,
+        "pricing_source": "https://aistudio.google.com/docs/pricing#gemini-4-neon",
+        "pricing_checked_at": "2026-12-29"
+      }
+    },
+    {
+      "model_name": "gemini/gemini-helium",
+      "litellm_params": {
+        "model": "gemini/gemini-helium",
+        "additional_drop_params": [
+          "temperature",
+          "top_p",
+          "top_k",
+          "thinking_budget",
+          "candidate_count"
+        ],
+        "api_key": "os.environ/GEMINI_API_KEY"
+      },
+      "model_info": {
+        "supports_function_calling": true,
+        "supports_reasoning": true,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 1048576,
+        "input_cost_per_token": 1.5e-06,
+        "output_cost_per_token": 7.499999999999999e-06,
+        "cache_read_input_token_cost": 7.5e-08,
+        "pricing_source": "https://aistudio.google.com/docs/pricing#gemini-helium",
+        "pricing_checked_at": "2026-12-29"
+      }
     }
   ]
 }

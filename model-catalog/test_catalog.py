@@ -58,9 +58,12 @@ def test_new_public_models_are_optional_until_proxy_qualified() -> None:
     for identity in (
         "openai/gpt-6.2-sol", "openai/gpt-6.2-astra", "openai/gpt-6.3-astra",
         "anthropic/claude-opus-5-6", "anthropic/claude-sonnet-5-6",
+        "gemini/gemini-4-neon", "gemini/gemini-helium",
     ):
         assert identity in models and identity in optional and identity not in active
     assert "gemini/gemini-4-carbon" in active
+    assert "gemini/gemini-4-argon" in optional
+    assert "gemini/gemini-4-argon" not in active
     assert models["gemini/gemini-4-argon"]["info"]["input_cost_per_token"] == 4e-6
 
 

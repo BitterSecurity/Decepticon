@@ -171,7 +171,13 @@ export const CONFIGURED_MODEL_ROUTES: Record<string, readonly string[]> = {
   "gemini/gemini-4-carbon": [
     "GEMINI_API_KEY"
   ],
+  "gemini/gemini-4-neon": [
+    "GEMINI_API_KEY"
+  ],
   "gemini/gemini-embedding-001": [
+    "GEMINI_API_KEY"
+  ],
+  "gemini/gemini-helium": [
     "GEMINI_API_KEY"
   ],
   "groq/openai/gpt-oss-120b": [

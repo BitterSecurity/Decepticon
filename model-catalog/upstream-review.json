@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "policy": "Review only: upstream data never changes routing or billing automatically.",
-  "catalog_count": 215,
-  "mapped_count": 97,
+  "catalog_count": 217,
+  "mapped_count": 99,
   "records": {
     "anthropic/claude-opus-5": {
       "upstream_key": "claude-opus-5",
@@ -1172,6 +1172,28 @@
         "max_output_tokens": 128000,
         "mode": "chat"
       }
+    },
+    "gemini/gemini-4-neon": {
+      "upstream_key": "gemini/gemini-4-neon",
+      "fields": {
+        "input_cost_per_token": 3e-06,
+        "output_cost_per_token": 1.5e-05,
+        "cache_read_input_token_cost": 1.5e-07,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 1048576,
+        "mode": "chat"
+      }
+    },
+    "gemini/gemini-helium": {
+      "upstream_key": "gemini/gemini-helium",
+      "fields": {
+        "input_cost_per_token": 1.5e-06,
+        "output_cost_per_token": 7.5e-06,
+        "cache_read_input_token_cost": 7.5e-08,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 1048576,
+        "mode": "chat"
+      }
     }
   },
   "unlisted_upstream_keys": [
@@ -1218,7 +1240,6 @@
     "gemini/gemini-4-hydrogen",
     "gemini/gemini-4-live",
     "gemini/gemini-4-live-translate",
-    "gemini/gemini-4-neon",
     "gemini/gemini-decision-1",
     "gemini/gemini-decision-2",
     "gemini/gemini-embedding-2",
@@ -1229,7 +1250,6 @@
     "gemini/gemini-flash-lite-latest",
     "gemini/gemini-gemma-2-27b-it",
     "gemini/gemini-gemma-2-9b-it",
-    "gemini/gemini-helium",
     "gemini/gemini-live-1",
     "gemini/gemini-live-2.5-flash-preview-native-audio-09-2025",
     "gemini/gemini-live-duplex-1",

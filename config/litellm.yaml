@@ -976,28 +976,6 @@ model_list:
       cache_creation_input_token_cost_above_100k_tokens: 6.25e-07
       pricing_source: https://platform.claude.com/docs/en/models/haiku-5-5/overview
       pricing_checked_at: '2026-10-18'
-  - model_name: gemini/gemini-4-argon
-    litellm_params:
-      model: gemini/gemini-4-argon
-      additional_drop_params:
-        - temperature
-        - top_p
-        - top_k
-        - thinking_budget
-        - candidate_count
-      api_key: os.environ/GEMINI_API_KEY
-    model_info:
-      supports_function_calling: true
-      supports_reasoning: true
-      max_input_tokens: 1048576
-      max_output_tokens: 1048576
-      input_cost_per_token: 4.0e-06
-      output_cost_per_token: 2.0e-05
-      cache_read_input_token_cost: 2.0e-07
-      pricing_source: https://ai.google.dev/gemini-api/docs/pricing
-      pricing_checked_at: '2026-12-29'
-      pricing_note: Deprecated 2026-12-15; legacy alias routes to Gemini 4 Carbon.
-        Prefer gemini/gemini-4-carbon.
   - model_name: mistral/mistral-large-4
     litellm_params:
       model: mistral/mistral-large-4

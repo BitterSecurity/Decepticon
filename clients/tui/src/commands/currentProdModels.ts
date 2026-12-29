@@ -282,7 +282,9 @@ export const CURRENT_PROD_MODELS: Record<string, string[]> = {
   "Shared catalog / gemini": [
     "gemini/gemini-3.1-flash-lite",
     "gemini/gemini-4-argon",
-    "gemini/gemini-4-carbon"
+    "gemini/gemini-4-carbon",
+    "gemini/gemini-4-neon",
+    "gemini/gemini-helium"
   ],
   "Shared catalog / cerebras": [
     "cerebras/llama3.1-8b"
