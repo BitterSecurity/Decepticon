@@ -239,7 +239,8 @@ anonymization.
 - **Stop future sharing.** Set `DECEPTICON_TELEMETRY=off` or `DO_NOT_TRACK=1`,
   or run `decepticon-cli telemetry off`. Turning sharing off does not delete
   data already sent. The Python CLI leaves any existing `install_id` on
-  disk. While sharing is off, `telemetry status` hides it.
+  disk. While sharing is off, `telemetry status` hides it. If you opt
+  back in, the CLI can reuse that ID.
 - **Request deletion.** Ask the maintainers how to submit a private request.
   If you open a public issue, ask only for a contact method. Keep your
   `install_id` and the output of `decepticon-cli telemetry status` and
