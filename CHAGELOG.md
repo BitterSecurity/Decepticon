@@ -102,6 +102,7 @@ dated version section and add a comparison link.
 - docs: match remaining free-file guides to live main 0fc3de26 ([PR #2024](https://github.com/BitterSecurity/Decepticon/pull/2024)).
 - fix\(desktop\): match habitat, Geist, and toolbar chrome ([PR #2019](https://github.com/BitterSecurity/Decepticon/pull/2019)).
 - fix\(launcher\): pin remove confirm forms to FormTheme ([PR #2021](https://github.com/BitterSecurity/Decepticon/pull/2021)).
+- Proposed clarification of deletion requests for telemetry events captured without a PostHog profile ([PR #2175](https://github.com/BitterSecurity/Decepticon/pull/2175)).
 - docs\(telemetry\): publish retention from live code ([PR #2020](https://github.com/BitterSecurity/Decepticon/pull/2020)).
 - feat\(quantum\): port unattached operator guidance ToolRefs ([PR #1984](https://github.com/BitterSecurity/Decepticon/pull/1984)).
 - docs\(guides\): correct leftover current-state sentences ([PR #2018](https://github.com/BitterSecurity/Decepticon/pull/2018)).
