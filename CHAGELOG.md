@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review for the merged #2113 CI gate status ([PR #2145](https://github.com/BitterSecurity/Decepticon/pull/2145)).
 - Merged CI path gating for security and actionlint jobs while retaining a required secret scan on every PR; restored the Docker image change output used by the required check ([PR #2113](https://github.com/BitterSecurity/Decepticon/pull/2113)).
 - Merged publication and exact-tag candidate verification of the dedicated public-web image so installed OpenShell stacks can pull it without the source Dockerfile. The final image and installed-home start still require release qualification ([PR #2133](https://github.com/BitterSecurity/Decepticon/pull/2133); [issue #1254](https://github.com/BitterSecurity/Decepticon/issues/1254)).
 - Changelog sync review for the merged #2133 status ([PR #2144](https://github.com/BitterSecurity/Decepticon/pull/2144)).
