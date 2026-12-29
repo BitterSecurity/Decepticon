@@ -68,6 +68,12 @@ decepticon logs neo4j       # Neo4j graph database
 decepticon logs sandbox     # Kali Linux sandbox
 ```
 
+Keep service logs and conversation transcripts private. With
+`logs --engagement`, even a one-message excerpt includes the engagement
+name and thread ID. `--limit` changes the message count without redacting
+message text. Use synthetic examples in public bug reports. Share only
+relevant fields you have reviewed in the [support preview](#read-only-diagnosis-and-export).
+
 ### Offline workspace file recovery
 
 From a source checkout, use `scripts/workspace_backup.py` with Python 3.11+
@@ -348,8 +354,10 @@ service, rotate credentials, or print secret values. Authentication presence doe
 not establish that a remote provider login remains valid. A failed required check
 returns a nonzero exit status; optional unavailable components do not.
 
-Run `decepticon doctor --share` to preview a support report, or add `--json`
-for its structured form. Neither saves nor uploads the report. Both omit
+`doctor --json` alone prints the regular diagnostic report in JSON.
+To preview the support report, use `decepticon doctor --share` or
+`decepticon doctor --share --json`.
+Neither preview saves nor uploads the report. Both omit
 probe messages, recovery commands, paths, endpoints, credentials, and
 engagement or session data. The report lists check outcomes and observable
 core container states, image identifiers, architecture, OOM exits, and configured
