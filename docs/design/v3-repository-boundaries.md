@@ -12,7 +12,7 @@ source tree or a completed runtime cutover. The v3 parity and upgrade gates in
 | `packages/decepticon-core`, `packages/decepticon-sdk` | Python contracts and plugin author SDK |
 | `runtime/quantum-agent` | One large Decepticon Rust crate: graphs, Work state, adapters, API handlers and multiple binaries; consumes pinned external QuantumAgent crates |
 | `runtime/python-checkpoint-migrate` | Independent stopped v2.2.2 to Quantum converter and receipt verifier |
-| `runtime/sandbox-web`, `runtime/sandbox-scanner` | Sandbox-side Rust tools |
+| `sandbox/tools/web`, `sandbox/tools/scanner` | Sandbox-side Rust tools |
 | `clients/launcher`, `clients/tui`, `clients/desktop` | Go host launcher, TypeScript TUI and desktop client |
 | `containers`, `docker-compose*.yml` | Image builds and service topology |
 
@@ -62,11 +62,11 @@ Cargo requires a manifest for each package and supports a virtual workspace
 with members at arbitrary relative paths. Its reference calls a flat `crates/*`
 layout common, but does not require a `runtime/` directory or dictate where
 sandbox programs live. The layout above is our repository decision, not a
-Cargo standard: `crates/` groups product Rust code, `sandbox/` groups new
-Rust tools installed into the sandbox image, and `migrations/` owns **all
-historical data converters**. Existing Python source, including
-`packages/decepticon/decepticon_sandbox`, stays under `packages/` for import
-and distribution compatibility. See the
+Cargo standard: `crates/` groups product Rust code, `sandbox/` groups new Rust
+tools installed into the sandbox image, and `migrations/` owns **all historical
+data converters**. Existing Python source, including
+`packages/decepticon/decepticon_sandbox`, stays under `packages/` for import and
+distribution compatibility. See the
 [Cargo workspace](https://doc.rust-lang.org/cargo/reference/workspaces.html)
 and [package layout](https://doc.rust-lang.org/cargo/guide/project-layout.html)
 references (checked 2026-12-29). The separate migration lock preserves its
@@ -74,6 +74,16 @@ current dependency and Work-pin isolation. The Rust tools may keep their
 current independent manifests and locks until a measured build change
 qualifies consolidation. Moving them into a common directory does not imply
 separate release images: both ship in the single sandbox image.
+
+The `sandbox/` directory is a source ownership boundary for Rust programs
+executed inside the restricted sandbox, not a Cargo or Docker requirement.
+The agent server calls these programs through admitted OpenShell operations;
+it must not link their fetch or source-scanning implementation as in-process
+server tools. Grouping them makes the different build context, permissions and
+image tests visible to contributors. The existing Python sandbox package stays
+at `packages/decepticon/decepticon_sandbox` to preserve its import and release
+contract. A folder move alone does not improve isolation; the image, sandbox
+instance and OpenShell policy establish the execution boundary.
 
 Do not create a crate for every module or tool. Start with modules inside
 `agent`; split a crate only when a stable public contract, independent test or

@@ -31,8 +31,8 @@ remains local-only.
 The command accepts common options after the subcommand, like the Python CLI:
 
 ```sh
-cargo +1.100 run --locked --manifest-path runtime/sandbox-web/Cargo.toml -- fetch https://example.com --json
-cargo +1.100 run --locked --manifest-path runtime/sandbox-web/Cargo.toml -- search 'rust security' --provider duckduckgo --json
+cargo +1.100 run --locked --manifest-path sandbox/tools/web/Cargo.toml -- fetch https://example.com --json
+cargo +1.100 run --locked --manifest-path sandbox/tools/web/Cargo.toml -- search 'rust security' --provider duckduckgo --json
 ```
 
 In an OpenShell managed session, `DECEPTICON_MANAGED_SESSION=1` requires
@@ -56,9 +56,9 @@ real blocked failure adds one strike, and the second strike evicts the route.
 From the repository root, with Rust 1.100 installed:
 
 ```sh
-cargo +1.100 test --locked --manifest-path runtime/sandbox-web/Cargo.toml --all-targets
-cargo +1.100 clippy --locked --manifest-path runtime/sandbox-web/Cargo.toml --all-targets -- -D warnings
-cargo +1.100 fmt --manifest-path runtime/sandbox-web/Cargo.toml --check
+cargo +1.100 test --locked --manifest-path sandbox/tools/web/Cargo.toml --all-targets
+cargo +1.100 clippy --locked --manifest-path sandbox/tools/web/Cargo.toml --all-targets -- -D warnings
+cargo +1.100 fmt --manifest-path sandbox/tools/web/Cargo.toml --check
 ```
 
 The sandbox Dockerfile builds and installs this Rust command. The Quantum Agent
@@ -67,7 +67,7 @@ The default Compose agent remains Python until the Rust runtime cutover.
 Browser fallback and a live test of the final sandbox image remain before
 claiming Python web behavior is fully replaced. The temporary-image OpenShell
 smoke test is recorded in
-[the public-web verification note](../../docs/verification/rust-public-web-isolation-20261206.md).
+[the public-web verification note](../../../docs/verification/rust-public-web-isolation-20261206.md).
 The Rust transport checks
 the supplied scope predicate and address policy before every redirect target.
 Its HTTP client disables automatic redirects. With the default unmanaged
@@ -77,52 +77,52 @@ proxies. OpenShell remains the network authority for managed sessions.
 Host tools must keep using the approved OpenShell sandbox route. The learning
 store loads the file on each operation, matching the Python subprocess
 lifecycle. The caller must supply a path inside its approved
-workspace. See the [policy core verification](../../docs/verification/rust-sandbox-web-core-20261205.md),
-the [learning store verification](../../docs/verification/rust-sandbox-web-learning-20261205.md),
-the [transport verification](../../docs/verification/rust-sandbox-web-transport-20261205.md),
-and the [session pool verification](../../docs/verification/rust-sandbox-web-session-pool-20261205.md).
+workspace. See the [policy core verification](../../../docs/verification/rust-sandbox-web-core-20261205.md),
+the [learning store verification](../../../docs/verification/rust-sandbox-web-learning-20261205.md),
+the [transport verification](../../../docs/verification/rust-sandbox-web-transport-20261205.md),
+and the [session pool verification](../../../docs/verification/rust-sandbox-web-session-pool-20261205.md).
 The session pool reuses one browser-profile client per host, warms a deep URL's
 root once, and accepts cookies and User-Agent from a browser response.
 The browser envelope carries each cookie's original path, Secure flag and
 host-only scope for the session-pool bridge.
 The reporting module is a pure boundary with no network calls. Its source-derived
-fixtures and [verification](../../docs/verification/rust-sandbox-web-reporting-20261205.md)
+fixtures and [verification](../../../docs/verification/rust-sandbox-web-reporting-20261205.md)
 cover the Python `FetchResult.to_dict()` schema, including Unicode code-point
 content length, and the failure escalation hints. The Rust curl scheduler uses
 these helpers for its result projection.
 
-The [planner verification](../../docs/verification/rust-sandbox-web-plan-20261205.md)
+The [planner verification](../../../docs/verification/rust-sandbox-web-plan-20261205.md)
 compares fixed Python output for desktop and mobile routing, avoidance,
 duplicate URLs, priority, and unknown profiles. The planner only produces
 candidate routes; it does not execute requests or change the active Python
 fetch chain.
 
-The [scheduler verification](../../docs/verification/rust-sandbox-web-scheduler-20261205.md)
+The [scheduler verification](../../../docs/verification/rust-sandbox-web-scheduler-20261205.md)
 compares mock-network Python `_fetch_core` cases with Phase 0 and Playwright
 disabled. `GridClient` is the async network boundary. The
-[pooled adapter verification](../../docs/verification/rust-sandbox-web-transport-adapter-20261205.md)
+[pooled adapter verification](../../../docs/verification/rust-sandbox-web-transport-adapter-20261205.md)
 covers its `SessionPool` implementation with local HTTP, cookie reuse, raw
 response bytes and rejected redirect targets. The scheduler returns
 `GridOutcome` with reusable `ReportProgress` for later fallback integration.
 It is not wired into the active Python command or browser fallback. The
-[Phase 0 verification](../../docs/verification/rust-sandbox-web-phase0-20261205.md)
+[Phase 0 verification](../../../docs/verification/rust-sandbox-web-phase0-20261205.md)
 compares the six platform routers with Python source cases. Its callbacks have
 an HTTP implementation through `PooledPhase0Client`, covered by the
-[Phase 0 HTTP verification](../../docs/verification/rust-sandbox-web-phase0-http-20261205.md).
+[Phase 0 HTTP verification](../../../docs/verification/rust-sandbox-web-phase0-http-20261205.md).
 That adapter checks HTTP redirect hops through `SessionPool`. The yt-dlp
 subprocess uses fixed arguments and runs only when the managed-session marker
 is present and the public-web marker is absent. OpenShell policy must enforce
 its network destinations because yt-dlp follows redirects internally. The Rust process adapter and its limits
-are recorded in [local verification](../../docs/verification/rust-sandbox-web-ytdlp-20261205.md).
-The [fetch-tier verification](../../docs/verification/rust-sandbox-web-fetch-tiers-20261205.md)
+are recorded in [local verification](../../../docs/verification/rust-sandbox-web-ytdlp-20261205.md).
+The [fetch-tier verification](../../../docs/verification/rust-sandbox-web-fetch-tiers-20261205.md)
 compares Python `_fetch_core` with Phase 0 enabled and Playwright disabled.
 `run_phase0_then_grid` keeps a Phase 0 success terminal and returns the typed
 `GridOutcome` on fall-through so a future browser wrapper can continue it.
 Its injected clients do not make requests without a caller-supplied adapter.
 `run_pooled_fetch_tiers` supplies both HTTP clients from one `SessionPool` and
-one RoE predicate. Its [local verification](../../docs/verification/rust-sandbox-web-pooled-tiers-20261205.md)
+one RoE predicate. Its [local verification](../../../docs/verification/rust-sandbox-web-pooled-tiers-20261205.md)
 covers the grid path and an entry refusal. The active `/execute` command still
 uses Python, and browser fallback remains separate.
-The [search envelope verification](../../docs/verification/rust-sandbox-web-search-envelope-20261205.md)
+The [search envelope verification](../../../docs/verification/rust-sandbox-web-search-envelope-20261205.md)
 records the provider gate and JSON contract. The standalone CLI connects that
-callback to the guarded session pool; see the [CLI verification](../../docs/verification/rust-sandbox-web-cli-20261206.md).
+callback to the guarded session pool; see the [CLI verification](../../../docs/verification/rust-sandbox-web-cli-20261206.md).
