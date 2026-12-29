@@ -874,7 +874,9 @@ class Proof:
 
     def recover_candidate_after_rollback(self) -> None:
         """Test whether the original project's retained Quantum state reopens."""
-        if not self.candidate_conversation:
+        if self.candidate_conversation.get("status") != 200 or not self.candidate_conversation.get(
+            "messages"
+        ):
             return
         self.install_candidate_files()
         code, output = self.install.serve("candidate-return-serve")
@@ -890,7 +892,7 @@ class Proof:
         self.check(
             "candidate-return",
             "candidate-only conversation remains readable after an in-place rollback",
-            now == self.candidate_conversation,
+            now.get("status") == 200 and now == self.candidate_conversation,
             now.get("status"),
         )
         self.install.stop("candidate-return-stop")
