@@ -17,7 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed POSIX and Windows installer failure on a versioned image pull error, macOS Bash 3.2 staging cleanup, and A2 route checks for the extracted graph module ([PR #2154](https://github.com/BitterSecurity/Decepticon/pull/2154)).
+- Changelog sync review for the merged #2154 installer failure handling ([PR #2155](https://github.com/BitterSecurity/Decepticon/pull/2155)).
+- Merged POSIX and Windows installer failure on a versioned image pull error, macOS Bash 3.2 staging cleanup, and A2 route checks for the extracted graph module ([PR #2154](https://github.com/BitterSecurity/Decepticon/pull/2154)).
 - Changelog sync review for the merged #2151 OSS distribution contract ([PR #2153](https://github.com/BitterSecurity/Decepticon/pull/2153)).
 - Merged OSS distribution contract for one Docker-based installation path, a single host executable with interactive TUI and noninteractive CLI modes, and separate versioned backend images ([PR #2151](https://github.com/BitterSecurity/Decepticon/pull/2151)).
 - Changelog sync review for the merged #2150 Quantum graph composition status ([PR #2152](https://github.com/BitterSecurity/Decepticon/pull/2152)).
