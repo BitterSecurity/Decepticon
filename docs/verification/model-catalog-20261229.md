@@ -26,7 +26,7 @@ Provider-confirmed changes:
 | Groq GPT-OSS 20B and 120B | [20B](https://console.groq.com/docs/model/openai/gpt-oss-20b) and [120B](https://console.groq.com/docs/model/openai/gpt-oss-120b) provider prices replace old values. |
 | Together GLM-5.3 and DeepInfra GLM-5.3 Flash | [Together's model table](https://docs.together.ai/docs/serverless/models) and [DeepInfra's API announcement](https://deepinfra.com/blog/glm-5-3-flash-deepinfra) replace older rates. |
 
-Thirty-six numeric token-cost strings in the public source are normalized to
+Sixty numeric token-cost strings across 40 public records are normalized to
 JSON numbers. The generator rejects string, boolean, negative or non-finite
 token costs. This prevents type-dependent price handling in generated proxy
 configuration.
