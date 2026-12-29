@@ -21,6 +21,7 @@ def _rendered_litellm(tmp_path: Path, extra_env: dict[str, str] | None = None) -
         "LITELLM_MASTER_KEY": "test-fixture-master-key",
         "LITELLM_SALT_KEY": "test-fixture-salt-key",
         "POSTGRES_PASSWORD": "test-fixture-postgres",
+        "QUANTUM_ASSISTANT_JOURNAL_KEY_HEX": "11" * 32,
         "NEO4J_PASSWORD": "test-fixture-neo4j",
         "BHCE_POSTGRES_PASSWORD": "test-fixture-bhce-postgres",
         "BHCE_NEO4J_PASSWORD": "test-fixture-bhce-neo4j",

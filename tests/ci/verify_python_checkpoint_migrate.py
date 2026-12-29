@@ -275,6 +275,8 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         self, *args: str, status: int = 0, hide_python: bool = False
     ) -> subprocess.CompletedProcess[str]:
         env = os.environ.copy()
+        env["QUANTUM_ASSISTANT_JOURNAL_KEY_HEX"] = "11" * 32
+        env["QUANTUM_STORE_JOURNAL_KEY_HEX"] = "22" * 32
         if hide_python:
             stub = Path(self.scratch.name) / "no-python"
             stub.mkdir(exist_ok=True)
@@ -402,6 +404,130 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         holder.kill()
         holder.wait(timeout=5)
 
+    def test_verify_requires_live_assistant_provenance(self) -> None:
+        create_database(self.dst)
+        self.cli("migrate", str(self.source), db_uri(self.dst))
+        assistant_id = psql(
+            db_uri(self.dst), "SELECT assistant_id FROM lgs_assistant ORDER BY assistant_id LIMIT 1"
+        )
+        before = psql(db_uri(self.dst), "SELECT count(*) FROM lgs_assistant")
+        with self.assertRaises(RuntimeError):
+            psql(
+                db_uri(self.dst), f"DELETE FROM lgs_assistant WHERE assistant_id = '{assistant_id}'"
+            )
+        self.assertEqual(psql(db_uri(self.dst), "SELECT count(*) FROM lgs_assistant"), before)
+        self.cli("verify", str(self.source), db_uri(self.dst))
+
+        # Simulate a privileged SQL writer bypassing the trigger. Once the
+        # triggers are restored, a receipt-only verifier would falsely pass.
+        psql(
+            db_uri(self.dst),
+            "ALTER TABLE lgs_assistant DISABLE TRIGGER lgs_assistant_mutation_row; "
+            "ALTER TABLE lgs_assistant_version DISABLE TRIGGER lgs_assistant_version_mutation_row; "
+            f"DELETE FROM lgs_assistant WHERE assistant_id = '{assistant_id}'; "
+            "ALTER TABLE lgs_assistant_version ENABLE TRIGGER lgs_assistant_version_mutation_row; "
+            "ALTER TABLE lgs_assistant ENABLE TRIGGER lgs_assistant_mutation_row",
+        )
+        self.assertEqual(
+            int(psql(db_uri(self.dst), "SELECT count(*) FROM lgs_assistant")), int(before) - 1
+        )
+        refusal = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("live assistants differ from mutation journal", refusal.stderr)
+        self.assertEqual(file_hashes(self.source), self.before)
+
+    def test_verify_rejects_spoofed_api_cause_from_database_writer(self) -> None:
+        # The shipped DB credential can set this custom GUC. Authentication
+        # must reject the write even though its cause looks like an API call.
+        create_database(self.dst)
+        self.cli("migrate", str(self.source), db_uri(self.dst))
+        assistant_id = psql(
+            db_uri(self.dst), "SELECT assistant_id FROM lgs_assistant ORDER BY assistant_id LIMIT 1"
+        )
+        before = int(psql(db_uri(self.dst), "SELECT count(*) FROM lgs_assistant"))
+        psql(
+            db_uri(self.dst),
+            "BEGIN; "
+            "SELECT set_config('quantum.assistant_mutation_cause', 'api_delete', true); "
+            f"DELETE FROM lgs_assistant WHERE assistant_id = '{assistant_id}'; "
+            "COMMIT",
+        )
+        self.assertEqual(
+            int(psql(db_uri(self.dst), "SELECT count(*) FROM lgs_assistant")), before - 1
+        )
+        self.assertEqual(file_hashes(self.source), self.before)
+        self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+
+    def test_migrate_requires_signing_key_before_target_writes(self) -> None:
+        create_database(self.dst)
+        env = os.environ.copy()
+        env.pop("QUANTUM_ASSISTANT_JOURNAL_KEY_HEX", None)
+        env["QUANTUM_STORE_JOURNAL_KEY_HEX"] = "22" * 32
+        result = subprocess.run(
+            [self.bin, "migrate", str(self.source), db_uri(self.dst)],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+            env=env,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("assistant journal signing key is missing", result.stderr)
+        self.assertEqual(
+            psql(db_uri(self.dst), "SELECT count(*) FROM pg_tables WHERE schemaname='public'"),
+            "0",
+        )
+        self.assertEqual(file_hashes(self.source), self.before)
+
+    def test_migrate_requires_store_signing_key_before_target_writes(self) -> None:
+        create_database(self.dst)
+        env = os.environ.copy()
+        env["QUANTUM_ASSISTANT_JOURNAL_KEY_HEX"] = "11" * 32
+        env.pop("QUANTUM_STORE_JOURNAL_KEY_HEX", None)
+        result = subprocess.run(
+            [self.bin, "migrate", str(self.source), db_uri(self.dst)],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+            env=env,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Store journal signing key is missing", result.stderr)
+        self.assertEqual(
+            psql(db_uri(self.dst), "SELECT count(*) FROM pg_tables WHERE schemaname='public'"),
+            "0",
+        )
+        self.assertEqual(file_hashes(self.source), self.before)
+
+    def test_verify_rejects_replaced_signing_key(self) -> None:
+        create_database(self.dst)
+        self.cli("migrate", str(self.source), db_uri(self.dst))
+        env = os.environ.copy()
+        env["QUANTUM_ASSISTANT_JOURNAL_KEY_HEX"] = "22" * 32
+        env["QUANTUM_STORE_JOURNAL_KEY_HEX"] = "22" * 32
+        result = subprocess.run(
+            [self.bin, "verify", str(self.source), db_uri(self.dst)],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+            env=env,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("assistant authenticated import anchor differs", result.stderr)
+        self.assertEqual(file_hashes(self.source), self.before)
+
+    def test_verify_rejects_receipt_without_assistant_baseline(self) -> None:
+        create_database(self.dst)
+        self.cli("migrate", str(self.source), db_uri(self.dst))
+        psql(
+            db_uri(self.dst),
+            "ALTER TABLE public.decepticon_python_migration_receipt DROP COLUMN assistant_baseline",
+        )
+        refusal = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("assistant import baseline is missing", refusal.stderr)
+        self.assertEqual(file_hashes(self.source), self.before)
+
     def test_unmapped_or_malformed_checkpoint_data_refused_before_target_writes(self) -> None:
         fixtures = (
             ("write", ".langgraph_checkpoint.2.pckl", "checkpoint writes have no matching"),
@@ -485,26 +611,44 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
             ),
             "2",
         )
-        psql(
-            db_uri(self.dst),
-            f"UPDATE lgs_assistant_version SET data=jsonb_set(data, '{{name}}', '\"tampered\"'::jsonb) "
-            f"WHERE assistant_id='{assistant_id}' AND version=1",
-        )
-        refused = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
-        self.assertIn("custom assistant version differs", refused.stderr)
-        psql(
-            db_uri(self.dst),
-            f"UPDATE lgs_assistant_version SET data=jsonb_set(data, '{{name}}', '\"custom-v1\"'::jsonb) "
-            f"WHERE assistant_id='{assistant_id}' AND version=1",
-        )
+        with self.assertRaises(RuntimeError):
+            psql(
+                db_uri(self.dst),
+                f"UPDATE lgs_assistant_version SET data=jsonb_set(data, '{{name}}', '\"tampered\"'::jsonb) "
+                f"WHERE assistant_id='{assistant_id}' AND version=1",
+            )
         self.cli("verify", str(self.source), db_uri(self.dst))
-        psql(
-            db_uri(self.dst),
-            f"UPDATE lgs_assistant SET data=jsonb_set(data, '{{name}}', '\"tampered\"'::jsonb) "
-            f"WHERE assistant_id='{assistant_id}'",
-        )
-        refused = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
-        self.assertIn("custom assistant current version", refused.stderr)
+        self.assertEqual(file_hashes(self.source), self.before)
+
+    def test_modified_system_assistant_rows_are_preserved(self) -> None:
+        path = self.source / ".langgraph_ops.pckl"
+        original = path.read_bytes()
+        first_id = str(uuid.uuid5(uuid.UUID("6ba7b821-9dad-11d1-80b4-00c04fd430c8"), "decepticon"))
+        for suffix, query, expected in (
+            (
+                "modified_default",
+                f"SELECT data->'metadata'->>'user_note' FROM lgs_assistant WHERE assistant_id='{first_id}'",
+                "preserve",
+            ),
+            (
+                "modified_version",
+                f"SELECT data->>'name' FROM lgs_assistant_version WHERE assistant_id='{first_id}' ORDER BY version DESC, ordinal ASC LIMIT 1",
+                "user-edited",
+            ),
+        ):
+            with self.subTest(suffix=suffix):
+                try:
+                    subprocess.run([PYTHON, "-c", MUTATE_OPS, str(path), suffix], check=True)
+                    changed = file_hashes(self.source)
+                    database = f"{self.dst}_{suffix}"
+                    create_database(database)
+                    self.addCleanup(drop_database, database)
+                    self.cli("migrate", str(self.source), db_uri(database))
+                    self.assertEqual(psql(db_uri(database), query), expected)
+                    self.cli("verify", str(self.source), db_uri(database))
+                    self.assertEqual(file_hashes(self.source), changed)
+                finally:
+                    path.write_bytes(original)
         self.assertEqual(file_hashes(self.source), self.before)
 
     def test_nonempty_item_import_rejects_same_credential_sql_spoof(self) -> None:
@@ -528,17 +672,19 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
 
     def test_unmapped_ops_and_auxiliary_data_refused_before_target_writes(self) -> None:
         cases = (
-            ("orphan_custom_version", ".langgraph_ops.pckl", "orphan custom assistant version"),
+            ("orphan_custom_version", ".langgraph_ops.pckl", "orphan assistant version"),
             ("custom_non_json", ".langgraph_ops.pckl", "non-JSON config"),
-            ("custom_missing_version", ".langgraph_ops.pckl", "version history is incomplete"),
-            ("custom_v5", ".langgraph_ops.pckl", "not a v2 auto-created UUIDv4"),
+            (
+                "custom_missing_version",
+                ".langgraph_ops.pckl",
+                "assistant current version is missing",
+            ),
+            ("custom_v5", ".langgraph_ops.pckl", "unsupported custom assistant identity or graph"),
             (
                 "unsupported_custom_graph",
                 ".langgraph_ops.pckl",
-                "malformed or duplicate custom assistant",
+                "unsupported custom assistant identity or graph",
             ),
-            ("modified_default", ".langgraph_ops.pckl", "system seed"),
-            ("modified_version", ".langgraph_ops.pckl", "system seed"),
             ("cron", ".langgraph_ops.pckl", "ops crons"),
             ("run", ".langgraph_ops.pckl", "ops runs"),
             ("unknown_ops", ".langgraph_ops.pckl", "ops collection"),
@@ -568,6 +714,8 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
                 create_database(database)
                 self.addCleanup(drop_database, database)
                 refused = self.cli("migrate", str(self.source), db_uri(database), status=1)
+                self.assertEqual(file_hashes(self.source), changed)
+                path.write_bytes(original)
                 self.assertIn(reason, refused.stderr)
                 self.assertEqual(
                     psql(
@@ -576,8 +724,6 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
                     ),
                     "0",
                 )
-                self.assertEqual(file_hashes(self.source), changed)
-                path.write_bytes(original)
         extra = self.source / "unknown.pckl"
         extra.write_bytes(pickle.dumps({"user-key": "preserve"}))
         changed = file_hashes(self.source)
