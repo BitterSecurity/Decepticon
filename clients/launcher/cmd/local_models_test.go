@@ -74,6 +74,52 @@ func TestLMStudioContainerRouteSkippedWithoutSelection(t *testing.T) {
 	}
 }
 
+func TestLMStudioProbesDoNotForwardCredentialsOnRedirect(t *testing.T) {
+	python, err := exec.LookPath("python3")
+	if err != nil {
+		python, err = exec.LookPath("python")
+	}
+	if err != nil {
+		t.Skip("Python is required to run the container probe scripts")
+	}
+	seen := make(chan string, 2)
+	destination := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen <- r.Header.Get("Authorization")
+		_, _ = w.Write([]byte(`{"data":[{"id":"fixture-model"}]}`))
+	}))
+	defer destination.Close()
+	redirect := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Location", destination.URL+"/v1/models")
+		w.WriteHeader(http.StatusFound)
+	}))
+	defer redirect.Close()
+	t.Setenv("LMSTUDIO_API_BASE", redirect.URL+"/v1")
+	t.Setenv("LMSTUDIO_API_KEY", "synthetic-lm-studio-token")
+	t.Setenv("LITELLM_MASTER_KEY", "synthetic-proxy-key")
+	for _, tc := range []struct {
+		name   string
+		script string
+		want   string
+	}{
+		{"upstream", lmStudioContainerProbe, "unreachable"},
+		{"proxy", strings.Replace(lmStudioProxyRouteProbe, "http://127.0.0.1:4000/v1/models", redirect.URL+"/v1/models", 1), "proxy_unreachable"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			defer cancel()
+			out, err := exec.CommandContext(ctx, python, "-c", tc.script, "fixture-model").CombinedOutput()
+			if err != nil || strings.TrimSpace(string(out)) != tc.want {
+				t.Fatalf("probe result = %q, error = %v; want %q", out, err, tc.want)
+			}
+			select {
+			case leaked := <-seen:
+				t.Fatalf("probe followed redirect with authorization %q", leaked)
+			default:
+			}
+		})
+	}
+}
+
 func TestLMStudioContainerRouteOnlyBlocksPrimary(t *testing.T) {
 	env := map[string]string{
 		"LMSTUDIO_API_BASE": "http://host.docker.internal:1234/v1",

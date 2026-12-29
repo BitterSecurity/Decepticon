@@ -17,12 +17,15 @@ const lmStudioContainerProbe = `import json, os, sys, urllib.parse, urllib.reque
 base = os.environ.get("LMSTUDIO_API_BASE", "http://host.docker.internal:1234/v1").rstrip("/")
 model = sys.argv[1]
 url = (base if base.endswith("/v1") else base + "/v1") + "/models"
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, fp, code, message, headers, new_url):
+        return None
 try:
     parsed = urllib.parse.urlsplit(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise ValueError("invalid HTTP model endpoint")
     request = urllib.request.Request(url, headers={"Authorization": "Bearer " + os.environ.get("LMSTUDIO_API_KEY", "lm-studio")})
-    with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=3) as response:
+    with urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect()).open(request, timeout=3) as response:
         entries = json.load(response).get("data", [])
     models = [entry.get("id") for entry in entries if isinstance(entry, dict)]
     print("ready" if model in models else "model_missing" if models else "no_models")
@@ -33,8 +36,11 @@ except Exception:
 const lmStudioProxyRouteProbe = `import json, os, sys, urllib.request
 model = sys.argv[1]
 request = urllib.request.Request("http://127.0.0.1:4000/v1/models", headers={"Authorization": "Bearer " + os.environ["LITELLM_MASTER_KEY"]})
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, fp, code, message, headers, new_url):
+        return None
 try:
-    with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=2) as response:
+    with urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect()).open(request, timeout=2) as response:
         entries = json.load(response).get("data", [])
     routes = [entry.get("id") for entry in entries if isinstance(entry, dict)]
     print("ready" if "lm_studio/" + model in routes else "route_missing")

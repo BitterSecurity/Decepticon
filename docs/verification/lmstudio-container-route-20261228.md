@@ -106,3 +106,11 @@ LiteLLM configuration suite (341 Python tests), the proxy qualification tests
 use synthetic fixtures. The installed release and a real LM Studio generation
 remain unverified; exact-head hosted image and first-response checks are still
 required before merging the PR.
+
+The review also reproduced Python `urllib` forwarding a synthetic Bearer
+credential when `/v1/models` redirects to a second origin. Both container
+probes now refuse HTTP redirects. A Go regression test executes the embedded
+Python scripts against local redirect and destination servers, then asserts
+that neither script contacts the destination with the synthetic LM Studio or
+LiteLLM key. This checks credential handling in the actual probe scripts;
+it does not establish a successful real LM Studio generation.
