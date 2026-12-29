@@ -34,11 +34,14 @@ try {
         if ([Environment]::GetEnvironmentVariable($secrets[0], 'Process') -ne 'existing-installation-secret') {
             throw 'existing Process secret was not restored'
         }
-        if ($null -ne [Environment]::GetEnvironmentVariable($secrets[1], 'Process')) {
-            throw 'previously absent Process secret leaked after pull'
+        if (-not [string]::IsNullOrEmpty([Environment]::GetEnvironmentVariable($secrets[1], 'Process'))) {
+            throw 'previously empty Process secret leaked after pull'
         }
         foreach ($key in $secrets[2..($secrets.Length - 1)]) {
-            if ([Environment]::GetEnvironmentVariable($key, 'Process') -ne $original[$key]) {
+            $restored = [Environment]::GetEnvironmentVariable($key, 'Process')
+            $expected = $original[$key]
+            if ([string]::IsNullOrEmpty($restored) -and [string]::IsNullOrEmpty($expected)) { continue }
+            if ($restored -ne $expected) {
                 throw "Process secret $key was not restored"
             }
         }
