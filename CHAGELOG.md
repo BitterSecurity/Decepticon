@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review for merged sandbox source fidelity and model catalog ([PR #2178](https://github.com/BitterSecurity/Decepticon/pull/2178)).
 - Merged public LiteLLM catalog refresh with provider-confirmed pricing, optional current model routes, daily upstream review PRs, and local .audit/ exclusion ([PR #2174](https://github.com/BitterSecurity/Decepticon/pull/2174)).
 - Merged source-faithful sandbox image builds: Obscura and the Rust scanner no longer share compiled Cargo targets across builds, while downloaded crates remain cached. Sandbox release candidates require packaged binary and pinned-source verification ([PR #2065](https://github.com/BitterSecurity/Decepticon/pull/2065)).
 - Changelog sync review for the merged Assistant migration ([PR #2173](https://github.com/BitterSecurity/Decepticon/pull/2173)).
