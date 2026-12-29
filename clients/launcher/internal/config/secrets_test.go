@@ -29,6 +29,7 @@ func TestNewInstallationSecrets_generates_nondefault_credentials(t *testing.T) {
 		"BhceDefaultAdminPassword": secrets.BhceDefaultAdminPassword,
 		"BhceJWTSigningKey":        secrets.BhceJWTSigningKey,
 		"StoreJournalKey":          secrets.StoreJournalKey,
+		"AssistantJournalKey":      secrets.AssistantJournalKey,
 	} {
 		if value == "" {
 			t.Fatalf("%s must be generated", name)
@@ -50,6 +51,7 @@ func TestNewInstallationSecrets_generates_nondefault_credentials(t *testing.T) {
 		secrets.BhceDefaultAdminPassword: 40,
 		secrets.BhceJWTSigningKey:        64,
 		secrets.StoreJournalKey:          64,
+		secrets.AssistantJournalKey:      64,
 	}
 	for value, want := range wantLengths {
 		if len(value) != want {
@@ -60,7 +62,7 @@ func TestNewInstallationSecrets_generates_nondefault_credentials(t *testing.T) {
 
 func TestNewInstallationSecrets_generates_independent_values(t *testing.T) {
 	// Given
-	const generatedSecretCount = 9
+	const generatedSecretCount = 10
 
 	// When
 	secrets, err := NewInstallationSecrets()
@@ -79,6 +81,7 @@ func TestNewInstallationSecrets_generates_independent_values(t *testing.T) {
 		secrets.BhceDefaultAdminPassword: {},
 		secrets.BhceJWTSigningKey:        {},
 		secrets.StoreJournalKey:          {},
+		secrets.AssistantJournalKey:      {},
 	}
 	if len(values) != generatedSecretCount {
 		t.Fatalf("generated %d unique values, want %d", len(values), generatedSecretCount)

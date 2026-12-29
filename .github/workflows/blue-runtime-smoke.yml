@@ -22,6 +22,7 @@ jobs:
       LITELLM_MASTER_KEY: ci-fixture-master-key
       LITELLM_SALT_KEY: ci-fixture-salt-key
       POSTGRES_PASSWORD: ci-fixture-postgres
+      QUANTUM_ASSISTANT_JOURNAL_KEY_HEX: "1111111111111111111111111111111111111111111111111111111111111111"
       NEO4J_PASSWORD: ci-fixture-neo4j
       BHCE_POSTGRES_PASSWORD: ci-fixture-bhce-postgres
       BHCE_NEO4J_PASSWORD: ci-fixture-bhce-neo4j
@@ -45,6 +46,7 @@ jobs:
                   'LITELLM_MASTER_KEY=ci-fixture-master-key',
                   'LITELLM_SALT_KEY=ci-fixture-salt-key',
                   'POSTGRES_PASSWORD=ci-fixture-postgres',
+                  'QUANTUM_ASSISTANT_JOURNAL_KEY_HEX=1111111111111111111111111111111111111111111111111111111111111111',
                   'NEO4J_PASSWORD=ci-fixture-neo4j',
                   'BHCE_POSTGRES_PASSWORD=ci-fixture-bhce-postgres',
                   'BHCE_NEO4J_PASSWORD=ci-fixture-bhce-neo4j',

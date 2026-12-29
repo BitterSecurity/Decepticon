@@ -4,7 +4,7 @@ $source = [IO.File]::ReadAllText($installer)
 $source = [regex]::Replace($source, '(?m)^Main\s*$', '')
 . ([scriptblock]::Create($source))
 
-$secrets = @('LITELLM_MASTER_KEY', 'LITELLM_SALT_KEY', 'POSTGRES_PASSWORD', 'NEO4J_PASSWORD', 'BHCE_POSTGRES_PASSWORD', 'BHCE_NEO4J_PASSWORD', 'BHCE_DEFAULT_ADMIN_PASSWORD', 'BHCE_JWT_SIGNING_KEY')
+$secrets = @('LITELLM_MASTER_KEY', 'LITELLM_SALT_KEY', 'POSTGRES_PASSWORD', 'QUANTUM_ASSISTANT_JOURNAL_KEY_HEX', 'NEO4J_PASSWORD', 'BHCE_POSTGRES_PASSWORD', 'BHCE_NEO4J_PASSWORD', 'BHCE_DEFAULT_ADMIN_PASSWORD', 'BHCE_JWT_SIGNING_KEY')
 $original = @{}
 foreach ($key in $secrets) { $original[$key] = [Environment]::GetEnvironmentVariable($key, 'Process') }
 $priorExitVariable = Get-Variable -Name LASTEXITCODE -Scope Global -ErrorAction SilentlyContinue
