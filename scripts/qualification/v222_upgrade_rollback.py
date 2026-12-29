@@ -289,6 +289,8 @@ class Proof:
         self.checks: list[dict[str, object]] = []
         self.candidate_thread = ""
         self.candidate_conversation: dict[str, object] = {}
+        self.rollback_thread = ""
+        self.rollback_conversation: dict[str, object] = {}
         self.candidate_image_ids: dict[str, str] = {}
         self.stub_host = ""
         self.source_sha256: dict[str, dict[str, str]] = {}
@@ -823,11 +825,39 @@ class Proof:
                 status == 200,
                 status,
             )
-        status, _ = install.request("POST", "/threads", {"metadata": {"graph_id": "decepticon"}})
+        status, thread = install.request(
+            "POST", "/threads", {"metadata": {"graph_id": "decepticon"}}
+        )
         self.check(phase, "v2.2.2 accepts new writes", status == 200, status)
+        if phase == "rollback-in-place" and status == 200:
+            self.rollback_thread = thread["thread_id"]
+            status, _ = install.request(
+                "POST",
+                f"/threads/{self.rollback_thread}/state",
+                {
+                    "values": {
+                        "messages": [
+                            {"type": "human", "content": QUESTION},
+                            {"type": "ai", "content": ANSWER},
+                        ]
+                    },
+                    "as_node": "SearchRuntimeMiddleware.after_model",
+                },
+            )
+            self.check(phase, "v2.2.2 saves a rollback-era conversation", status == 200, status)
+            if status == 200:
+                self.rollback_conversation = self.conversation(install, self.rollback_thread)
+                self.check(
+                    phase,
+                    "v2.2.2 reads back the rollback-era conversation",
+                    self.rollback_conversation.get("status") == 200
+                    and bool(self.rollback_conversation.get("messages")),
+                    self.rollback_conversation.get("status"),
+                )
         lost = lost_files(before["workspace"], install.home / "workspace")
         self.check(phase, "workspace files are kept", not lost, lost)
-        install.stop(f"{phase}-stop")
+        code, output = install.run(f"{phase}-stop", [str(install.launcher), "stop"])
+        self.require(phase, "v2.2.2 stops after rollback checks", code == 0, output[-600:])
 
     def rollback_in_place(self, before: dict[str, object]) -> None:
         old = self.report_dir / "old-files"
@@ -874,10 +904,17 @@ class Proof:
 
     def recover_candidate_after_rollback(self) -> None:
         """Test whether the original project's retained Quantum state reopens."""
-        if self.candidate_conversation.get("status") != 200 or not self.candidate_conversation.get(
-            "messages"
-        ):
+        candidate_valid = self.candidate_conversation.get("status") == 200 and bool(
+            self.candidate_conversation.get("messages")
+        )
+        rollback_valid = self.rollback_conversation.get("status") == 200 and bool(
+            self.rollback_conversation.get("messages")
+        )
+        if not (candidate_valid or rollback_valid):
             return
+        self.source_sha256["before-candidate-return"] = self.source_hashes(
+            self.project, "candidate-return"
+        )
         self.install_candidate_files()
         code, output = self.install.serve("candidate-return-serve")
         if not self.check(
@@ -888,14 +925,41 @@ class Proof:
         ):
             return
         token = self.install.env.get("DECEPTICON_QUANTUM_API_TOKEN")
-        now = self.conversation(self.install, self.candidate_thread, token)
+        if candidate_valid:
+            now = self.conversation(self.install, self.candidate_thread, token)
+            self.check(
+                "candidate-return",
+                "candidate-only conversation remains readable after an in-place rollback",
+                now.get("status") == 200 and now == self.candidate_conversation,
+                now.get("status"),
+            )
+        if rollback_valid:
+            now = self.conversation(self.install, self.rollback_thread, token)
+            self.check(
+                "candidate-return",
+                "v2 rollback-era conversation remains readable after re-upgrade",
+                now.get("status") == 200
+                and now.get("messages") == self.rollback_conversation["messages"],
+                now.get("status"),
+            )
+        code, output = self.install.run(
+            "candidate-return-stop", [str(self.install.launcher), "stop"]
+        )
+        self.require(
+            "candidate-return",
+            "candidate stops before v2 source hashing",
+            code == 0,
+            output[-600:],
+        )
+        self.source_sha256["after-candidate-return"] = self.source_hashes(
+            self.project, "candidate-return"
+        )
         self.check(
             "candidate-return",
-            "candidate-only conversation remains readable after an in-place rollback",
-            now.get("status") == 200 and now == self.candidate_conversation,
-            now.get("status"),
+            "v2 source files are byte-identical after candidate re-entry",
+            self.source_sha256["after-candidate-return"]
+            == self.source_sha256["before-candidate-return"],
         )
-        self.install.stop("candidate-return-stop")
 
     def cleanup(self) -> None:
         for project in (self.project, self.restored_project):

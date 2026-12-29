@@ -316,3 +316,12 @@ from loss of the candidate's stored data. The backup restored into a different
 project was captured before that candidate conversation existed, so it cannot
 contain it. Neither recovery observation would make candidate work readable by
 v2.2.2 or qualify the rollback gate on its own.
+
+The in-place v2 rollback additionally writes and reads back a new synthetic
+conversation before re-upgrading the original project. The candidate must read
+that conversation too. This probes the opposite direction: work created during
+the rollback must not silently disappear when the candidate restarts. A prior
+"No, start fresh" decision must not be treated as evidence that later v2 writes
+were imported. The original v2 source's seven files are hashed after its
+rollback-era write and again after the candidate is stopped; those hashes must
+match. These new assertions still need a hosted installed result.
