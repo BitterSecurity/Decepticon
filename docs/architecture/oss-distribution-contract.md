@@ -38,14 +38,19 @@ Compose service is actually the interactive TUI. The installer can report
 success after an image pull failure, leaving first-run recovery to `update`.
 The TUI currently includes Docker CLI and a host Docker socket mount for
 `/blue`; that gives an interactive client authority over the host daemon.
+For releases with Sigstore bundles, both installation scripts currently require
+`cosign` on the host to verify them. That is another manual prerequisite in a
+Docker-only installation and must be resolved without weakening verification.
 
 ## Target distribution
 
 1. Publish one immutable OSS version that pins the host executable,
    Compose/config, server image, and infrastructure image set. The install and
-   update paths verify that set before claiming readiness, and preserve the previous
-   installation and data for rollback. Authentication setup remains a separate
-   `onboard` step because the installer cannot invent model credentials.
+   update paths verify that set before claiming readiness, and preserve the
+   previous installation and data for rollback. Authentication setup remains a separate
+   `onboard` step because the installer cannot invent model credentials. The
+   installer must perform release-signature verification without requiring a
+   separately installed language runtime or verifier on the host.
 2. Expose `decepticon` as the only required host command. Keep script
    installation for macOS, Linux/WSL and Windows. The installed executable
    offers noninteractive subcommands and renders the TUI on an interactive
@@ -84,7 +89,9 @@ host installation or change the server's execution ownership.
   default `decepticon` TUI, a noninteractive CLI command, and stop/restart
   against the exact versioned artifacts. Include macOS, Linux/WSL and Windows
   paths. Verify missing credentials, pull failure, interrupted install,
-  upgrade, rollback, and data preservation.
+  upgrade, rollback, and data preservation. Verify the signed-release path on
+  a host with Docker and platform-native shell tools but no preinstalled
+  `cosign`, Node, Python, Go, or Rust.
 - Check that every default image exists for amd64 and arm64, that each image
   has the installed version, and that no default service silently pulls
   `latest`. Test the host TUI with a real PTY and the server API, and test
