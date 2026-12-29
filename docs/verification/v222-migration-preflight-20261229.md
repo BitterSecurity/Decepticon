@@ -18,10 +18,12 @@ suppresses raw helper output because it may identify private threads.
 
 Local verification on the branch: Go launcher `go test ./...` passed with build
 and test scratch on `/dev/shm`; Rust `cargo +1.100 check --tests` and formatting
-passed. The focused Rust CLI test link was interrupted by a full cloud overlay
-(`ld` signal 7); no Rust test success is claimed from that attempt. The
-Postgres guarded tests require a disposable Postgres 16 container and were not
-executed in the local Go run. The Ubuntu CI launcher job runs them against an
+passed. The first Rust test link was interrupted by a full cloud overlay
+(`ld` signal 7). Rebuilding in a separate `/dev/shm` target with debug data
+disabled passed 22 unit and 15 CLI tests; seven unit and three PostgreSQL tests
+were ignored by their declared fixture gates. The guarded Go PostgreSQL tests
+were not executed locally because disposable Docker storage could not be
+allocated on the full overlay. The Ubuntu CI launcher job runs them against an
 isolated Compose project; its exact-head result is recorded on PR #2188.
 Exact-head hosted CI must pass before merging. Installed candidate verification
 is a separate release gate.

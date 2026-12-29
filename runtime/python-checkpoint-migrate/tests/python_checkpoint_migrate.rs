@@ -117,20 +117,21 @@ fn v222_retry_uuid_count_is_refused_before_target_connection() {
 
 #[cfg(target_os = "linux")]
 #[test]
-fn preflight_decodes_a_stopped_empty_source_without_a_target() {
+fn preflight_decodes_a_stopped_official_source_without_a_target() {
     let dir = tempfile::tempdir().unwrap();
     let empty_dict = b"\x80\x02}q\x00.";
+    let ops = include_bytes!("fixtures/v222_custom_disabled_cron_ops.pckl");
     for name in [
         ".langgraph_checkpoint.1.pckl",
         ".langgraph_checkpoint.2.pckl",
         ".langgraph_checkpoint.3.pckl",
-        ".langgraph_ops.pckl",
         ".langgraph_retry_counter.pckl",
         "store.pckl",
         "store.vectors.pckl",
     ] {
         fs::write(dir.path().join(name), empty_dict).unwrap();
     }
+    fs::write(dir.path().join(".langgraph_ops.pckl"), ops).unwrap();
     let output = cli(&["preflight", dir.path().to_str().unwrap()]);
     assert!(
         output.status.success(),
@@ -140,7 +141,7 @@ fn preflight_decodes_a_stopped_empty_source_without_a_target() {
     assert!(String::from_utf8_lossy(&output.stdout).contains("target was not contacted"));
     assert_eq!(
         fs::read(dir.path().join(".langgraph_ops.pckl")).unwrap(),
-        empty_dict
+        ops
     );
 }
 
