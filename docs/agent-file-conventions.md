@@ -343,7 +343,7 @@ core capability stays benchmark-agnostic.
 
 The host-mounted workspace tree is what the clients render.
 
-- **CLI** (`clients/cli`): no dedicated file browser; sub-agent tool calls
+- **CLI** (`clients/tui`): no dedicated file browser; sub-agent tool calls
   and results stream through `StreamingRunnable` (LangGraph SDK), so findings
   appear inline in the event flow as they are written.
 

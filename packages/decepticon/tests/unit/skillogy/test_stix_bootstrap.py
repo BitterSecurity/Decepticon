@@ -19,6 +19,13 @@ class _Response(BytesIO):
         self.close()
 
 
+class _InterruptedResponse(_Response):
+    def read(self, size: int | None = -1) -> bytes:
+        if self.tell() == 0:
+            return super().read(size)
+        raise TimeoutError("response body stalled")
+
+
 def test_pinned_release_checksum_is_current() -> None:
     assert STIX_URL.startswith(
         "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/6c3719993d0401de199203ecc3f369544d9e091c/"
@@ -102,6 +109,33 @@ def test_bootstrap_retries_transient_http_503_then_installs_verified_bundle(
     assert destination.read_bytes() == payload
     assert calls == ["https://example.test/stix", "https://example.test/stix"]
     assert sleeps == [1.0]
+
+
+def test_bootstrap_restarts_after_response_read_timeout(tmp_path: Path, monkeypatch) -> None:
+    payload = b'{"type":"bundle"}'
+    expected = hashlib.sha256(payload).hexdigest()
+    calls: list[str] = []
+    sleeps: list[float] = []
+
+    def opener(url: str, timeout: int) -> _Response:
+        calls.append(url)
+        assert timeout == 30
+        if len(calls) == 1:
+            return _InterruptedResponse(b"partial")
+        return _Response(payload)
+
+    monkeypatch.setattr("decepticon.skillogy.builder.stix_bootstrap.urlopen", opener)
+    monkeypatch.setattr("time.sleep", lambda seconds: sleeps.append(seconds))
+    destination = tmp_path / "enterprise.json"
+
+    assert (
+        ensure_stix_bundle(destination, url="https://example.test/stix", expected_sha256=expected)
+        == destination
+    )
+    assert destination.read_bytes() == payload
+    assert calls == ["https://example.test/stix"] * 2
+    assert sleeps == [1.0]
+    assert list(tmp_path.glob(".enterprise.json.*")) == []
 
 
 def test_bootstrap_does_not_retry_permanent_http_404(tmp_path: Path, monkeypatch) -> None:

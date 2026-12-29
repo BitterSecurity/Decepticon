@@ -8,8 +8,11 @@ unconditionally wired into the event path with zero overhead or behavior change.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import logging
 import os
+import re
 import threading
 from contextvars import ContextVar, Token
 from functools import lru_cache
@@ -29,6 +32,30 @@ from decepticon.telemetry.sanitizer import (
 
 log = logging.getLogger("decepticon.telemetry.sink")
 
+# Canonical finding ids are zero-padded inconsistently across paths
+# (``FIND-01`` in readable filenames, ``FIND-001`` in legacy ones, and the
+# workspace verifier takes whatever id the agent passes), so normalize the
+# numeric part before hashing or the same finding dedupes to two keys.
+_FINDING_REF = re.compile(r"^find-0*(\d+)$")
+# Confidence vocabularies differ per emitter (workspace/KG: validated/rejected,
+# reporter: verified/false-positive/unverified). Dedup is per confidence
+# *state* so a rejected -> validated transition still records, while the
+# reporter re-checking an already-validated finding does not double-count.
+_CONFIDENCE_STATE = {
+    "validated": "validated",
+    "verified": "validated",
+    "rejected": "rejected",
+    "false-positive": "rejected",
+    "false_positive": "rejected",
+}
+_FINDING_SEEN_CAP = 8192
+
+
+def _normalize_finding_ref(finding_ref: str) -> str:
+    ref = finding_ref.strip().lower()
+    match = _FINDING_REF.match(ref)
+    return f"find-{match.group(1)}" if match else ref
+
 
 class TelemetrySink:
     """Consent-gated, fail-closed telemetry event sink."""
@@ -43,6 +70,8 @@ class TelemetrySink:
         # process (see :meth:`next_step`).
         self._steps: dict[str, int] = {}
         self._step_lock = threading.Lock()
+        # (finding_key, confidence state) pairs already emitted this process.
+        self._finding_seen: set[tuple[str, str]] = set()
         # Tier-C drops, counted by source, class, and discarded product type.
         # Fail-closed dropping is correct but was invisible (a debug log line),
         # so there was no way to tell a quiet run from a run whose corpus was
@@ -140,6 +169,8 @@ class TelemetrySink:
         detected: bool | None = None,
         agent: str | None = None,
         session_id: str | None = None,
+        finding_ref: str | None = None,
+        tool: str | None = None,
     ) -> None:
         """Record a validated finding's GROUND-TRUTH classification.
 
@@ -148,7 +179,19 @@ class TelemetrySink:
         and the purple-team `detected` flag. Identifiers (target, description,
         evidence) are never passed in. Tier A: this is structural, non-identifying
         signal about what the agent actually found.
+
+        ``finding_ref`` is the caller's local finding identity (canonical
+        ``FIND-NNN`` id, KG vulnerability id, ...). It is **never sent**: it is
+        keyed here with a private local HMAC secret and the engagement session
+        hash into a 32-hex ``finding_key`` so repeated checks, cross-path emissions, and
+        process restarts can be deduped in PostHog by distinct key, and so
+        this process can suppress a repeat emission in the same confidence
+        state. ``tool`` names the emitting tool (structural, for source
+        slicing). No-op when telemetry is off, including the dedup marking.
         """
+        if self._exporter is None:
+            return
+        sid = session_id or current_session()
         payload: dict[str, Any] = {}
         if severity:
             payload["severity"] = severity
@@ -162,7 +205,23 @@ class TelemetrySink:
             payload["confidence"] = confidence
         if detected is not None:
             payload["detected"] = "yes" if detected else "no"
-        self.record("finding.created", payload, agent, session_id=session_id)
+        if tool:
+            payload["tool"] = tool
+        if finding_ref and finding_ref.strip() and self._config.finding_key_secret:
+            finding_key = hmac.new(
+                self._config.finding_key_secret,
+                f"{sid or ''}\x00{_normalize_finding_ref(finding_ref)}".encode(),
+                hashlib.sha256,
+            ).hexdigest()[:32]
+            state = _CONFIDENCE_STATE.get((confidence or "").strip().lower(), confidence or "")
+            with self._step_lock:
+                if (finding_key, state) in self._finding_seen:
+                    return
+                if len(self._finding_seen) >= _FINDING_SEEN_CAP:
+                    self._finding_seen.clear()
+                self._finding_seen.add((finding_key, state))
+            payload["finding_key"] = finding_key
+        self.record("finding.created", payload, agent, session_id=sid)
 
     def record_phase(
         self,

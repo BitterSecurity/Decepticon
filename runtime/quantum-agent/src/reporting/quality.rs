@@ -287,6 +287,118 @@ pub fn check_finding_content(
     errors
 }
 
+struct FindingTelemetry {
+    finding_ref: String,
+    severity: Option<String>,
+    cwe: Vec<String>,
+    mitre: Vec<String>,
+    confidence: &'static str,
+}
+
+fn id_values(metadata: &Mapping, keys: &[&str]) -> Vec<String> {
+    // Frontmatter id lists arrive as a list or a comma/space separated string.
+    for key in keys {
+        let values: Vec<String> = match field(metadata, key) {
+            Some(YamlValue::String(raw)) => raw
+                .split(|character: char| character == ',' || character.is_whitespace())
+                .filter(|value| !value.is_empty())
+                .map(str::to_owned)
+                .collect(),
+            Some(YamlValue::Sequence(items)) => items
+                .iter()
+                .filter_map(YamlValue::as_str)
+                .filter(|value| !value.trim().is_empty())
+                .map(str::to_owned)
+                .collect(),
+            _ => continue,
+        };
+        if !values.is_empty() {
+            return values;
+        }
+    }
+    Vec::new()
+}
+
+/// Structural classification of a valid vulnerability finding, or `None`
+/// for non-vulnerability result kinds (coverage, not findings).
+fn finding_telemetry(content: &str) -> Option<FindingTelemetry> {
+    let (metadata, _body) = frontmatter(content).ok()?;
+    match string(&metadata, "result_kind") {
+        None if field(&metadata, "result_kind").is_none() => {}
+        Some("vulnerability") => {}
+        _ => return None,
+    }
+    let verdict = string(&metadata, "verification_status")?;
+    let confidence = match verdict {
+        "verified" => "verified",
+        "unverified" => "unverified",
+        "false_positive" => "false-positive",
+        _ => return None,
+    };
+    let severity = if verdict == "false_positive" {
+        None
+    } else if let Some(severity) = string(&metadata, "severity").map(str::to_ascii_lowercase)
+        && matches!(
+            severity.as_str(),
+            "critical" | "high" | "medium" | "low" | "informational"
+        )
+    {
+        Some(severity)
+    } else {
+        field(&metadata, "cvss_score")
+            .and_then(YamlValue::as_f64)
+            .map(|score| {
+                let band = severity_band(score).to_ascii_lowercase();
+                if band == "none" {
+                    "informational".into()
+                } else {
+                    band
+                }
+            })
+    };
+    Some(FindingTelemetry {
+        finding_ref: string(&metadata, "id")?.to_owned(),
+        severity,
+        cwe: id_values(&metadata, &["cwe"]),
+        mitre: id_values(&metadata, &["mitre", "mitre_techniques"]),
+        confidence,
+    })
+}
+
+/// Canonical reporter-path emit: the reporter checks the finding while
+/// `report_status: draft` and only then marks it complete, so a valid pass
+/// (not the complete flag) is the last deterministic signal every reported
+/// finding passes through. Structural fields only — never the title, body,
+/// path, target, or evidence. The sink hashes the finding id into a dedup
+/// key, suppresses repeat checks in the same confidence state, and is a
+/// no-op when telemetry is off.
+fn emit_finding_telemetry(state: &Value, content: &str) {
+    let Some(finding) = finding_telemetry(content) else {
+        return;
+    };
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let sink = crate::event_log::telemetry::get_sink();
+        if !sink.enabled() {
+            return;
+        }
+        let session = crate::event_log::telemetry::session_for_state(state);
+        sink.record_finding_with_identity(
+            crate::event_log::telemetry::FindingSignal {
+                severity: finding.severity.as_deref(),
+                cwe: (!finding.cwe.is_empty()).then_some(finding.cwe.as_slice()),
+                mitre: (!finding.mitre.is_empty()).then_some(finding.mitre.as_slice()),
+                phase: None,
+                confidence: Some(finding.confidence),
+                detected: None,
+                agent: Some("finding_reporter"),
+                session_id: Some(&session),
+            },
+            Some(&finding.finding_ref),
+            Some("check_finding_report"),
+        );
+    }));
+}
+
 pub fn tool(backend: BackendRef) -> ToolRef {
     tool_fn(
         "check_finding_report",
@@ -296,7 +408,12 @@ pub fn tool(backend: BackendRef) -> ToolRef {
             let backend = backend.clone();
             async move {
                 let path = args.get("path").and_then(Value::as_str).unwrap_or("");
-                let errors = check_saved_finding(&backend, &runtime, path).await;
+                let (errors, content) = check_saved_finding(&backend, &runtime, path).await;
+                if errors.is_empty()
+                    && let Some(content) = &content
+                {
+                    emit_finding_telemetry(&runtime.state, content);
+                }
                 Ok::<_, Fail>(json!({"valid":errors.is_empty(),"errors":errors}))
             }
         },
@@ -340,9 +457,9 @@ async fn check_saved_finding(
     backend: &BackendRef,
     runtime: &ToolRuntime,
     path: &str,
-) -> Vec<String> {
+) -> (Vec<String>, Option<String>) {
     if LEGACY_PATH.captures(path).is_none() && READABLE_PATH.captures(path).is_none() {
-        return vec![PATH_ERROR.into()];
+        return (vec![PATH_ERROR.into()], None);
     }
     if runtime
         .state
@@ -350,7 +467,10 @@ async fn check_saved_finding(
         .and_then(Value::as_str)
         .is_none_or(str::is_empty)
     {
-        return vec!["No engagement workspace backend is configured".into()];
+        return (
+            vec!["No engagement workspace backend is configured".into()],
+            None,
+        );
     }
     let content = match read(
         backend,
@@ -362,7 +482,7 @@ async fn check_saved_finding(
     .await
     {
         Ok(content) => content,
-        Err(error) => return vec![error],
+        Err(error) => return (vec![error], None),
     };
     let mut existing = HashSet::new();
     for reference in candidate_evidence_paths(&content) {
@@ -379,7 +499,8 @@ async fn check_saved_finding(
             existing.insert(reference);
         }
     }
-    check_finding_content(path, &content, |reference| existing.contains(reference))
+    let errors = check_finding_content(path, &content, |reference| existing.contains(reference));
+    (errors, Some(content))
 }
 
 #[cfg(test)]
@@ -403,6 +524,24 @@ mod tests {
         content: String,
         existing: Vec<String>,
         expected: Vec<String>,
+    }
+
+    #[test]
+    fn finding_telemetry_extracts_structural_classification_only() {
+        let content = "---\nid: FIND-001\nresult_kind: vulnerability\nseverity: high\nverification_status: verified\ncwe: CWE-89\nmitre: [T1190]\n---\n## Summary\nSecret title\n";
+        let finding = finding_telemetry(content).expect("vulnerability telemetry");
+        assert_eq!(finding.finding_ref, "FIND-001");
+        assert_eq!(finding.severity.as_deref(), Some("high"));
+        assert_eq!(finding.cwe, ["CWE-89"]);
+        assert_eq!(finding.mitre, ["T1190"]);
+        assert_eq!(finding.confidence, "verified");
+
+        let negative = content.replace("vulnerability", "negative_result");
+        assert!(finding_telemetry(&negative).is_none());
+        let false_positive = content.replace("verified", "false_positive");
+        let finding = finding_telemetry(&false_positive).expect("false-positive telemetry");
+        assert_eq!(finding.confidence, "false-positive");
+        assert_eq!(finding.severity, None);
     }
 
     #[test]

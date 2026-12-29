@@ -286,7 +286,7 @@ add_case(
     last=(response("blocked"), r7_trace[-1]),
 )
 
-output = Path("runtime/sandbox-web/tests/fixtures/reporting.json")
+output = Path("sandbox/tools/web/tests/fixtures/reporting.json")
 output.parent.mkdir(parents=True, exist_ok=True)
 sparse_attempt_input = {
     "phase": "grid",

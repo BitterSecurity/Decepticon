@@ -414,7 +414,7 @@ func ValidateAuth(env map[string]string) error {
 	for _, m := range strings.Split(env["DECEPTICON_AUTH_PRIORITY"], ",") {
 		if m = strings.TrimSpace(m); m != "" {
 			if problem := ProviderProblem(env, "", m); !strings.HasPrefix(problem, "unknown auth method") {
-				return fmt.Errorf("%s: %s\nRun 'decepticon onboard --reset' to (re)configure interactively.", m, problem)
+				return fmt.Errorf("%s: %s\nEnter at least one model API key, sign in to a subscription, or — for a local server — select a model that is actually loaded (set the *_MODEL value to its exact id).\nRun 'decepticon onboard --reset' to (re)configure interactively.", m, problem)
 			}
 		}
 	}
@@ -422,7 +422,7 @@ func ValidateAuth(env map[string]string) error {
 		return fmt.Errorf("ollama_local: %s\nSet OLLAMA_API_BASE=http://host.docker.internal:11434 and OLLAMA_MODEL to a pulled tool-capable model in ~/.decepticon/.env, or run 'decepticon onboard --reset'.",
 			ProviderProblem(env, "", "ollama_local"))
 	}
-	return fmt.Errorf("no usable model provider configured (missing or placeholder credentials).\nRun 'decepticon onboard' to configure at least one method.")
+	return fmt.Errorf("no usable model provider configured (missing or placeholder credentials).\nEnter at least one model API key (for example ANTHROPIC_API_KEY or OPENAI_API_KEY), sign in to a subscription, or select a model that is actually loaded in a local server (LM Studio/Ollama). Placeholder values do not count.\nRun 'decepticon onboard' to configure at least one method.")
 }
 
 // hasOllamaSelected returns true when the user has explicitly opted

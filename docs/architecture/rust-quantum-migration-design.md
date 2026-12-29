@@ -6,13 +6,15 @@ completion bar live in [GOAL.md](../../GOAL.md). Where the older
 [phased inventory](rust-migration-roadmap.md) disagrees with this document,
 this document wins. The inventory is kept for its accurate snapshot of what is
 already ported.
+The OSS installation, CLI/TUI roles, and image boundary are specified in
+[the distribution contract](oss-distribution-contract.md).
 
 ## 0. Goal and completion bar
 
 Migrate the Decepticon OSS backend and embedded engines to Rust and make the
 Quantum Agent the single agent runtime on every supported execution path.
 Preserve every feature and flow on both fresh installs and upgrades. OSS users
-still download a Docker image and run it. After the switch, remove the legacy
+still install and run the product with Docker. After the switch, remove the legacy
 runtimes. Record memory, CPU, and disk as a disclosed comparison.
 The default switch is judged by feature parity. CLI, TUI, MCP, and remaining
 supported features must still work, and the default path must not fall back to
@@ -23,12 +25,14 @@ deletion is a separate approval.
 
 ## 1. Target architecture: one Rust backend + Quantum Agent + Postgres
 
-- The CLI, TUI, MCP, and desktop are independent clients that retain their
-  current implementation stacks. They consume one Rust backend's API, events,
-  state, and errors. Quantum Agent owns agent execution.
-- The default deployment stays a Docker image that replaces today's LangGraph
-  container; the same binary can also be built natively. The desktop connects
-  to that backend.
+- The host CLI and its interactive TUI mode, MCP, and desktop consume one
+  Rust backend's API, events, state, and errors. Quantum Agent owns agent
+  execution. The existing Go launcher and Node TUI remain a transition path
+  until one host executable provides both CLI and TUI modes.
+- The default deployment includes a versioned Rust server image replacing
+  today's LangGraph container; the same server binary can also be built
+  natively. The desktop connects to that backend. The host executable and
+  backend image boundary follow the distribution contract.
 - There is one store: Postgres. Conversations, execution, checkpoints, and
   scheduled runs use the Quantum runtime's default Postgres path. The Work
   domain tables (work items, intake, RoE approvals, sandbox assignments, and an
@@ -37,6 +41,22 @@ deletion is a separate approval.
   custom store implementation is required.
 - A CLI engagement and a desktop Work item are the same resource, an
   **Engagement**. Whichever client creates it, every client can see it.
+
+### Runtime code ownership during the switch
+
+| Boundary | Owner | Rule for migration units |
+|---|---|---|
+| Process startup and authentication defaults | `runtime/quantum-agent/src/bin/server.rs` | Keep the binary as the process entry point. Resolve startup inputs before registering graphs; do not put scope decisions here. |
+| Graph and API route registration | `runtime/quantum-agent/src/bin/server/graphs.rs` | Assemble the selected runtime bundles, role graphs and routes from trusted startup settings. Retain workflow pins and OPPLAN ownership in their domain modules. |
+| OpenShell connection and graph tool wiring | `runtime/quantum-agent/src/bin/server/openshell.rs` | Read deployment settings and assemble admitted tool handles here. Engagement and public-web sandboxes may share the same image, but retain separate instances and network policies. |
+| Sandbox admission, RoE and public-web policy | `runtime/quantum-agent/src/sandbox/` | Verify trusted scope and the live sandbox binding before tool use. Client input and retrieved content cannot select or widen policy. |
+| Agent and workflow execution | `runtime/quantum-agent/src/agent/`, `execution_graph.rs`, `workflow/`, `opplan/` | Quantum Agent owns execution; preserve immutable workflow pins and OPPLAN state across resume. |
+| Engagement and Work records | `runtime/quantum-agent/src/dc_v1.rs`, `work_store/` | Use the shared Engagement identity and Postgres target; retain existing records and checkpoint compatibility until migration is verified. |
+| Client adapters | `clients/`, `runtime/quantum-agent/src/mcp/`, `operator_api/` | Translate authorized client requests into the shared backend contract; no client owns a second execution runtime. |
+
+Move one ownership boundary at a time with caller and failure-path tests. A
+source-tree move by itself does not qualify an OSS switch: verify the resulting
+binary, image, client path, and persisted state before changing the default.
 
 ## 2. Track A — runtime migration (A0–A6)
 

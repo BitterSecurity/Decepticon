@@ -55,12 +55,16 @@ def test_dc_v1_server_record_is_linked_and_lists_routes() -> None:
 def test_quantum_preview_mounts_dc_v1_and_default_compose_starts_quantum() -> None:
     runtime = (ROOT / "runtime/quantum-agent/src/dc_v1.rs").read_text(encoding="utf-8")
     server = (ROOT / "runtime/quantum-agent/src/bin/server.rs").read_text(encoding="utf-8")
+    graph_routes = (ROOT / "runtime/quantum-agent/src/bin/server/graphs.rs").read_text(
+        encoding="utf-8"
+    )
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     quantum_compose = (ROOT / "docker-compose.quantum.yml").read_text(encoding="utf-8")
     assert 'route("/dc/v1"' in runtime
     assert "/dc/v1/sessions/{session}/attempts" in runtime
     assert "Last-Event-ID" in runtime
-    assert "dc_v1::routes" in server
+    assert "graphs::configure" in server
+    assert "dc_v1::routes" in graph_routes
     assert "langgraph" in compose
     assert "decepticon-quantum-server" in compose
     assert "langgraph dev" not in compose

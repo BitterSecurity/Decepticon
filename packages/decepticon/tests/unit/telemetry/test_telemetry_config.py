@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import os
+
 from decepticon.telemetry.config import (
     TelemetryMode,
+    finding_key_secret,
     install_id,
     resolve_config,
     resolve_mode,
@@ -56,6 +59,31 @@ def test_off_config_does_not_mint_install_id(tmp_path) -> None:
     cfg = resolve_config({"DECEPTICON_HOME": str(tmp_path)})  # off by default
     assert cfg.install_id == "00000000-0000-0000-0000-000000000000"
     assert not (tmp_path / "telemetry").exists()  # purely side-effect-free when off
+
+
+def test_finding_key_uses_persistent_private_secret(tmp_path) -> None:
+    env = {"DECEPTICON_HOME": str(tmp_path)}
+    first = finding_key_secret(env)
+    assert first is not None and len(first) == 32
+    assert finding_key_secret(env) == first
+    path = tmp_path / "telemetry" / "finding_key_secret"
+    assert path.read_text() == first.hex()
+    if os.name != "nt":
+        assert path.stat().st_mode & 0o077 == 0
+    path.write_text("corrupted")
+    assert finding_key_secret(env) is None
+
+
+def test_finding_key_rejects_symlink(tmp_path) -> None:
+    if os.name == "nt":
+        return
+    home = tmp_path / "home"
+    (home / "telemetry").mkdir(parents=True)
+    private = tmp_path / "private"
+    private.write_text("01" * 32)
+    private.chmod(0o600)
+    (home / "telemetry" / "finding_key_secret").symlink_to(private)
+    assert finding_key_secret({"DECEPTICON_HOME": str(home)}) is None
 
 
 def test_host_os_allowlist_is_used_when_valid() -> None:
