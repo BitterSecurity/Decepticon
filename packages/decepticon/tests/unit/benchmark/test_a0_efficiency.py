@@ -24,8 +24,8 @@ measure = load_measure()
 def test_image_list_uses_the_requested_dev_tag() -> None:
     images = measure.required_images("dev")
     assert "ghcr.io/bittersecurity/decepticon-langgraph:dev" in images
-    assert "decepticon-public-web:local" in images
-    assert len(images) == 9
+    assert "decepticon-public-web:local" not in images
+    assert len(images) == 8
 
 
 def test_cgroup_path_uses_docker_id_directory(tmp_path: Path) -> None:
@@ -49,9 +49,8 @@ def test_cgroup_path_uses_docker_id_directory(tmp_path: Path) -> None:
 
 def test_one_shot_services_are_excluded_from_idle_samples() -> None:
     assert "openshell-gateway-init" in measure.ONE_SHOT_SERVICES
-    assert "openshell-public-web-image" in measure.ONE_SHOT_SERVICES
     assert set(measure.IDLE_SERVICES).isdisjoint(measure.ONE_SHOT_SERVICES)
-    assert len(measure.REQUIRED_SERVICES) == 11
+    assert len(measure.REQUIRED_SERVICES) == 10
 
 
 def test_redact_removes_secret_values_and_secret_keys() -> None:

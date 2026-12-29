@@ -24,7 +24,7 @@ Decepticon already has a substantial, CI-verified Rust codebase (pinned to Rust 
 | --- | --- | --- | --- |
 | Quantum Agent Runtime | `runtime/quantum-agent` | Active (176+ modules: agent loop, opplan, work store, artifact registry, budget proxy, sandbox backend, reporting/CVSS, research/KG, search, workflow, verification, `skill_audit`) | `ci.yml` `rust` job (`fmt`, `check`, `test`, `clippy -D warnings`) |
 | Sandbox Scanner | `runtime/sandbox-scanner` | Active native CLI binary | `ci.yml` `sandbox-scanner` job (`fmt`, `check`, `test`, `clippy -D warnings`) |
-| Sandbox Web Fetcher | `runtime/sandbox-web` | Active native CLI + library (`wreq`/BoringSSL, WAF detector, session pool, scheduler) | Docker build only (`public-web`); **missing dedicated `fmt/test/clippy` CI lane** |
+| Sandbox Web Fetcher | `runtime/sandbox-web` | Active native CLI + library (`wreq`/BoringSSL, WAF detector, session pool, scheduler) | Sandbox image build and CLI smoke; **missing dedicated `fmt/test/clippy` CI lane** |
 | Desktop Shell (Tauri) | `clients/desktop/src-tauri` | Active Tauri Rust backend | Partial Windows packaging test only |
 | Runtime Benchmarks & Parity Harnesses | `benchmark/agent-runtime`, `tests/llm_http/rust`, `tests/agent_parity/rust` | Active parity & benchmark harnesses | Manual / benchmark runs |
 

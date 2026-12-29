@@ -30,6 +30,7 @@ JOBS = (
     "docker-build",
     "docker-build-arm64",
     "security",
+    "secret-scan",
     "telemetry",
     "actionlint",
     "desktop-qualification",
@@ -98,6 +99,9 @@ class CiAggregateTests(unittest.TestCase):
         rust_selected: str = "false",
         desktop_selected: str = "false",
         security_selected: str = "false",
+        security_lane_selected: str = "false",
+        actionlint_selected: str = "false",
+        secret_scan_selected: str = "true",
         windows_store_selected: str = "false",
         windows_attach_selected: str = "false",
     ) -> None:
@@ -110,6 +114,9 @@ class CiAggregateTests(unittest.TestCase):
                 "RUST_SELECTED": rust_selected,
                 "DESKTOP_SELECTED": desktop_selected,
                 "SECURITY_SELECTED": security_selected,
+                "SECURITY_LANE_SELECTED": security_lane_selected,
+                "ACTIONLINT_SELECTED": actionlint_selected,
+                "SECRET_SCAN_SELECTED": secret_scan_selected,
                 "WINDOWS_STORE_SELECTED": windows_store_selected,
                 "WINDOWS_ATTACH_SELECTED": windows_attach_selected,
                 "REQUIRED_JOBS": json.dumps(JOBS),
@@ -165,16 +172,26 @@ class CiAggregateTests(unittest.TestCase):
             )
 
     def test_success_and_intentional_scope_skips(self) -> None:
-        for status in ("success", "skipped"):
-            with self.subTest(status=status):
-                self.assert_outcome(
-                    json.dumps({job: {"result": status, "outputs": {}} for job in JOBS}),
-                    True,
-                )
+        self.assert_outcome(
+            json.dumps({job: {"result": "success", "outputs": {}} for job in JOBS}),
+            True,
+        )
+        # Every lane skipped is NOT a pass: secret-scan is always
+        # selected, so a docs-only PR still needs it to succeed.
+        self.assert_outcome(
+            json.dumps({job: {"result": "skipped", "outputs": {}} for job in JOBS}),
+            False,
+        )
         mixed = {job: {"result": "success"} for job in JOBS}
         for job in ("python", "docker-build", "docker-build-arm64", "telemetry"):
             mixed[job] = {"result": "skipped"}
         self.assert_outcome(json.dumps(mixed), True)
+        # Docs-only PR shape: dependency audit and actionlint skip,
+        # secret scan runs and succeeds.
+        docs_only = {job: {"result": "skipped"} for job in JOBS}
+        docs_only["changes"] = {"result": "success"}
+        docs_only["secret-scan"] = {"result": "success"}
+        self.assert_outcome(json.dumps(docs_only), True)
 
     def test_unfinished_and_unknown_outcomes_are_refused(self) -> None:
         for status in (
@@ -346,6 +363,84 @@ class CiAggregateTests(unittest.TestCase):
             self.assertEqual(called["on"][trigger]["inputs"]["target_sha"]["required"], "true")
         for job in called["jobs"].values():
             self.assertEqual(job["env"]["TARGET_SHA"], "${{ inputs.target_sha }}")
+
+    def test_security_actionlint_and_secret_scan_gates(self) -> None:
+        workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
+        jobs = workflow["jobs"]
+        steps = jobs["changes"]["steps"]
+        app = next(step for step in steps if step.get("id") == "app")
+        filters = yaml.safe_load(app["with"]["filters"])
+        self.assertEqual(
+            jobs["changes"]["outputs"]["workflows"],
+            "${{ steps.app.outputs.workflows }}",
+        )
+        for path, expected in (
+            (".github/workflows/ci.yml", True),
+            (".github/actions/setup/action.yml", True),
+            ("README.md", False),
+            ("docs/setup-guide.md", False),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    any(fnmatch.fnmatchcase(path, pattern) for pattern in filters["workflows"]),
+                    expected,
+                )
+
+        security = jobs["security"]
+        self.assertEqual(security["name"], "Security (pip-audit)")
+        self.assertEqual(security["needs"], "changes")
+        self.assertEqual(
+            security["if"],
+            "github.event_name == 'push' || needs.changes.outputs.security-qualification == 'true'",
+        )
+        actionlint = jobs["actionlint"]
+        self.assertEqual(actionlint["needs"], "changes")
+        self.assertEqual(
+            actionlint["if"],
+            "github.event_name == 'push' || needs.changes.outputs.workflows == 'true'",
+        )
+
+        # Secret scan always runs (no job-level if), diff-scoped, with
+        # the same pinned TruffleHog and verified-only policy that
+        # security.yml used.
+        secret_scan = jobs["secret-scan"]
+        self.assertNotIn("if", secret_scan)
+        checkout, trufflehog = secret_scan["steps"]
+        self.assertEqual(checkout["with"]["fetch-depth"], 0)
+        self.assertTrue(trufflehog["uses"].startswith("trufflesecurity/trufflehog@"))
+        self.assertEqual(trufflehog["with"]["extra_args"], "--only-verified")
+        self.assertIn("github.event.pull_request.base.sha", trufflehog["with"]["base"])
+        self.assertIn("github.event.merge_group.base_sha", trufflehog["with"]["base"])
+        self.assertIn("github.event.pull_request.head.sha", trufflehog["with"]["head"])
+        self.assertIn("github.event.merge_group.head_sha", trufflehog["with"]["head"])
+
+        # The security.yml copy is the scheduled/manual full-history
+        # audit only; reusable-workflow calls must not rescan the diff.
+        security_workflow = yaml.safe_load((ROOT / ".github/workflows/security.yml").read_text())
+        self.assertEqual(
+            security_workflow["jobs"]["secrets"]["if"],
+            "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'",
+        )
+        ci_trufflehog = trufflehog["uses"]
+        scheduled_trufflehog = security_workflow["jobs"]["secrets"]["steps"][1]["uses"]
+        self.assertEqual(ci_trufflehog, scheduled_trufflehog)
+
+        # Selected lanes cannot skip; unselected lanes may.
+        for job, argument in (
+            ("security", "security_lane_selected"),
+            ("actionlint", "actionlint_selected"),
+            ("secret-scan", "secret_scan_selected"),
+        ):
+            results = {name: {"result": "success"} for name in JOBS}
+            for selection in ("", "unknown", "TRUE"):
+                with self.subTest(job=job, selection=selection):
+                    self.assert_outcome(json.dumps(results), False, **{argument: selection})
+            results[job] = {"result": "skipped"}
+            self.assert_outcome(json.dumps(results), False, **{argument: "true"})
+            if job != "secret-scan":
+                self.assert_outcome(json.dumps(results), True, **{argument: "false"})
+            results[job] = {"result": "success"}
+            self.assert_outcome(json.dumps(results), True, **{argument: "true"})
 
     def test_missing_or_invalid_results_are_refused(self) -> None:
         for payload in (

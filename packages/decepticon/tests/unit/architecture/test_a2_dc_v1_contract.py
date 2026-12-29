@@ -129,4 +129,8 @@ def test_dc_v1_contract_does_not_claim_a_server_or_later_stages() -> None:
     assert "/dc/v1/engagements" in runtime
     assert "/dc/v1/sessions/{session}/attempts" in runtime
     server_bin = (ROOT / "runtime/quantum-agent/src/bin/server.rs").read_text(encoding="utf-8")
-    assert "dc_v1::routes" in server_bin
+    graph_routes = (ROOT / "runtime/quantum-agent/src/bin/server/graphs.rs").read_text(
+        encoding="utf-8"
+    )
+    assert "graphs::configure" in server_bin
+    assert "dc_v1::routes" in graph_routes

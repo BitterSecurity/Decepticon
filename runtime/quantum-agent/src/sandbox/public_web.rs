@@ -7,13 +7,13 @@ use openshell_sdk::{OpenShellClient, raw};
 use sha2::{Digest, Sha256};
 
 use super::admission::verify_live_runtime;
+use super::provision::DEFAULT_IMAGE;
 use super::provision::{ensure_bound_sandbox, get_sandbox};
 use super::public_web_policy::{PublicWebPolicy, compile};
 use super::roe::sandbox_binding_digest;
 
 const MAX_OUTPUT_BYTES: usize = 8 * 1024 * 1024;
 const ENGINE: &[&str] = &["/usr/local/bin/decepticon-sandbox-web"];
-const DEFAULT_IMAGE: &str = "decepticon-public-web:local";
 
 fn web_binding(
     workspace_path: &str,

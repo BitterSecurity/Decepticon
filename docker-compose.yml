@@ -511,21 +511,6 @@ services:
   # `make openshell-up ENGINE=...` or the launcher; the Docker defaults here
   # make the plain `--profile openshell` path work unchanged.
   #
-  openshell-public-web-image:
-    image: decepticon-public-web:local
-    build:
-      context: .
-      dockerfile: containers/public-web.Dockerfile
-    network_mode: none
-    read_only: true
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    restart: "no"
-    profiles:
-      - openshell
-
   # Data dir /var/lib/openshell is bind-mounted at the SAME absolute path on
   # host and container: the gateway extracts the supervisor binary there and
   # passes that path to the compute daemon as a host-side bind source, so the
@@ -554,8 +539,6 @@ services:
     container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-openshell-gateway
     depends_on:
       openshell-gateway-init:
-        condition: service_completed_successfully
-      openshell-public-web-image:
         condition: service_completed_successfully
     command: ["--config", "/etc/openshell/gateway.toml"]
     # The gateway joins decepticon-net (no host networking): langgraph
@@ -736,8 +719,8 @@ services:
       DECEPTICON_NEO4J_PASSWORD: ${NEO4J_PASSWORD:?NEO4J_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}
       DECEPTICON_OPENSHELL_ENDPOINT: ${DECEPTICON_OPENSHELL_ENDPOINT:-}
       DECEPTICON_OPENSHELL_WORKSPACE: ${DECEPTICON_OPENSHELL_WORKSPACE:-default}
-      DECEPTICON_OPENSHELL_IMAGE: ${DECEPTICON_OPENSHELL_IMAGE:-}
-      DECEPTICON_PUBLIC_WEB_IMAGE: ${DECEPTICON_PUBLIC_WEB_IMAGE:-}
+      DECEPTICON_OPENSHELL_IMAGE: ${DECEPTICON_OPENSHELL_IMAGE:-ghcr.io/bittersecurity/decepticon-sandbox:${DECEPTICON_VERSION:-latest}}
+      DECEPTICON_PUBLIC_WEB_IMAGE: ${DECEPTICON_PUBLIC_WEB_IMAGE:-${DECEPTICON_OPENSHELL_IMAGE:-ghcr.io/bittersecurity/decepticon-sandbox:${DECEPTICON_VERSION:-latest}}}
       DECEPTICON_OPENSHELL_ROE_PORTS: ${DECEPTICON_OPENSHELL_ROE_PORTS:-}
       DECEPTICON_OPENSHELL_ROE_BINARIES: ${DECEPTICON_OPENSHELL_ROE_BINARIES:-}
       DECEPTICON_OSINT_EGRESS_HOSTS: ${DECEPTICON_OSINT_EGRESS_HOSTS:-}

@@ -144,8 +144,8 @@ jobs:
             --clobber
 
   # Multi-arch images that build well under QEMU (Python wheels, simple
-  # binaries). Sandbox + c2-sliver are split out (docker-heavy) because
-  # their Kali base + ~25-package apt layers are too slow under QEMU.
+  # binaries). The sandbox and other heavy images use docker-heavy with
+  # native arm64 runners to avoid long emulated builds.
   docker:
     name: Build & push ${{ matrix.image }}
     if: github.event_name == 'push'
@@ -304,12 +304,9 @@ jobs:
           name: sbom-${{ matrix.image }}
           path: sbom-${{ matrix.image }}.cdx.json
 
-  # Sandbox + c2-sliver: split per platform onto native runners. These
-  # images sit on Kali rolling with heavy apt layers (Python, Node, sliver, ~25 dpkg postinst
-  # scripts), which under QEMU emulation pushed sandbox's arm64 build
-  # over 25 minutes. Native runners drop it to ~5 min. Per-image,
-  # per-platform digests are stitched into a manifest by
-  # docker-heavy-merge.
+  # Split heavy images per platform onto native runners. Sandbox and
+  # c2-sliver have costly Kali apt layers; the sandbox also compiles the Rust
+  # web CLI. Per-platform digests are stitched by docker-heavy-merge.
   docker-heavy:
     name: Build & push ${{ matrix.image }} (${{ matrix.platform }})
     if: github.event_name == 'push'
