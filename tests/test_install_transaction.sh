@@ -33,13 +33,28 @@ run_case() {
             }
         fi
         install_launcher_and_marker "$FIXTURE/bin" "$FIXTURE/home"
-    ' >/dev/null 2>&1; then
+    ' >"$fixture/$mode.out" 2>&1; then
         echo "expected $mode failure" >&2
+        cat "$fixture/$mode.out" >&2
         exit 1
     fi
-    [[ "$(cat "$fixture/bin/decepticon")" == old-binary ]]
-    [[ "$(cat "$fixture/home/.version")" == 2.2.2 ]]
-    [[ -z "$(find "$fixture/bin" "$fixture/home" \( -name '*.download.*' -o -name '.version.tmp.*' -o -name '.decepticon.rollback.*' \))" ]]
+    if [[ "$(cat "$fixture/bin/decepticon")" != old-binary ]]; then
+        echo "$mode changed the prior binary" >&2
+        cat "$fixture/$mode.out" >&2
+        return 1
+    fi
+    if [[ "$(cat "$fixture/home/.version")" != 2.2.2 ]]; then
+        echo "$mode changed the prior version" >&2
+        cat "$fixture/$mode.out" >&2
+        return 1
+    fi
+    local leftovers
+    leftovers="$(find "$fixture/bin" "$fixture/home" \( -name '*.download.*' -o -name '.version.tmp.*' -o -name '.decepticon.rollback.*' \))"
+    if [[ -n "$leftovers" ]]; then
+        echo "$mode left staged installer files: $leftovers" >&2
+        cat "$fixture/$mode.out" >&2
+        return 1
+    fi
 }
 run_case download
 run_case checksum
