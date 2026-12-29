@@ -89,7 +89,8 @@ fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, String> {
         .filter(|value| !value.trim().is_empty());
     let public_web_image = std::env::var("DECEPTICON_PUBLIC_WEB_IMAGE")
         .ok()
-        .filter(|value| !value.trim().is_empty());
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| image.clone());
     let public_web = Arc::new(PublicWebSandbox::new(
         client.clone(),
         workspace.clone(),

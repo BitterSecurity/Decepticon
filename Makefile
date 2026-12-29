@@ -146,7 +146,7 @@ dogfood: launcher
 	@{ \
 	  echo '# Dogfood-owned. Later launcher rebuilds use the checkout as the build context.'; \
 	  echo 'services:'; \
-	  for svc in litellm sandbox openshell-public-web-image rea-mcp langgraph cli c2-sliver skillogy; do \
+	  for svc in litellm sandbox rea-mcp langgraph cli c2-sliver skillogy; do \
 	    echo "  $$svc:"; \
 	    echo '    build:'; \
 	    echo '      context: "$(CURDIR)"'; \

@@ -81,7 +81,7 @@ class ImagePathTests(unittest.TestCase):
                 self.assertTrue(matches(self.docker[path.stem], changed))
 
     def test_copied_sources_select_their_image(self) -> None:
-        for image in ("skillogy", "c2-havoc", "quantum-agent", "rea", "public-web"):
+        for image in ("skillogy", "c2-havoc", "quantum-agent", "rea"):
             dockerfile = (ROOT / "containers" / f"{image}.Dockerfile").read_text()
             paths = copied_files(dockerfile)
             self.assertTrue(paths, image)
@@ -94,6 +94,16 @@ class ImagePathTests(unittest.TestCase):
         sources = [scanner / "Cargo.toml", scanner / "Cargo.lock"]
         sources.extend(path for path in (scanner / "src").rglob("*") if path.is_file())
         sources = sorted(path.relative_to(ROOT).as_posix() for path in sources)
+        self.assertTrue(sources)
+        for changed in sources:
+            with self.subTest(changed=changed):
+                self.assertTrue(matches(self.docker["sandbox"], changed))
+
+    def test_web_source_changes_rebuild_the_sandbox_image(self) -> None:
+        web = ROOT / "runtime/sandbox-web"
+        sources = sorted(
+            path.relative_to(ROOT).as_posix() for path in web.rglob("*") if path.is_file()
+        )
         self.assertTrue(sources)
         for changed in sources:
             with self.subTest(changed=changed):
