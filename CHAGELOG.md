@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review for the merged #2156 RC installer signature identity ([PR #2157](https://github.com/BitterSecurity/Decepticon/pull/2157)).
 - Merged exact release tag certificate identity verification for POSIX and Windows installers, including v3 RC tags ([PR #2156](https://github.com/BitterSecurity/Decepticon/pull/2156)).
 - Changelog sync review for the merged #2154 installer failure handling ([PR #2155](https://github.com/BitterSecurity/Decepticon/pull/2155)).
 - Merged POSIX and Windows installer failure on a versioned image pull error, macOS Bash 3.2 staging cleanup, and A2 route checks for the extracted graph module ([PR #2154](https://github.com/BitterSecurity/Decepticon/pull/2154)).
