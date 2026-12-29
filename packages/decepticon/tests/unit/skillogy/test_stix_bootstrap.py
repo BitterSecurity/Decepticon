@@ -20,7 +20,7 @@ class _Response(BytesIO):
 
 
 class _InterruptedResponse(_Response):
-    def read(self, size: int = -1) -> bytes:
+    def read(self, size: int | None = -1) -> bytes:
         if self.tell() == 0:
             return super().read(size)
         raise TimeoutError("response body stalled")
