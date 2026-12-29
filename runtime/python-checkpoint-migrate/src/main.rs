@@ -134,7 +134,7 @@ impl Ord for HashableValue {
     }
 }
 
-const USAGE: &str = "usage: python_checkpoint_migrate [-h] {inspect,catalog,run-catalog,migrate,verify} SOURCE [TARGET]";
+const USAGE: &str = "usage: python_checkpoint_migrate [-h] {inspect,catalog,run-catalog,preflight,migrate,verify} SOURCE [TARGET]";
 const OPS: &str = ".langgraph_ops.pckl";
 
 const QUANTUM_KEYS: &[&str] = &[
@@ -204,6 +204,7 @@ enum Action {
     Inspect(OsString),
     Catalog(OsString),
     RunCatalog(OsString),
+    Preflight(OsString),
     Migrate(OsString, OsString),
     Verify(OsString, OsString),
 }
@@ -389,6 +390,7 @@ fn parse_args() -> Result<Option<Action>, String> {
         [a, s] if a == "inspect" => Ok(Some(Action::Inspect(s.clone()))),
         [a, s] if a == "catalog" => Ok(Some(Action::Catalog(s.clone()))),
         [a, s] if a == "run-catalog" => Ok(Some(Action::RunCatalog(s.clone()))),
+        [a, s] if a == "preflight" => Ok(Some(Action::Preflight(s.clone()))),
         [a, s, t] if a == "migrate" => Ok(Some(Action::Migrate(s.clone(), t.clone()))),
         [a, s, t] if a == "verify" => Ok(Some(Action::Verify(s.clone(), t.clone()))),
         [] => Err("expected ACTION SOURCE [TARGET]".to_owned()),
@@ -407,6 +409,7 @@ fn run(action: Action) -> io::Result<()> {
         Action::Inspect(source) => inspect(Path::new(&source)),
         Action::Catalog(source) => catalog(Path::new(&source)),
         Action::RunCatalog(source) => run_catalog(Path::new(&source)),
+        Action::Preflight(source) => preflight(Path::new(&source)),
         Action::Migrate(source, target) => migrate(Path::new(&source), &uri(&target)?),
         Action::Verify(source, target) => verify(Path::new(&source), &uri(&target)?),
     }
@@ -814,7 +817,15 @@ fn assistant_version_catalog(files: &[SourceFile], ops: &PickleValue) -> io::Res
     }))
 }
 
-fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
+struct PreparedSource {
+    store: SourceStore,
+    decoded: DecodedStore,
+    before: BTreeMap<String, String>,
+}
+
+// The launcher runs this same decode path before it creates the target DB.
+// migrate repeats it because the stopped source may change between commands.
+fn prepare_source(source: &Path) -> io::Result<PreparedSource> {
     let store = open_source(source)?;
     refuse_missing(&store)?;
     refuse_live(&store)?;
@@ -866,6 +877,28 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
             ));
         }
     }
+    if hashes(&open_source(&store.dir)?) != before {
+        return Err(io::Error::other("SOURCE hashes changed during preflight"));
+    }
+    Ok(PreparedSource {
+        store,
+        decoded,
+        before,
+    })
+}
+
+fn preflight(source: &Path) -> io::Result<()> {
+    prepare_source(source)?;
+    println!("SOURCE is decodable and eligible; target was not contacted");
+    Ok(())
+}
+
+fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
+    let PreparedSource {
+        store,
+        decoded,
+        before,
+    } = prepare_source(source)?;
     require_assistant_journal_key()?;
     require_store_journal_key()?;
     require_cron_auth_key()?;

@@ -32,7 +32,7 @@ func TestPythonCheckpointFailurePreservesTargetAndSource(t *testing.T) {
 	ready := filepath.Join(c.Home, "ready")
 	proceed := filepath.Join(c.Home, "proceed")
 	bin := filepath.Join(c.Home, "fail-migration")
-	script := fmt.Sprintf("#!/bin/sh\ntouch %q\nwhile [ ! -f %q ]; do sleep 0.1; done\nexit 4\n", ready, proceed)
+	script := fmt.Sprintf("#!/bin/sh\n[ \"$1\" = preflight ] && exit 0\n[ \"$1\" = migrate ] || exit 8\ntouch %q\nwhile [ ! -f %q ]; do sleep 0.1; done\nexit 4\n", ready, proceed)
 	if err := os.WriteFile(bin, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -107,6 +107,31 @@ func TestPythonCheckpointFailurePreservesTargetAndSource(t *testing.T) {
 	var exists bool
 	if err := target.QueryRow(ctx, "SELECT to_regclass('public.concurrent_record') IS NOT NULL").Scan(&exists); err != nil || !exists {
 		t.Errorf("existing empty table was deleted: exists=%v err=%v", exists, err)
+	}
+}
+
+func TestFailedPreflightDoesNotCreateQuantumTarget(t *testing.T) {
+	c := startIsolatedPostgres(t)
+	source := seedPythonStore(t, c.Home)
+	before, err := os.ReadFile(filepath.Join(source, pythonStoreOpsFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(c.Home, "refuse-preflight")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\n[ \"$1\" = preflight ] || exit 8\nprintf 'private-synthetic-value' >&2\nexit 4\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(pythonCheckpointBinEnv, bin)
+	if err := migratePythonCheckpointsLive(c, source); err == nil || !strings.Contains(err.Error(), "before target creation") || strings.Contains(err.Error(), "private-synthetic-value") {
+		t.Fatalf("preflight rejection = %v", err)
+	}
+	exists, _, err := quantumTargetExists(c)
+	if err != nil || exists {
+		t.Fatalf("failed preflight created Quantum database: exists=%v err=%v", exists, err)
+	}
+	after, err := os.ReadFile(filepath.Join(source, pythonStoreOpsFile))
+	if err != nil || string(after) != string(before) {
+		t.Fatalf("failed preflight changed SOURCE: %v", err)
 	}
 }
 
