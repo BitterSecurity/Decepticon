@@ -46,14 +46,15 @@ migrations/
   Cargo.lock
   src/                           # converters grouped by source format/version
 sandbox/
-  web/                           # restricted public-web program
-  scanner/                       # scanner program
+  tools/
+    web/                         # restricted public-web program
+    scanner/                     # scanner program
 clients/
   launcher/                      # host command, installer state and Docker control
   tui/                           # interactive client (currently clients/cli)
   desktop/                       # desktop client
 packages/
-  decepticon*/                   # Python compatibility and plugin SDK
+  decepticon*/                   # existing Python product, sandbox and SDK
 containers/                      # image definitions, not product logic
 ```
 
@@ -61,15 +62,28 @@ Cargo requires a manifest for each package and supports a virtual workspace
 with members at arbitrary relative paths. Its reference calls a flat `crates/*`
 layout common, but does not require a `runtime/` directory or dictate where
 sandbox programs live. The layout above is our repository decision, not a
-Cargo standard: `crates/` groups product Rust code, `sandbox/` groups programs
-installed into the sandbox image, and `migrations/` owns **all historical data
-converters**. See the [Cargo workspace](https://doc.rust-lang.org/cargo/reference/workspaces.html)
+Cargo standard: `crates/` groups product Rust code, `sandbox/` groups new Rust
+tools installed into the sandbox image, and `migrations/` owns **all historical
+data converters**. Existing Python source, including
+`packages/decepticon/decepticon_sandbox`, stays under `packages/` for import and
+distribution compatibility. See the
+[Cargo workspace](https://doc.rust-lang.org/cargo/reference/workspaces.html)
 and [package layout](https://doc.rust-lang.org/cargo/guide/project-layout.html)
 references (checked 2026-12-29). The separate migration lock preserves its
 current dependency and Work-pin isolation. Sandbox programs may keep their
 current independent manifests and locks until a measured build change
 qualifies consolidation. Moving them into a common directory does not imply
 separate release images: both ship in the single sandbox image.
+
+The `sandbox/` directory is a source ownership boundary for Rust programs
+executed inside the restricted sandbox, not a Cargo or Docker requirement.
+The agent server calls these programs through admitted OpenShell operations;
+it must not link their fetch or source-scanning implementation as in-process
+server tools. Grouping them makes the different build context, permissions and
+image tests visible to contributors. The existing Python sandbox package stays
+at `packages/decepticon/decepticon_sandbox` to preserve its import and release
+contract. A folder move alone does not improve isolation; the image, sandbox
+instance and OpenShell policy establish the execution boundary.
 
 Do not create a crate for every module or tool. Start with modules inside
 `agent`; split a crate only when a stable public contract, independent test or
