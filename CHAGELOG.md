@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review for the merged v2 checkpoint preflight ([PR #2190](https://github.com/BitterSecurity/Decepticon/pull/2190)).
 - Merged stopped v2.2.2 checkpoint preflight before Quantum target creation, using the selected versioned helper to reject unsupported source data without leaving an empty target; installed upgrade, run/retry import and rollback qualification remain open ([PR #2188](https://github.com/BitterSecurity/Decepticon/pull/2188); [issues #2034](https://github.com/BitterSecurity/Decepticon/issues/2034), [#1254](https://github.com/BitterSecurity/Decepticon/issues/1254)).
 - Changelog sync review for the merged authenticated disabled-cron import ([PR #2187](https://github.com/BitterSecurity/Decepticon/pull/2187)).
 - Merged bounded import of stopped v2.2.2 disabled custom-assistant crons with source-bound, host-key-authenticated live cron verification. The launcher generates and preserves `QUANTUM_CRON_AUTH_KEY_HEX`; a direct SQL edit after import now makes `verify` fail. Existing populated targets cannot acquire a trustworthy baseline; installed upgrade and rollback qualification remain required before release ([PR #2107](https://github.com/BitterSecurity/Decepticon/pull/2107); [QuantumAgent #67](https://github.com/BitterSecurity/QuantumAgent/pull/67); [issue #2034](https://github.com/BitterSecurity/Decepticon/issues/2034)).
