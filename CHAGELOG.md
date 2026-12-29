@@ -170,6 +170,7 @@ dated version section and add a comparison link.
 - docs: update OpenCode Go onboard note after #1219 ([PR #1876](https://github.com/BitterSecurity/Decepticon/pull/1876)).
 - feat\(launcher\): support --client opencode in skill install ([PR #1878](https://github.com/BitterSecurity/Decepticon/pull/1878)).
 - test: make the two host-dependent suites hermetic ([PR #1924](https://github.com/BitterSecurity/Decepticon/pull/1924)).
+- Proposed opt-out notice explaining local ID retention and the scope of stopping future telemetry ([PR #2177](https://github.com/BitterSecurity/Decepticon/pull/2177)).
 - fix\(privacy\): explain what the telemetry preview leaves out ([PR #1949](https://github.com/BitterSecurity/Decepticon/pull/1949)).
 - docs: clarify what the telemetry gateway can receive beyond counts ([PR #1950](https://github.com/BitterSecurity/Decepticon/pull/1950)).
 - feat\(quantum\): port unattached bounty finding tools ([PR #1945](https://github.com/BitterSecurity/Decepticon/pull/1945)).
