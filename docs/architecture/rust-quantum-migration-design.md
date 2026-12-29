@@ -42,7 +42,8 @@ deletion is a separate approval.
 
 | Boundary | Owner | Rule for migration units |
 |---|---|---|
-| Process startup and graph registration | `runtime/quantum-agent/src/bin/server.rs` | Keep the binary as composition code. Move external service setup into focused modules; do not put scope decisions in the entry point. |
+| Process startup and authentication defaults | `runtime/quantum-agent/src/bin/server.rs` | Keep the binary as the process entry point. Resolve startup inputs before registering graphs; do not put scope decisions here. |
+| Graph and API route registration | `runtime/quantum-agent/src/bin/server/graphs.rs` | Assemble the selected runtime bundles, role graphs and routes from trusted startup settings. Retain workflow pins and OPPLAN ownership in their domain modules. |
 | OpenShell connection and graph tool wiring | `runtime/quantum-agent/src/bin/server/openshell.rs` | Read deployment settings and assemble admitted tool handles here. Engagement and public-web sandboxes may share the same image, but retain separate instances and network policies. |
 | Sandbox admission, RoE and public-web policy | `runtime/quantum-agent/src/sandbox/` | Verify trusted scope and the live sandbox binding before tool use. Client input and retrieved content cannot select or widen policy. |
 | Agent and workflow execution | `runtime/quantum-agent/src/agent/`, `execution_graph.rs`, `workflow/`, `opplan/` | Quantum Agent owns execution; preserve immutable workflow pins and OPPLAN state across resume. |
