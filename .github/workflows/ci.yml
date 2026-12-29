@@ -606,6 +606,14 @@ jobs:
       - name: go test
         working-directory: clients/launcher
         run: go test ./...
+      - name: Python checkpoint preflight with disposable PostgreSQL 16
+        if: runner.os == 'Linux'
+        working-directory: clients/launcher
+        env:
+          DECEPTICON_DATA_GUARD_ISOLATED: "YES"
+        run: >-
+          go test ./internal/migrate -count=1 -v
+          -run '^(TestPythonCheckpointFailurePreservesTargetAndSource|TestFailedPreflightDoesNotCreateQuantumTarget)$'
       - name: POSIX installer regression
         if: runner.os != 'Windows'
         run: bash tests/test_install_transaction.sh
