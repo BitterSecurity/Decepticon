@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review for the merged #2151 OSS distribution contract ([PR #2153](https://github.com/BitterSecurity/Decepticon/pull/2153)).
 - Merged OSS distribution contract for one Docker-based installation path, a single host executable with interactive TUI and noninteractive CLI modes, and separate versioned backend images ([PR #2151](https://github.com/BitterSecurity/Decepticon/pull/2151)).
 - Changelog sync review for the merged #2150 Quantum graph composition status ([PR #2152](https://github.com/BitterSecurity/Decepticon/pull/2152)).
 - Merged separation of Quantum server graph and API route registration from process startup, preserving runtime selection and Work graph inputs ([PR #2150](https://github.com/BitterSecurity/Decepticon/pull/2150)).
