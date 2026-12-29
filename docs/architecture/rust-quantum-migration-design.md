@@ -6,13 +6,15 @@ completion bar live in [GOAL.md](../../GOAL.md). Where the older
 [phased inventory](rust-migration-roadmap.md) disagrees with this document,
 this document wins. The inventory is kept for its accurate snapshot of what is
 already ported.
+The OSS installation, CLI/TUI roles, and image boundary are specified in
+[the distribution contract](oss-distribution-contract.md).
 
 ## 0. Goal and completion bar
 
 Migrate the Decepticon OSS backend and embedded engines to Rust and make the
 Quantum Agent the single agent runtime on every supported execution path.
 Preserve every feature and flow on both fresh installs and upgrades. OSS users
-still download a Docker image and run it. After the switch, remove the legacy
+still install and run the product with Docker. After the switch, remove the legacy
 runtimes. Record memory, CPU, and disk as a disclosed comparison.
 The default switch is judged by feature parity. CLI, TUI, MCP, and remaining
 supported features must still work, and the default path must not fall back to
@@ -23,12 +25,14 @@ deletion is a separate approval.
 
 ## 1. Target architecture: one Rust backend + Quantum Agent + Postgres
 
-- The CLI, TUI, MCP, and desktop are independent clients that retain their
-  current implementation stacks. They consume one Rust backend's API, events,
-  state, and errors. Quantum Agent owns agent execution.
-- The default deployment stays a Docker image that replaces today's LangGraph
-  container; the same binary can also be built natively. The desktop connects
-  to that backend.
+- The host CLI and its interactive TUI mode, MCP, and desktop consume one
+  Rust backend's API, events, state, and errors. Quantum Agent owns agent
+  execution. The existing Go launcher and Node TUI remain a transition path
+  until one host executable provides both CLI and TUI modes.
+- The default deployment includes a versioned Rust server image replacing
+  today's LangGraph container; the same server binary can also be built
+  natively. The desktop connects to that backend. The host executable and
+  backend image boundary follow the distribution contract.
 - There is one store: Postgres. Conversations, execution, checkpoints, and
   scheduled runs use the Quantum runtime's default Postgres path. The Work
   domain tables (work items, intake, RoE approvals, sandbox assignments, and an
