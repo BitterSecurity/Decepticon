@@ -592,6 +592,24 @@ fn run_inventory(
     for (source_index, record) in runs.iter().enumerate() {
         let row =
             pickle_dict(record).ok_or_else(|| decode_error("run-catalog run row is not a dict"))?;
+        // These fields are required by the pinned langgraph-api 0.10.0 Run
+        // schema. A partial record must not look like a valid run inventory.
+        if [
+            "run_id",
+            "thread_id",
+            "assistant_id",
+            "created_at",
+            "updated_at",
+            "status",
+            "metadata",
+            "kwargs",
+            "multitask_strategy",
+        ]
+        .into_iter()
+        .any(|field| dict_get(row, field).is_none())
+        {
+            return Err(decode_error("run-catalog run row is incomplete"));
+        }
         let run_id = run_uuid(
             dict_get(row, "run_id").ok_or_else(|| decode_error("run-catalog run ID is missing"))?,
         )?;

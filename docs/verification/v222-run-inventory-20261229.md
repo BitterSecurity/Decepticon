@@ -14,6 +14,9 @@ configuration, messages, metadata and other run fields are omitted. Unknown
 run status, duplicate run ID, non-UUID counter key or invalid count stops the
 report before output. IDs and statuses are still potentially sensitive; keep
 reports local with the corresponding source backup.
+The catalog also refuses a run row missing any field required by the pinned
+`langgraph-api==0.10.0` outer `Run` schema. It does not validate every nested
+run field and is not a migration eligibility decision.
 
 The published v2.2.2 lockfile pins `langgraph-runtime-inmem==0.30.0` (wheel
 SHA-256 `08a36b83b5e32fe6e30cb25062a1e671a42e2a0206e4043cc95f41198dcbbb12`)
@@ -33,8 +36,10 @@ report, while private synthetic input and metadata are absent. All seven
 source file bytes match before and after. Replacing the status with an unknown
 private string produces no JSON and does not echo that string in the error.
 Replacing the retry dictionary with a non-UUID key is likewise refused without
-echoing the key. The full helper suite passed 15 unit and 12 CLI tests; three
-PostgreSQL-only tests remained ignored by default. Fmt, all-target check,
-Clippy with `-D warnings`, and `git diff --check` passed. Installed-image
-upgrade, rollback and nonempty run
+echoing the key. A run row missing `assistant_id` is refused without JSON.
+The updated full helper suite passed 15 unit and 12 CLI tests; three
+PostgreSQL-only tests remained ignored by default. The tests compiled in a
+separate memory filesystem because the shared workspace disk had only 86 MB
+free. Fmt, all-target check, Clippy with `-D warnings`, and
+`git diff --check` passed. Installed-image upgrade, rollback and nonempty run
 migration remain unqualified.
