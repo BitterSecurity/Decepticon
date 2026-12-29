@@ -17,6 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed fallback to default OpenShell RoE ports and any-process binaries glob when `DECEPTICON_OPENSHELL_ROE_PORTS` or `DECEPTICON_OPENSHELL_ROE_BINARIES` is empty or whitespace in Python and Rust policy compilers ([PR #2167](https://github.com/BitterSecurity/Decepticon/pull/2167); [issue #2121](https://github.com/BitterSecurity/Decepticon/issues/2121)).
+
 - Changelog sync review for the merged #2109 onboarding guidance ([PR #2166](https://github.com/BitterSecurity/Decepticon/pull/2166)).
 - Merged guidance for missing or placeholder model configuration across the launcher, Desktop, TUI, Python preflight and Rust role resolution, with Desktop rejecting placeholder model IDs and credentials before startup ([PR #2109](https://github.com/BitterSecurity/Decepticon/pull/2109)).
 - Changelog sync review for merged v3 repository, TUI, sandbox and STIX transfer changes ([PR #2165](https://github.com/BitterSecurity/Decepticon/pull/2165)).
