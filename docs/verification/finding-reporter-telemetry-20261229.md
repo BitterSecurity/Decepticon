@@ -1,6 +1,6 @@
 # Finding reporter telemetry review, 2026-12-29 KST
 
-PR #2110 rebased onto Decepticon main `64b1e9af`. This is source review evidence, not a deployed gateway or released client.
+PR #2110 was reviewed against Decepticon main `64b1e9af`, then merged with main `7989884b` after resolving the changelog conflict. This is source review evidence, not a deployed gateway or released client.
 
 ## Privacy and Work pin
 
@@ -15,7 +15,8 @@ The original PR modified `runtime/quantum-agent/src/verification.rs`, which is i
 - Rust `scripts/dev-rust.sh --focused +1.100 check --locked --all-targets`: passed.
 - Gateway `npm run typecheck` and `npm test`: passed, 95 tests.
 - Rust `scripts/dev-rust.sh --focused +1.100 fmt --all -- --check`: passed.
-- Rust telemetry tests: stopped during first full test-binary compilation when workspace disk free space fell to 2.5 GB (exit 130), before tests ran. After the `NOFOLLOW` file-read change, `scripts/dev-rust.sh --focused +1.100 check --locked --lib` passed. Clippy, full tests, and exact-head hosted CI are pending. No shared Cargo cache was removed.
+- Rust telemetry tests: stopped during first full test-binary compilation when workspace disk free space fell to 2.5 GB (exit 130), before tests ran. After the `NOFOLLOW` file-read change, `scripts/dev-rust.sh --focused +1.100 check --locked --lib` passed. No shared Cargo cache was removed.
+- The earlier exact product head `b680a26f` passed hosted [CI 52384185998](https://github.com/BitterSecurity/Decepticon/actions/runs/52384185998), including Rust tests and Clippy, Python, gateway, and required aggregate. Hosted verification for the main-merge head is still pending.
 
 ## Deployment boundary
 
