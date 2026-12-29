@@ -211,3 +211,16 @@ API token, while continuing to require authorized API access. Candidate-only
 work still must survive rollback to pass the preservation check. No installed
 upgrade or rollback measurement was run on `e84f3833`; all results in the
 table above remain historical.
+
+## Current source review, 2026-12-30 KST
+
+The harness was rebased onto `main` `4a2fe170`. The root changelog conflict
+retained the current main entries and this PR's Proposed entry. The current
+script passes local Ruff check and format, Python compilation, CLI `--help`,
+and Git whitespace checks. A preflight run with a deliberately absent
+`3.0.0-dev-missing` candidate tag failed before creating an installation,
+recorded the missing Quantum agent image in `report.json`, and left no test
+installation root. The local Docker image store has no candidate images for
+the Quantum agent, LiteLLM, Skillogy, or sandbox, and the overlay has about
+66 MiB free. No installed upgrade or rollback run was performed on this head.
+The old `2b567789` measurements remain historical and do not qualify an RC.
