@@ -131,7 +131,7 @@ function Assert-AssetSignature {
         try {
             & cosign verify-blob --yes `
                 --bundle $bundle `
-                --certificate-identity-regexp '^https://github.com/BitterSecurity/Decepticon/\.github/workflows/release\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$' `
+                --certificate-identity "https://github.com/BitterSecurity/Decepticon/.github/workflows/release.yml@refs/tags/v$Version" `
                 --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' `
                 $Path
             if ($LASTEXITCODE -eq 0) { $ok = $true }

@@ -9,6 +9,9 @@ $original = @{}
 foreach ($key in $secrets) { $original[$key] = [Environment]::GetEnvironmentVariable($key, 'Process') }
 $priorExitVariable = Get-Variable -Name LASTEXITCODE -Scope Global -ErrorAction SilentlyContinue
 $originalExitCode = if ($null -ne $priorExitVariable) { $priorExitVariable.Value } else { $null }
+$originalTemp = [Environment]::GetEnvironmentVariable('TEMP', 'Process')
+$signatureTemp = Join-Path ([IO.Path]::GetTempPath()) ('decepticon-signature-test-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $signatureTemp | Out-Null
 $script:failPull = $false
 $script:exitPull = $false
 function docker {
@@ -20,6 +23,19 @@ function docker {
     }
     if ($script:failPull) { throw 'simulated pull failure' }
     if ($script:exitPull) { $global:LASTEXITCODE = 17 }
+}
+function Invoke-WebRequest {
+    param($Uri, $OutFile)
+    if ($Uri -notlike '*.bundle') { throw "unexpected signature URL: $Uri" }
+    Set-Content -LiteralPath $OutFile -Value 'bundle'
+}
+function cosign {
+    $identity = $null
+    for ($i = 0; $i -lt $args.Count - 1; $i++) {
+        if ($args[$i] -eq '--certificate-identity') { $identity = $args[$i + 1]; break }
+    }
+    if ($identity -ne $script:expectedIdentity) { throw "unexpected certificate identity: $identity" }
+    $global:LASTEXITCODE = 0
 }
 
 try {
@@ -46,8 +62,15 @@ try {
             }
         }
     }
+    $env:TEMP = $signatureTemp
+    foreach ($version in @('3.0.0-rc.1', '3.0.0')) {
+        $script:expectedIdentity = "https://github.com/BitterSecurity/Decepticon/.github/workflows/release.yml@refs/tags/v$version"
+        Assert-AssetSignature 'checksums.txt' (Join-Path $signatureTemp 'artifact') $version
+    }
     Write-Host 'PASS: render-only secrets scoped to success, thrown errors and nonzero Docker exits'
 } finally {
+    [Environment]::SetEnvironmentVariable('TEMP', $originalTemp, 'Process')
+    Remove-Item -LiteralPath $signatureTemp -Recurse -Force -ErrorAction SilentlyContinue
     foreach ($key in $secrets) { [Environment]::SetEnvironmentVariable($key, $original[$key], 'Process') }
     if ($null -ne $priorExitVariable) {
         $global:LASTEXITCODE = $originalExitCode
