@@ -2740,6 +2740,20 @@ fn collect_non_json_shapes(value: &PickleValue, path: &str, shapes: &mut BTreeSe
                                 | "checkpoint_during"
                                 | "durability"
                                 | "tags"
+                                | "checkpoint_id"
+                                | "run_id"
+                                | "thread_id"
+                                | "graph_id"
+                                | "assistant_id"
+                                | "user_id"
+                                | "langgraph_auth_user"
+                                | "langgraph_auth_user_id"
+                                | "langgraph_auth_permissions"
+                                | "langgraph_request_id"
+                                | "__langsmith_project__"
+                                | "__langsmith_example_id__"
+                                | "__request_start_time_ms__"
+                                | "__after_seconds__"
                         ) =>
                     {
                         name.as_str()
@@ -2763,12 +2777,63 @@ fn collect_non_json_shapes(value: &PickleValue, path: &str, shapes: &mut BTreeSe
                 PickleValue::FrozenSet(_) => "frozenset",
                 PickleValue::Item(_) => "item",
                 PickleValue::UnbuiltItem(_) => "unbuilt-item",
-                PickleValue::Global(_, _) => "global",
+                PickleValue::Global(module, name) => {
+                    shapes.insert(format!("{path}: {}", known_global_kind(module, name)));
+                    return;
+                }
                 _ => "other",
             };
             shapes.insert(format!("{path}: {kind}"));
         }
         _ => {}
+    }
+}
+
+fn known_global_kind(module: &str, name: &str) -> String {
+    // The qualification fixture is synthetic, but run-catalog is also a
+    // general CLI. Only qualified names in public dependency namespaces are
+    // disclosed; arbitrary application classes remain hidden.
+    let public_module = matches!(
+        module,
+        "builtins"
+            | "__builtin__"
+            | "uuid"
+            | "datetime"
+            | "typing"
+            | "types"
+            | "collections"
+            | "functools"
+            | "pathlib"
+    ) || [
+        "langgraph",
+        "langgraph_api",
+        "langgraph_sdk",
+        "langgraph_runtime",
+        "langgraph_checkpoint",
+        "langchain",
+        "langchain_core",
+        "pydantic",
+        "pydantic_core",
+        "decepticon",
+    ]
+    .iter()
+    .any(|prefix| {
+        module == *prefix
+            || module
+                .strip_prefix(prefix)
+                .is_some_and(|rest| rest.starts_with('.'))
+    });
+    let identifier = |part: &str| {
+        !part.is_empty()
+            && part.len() <= 64
+            && part
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+    };
+    if public_module && module.split('.').all(identifier) && identifier(name) {
+        format!("global {module}.{name}")
+    } else {
+        "global".to_owned()
     }
 }
 
@@ -4904,6 +4969,29 @@ mod tests {
             BTreeSet::from([
                 "kwargs.config.<key>: tuple".to_owned(),
                 "kwargs.config.<key>[]: bytes".to_owned(),
+            ])
+        );
+    }
+
+    #[test]
+    fn non_json_shape_inventory_names_only_public_dependency_globals() {
+        let value = PickleValue::Dict(BTreeMap::from([
+            (
+                HashableValue::String("langgraph_auth_user".into()),
+                PickleValue::Global("langgraph_api.auth".into(), "KnownUser".into()),
+            ),
+            (
+                HashableValue::String("private-key".into()),
+                PickleValue::Global("private_module".into(), "PrivateValue".into()),
+            ),
+        ]));
+        let mut shapes = BTreeSet::new();
+        collect_non_json_shapes(&value, "kwargs.config.configurable", &mut shapes);
+        assert_eq!(
+            shapes,
+            BTreeSet::from([
+                "kwargs.config.configurable.langgraph_auth_user: global langgraph_api.auth.KnownUser".to_owned(),
+                "kwargs.config.configurable.<key>: global".to_owned(),
             ])
         );
     }

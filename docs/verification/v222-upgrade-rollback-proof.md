@@ -448,7 +448,28 @@ candidate re-entry. The extra failed assertion is the explicit helper
 preflight, not a newly passing upgrade. This bounds the next investigation to
 the run metadata/kwargs serialization, without exposing their contents.
 
-The next diagnostic adds a source-only inventory of non-JSON pickle kinds and
-schema paths in those two fields. It hides arbitrary source keys and all
-values, and leaves the fail-closed migration check unchanged. Local Rust
-tests, Clippy, Ruff, and formatting passed. Its installed result is pending.
+The next diagnostic added a source-only inventory of non-JSON pickle kinds and
+schema paths in those two fields. It hid arbitrary source keys and all
+values, and left the fail-closed migration check unchanged. Local Rust
+tests, Clippy, Ruff, and formatting passed.
+
+The exact head `31016fae9328cc81862331e85466a4da34c9545a` passed
+[full CI](https://github.com/BitterSecurity/Decepticon/actions/runs/52632125005):
+38 successful jobs, one intentional skip, zero failures. Its separate
+[installed run](https://github.com/BitterSecurity/Decepticon/actions/runs/52632124948)
+reported **63 passed, 6 failed**. The controlled v2.2.2 chat produced one
+successful run, one matching retry counter, no orphan, and exactly one
+non-JSON shape: `kwargs.config.configurable.<key>: global`. The selected
+helper again refused before target creation; the old conversation was 404 on
+the candidate after the explicit start-fresh choice. Candidate-only work was
+404 in both v2 rollback installs but readable after the original candidate
+project returned. Rollback-era v2 work was 404 on candidate re-entry. All
+seven original source files matched independent hashes after the refused
+migration and before each rollback restart, and did not change on candidate
+re-entry. This result identifies a specific pickle type and location, not a
+successful installed migration.
+
+The follow-up diagnostic recognizes only pinned framework configuration keys
+and public dependency class names. It still hides arbitrary keys, classes,
+values, and identifiers; it does not relax the run decoder. A subsequent
+installed result is required before defining a conversion.
