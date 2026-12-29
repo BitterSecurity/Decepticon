@@ -508,7 +508,9 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         self.assertEqual(file_hashes(self.source), self.before)
 
     def test_nonempty_item_import_rejects_same_credential_sql_spoof(self) -> None:
-        fixture = ROOT / "runtime/python-checkpoint-migrate/tests/fixtures/v222_item_store_protocol2.pckl"
+        fixture = (
+            ROOT / "runtime/python-checkpoint-migrate/tests/fixtures/v222_item_store_protocol2.pckl"
+        )
         (self.source / "store.pckl").write_bytes(fixture.read_bytes())
         before = file_hashes(self.source)
         create_database(self.dst)
