@@ -129,8 +129,17 @@ ops_path.write_bytes(pickle.dumps(ops, protocol=2))
             .unwrap()
             .success()
     );
-    let source_hashes = [".langgraph_ops.pckl", ".langgraph_retry_counter.pckl"]
-        .map(|name| Sha256::digest(fs::read(source.join(name)).unwrap()).to_vec());
+    let names = [
+        ".langgraph_checkpoint.1.pckl",
+        ".langgraph_checkpoint.2.pckl",
+        ".langgraph_checkpoint.3.pckl",
+        ".langgraph_ops.pckl",
+        ".langgraph_retry_counter.pckl",
+        "store.pckl",
+        "store.vectors.pckl",
+    ];
+    let source_hashes =
+        names.map(|name| Sha256::digest(fs::read(source.join(name)).unwrap()).to_vec());
     let preflight = cli(&["preflight", source.to_str().unwrap()]);
     assert!(
         preflight.status.success(),
@@ -152,8 +161,7 @@ ops_path.write_bytes(pickle.dumps(ops, protocol=2))
     );
     assert_eq!(
         source_hashes,
-        [".langgraph_ops.pckl", ".langgraph_retry_counter.pckl"]
-            .map(|name| Sha256::digest(fs::read(source.join(name)).unwrap()).to_vec())
+        names.map(|name| Sha256::digest(fs::read(source.join(name)).unwrap()).to_vec())
     );
     runtime.block_on(async {
         let meta = PgMeta::connect(&uri, 1).await.unwrap();
@@ -169,6 +177,30 @@ ops_path.write_bytes(pickle.dumps(ops, protocol=2))
         assert_eq!(run.attempt, 2);
         assert_eq!(run.kwargs["input"], "fixture");
     });
+    runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(&uri, tokio_postgres::NoTls)
+            .await
+            .unwrap();
+        let connection = tokio::spawn(async move { connection.await.unwrap() });
+        let changed = client
+            .execute(
+                "UPDATE lgs_run SET data = jsonb_set(data, '{attempt}', '9'::jsonb) WHERE run_id = $1",
+                &[&"11111111-1111-4111-8111-111111111111"],
+            )
+            .await
+            .unwrap();
+        assert_eq!(changed, 1);
+        drop(client);
+        connection.await.unwrap();
+    });
+    let tampered = cli(&["verify", source.to_str().unwrap(), &uri]);
+    assert!(!tampered.status.success());
+    assert!(
+        String::from_utf8_lossy(&tampered.stderr)
+            .contains("migrated terminal run differs from SOURCE"),
+        "{}",
+        String::from_utf8_lossy(&tampered.stderr)
+    );
 }
 
 #[test]

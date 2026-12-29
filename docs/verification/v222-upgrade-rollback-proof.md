@@ -351,3 +351,30 @@ candidate test, not qualification of a downloaded v3 artifact or image digest.
 
 The rollback-era v2 write and candidate re-entry checks described above were
 added after `c61320d3` and are not included in these 49/4 results.
+
+## Local terminal-run import proof, 2026-12-30 KST
+
+The installed run inventory above exposed a real `success` run and one retry
+counter, which the old migration helper rejected before target creation. The
+candidate helper now maps only fully described, successful v2 runs with a
+matching positive retry counter. It refuses active, unknown, incomplete and
+orphaned run data before target writes. It writes the terminal run through
+Quantum's `PgMeta` API and compares the API readback with the stopped SOURCE
+during `migrate` and later `verify`. Empty written threads no longer ask the
+bridge planner for a nonexistent root checkpoint.
+
+On a disposable PostgreSQL 16 database, a stopped synthetic v2 store with all
+21 system assistant seeds, one empty written thread, one successful run and a
+retry count of two passed `preflight`, `migrate`, `verify` and Quantum API
+`run_of_thread` readback. All seven source files kept their SHA-256 values.
+Changing the migrated run's `attempt` directly in PostgreSQL made `verify`
+fail with `migrated terminal run differs from SOURCE`. The regular migration
+helper suite passed 24 unit and 15 CLI tests; 11 PostgreSQL-specific tests
+remain deliberately ignored without their separate fixtures. The new
+disposable database test passed explicitly and is selected in the Rust CI
+job. Rust formatting, Clippy and workflow `actionlint` passed locally.
+
+This synthetic proof does not establish that the installed v2.2.2 chat's
+actual checkpoint and run shapes migrate. The installed workflow must run
+against the exact candidate head and report that result. The test database is
+disposable; no operator data or existing PostgreSQL database was modified.
