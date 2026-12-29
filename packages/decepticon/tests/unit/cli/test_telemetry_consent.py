@@ -36,15 +36,29 @@ def test_enable_basic_discloses_user_text_and_masking_limits(
     assert "NEVER sent" not in shown
 
 
-def test_enable_research_maps_to_basic(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(
+    "args", [["on"], ["enable", "basic"], ["enable", "research"]], ids=["on", "basic", "research"]
+)
+def test_enable_reports_saved_preference_when_environment_keeps_telemetry_off(
+    args: list[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    persisted: list[object] = []
-    monkeypatch.setattr(telemetry, "set_persisted_mode", persisted.append)
+    monkeypatch.setenv("DECEPTICON_HOME", str(tmp_path))
+    monkeypatch.setenv("DECEPTICON_TELEMETRY", "off")
+    monkeypatch.setenv("DECEPTICON_TELEMETRY_ENDPOINT", "https://telemetry.invalid")
+    monkeypatch.delenv("DO_NOT_TRACK", raising=False)
+    monkeypatch.delenv("BENCHMARK_MODE", raising=False)
 
-    assert telemetry.main(["enable", "research"]) == 0
-    assert persisted[0].value == "basic"
-    assert "Telemetry enabled at 'basic'" in capsys.readouterr().err
+    assert telemetry.main(args) == 0
+    notice = capsys.readouterr().err
+    assert (tmp_path / "telemetry" / "mode").read_text().strip() == "basic"
+    assert telemetry.main(["status"]) == 0
+    assert "enabled: False" in _normalize(capsys.readouterr().out)
+    assert "Saved 'basic' as your telemetry preference." in notice
+    assert "telemetry status" in notice
+    assert "Telemetry enabled" not in notice
 
 
 def test_telemetry_md_carries_the_same_disclosure() -> None:
