@@ -30,6 +30,9 @@ jobs:
           go-version-file: clients/launcher/go.mod
           cache-dependency-path: clients/launcher/go.sum
       - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
+      # buildx is invoked from a shell below; expose the cache runtime that
+      # docker/build-push-action normally supplies automatically.
+      - uses: crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4.1.0
       - name: Record the disposable runner and candidate source
         shell: bash
         run: |
