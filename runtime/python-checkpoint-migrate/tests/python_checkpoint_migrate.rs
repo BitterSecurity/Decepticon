@@ -89,6 +89,14 @@ fn v222_retry_uuid_count_is_refused_before_target_connection() {
     }
     let retry = include_bytes!("fixtures/v222_retry_uuid_protocol2.pckl");
     fs::write(source.join(".langgraph_retry_counter.pckl"), retry).unwrap();
+    let preflight = cli(&["preflight", source.to_str().unwrap()]);
+    assert!(!preflight.status.success());
+    assert!(
+        String::from_utf8_lossy(&preflight.stderr)
+            .contains(".langgraph_retry_counter.pckl contains unmapped data"),
+        "{}",
+        String::from_utf8_lossy(&preflight.stderr)
+    );
     let output = cli(&[
         "migrate",
         source.to_str().unwrap(),
@@ -104,6 +112,36 @@ fn v222_retry_uuid_count_is_refused_before_target_connection() {
     assert_eq!(
         fs::read(source.join(".langgraph_retry_counter.pckl")).unwrap(),
         retry
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn preflight_decodes_a_stopped_official_source_without_a_target() {
+    let dir = tempfile::tempdir().unwrap();
+    let empty_dict = b"\x80\x02}q\x00.";
+    let ops = include_bytes!("fixtures/v222_custom_disabled_cron_ops.pckl");
+    for name in [
+        ".langgraph_checkpoint.1.pckl",
+        ".langgraph_checkpoint.2.pckl",
+        ".langgraph_checkpoint.3.pckl",
+        ".langgraph_retry_counter.pckl",
+        "store.pckl",
+        "store.vectors.pckl",
+    ] {
+        fs::write(dir.path().join(name), empty_dict).unwrap();
+    }
+    fs::write(dir.path().join(".langgraph_ops.pckl"), ops).unwrap();
+    let output = cli(&["preflight", dir.path().to_str().unwrap()]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("target was not contacted"));
+    assert_eq!(
+        fs::read(dir.path().join(".langgraph_ops.pckl")).unwrap(),
+        ops
     );
 }
 
