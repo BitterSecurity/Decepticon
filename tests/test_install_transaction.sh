@@ -1,39 +1,60 @@
 #!/usr/bin/env bash
 # Synthetic installer failures; no network or installed files are touched.
 set -euo pipefail
+trap 'printf "installer synthetic test failed at line %s\n" "$LINENO" >&2' ERR
 installer="$(cd "$(dirname "$0")/.." && pwd)/scripts/install.sh"
 fixture="$(mktemp -d)"
 trap 'rm -rf -- "$fixture"' EXIT
+functions_file="$fixture/install-functions.sh"
+sed '$d' "$installer" > "$functions_file"
 mkdir -p "$fixture/bin" "$fixture/home"
 printf old-binary > "$fixture/bin/decepticon"
 printf '2.2.2\n' > "$fixture/home/.version"
 
 run_case() {
     local mode="$1"
-    if INSTALLER="$installer" FIXTURE="$fixture" MODE="$mode" bash -c '
-        source <(sed "\$d" "$INSTALLER")
+    if INSTALLER_FUNCTIONS="$functions_file" FIXTURE="$fixture" MODE="$mode" bash -c '
+        source "$INSTALLER_FUNCTIONS"
         DECEPTICON_VERSION="3.0.0-rc"
         RELEASE_BASE="https://invalid.example"
         curl() {
-            local output="${@: -1}"
+            local output
+            for output; do :; done
             printf candidate-binary > "$output"
             [[ "$MODE" != download ]]
         }
         verify_launcher_binary() { [[ "$MODE" != checksum ]]; }
         if [[ "$MODE" == marker ]]; then
             mv() {
-                if [[ "${@: -1}" == "$FIXTURE/home/.version" ]]; then return 1; fi
+                local destination
+                for destination; do :; done
+                if [[ "$destination" == "$FIXTURE/home/.version" ]]; then return 1; fi
                 command mv "$@"
             }
         fi
         install_launcher_and_marker "$FIXTURE/bin" "$FIXTURE/home"
-    ' >/dev/null 2>&1; then
+    ' >"$fixture/$mode.out" 2>&1; then
         echo "expected $mode failure" >&2
+        cat "$fixture/$mode.out" >&2
         exit 1
     fi
-    [[ "$(cat "$fixture/bin/decepticon")" == old-binary ]]
-    [[ "$(cat "$fixture/home/.version")" == 2.2.2 ]]
-    [[ -z "$(find "$fixture/bin" "$fixture/home" \( -name '*.download.*' -o -name '.version.tmp.*' -o -name '.decepticon.rollback.*' \))" ]]
+    if [[ "$(cat "$fixture/bin/decepticon")" != old-binary ]]; then
+        echo "$mode changed the prior binary" >&2
+        cat "$fixture/$mode.out" >&2
+        return 1
+    fi
+    if [[ "$(cat "$fixture/home/.version")" != 2.2.2 ]]; then
+        echo "$mode changed the prior version" >&2
+        cat "$fixture/$mode.out" >&2
+        return 1
+    fi
+    local leftovers
+    leftovers="$(find "$fixture/bin" "$fixture/home" \( -name '*.download.*' -o -name '.version.tmp.*' -o -name '.decepticon.rollback.*' \))"
+    if [[ -n "$leftovers" ]]; then
+        echo "$mode left staged installer files: $leftovers" >&2
+        cat "$fixture/$mode.out" >&2
+        return 1
+    fi
 }
 run_case download
 run_case checksum
@@ -43,14 +64,58 @@ ln -sf "$fixture/linked-launcher" "$fixture/bin/decepticon"
 run_case marker
 [[ -L "$fixture/bin/decepticon" ]]
 [[ "$(cat "$fixture/linked-launcher")" == old-binary ]]
-INSTALLER="$installer" FIXTURE="$fixture" bash -c '
-    source <(sed "\$d" "$INSTALLER")
+INSTALLER_FUNCTIONS="$functions_file" FIXTURE="$fixture" bash -c '
+    source "$INSTALLER_FUNCTIONS"
     DECEPTICON_VERSION="3.0.0-rc"
     RELEASE_BASE="https://invalid.example"
-    curl() { printf candidate-binary > "${@: -1}"; }
+    curl() {
+        local output
+        for output; do :; done
+        printf candidate-binary > "$output"
+    }
     verify_launcher_binary() { return 0; }
     install_launcher_and_marker "$FIXTURE/bin" "$FIXTURE/home"
 ' >/dev/null
 [[ "$(cat "$fixture/bin/decepticon")" == candidate-binary ]]
 [[ "$(cat "$fixture/home/.version")" == 3.0.0-rc ]]
-echo 'PASS: shell installer stages binary and marker across download, checksum and marker failures'
+
+if INSTALLER_FUNCTIONS="$functions_file" FIXTURE="$fixture" bash -c '
+    source "$INSTALLER_FUNCTIONS"
+    DECEPTICON_VERSION="3.0.0-rc"
+    SKIP_PULL=false
+    docker() { return 17; }
+    pull_images "$FIXTURE/home"
+' >"$fixture/pull.out" 2>&1; then
+    echo 'expected image pull failure' >&2
+    exit 1
+fi
+grep -q 'installation is incomplete' "$fixture/pull.out"
+
+if INSTALLER_FUNCTIONS="$functions_file" FIXTURE="$fixture" bash -c '
+    source "$INSTALLER_FUNCTIONS"
+    HOME="$FIXTURE"
+    DECEPTICON_HOME="$FIXTURE/home"
+    DECEPTICON_VERSION="3.0.0-rc"
+    SKIP_PULL=false
+    preflight() { :; }
+    resolve_version() { :; }
+    download_files() { :; }
+    install_launcher_and_marker() { :; }
+    setup_path() { :; }
+    detect_stale_launcher() { :; }
+    docker() { return 17; }
+    main
+' >"$fixture/main-pull.out" 2>&1; then
+    echo 'expected installer failure after image pull failure' >&2
+    exit 1
+fi
+! grep -q 'Decepticon installed successfully' "$fixture/main-pull.out"
+
+INSTALLER_FUNCTIONS="$functions_file" FIXTURE="$fixture" bash -c '
+    source "$INSTALLER_FUNCTIONS"
+    SKIP_PULL=true
+    docker() { return 17; }
+    pull_images "$FIXTURE/home"
+' >"$fixture/skip.out" 2>&1
+grep -q 'SKIP_PULL=true' "$fixture/skip.out"
+echo 'PASS: shell installer stages binary and marker and reports image pull failures'
