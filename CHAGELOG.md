@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review for merged v3 repository, TUI, sandbox and STIX transfer changes ([PR #2165](https://github.com/BitterSecurity/Decepticon/pull/2165)).
 - Merged retry of pinned MITRE STIX response transfers after transient body read failures, restarting at byte zero before SHA-256 verification so Skillogy CI and bootstrap recover from interrupted downloads ([PR #2164](https://github.com/BitterSecurity/Decepticon/pull/2164)).
 - Merged grouping of the Rust public-web and source-prefilter executables under `sandbox/tools`, updating the existing single sandbox image build and CI path contracts while retaining Python source under `packages/` ([PR #2163](https://github.com/BitterSecurity/Decepticon/pull/2163)).
 - Merged rename of the interactive TypeScript client workspace to `clients/tui` and `@decepticon/tui`, with Docker build, CI, catalog and contributor paths updated; the installed command and image identity remain compatible ([PR #2162](https://github.com/BitterSecurity/Decepticon/pull/2162)).
