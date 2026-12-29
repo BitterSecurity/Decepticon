@@ -352,6 +352,32 @@ candidate test, not qualification of a downloaded v3 artifact or image digest.
 The rollback-era v2 write and candidate re-entry checks described above were
 added after `c61320d3` and are not included in these 49/4 results.
 
+## Hosted rollback re-entry run, 2026-12-30 KST
+
+The exact PR head `8e82030936c9d7ad98770b4edc8263f1be9a624f` ran the
+[installed workflow](https://github.com/BitterSecurity/Decepticon/actions/runs/52615962579)
+on another isolated Ubuntu 24.04 runner. Four candidate images and the
+launcher built from that checkout; the published v2.2.2 installer completed
+an ordinary chat against the isolated model stub. The stopped v2 source again
+had one `success` run, one retry counter and no orphan counter. The helper's
+seven hashes matched the independent read-only source inventory.
+
+The harness reported **62 passed, 5 failed**. Migration still refused the
+populated source on this older helper. The saved v2 conversation returned 404
+on the fresh candidate. A candidate-created conversation returned 404 during
+both v2 rollback paths, but it was still readable when the original candidate
+project restarted after the in-place rollback. Thus the 404 on v2 is an API
+visibility limit, not proof that its Quantum record was deleted. The v2.2.2
+rollback accepted, saved and read a new conversation, but that conversation
+returned 404 on the candidate's subsequent restart. The original seven v2
+files were byte-identical after the refused migration and before rollback;
+their post-rollback-write hashes were also byte-identical after candidate
+re-entry. No later v2 write was erased, though it was not visible through the
+candidate API. These five product checks still fail the installed gate.
+
+The successful-run import and empty-written-thread bridge correction below
+were committed after this hosted run, so its 62/5 result cannot qualify them.
+
 ## Local terminal-run import proof, 2026-12-30 KST
 
 The installed run inventory above exposed a real `success` run and one retry
