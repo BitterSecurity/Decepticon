@@ -17,7 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed manual full-source CI qualification with all path-gated lanes selected and required aggregation refusing selected skips; published images and installed upgrade remain separate release gates ([PR #2181](https://github.com/BitterSecurity/Decepticon/pull/2181); [issue #1254](https://github.com/BitterSecurity/Decepticon/issues/1254)).
+- Changelog sync review for the merged full-source CI qualification ([PR #2185](https://github.com/BitterSecurity/Decepticon/pull/2185)).
+- Merged manual full-source CI qualification with all path-gated lanes selected and required aggregation refusing selected skips; published images and installed upgrade remain separate release gates ([PR #2181](https://github.com/BitterSecurity/Decepticon/pull/2181); [issue #1254](https://github.com/BitterSecurity/Decepticon/issues/1254)).
 - Changelog sync review for merged sandbox source fidelity and model catalog ([PR #2178](https://github.com/BitterSecurity/Decepticon/pull/2178)).
 - Merged public LiteLLM catalog refresh with provider-confirmed pricing, optional current model routes, daily upstream review PRs, and local .audit/ exclusion ([PR #2174](https://github.com/BitterSecurity/Decepticon/pull/2174)).
 - Merged source-faithful sandbox image builds: Obscura and the Rust scanner no longer share compiled Cargo targets across builds, while downloaded crates remain cached. Sandbox release candidates require packaged binary and pinned-source verification ([PR #2065](https://github.com/BitterSecurity/Decepticon/pull/2065)).
