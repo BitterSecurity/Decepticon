@@ -1,15 +1,14 @@
 use std::sync::Arc;
 
+#[path = "server/openshell.rs"]
+mod openshell;
+
 #[cfg(unix)]
 use decepticon_quantum_runtime::opscontrol::{self, OpsClient, OpsNotificationMiddleware};
 use decepticon_quantum_runtime::{
     AgentBuild,
     agent::{intake, prompt},
-    assistant_limits,
-    bash::admitted_bash_tools,
-    blue,
-    browser::admitted_browser_tools,
-    build_agent, build_autohunt_agent, dc_v1,
+    assistant_limits, blue, build_agent, build_autohunt_agent, dc_v1,
     engagement_backend::EngagementBackend,
     execution_graph::{
         ApprovedPolicyMode, BudgetEnvironment, CoordinatorEnvironment, GraphBackend,
@@ -20,102 +19,15 @@ use decepticon_quantum_runtime::{
     model_route, operator_api, planning, roles,
     run_controls::RunControlsMiddleware,
     runtime_bundles::selected_runtime_bundles,
-    sandbox::{
-        backend::admitted_engagement_backend, local::LocalBindingResolver,
-        public_web::PublicWebSandbox, roe::PolicyOptions,
-    },
-    sandbox_notification::SandboxNotificationMiddleware,
-    step_budget, verification,
-    web::public_web_tools,
+    step_budget,
 };
-use openshell_sdk::{ClientConfig, OpenShellClient, ServiceStatus};
+use openshell::openshell_graph_tools;
 use quantum_agent_api::launch::Setup;
 use quantum_agent_harness::agents::MiddlewareRef;
 use quantum_agent_harness::prelude::*;
 
-struct OpenShellGraphTools {
-    backend: BackendRef,
-    bash: Vec<ToolRef>,
-    web: Vec<ToolRef>,
-    verification: ToolRef,
-    browser: Vec<ToolRef>,
-    notification: MiddlewareRef,
-    binding: Arc<LocalBindingResolver>,
-}
-
 fn development_state_backend() -> BackendRef {
     Arc::new(EngagementBackend::development_state())
-}
-
-fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, String> {
-    let endpoint = std::env::var("DECEPTICON_OPENSHELL_ENDPOINT")
-        .unwrap_or_default()
-        .trim()
-        .to_owned();
-    if endpoint.is_empty() {
-        return Ok(None);
-    }
-    let gateway = if endpoint.contains("://") {
-        endpoint
-    } else {
-        format!("http://{endpoint}")
-    };
-    let config = ClientConfig::new(gateway);
-    // `main_with` calls graph setup inside its multithreaded Tokio runtime.
-    let client = tokio::task::block_in_place(|| {
-        tokio::runtime::Handle::current().block_on(async move {
-            let client = OpenShellClient::connect(config)
-                .await
-                .map_err(|error| format!("OpenShell gateway connection failed: {error}"))?;
-            let health = client
-                .health()
-                .await
-                .map_err(|error| format!("OpenShell gateway health request failed: {error}"))?;
-            if health.status != ServiceStatus::Healthy {
-                return Err(format!(
-                    "OpenShell gateway is not healthy: {:?}",
-                    health.status
-                ));
-            }
-            Ok(client)
-        })
-    })?;
-    let workspace = std::env::var("DECEPTICON_OPENSHELL_WORKSPACE")
-        .ok()
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(|| "default".into());
-    let image = std::env::var("DECEPTICON_OPENSHELL_IMAGE")
-        .ok()
-        .filter(|value| !value.trim().is_empty());
-    let public_web_image = std::env::var("DECEPTICON_PUBLIC_WEB_IMAGE")
-        .ok()
-        .filter(|value| !value.trim().is_empty())
-        .or_else(|| image.clone());
-    let public_web = Arc::new(PublicWebSandbox::new(
-        client.clone(),
-        workspace.clone(),
-        public_web_image,
-    )?);
-    let resolver = Arc::new(LocalBindingResolver::new(
-        client,
-        workspace,
-        image,
-        PolicyOptions::from_environment()?,
-    )?);
-    Ok(Some(OpenShellGraphTools {
-        backend: admitted_engagement_backend(resolver.clone()),
-        bash: admitted_bash_tools(resolver.clone()),
-
-        web: public_web_tools(public_web),
-        verification: verification::admitted_tool(resolver.clone()),
-        browser: admitted_browser_tools(
-            resolver.clone(),
-            &std::env::var("DECEPTICON_BROWSER_PROVIDER").unwrap_or_default(),
-        ),
-
-        notification: Arc::new(SandboxNotificationMiddleware::admitted(resolver.clone())),
-        binding: resolver,
-    }))
 }
 
 fn main() {
