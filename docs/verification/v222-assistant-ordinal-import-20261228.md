@@ -350,3 +350,18 @@ import-key error, and the focused Work graph pin test passed 1/1.
 This draft is not qualified for merge or v3 RC publication until that behavior,
 the full installed migration path, and remaining unsupported data classes are
 resolved. Earlier measurements in this file refer to pre-journal helper heads.
+
+### 2026-12-29 KST: exact-head CI schema-error regression
+
+At head `910357a7`, hosted Rust formatting and all-target `check` passed, but
+`cargo test --all-targets` reported 1,327 passed, seven failed and 32 ignored.
+The seven failures were assertions in existing unattached tool tests that
+expected the earlier Python/Pydantic validation-error text. The pinned
+QuantumAgent harness still refused missing required fields, but reports a
+structured `Expected a required field` error. The test correction at
+`5958684e` checks the rejected tool, field and required-field meaning rather
+than the prior wording. Those seven test-bearing source files are absent from
+the Work graph inventory, so this change does not revise the persisted Work
+pin. The hosted log, rather than the local all-target rerun, established this
+cause: the local rerun ran out of cloud disk during linking and is not a code
+test result. A fresh exact-head hosted suite is required before any merge claim.
