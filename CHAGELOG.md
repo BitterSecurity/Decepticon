@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review for the merged #2110 finding telemetry status ([PR #2160](https://github.com/BitterSecurity/Decepticon/pull/2160)).
 - Merged `finding.created` telemetry from the canonical `finding_reporter` path (`check_finding_report` valid pass, Python and Rust quantum) with a local-secret HMAC `finding_key` dedup identity threaded through both sanitizers and the gateway schema, in-process confidence-state dedup when a key is available, and KG/bounty emitters keyed where a local reference exists; the pinned Work verifier continues emitting without a key. Gateway deployment must precede a client release sending the new field ([PR #2110](https://github.com/BitterSecurity/Decepticon/pull/2110); [issue #2108](https://github.com/BitterSecurity/Decepticon/issues/2108)).
 - Changelog sync review for the merged #2158 Docker-only signature verifier ([PR #2159](https://github.com/BitterSecurity/Decepticon/pull/2159)).
 - Merged Docker-only installer signature verification through a digest-pinned cosign container without host verifier setup ([PR #2158](https://github.com/BitterSecurity/Decepticon/pull/2158)).
