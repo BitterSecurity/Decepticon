@@ -234,3 +234,40 @@ installation root. The local Docker image store has no candidate images for
 the Quantum agent, LiteLLM, Skillogy, or sandbox, and the overlay has about
 66 MiB free. No installed upgrade or rollback run was performed on this head.
 The old `2b567789` measurements remain historical and do not qualify an RC.
+
+## Hosted installed source run, 2026-12-30 KST
+
+The exact PR head `5247cbf2460f3f96b5ea4b32a7f5231a330eef28` ran the
+[installed upgrade workflow](https://github.com/BitterSecurity/Decepticon/actions/runs/52597634889)
+on an isolated Ubuntu 24.04 runner. The four candidate service images and
+launcher built from that checkout, and the published v2.2.2 installer succeeded.
+The model stub was reached from Docker. The old stack started, created a thread,
+completed an ordinary chat run, stopped, and archived its home and volumes.
+
+The harness reported **33 passed, 4 failed**:
+
+| Failed check | Measured result |
+| --- | --- |
+| `decepticon migrate` keeps saved conversations | The selected Python checkpoint preflight refused unsupported SOURCE data before target creation. The launcher surfaced the safe generic error, so this run did not expose the helper's private first-refusal detail. |
+| Candidate reads the saved conversation | The old thread returned 404 after choosing `No, start fresh`. |
+| In-place rollback reads candidate-only work | The candidate's new thread returned 404 on v2.2.2. |
+| Backup rollback reads candidate-only work | The same new thread returned 404 in the restored v2.2.2 install. |
+
+The candidate server started without a separate public-web image, its API
+required a token, and an authorized new chat run completed. Both rollback
+methods reopened v2.2.2 and read the original conversation identically;
+operator `.env` values and earlier workspace files remained. The current
+source hash and target database absence were not measured directly in this
+hosted run. It does not qualify migration, candidate-only work preservation
+through rollback, a real model, or published candidate image digests.
+
+The next harness revision hashes the seven stopped v2 checkpoint files through
+a read-only Docker volume mount before migration, immediately after the
+migration attempt, before the in-place rollback restart, and immediately after
+backup restoration. It refuses to continue when a source volume has the wrong
+Compose ownership label or when bytes differ. A disposable seven-file Docker
+fixture confirmed stable hashes and detection of one changed file; a separate
+wrong-owner volume was refused before reading its files. These new
+assertions were added after the hosted run above and need their own installed
+measurement; they do not retroactively establish source byte preservation for
+`5247cbf2`.

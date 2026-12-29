@@ -39,6 +39,15 @@ REPO = Path(__file__).resolve().parents[2]
 SNAPSHOT_HELPER = Path(__file__).resolve().parent / "v222_rollback_snapshot.sh"
 OLD_TAG = "v2.2.2"
 REQUIRED_CANDIDATE_IMAGES = ("quantum-agent", "litellm", "skillogy", "sandbox")
+SOURCE_FILES = (
+    ".langgraph_checkpoint.1.pckl",
+    ".langgraph_checkpoint.2.pckl",
+    ".langgraph_checkpoint.3.pckl",
+    ".langgraph_ops.pckl",
+    ".langgraph_retry_counter.pckl",
+    "store.pckl",
+    "store.vectors.pckl",
+)
 ENGAGEMENT = "upgrade-proof"
 QUESTION = "upgrade proof: saved question"
 ANSWER = "upgrade proof: saved answer"
@@ -280,6 +289,7 @@ class Proof:
         self.candidate_thread = ""
         self.candidate_image_ids: dict[str, str] = {}
         self.stub_host = ""
+        self.source_sha256: dict[str, dict[str, str]] = {}
 
     def check(self, phase: str, name: str, passed: bool, detail: object = "") -> bool:
         self.checks.append({"phase": phase, "name": name, "passed": passed, "detail": detail})
@@ -311,6 +321,61 @@ class Proof:
             )
             images[ref] = image_id
         return images
+
+    def source_hashes(self, project: str, phase: str) -> dict[str, str]:
+        """Hash exactly the stopped v2 source files through a read-only volume mount."""
+        volume = f"{project}_langgraph_data"
+        inspected = subprocess.run(
+            ["docker", "volume", "inspect", "--format", "{{json .Labels}}", volume],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+        try:
+            labels = json.loads(inspected.stdout) if inspected.returncode == 0 else {}
+        except json.JSONDecodeError:
+            labels = {}
+        if not isinstance(labels, dict):
+            labels = {}
+        self.require(
+            phase,
+            "v2 source volume belongs to this disposable project",
+            labels.get("com.docker.compose.project") == project
+            and labels.get("com.docker.compose.volume") == "langgraph_data",
+            inspected.stderr[-300:] if inspected.returncode else volume,
+        )
+        done = subprocess.run(
+            [
+                "docker",
+                "run",
+                "--rm",
+                "--pull=never",
+                "--network",
+                "none",
+                "--mount",
+                f"type=volume,src={volume},dst=/source,readonly",
+                "alpine:3.20",
+                "sha256sum",
+                *(f"/source/{name}" for name in SOURCE_FILES),
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+        hashes = {}
+        for line in done.stdout.splitlines():
+            match = re.fullmatch(r"([0-9a-f]{64})  /source/(.+)", line)
+            if match:
+                hashes[match.group(2)] = match.group(1)
+        self.require(
+            phase,
+            "seven v2 source files hash through a read-only mount",
+            done.returncode == 0 and set(hashes) == set(SOURCE_FILES),
+            done.stderr[-400:] if done.returncode else sorted(hashes),
+        )
+        return hashes
 
     def start_stub(self) -> ThreadingHTTPServer:
         host = self.args.stub_host
@@ -548,6 +613,12 @@ class Proof:
 
         migrate = [str(install.launcher), "migrate"]
         code, output = install.answer_prompt("migrate-yes", migrate, b"y")
+        self.source_sha256["after-migrate"] = self.source_hashes(self.project, "upgrade")
+        self.require(
+            "upgrade",
+            "v2 source files are byte-identical after the migration attempt",
+            self.source_sha256["after-migrate"] == self.source_sha256["before"],
+        )
         migrated = self.check(
             "upgrade", "`decepticon migrate` keeps saved conversations", code == 0, output[-900:]
         )
@@ -662,6 +733,14 @@ class Proof:
         for name in UPGRADED_FILES:
             shutil.copy2(old / name, self.install.home / name)
         shutil.copy2(old / "decepticon", self.install.launcher)
+        self.source_sha256["in-place-rollback"] = self.source_hashes(
+            self.project, "rollback-in-place"
+        )
+        self.require(
+            "rollback-in-place",
+            "v2 source files are byte-identical before restart",
+            self.source_sha256["in-place-rollback"] == self.source_sha256["before"],
+        )
         changed = lost_env_keys(before["env"], self.install.env)
         self.check("rollback-in-place", ".env keeps every operator value", not changed, changed)
         self.verify_old("rollback-in-place", self.install, before)
@@ -682,6 +761,14 @@ class Proof:
         if self.check(
             "rollback-from-backup", "backup restores into a fresh root", code == 0, output[-900:]
         ):
+            self.source_sha256["backup-rollback"] = self.source_hashes(
+                self.restored_project, "rollback-from-backup"
+            )
+            self.require(
+                "rollback-from-backup",
+                "restored v2 source files are byte-identical before restart",
+                self.source_sha256["backup-rollback"] == self.source_sha256["before"],
+            )
             self.verify_old("rollback-from-backup", self.restored, before)
 
     def cleanup(self) -> None:
@@ -705,14 +792,21 @@ class Proof:
             stub = self.start_stub()
             self.install_old()
             before = self.seed()
-            self.install.stop("old-stop")
+            code, output = self.install.run("old-stop", [str(self.install.launcher), "stop"])
+            self.require("seed", "v2.2.2 stops before source hashing", code == 0, output[-600:])
             if self.args.restart_before_upgrade:
                 code, _ = self.install.serve("old-serve-again")
                 self.require("seed", "v2.2.2 restarts", code == 0)
                 before["threads"] = {
                     t: self.conversation(self.install, t) for t in before["threads"]
                 }
-                self.install.stop("old-stop-again")
+                code, output = self.install.run(
+                    "old-stop-again", [str(self.install.launcher), "stop"]
+                )
+                self.require(
+                    "seed", "v2.2.2 stops again before source hashing", code == 0, output[-600:]
+                )
+            self.source_sha256["before"] = self.source_hashes(self.project, "seed")
             before["env"] = self.install.env
             self.snapshot()
             self.upgrade(before)
@@ -733,6 +827,7 @@ class Proof:
                 "restart_before_upgrade": self.args.restart_before_upgrade,
                 "candidate_tag": self.args.tag,
                 "candidate_local_image_ids": self.candidate_image_ids,
+                "v2_source_sha256": self.source_sha256,
                 "model_stub_host": self.stub_host,
                 "root": str(self.install.root),
                 "checks": self.checks,
