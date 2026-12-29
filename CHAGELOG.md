@@ -17,7 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed guidance for missing or placeholder model configuration across the launcher, Desktop, TUI, Python preflight and Rust role resolution, with Desktop rejecting placeholder model IDs and credentials before startup ([PR #2109](https://github.com/BitterSecurity/Decepticon/pull/2109)).
+- Merged guidance for missing or placeholder model configuration across the launcher, Desktop, TUI, Python preflight and Rust role resolution, with Desktop rejecting placeholder model IDs and credentials before startup ([PR #2109](https://github.com/BitterSecurity/Decepticon/pull/2109)).
 - Changelog sync review for merged v3 repository, TUI, sandbox and STIX transfer changes ([PR #2165](https://github.com/BitterSecurity/Decepticon/pull/2165)).
 - Merged retry of pinned MITRE STIX response transfers after transient body read failures, restarting at byte zero before SHA-256 verification so Skillogy CI and bootstrap recover from interrupted downloads ([PR #2164](https://github.com/BitterSecurity/Decepticon/pull/2164)).
 - Merged grouping of the Rust public-web and source-prefilter executables under `sandbox/tools`, updating the existing single sandbox image build and CI path contracts while retaining Python source under `packages/` ([PR #2163](https://github.com/BitterSecurity/Decepticon/pull/2163)).
