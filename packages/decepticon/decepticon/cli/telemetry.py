@@ -141,7 +141,12 @@ def _enable(arg: str | None) -> int:
 
 def _off() -> int:
     set_persisted_mode(TelemetryMode.OFF)
-    print("Telemetry disabled (persistent opt-out written).", file=sys.stderr)
+    sys.stderr.write(
+        "Telemetry disabled (persistent opt-out written).\n"
+        "Turning sharing off does not delete data already sent.\n"
+        "Any existing install_id stays on this device. Keep it private.\n"
+        "See TELEMETRY.md for deletion requests.\n"
+    )
     return 0
 
 
