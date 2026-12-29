@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review for the merged #2127 LM Studio route ([PR #2168](https://github.com/BitterSecurity/Decepticon/pull/2168)).
 - Merged registration of onboarded LM Studio models in LiteLLM, with container-side model and proxy-route checks that respect session model overrides before engagement start, plus network-bind and token guidance ([PR #2127](https://github.com/BitterSecurity/Decepticon/pull/2127); [issue #1649](https://github.com/BitterSecurity/Decepticon/issues/1649); [issue #2093](https://github.com/BitterSecurity/Decepticon/issues/2093)).
 - Changelog sync review for the merged #2109 onboarding guidance ([PR #2166](https://github.com/BitterSecurity/Decepticon/pull/2166)).
 - Merged guidance for missing or placeholder model configuration across the launcher, Desktop, TUI, Python preflight and Rust role resolution, with Desktop rejecting placeholder model IDs and credentials before startup ([PR #2109](https://github.com/BitterSecurity/Decepticon/pull/2109)).
