@@ -148,4 +148,45 @@ for version in 3.0.0-rc.1 3.0.0; do
         exit 1
     }
 done
+printf blob > "$fixture/blob"
+INSTALLER_FUNCTIONS="$functions_file" FIXTURE="$fixture" bash -c '
+    source "$INSTALLER_FUNCTIONS"
+    DECEPTICON_VERSION="3.0.0-rc.1"
+    RELEASE_BASE="https://invalid.example"
+    command() {
+        if [[ "$1" == -v && "$2" == cosign ]]; then return 1; fi
+        builtin command "$@"
+    }
+    curl() {
+        local output
+        for output; do :; done
+        printf bundle > "$output"
+    }
+    docker() {
+        [[ "$1" == run ]]
+        local arg mount="" identity="" image=""
+        for arg in "$@"; do
+            [[ "$arg" != type=bind,source=* ]] || mount="$arg"
+            [[ "$arg" != ghcr.io/sigstore/cosign/cosign@sha256:* ]] || image="$arg"
+        done
+        [[ "$image" == "$COSIGN_IMAGE" ]]
+        [[ " $* " == *" --read-only "* ]]
+        [[ " $* " != *docker.sock* ]]
+        local stage="${mount#*source=}"
+        stage="${stage%%,target=*}"
+        [[ "$(cat "$stage/bundle")" == bundle ]]
+        [[ "$(cat "$stage/blob")" == blob ]]
+        printf "%s\n" "$stage" > "$FIXTURE/verifier-stage"
+        while (($#)); do
+            if [[ "$1" == --certificate-identity ]]; then identity="$2"; break; fi
+            shift
+        done
+        [[ "$identity" == "https://github.com/BitterSecurity/Decepticon/.github/workflows/release.yml@refs/tags/v3.0.0-rc.1" ]]
+    }
+    verify_asset_signature checksums.txt "$FIXTURE/blob"
+' >"$fixture/container-verifier.out" 2>&1 || {
+    cat "$fixture/container-verifier.out" >&2
+    exit 1
+}
+[[ ! -e "$(cat "$fixture/verifier-stage")" ]]
 echo 'PASS: shell installer stages binary and marker and reports image pull failures'

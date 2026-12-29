@@ -38,9 +38,11 @@ Compose service is actually the interactive TUI. The installer can report
 success after an image pull failure, leaving first-run recovery to `update`.
 The TUI currently includes Docker CLI and a host Docker socket mount for
 `/blue`; that gives an interactive client authority over the host daemon.
-For releases with Sigstore bundles, both installation scripts currently require
-`cosign` on the host to verify them. That is another manual prerequisite in a
-Docker-only installation and must be resolved without weakening verification.
+For releases with Sigstore bundles, both installers use a host `cosign` when
+available and otherwise run a digest-pinned upstream cosign image with only
+the public blob and bundle mounted read-only. The verifier needs access to
+Sigstore's trust root service. The image is an installation tool, not a
+Decepticon service or an additional product image release.
 
 ## Target distribution
 
