@@ -2,7 +2,6 @@ package migrate
 
 import (
 	"context"
-	"encoding/hex"
 	"fmt"
 	"net"
 	"os"
@@ -13,6 +12,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/infracontrol"
 )
 
 func TestPythonCheckpointFailurePreservesTargetAndSource(t *testing.T) {
@@ -147,49 +148,63 @@ func startIsolatedPostgres(t *testing.T) *Ctx {
 	if os.Getenv("DECEPTICON_DATA_GUARD_ISOLATED") != "YES" {
 		t.Skip("set DECEPTICON_DATA_GUARD_ISOLATED=YES for disposable Postgres")
 	}
-	out, err := exec.Command("docker", "run", "-d", "-p", "127.0.0.1::5432",
-		"-e", "POSTGRES_USER=decepticon", "-e", "POSTGRES_PASSWORD=synthetic-only",
-		"-e", "POSTGRES_DB=litellm", "postgres:16-alpine").Output()
-	if err != nil {
-		if exit, ok := err.(*exec.ExitError); ok {
-			t.Fatalf("start test Postgres: %v: %s", err, exit.Stderr)
-		}
-		t.Fatalf("start test Postgres: %v", err)
-	}
-	id := strings.TrimSpace(string(out))
-	if len(id) != 64 {
-		t.Fatalf("docker run did not return one container ID: %q", id)
-	}
-	if _, err := hex.DecodeString(id); err != nil {
-		t.Fatalf("docker run returned malformed container ID: %v", err)
-	}
-	t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", id).Run() })
-	out, err = exec.Command("docker", "port", id, "5432/tcp").CombinedOutput()
-	if err != nil {
-		state, _ := exec.Command("docker", "inspect", "--format", "{{.State.Status}} exit={{.State.ExitCode}}", id).CombinedOutput()
-		logs, _ := exec.Command("docker", "logs", id).CombinedOutput()
-		t.Fatalf("read test Postgres port: %v: %s; state=%s; logs=%s", err, out, state, logs)
-	}
-	_, port, err := net.SplitHostPort(strings.TrimSpace(string(out)))
+	home := t.TempDir()
+	project := fmt.Sprintf("dcpgcheckpoint%d", time.Now().UnixNano())
+	t.Setenv(infracontrol.ComposeProjectEnv, project)
+	t.Setenv("DECEPTICON_CONTAINER_RUNTIME", "docker")
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &Ctx{Home: t.TempDir(), Env: map[string]string{
-		"POSTGRES_PORT": port, "POSTGRES_PASSWORD": "synthetic-only",
+	port := listener.Addr().(*net.TCPAddr).Port
+	if err := listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+	base := filepath.Join(home, "docker-compose.yml")
+	env := filepath.Join(home, ".env")
+	if err := os.WriteFile(env, []byte(fmt.Sprintf("POSTGRES_PORT=%d\nPOSTGRES_PASSWORD=synthetic-only\n", port)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	compose := `services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: decepticon
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: litellm
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+volumes:
+  postgres_data:
+`
+	if err := os.WriteFile(base, []byte(compose), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("docker", "volume", "inspect", project+"_postgres_data").CombinedOutput(); err == nil {
+		t.Fatalf("disposable project volume already exists: %s", out)
+	}
+	t.Cleanup(func() {
+		cmd := exec.Command("docker", postgresComposeArgs(base, env, "down", "--volumes", "--remove-orphans")...)
+		cmd.Dir = home
+		_ = cmd.Run()
+	})
+	c := &Ctx{Home: home, EnvPath: env, Env: map[string]string{
+		"POSTGRES_PORT": fmt.Sprint(port), "POSTGRES_PASSWORD": "synthetic-only",
 		"QUANTUM_STORE_JOURNAL_KEY_HEX":     strings.Repeat("1", 64),
 		"QUANTUM_ASSISTANT_JOURNAL_KEY_HEX": strings.Repeat("2", 64),
 		"QUANTUM_CRON_AUTH_KEY_HEX":         strings.Repeat("3", 64),
 	}}
+	if err := ensurePostgres(c); err != nil {
+		t.Fatalf("start disposable Compose Postgres: %v", err)
+	}
 	adminURI, _, err := quantumURIs(c)
 	if err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(15 * time.Second)
-	for !postgresReady(adminURI) {
-		if time.Now().After(deadline) {
-			t.Fatal("test Postgres did not become ready")
-		}
-		time.Sleep(100 * time.Millisecond)
+	if !postgresReady(adminURI) {
+		t.Fatal("disposable Compose Postgres did not become ready")
 	}
 	return c
 }
