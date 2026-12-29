@@ -24,6 +24,7 @@ func bootstrapDesktopEnv() error {
 		"DECEPTICON_QUANTUM_API_TOKEN":      secrets.QuantumAPIToken,
 		"QUANTUM_ASSISTANT_JOURNAL_KEY_HEX": secrets.AssistantJournalKey,
 		"QUANTUM_STORE_JOURNAL_KEY_HEX":     secrets.StoreJournalKey,
+		"QUANTUM_CRON_AUTH_KEY_HEX":         secrets.CronAuthKey,
 		"POSTGRES_PASSWORD":                 secrets.PostgresPassword,
 		"NEO4J_PASSWORD":                    secrets.Neo4jPassword,
 		"BHCE_POSTGRES_PASSWORD":            secrets.BhcePostgresPassword,

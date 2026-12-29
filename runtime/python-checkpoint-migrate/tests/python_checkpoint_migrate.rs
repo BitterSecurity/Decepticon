@@ -15,6 +15,7 @@ fn cli(args: &[&str]) -> std::process::Output {
         .args(args)
         .env("QUANTUM_ASSISTANT_JOURNAL_KEY_HEX", "11".repeat(32))
         .env("QUANTUM_STORE_JOURNAL_KEY_HEX", "22".repeat(32))
+        .env("QUANTUM_CRON_AUTH_KEY_HEX", "33".repeat(32))
         .output()
         .expect("run python_checkpoint_migrate")
 }

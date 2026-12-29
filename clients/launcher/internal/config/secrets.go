@@ -15,6 +15,7 @@ type InstallationSecrets struct {
 	QuantumAPIToken     string
 	AssistantJournalKey string
 	StoreJournalKey     string
+	CronAuthKey         string
 	PostgresPassword    string
 	Neo4jPassword       string
 	// BHCE (BloodHound CE, compose profile `ad`) credentials. Generated
@@ -49,6 +50,10 @@ func NewInstallationSecrets() (InstallationSecrets, error) {
 	if err != nil {
 		return InstallationSecrets{}, fmt.Errorf("generate Store journal key: %w", err)
 	}
+	cronAuthKey, err := NewCronAuthKey()
+	if err != nil {
+		return InstallationSecrets{}, fmt.Errorf("generate cron authentication key: %w", err)
+	}
 	postgresPassword, err := randomHex(24)
 	if err != nil {
 		return InstallationSecrets{}, fmt.Errorf("generate Postgres password: %w", err)
@@ -80,6 +85,7 @@ func NewInstallationSecrets() (InstallationSecrets, error) {
 		QuantumAPIToken:      apiToken,
 		AssistantJournalKey:  assistantJournalKey,
 		StoreJournalKey:      storeJournalKey,
+		CronAuthKey:          cronAuthKey,
 		PostgresPassword:     postgresPassword,
 		Neo4jPassword:        neo4jPassword,
 		BhcePostgresPassword: bhcePostgresPassword,
@@ -115,6 +121,19 @@ func NewStoreJournalKey() (string, error) {
 }
 
 func ValidStoreJournalKey(value string) bool {
+	if len(value) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(value)
+	return err == nil
+}
+
+// NewCronAuthKey keeps cron provenance independent of database credentials.
+func NewCronAuthKey() (string, error) {
+	return randomHex(32)
+}
+
+func ValidCronAuthKey(value string) bool {
 	if len(value) != 64 {
 		return false
 	}

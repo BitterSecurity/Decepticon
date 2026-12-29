@@ -29,6 +29,7 @@ DUMMY_SECRETS = {
     "LITELLM_SALT_KEY": "goal-self-check-salt-key",
     "POSTGRES_PASSWORD": "goal-self-check-postgres",
     "QUANTUM_ASSISTANT_JOURNAL_KEY_HEX": "11" * 32,
+    "QUANTUM_CRON_AUTH_KEY_HEX": "33" * 32,
     "NEO4J_PASSWORD": "goal-self-check-neo4j",
     "BHCE_POSTGRES_PASSWORD": "goal-self-check-bhce-postgres",
     "BHCE_NEO4J_PASSWORD": "goal-self-check-bhce-neo4j",

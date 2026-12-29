@@ -298,6 +298,7 @@ jobs:
       LITELLM_SALT_KEY: ci-fixture-salt-key
       POSTGRES_PASSWORD: ci-fixture-postgres
       QUANTUM_ASSISTANT_JOURNAL_KEY_HEX: "1111111111111111111111111111111111111111111111111111111111111111"
+      QUANTUM_CRON_AUTH_KEY_HEX: "3333333333333333333333333333333333333333333333333333333333333333"
       NEO4J_PASSWORD: ci-fixture-neo4j
       BHCE_POSTGRES_PASSWORD: ci-fixture-bhce-postgres
       BHCE_NEO4J_PASSWORD: ci-fixture-bhce-neo4j
@@ -647,28 +648,19 @@ jobs:
             --security-opt no-new-privileges:true --user 1000:1000 \
             --entrypoint /usr/local/bin/decepticon-sandbox-web \
             decepticon-sandbox:ci --help
-      - name: Verify sandbox Rust binaries match their build stages
+      - name: Verify sandbox Rust binaries from the image
         if: matrix.image == 'sandbox'
         shell: bash
         run: |
           set -euo pipefail
-          proof="$RUNNER_TEMP/sandbox-source-proof"
-          mkdir -p "$proof/obscura" "$proof/scanner" "$proof/final"
-          docker buildx build -f containers/sandbox.Dockerfile \
-            --target sandbox-obscura-proof \
-            --output "type=local,dest=$proof/obscura" .
-          docker buildx build -f containers/sandbox.Dockerfile \
-            --target sandbox-scanner-proof \
-            --output "type=local,dest=$proof/scanner" .
-          container=$(docker create decepticon-sandbox:ci)
-          trap 'docker rm -f "$container" >/dev/null' EXIT
-          docker cp "$container:/usr/local/bin/obscura" "$proof/final/obscura"
-          docker cp "$container:/usr/local/bin/decepticon-sandbox-scanner" "$proof/final/decepticon-sandbox-scanner"
-          cmp "$proof/obscura/obscura" "$proof/final/obscura"
-          cmp "$proof/scanner/decepticon-sandbox-scanner" "$proof/final/decepticon-sandbox-scanner"
-          sha256sum "$proof/final/obscura" "$proof/final/decepticon-sandbox-scanner"
+          # Each source stage and the final image verify its paired checksum.
+          # Check the installed bytes again under the sandbox runtime policy.
           docker image inspect --format 'image={{.Id}} platform={{.Os}}/{{.Architecture}}' decepticon-sandbox:ci
           git rev-parse HEAD
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges:true --user 1000:1000 \
+            --entrypoint /bin/sh decepticon-sandbox:ci -ec \
+            'cd /usr/local/bin && sha256sum -c /usr/local/share/decepticon/source-checksums/*.sha256'
           docker run --rm --network none --read-only --cap-drop ALL \
             --security-opt no-new-privileges:true --user 1000:1000 \
             --entrypoint /usr/local/bin/obscura decepticon-sandbox:ci --version

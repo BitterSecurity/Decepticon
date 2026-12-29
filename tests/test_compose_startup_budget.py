@@ -23,6 +23,7 @@ def _rendered_services(tmp_path: Path, env: dict[str, str]) -> dict:
         "LITELLM_SALT_KEY": "test-fixture-salt-key",
         "POSTGRES_PASSWORD": "test-fixture-postgres",
         "QUANTUM_ASSISTANT_JOURNAL_KEY_HEX": "11" * 32,
+        "QUANTUM_CRON_AUTH_KEY_HEX": "33" * 32,
         "NEO4J_PASSWORD": "test-fixture-neo4j",
         "BHCE_POSTGRES_PASSWORD": "test-fixture-bhce-postgres",
         "BHCE_NEO4J_PASSWORD": "test-fixture-bhce-neo4j",

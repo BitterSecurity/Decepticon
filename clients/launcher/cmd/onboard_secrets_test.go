@@ -19,6 +19,7 @@ func TestOnboardingInstallationSecretsPreservesExistingValues(t *testing.T) {
 		"BHCE_JWT_SIGNING_KEY":              "existing-bhce-jwt",
 		"QUANTUM_STORE_JOURNAL_KEY_HEX":     strings.Repeat("1", 64),
 		"QUANTUM_ASSISTANT_JOURNAL_KEY_HEX": strings.Repeat("2", 64),
+		"QUANTUM_CRON_AUTH_KEY_HEX":         strings.Repeat("3", 64),
 	}
 
 	// Given credentials already bound to persistent database volumes, when the
@@ -36,7 +37,8 @@ func TestOnboardingInstallationSecretsPreservesExistingValues(t *testing.T) {
 		secrets.BhceDefaultAdminPassword != existing["BHCE_DEFAULT_ADMIN_PASSWORD"] ||
 		secrets.BhceJWTSigningKey != existing["BHCE_JWT_SIGNING_KEY"] ||
 		secrets.StoreJournalKey != existing["QUANTUM_STORE_JOURNAL_KEY_HEX"] ||
-		secrets.AssistantJournalKey != existing["QUANTUM_ASSISTANT_JOURNAL_KEY_HEX"] {
+		secrets.AssistantJournalKey != existing["QUANTUM_ASSISTANT_JOURNAL_KEY_HEX"] ||
+		secrets.CronAuthKey != existing["QUANTUM_CRON_AUTH_KEY_HEX"] {
 		t.Fatalf("reset rotated credentials: %#v", secrets)
 	}
 }
@@ -77,6 +79,15 @@ func TestOnboardingRejectsInvalidAssistantJournalKey(t *testing.T) {
 	})
 	if err == nil || !strings.Contains(err.Error(), "assistant journal key") {
 		t.Fatalf("invalid assistant journal key = %v", err)
+	}
+}
+
+func TestOnboardingRejectsInvalidCronAuthKey(t *testing.T) {
+	_, err := onboardingInstallationSecrets(map[string]string{
+		"QUANTUM_CRON_AUTH_KEY_HEX": strings.Repeat("z", 64),
+	})
+	if err == nil || !strings.Contains(err.Error(), "cron authentication key") {
+		t.Fatalf("invalid cron authentication key = %v", err)
 	}
 }
 

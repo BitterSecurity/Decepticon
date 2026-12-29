@@ -1054,6 +1054,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 			"DECEPTICON_QUANTUM_API_TOKEN":      installationSecrets.QuantumAPIToken,
 			"QUANTUM_ASSISTANT_JOURNAL_KEY_HEX": installationSecrets.AssistantJournalKey,
 			"QUANTUM_STORE_JOURNAL_KEY_HEX":     installationSecrets.StoreJournalKey,
+			"QUANTUM_CRON_AUTH_KEY_HEX":         installationSecrets.CronAuthKey,
 			"POSTGRES_PASSWORD":                 installationSecrets.PostgresPassword,
 			"NEO4J_PASSWORD":                    installationSecrets.Neo4jPassword,
 			"BHCE_POSTGRES_PASSWORD":            installationSecrets.BhcePostgresPassword,
@@ -1332,6 +1333,12 @@ func onboardingInstallationSecrets(existing map[string]string) (config.Installat
 			return config.InstallationSecrets{}, fmt.Errorf("Store journal key must be 32 bytes of hex")
 		}
 		secrets.StoreJournalKey = value
+	}
+	if value := strings.TrimSpace(existing["QUANTUM_CRON_AUTH_KEY_HEX"]); value != "" {
+		if !config.ValidCronAuthKey(value) {
+			return config.InstallationSecrets{}, fmt.Errorf("cron authentication key must be 32 bytes of hex")
+		}
+		secrets.CronAuthKey = value
 	}
 	if value := strings.TrimSpace(existing["POSTGRES_PASSWORD"]); value != "" {
 		secrets.PostgresPassword = value
