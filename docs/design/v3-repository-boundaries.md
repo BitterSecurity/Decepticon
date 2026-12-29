@@ -13,7 +13,7 @@ source tree or a completed runtime cutover. The v3 parity and upgrade gates in
 | `runtime/quantum-agent` | One large Decepticon Rust crate: graphs, Work state, adapters, API handlers and multiple binaries; consumes pinned external QuantumAgent crates |
 | `runtime/python-checkpoint-migrate` | Independent stopped v2.2.2 to Quantum converter and receipt verifier |
 | `sandbox/tools/web`, `sandbox/tools/scanner` | Sandbox-side Rust tools |
-| `clients/launcher`, `clients/cli`, `clients/desktop` | Go host launcher, TypeScript TUI and desktop client |
+| `clients/launcher`, `clients/tui`, `clients/desktop` | Go host launcher, TypeScript TUI and desktop client |
 | `containers`, `docker-compose*.yml` | Image builds and service topology |
 
 The source Compose already selects the Rust server for its historical
@@ -51,7 +51,7 @@ sandbox/
     scanner/                     # scanner program
 clients/
   launcher/                      # host command, installer state and Docker control
-  tui/                           # interactive client (currently clients/cli)
+  tui/                           # interactive client
   desktop/                       # desktop client
 packages/
   decepticon*/                   # existing Python product, sandbox and SDK
@@ -70,7 +70,7 @@ distribution compatibility. See the
 [Cargo workspace](https://doc.rust-lang.org/cargo/reference/workspaces.html)
 and [package layout](https://doc.rust-lang.org/cargo/guide/project-layout.html)
 references (checked 2026-12-29). The separate migration lock preserves its
-current dependency and Work-pin isolation. Sandbox programs may keep their
+current dependency and Work-pin isolation. The Rust tools may keep their
 current independent manifests and locks until a measured build change
 qualifies consolidation. Moving them into a common directory does not imply
 separate release images: both ship in the single sandbox image.
@@ -113,10 +113,10 @@ actual agent responsibility. `crates/agent` is the clearer initial package.
 5. Clients call the server contract. The host launcher owns installation,
    Docker lifecycle and noninteractive commands. `decepticon` without a
    subcommand starts the TUI from `clients/tui`; `decepticon status`, `migrate`,
-   `doctor` and other subcommands return scriptable results. Rename the
-   current `clients/cli` only with an installed-command, package, image and CI
-   compatibility check. The TUI is a client and should not require a Docker
-   socket for service control.
+   `doctor` and other subcommands return scriptable results. The TUI is a
+   client and should not require a Docker socket for service control. The
+   `clients/cli` to `clients/tui` path change is qualified separately from
+   the Work graph transition.
 
 ## Contributor extension boundary
 
@@ -186,7 +186,6 @@ launcher binary, Compose file, migration and rollback together.
    qualify the release.
 
 This plan keeps the current `runtime/quantum-agent`,
-`runtime/python-checkpoint-migrate`, `runtime/sandbox-*` and `clients/cli`
-paths during extraction. The final path moves are part of the measured Work
-pin, Docker build, installed client and CI transitions, not a documentation
-rename or unreviewed mechanical cleanup.
+`runtime/python-checkpoint-migrate` and `runtime/sandbox-*` paths during
+extraction. The remaining Rust path moves require measured Work-pin, Docker
+build, installed client and CI transitions.

@@ -158,7 +158,7 @@ make test-local      # pytest locally (requires: uv sync --dev)
 CLI tests run via `make quality-cli` (typecheck + build + vitest), or directly:
 
 ```bash
-npm run test --workspace=@decepticon/cli
+npm run test --workspace=@decepticon/tui
 ```
 
 When adding a new agent or tool, add corresponding tests in `packages/decepticon/tests/`.
