@@ -574,7 +574,8 @@ func TestPythonCheckpointExplicitBinaryOverrideFailsIfMissing(t *testing.T) {
 
 func TestCheckpointContainerArgsUseReleaseImageAndReadOnlySource(t *testing.T) {
 	t.Setenv("DECEPTICON_STACK_NAME", "migration-test")
-	c := newTestCtx(t, map[string]string{"DECEPTICON_VERSION": "3.0.0-rc.1"}, true)
+	key := strings.Repeat("a", 64)
+	c := newTestCtx(t, map[string]string{"DECEPTICON_VERSION": "3.0.0-rc.1", "QUANTUM_ASSISTANT_JOURNAL_KEY_HEX": key}, true)
 	args, err := checkpointContainerArgs(c, c.Home, "postgresql://decepticon:synthetic@127.0.0.1:55434/decepticon_quantum")
 	if err != nil {
 		t.Fatal(err)
@@ -584,12 +585,16 @@ func TestCheckpointContainerArgsUseReleaseImageAndReadOnlySource(t *testing.T) {
 		"--network container:decepticon-migration-test-postgres",
 		"--env QUANTUM_STORE_JOURNAL_KEY_HEX",
 		"type=bind,src=" + c.Home + ",dst=/source,readonly",
+		"--env QUANTUM_ASSISTANT_JOURNAL_KEY_HEX",
 		"ghcr.io/bittersecurity/decepticon-quantum-agent:3.0.0-rc.1",
 		"migrate /source postgresql://decepticon:synthetic@127.0.0.1:5432/decepticon_quantum",
 	} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("container command missing %q: %s", want, joined)
 		}
+	}
+	if strings.Contains(joined, key) {
+		t.Fatal("container arguments exposed assistant journal key")
 	}
 	verifyArgs, err := checkpointContainerArgsForAction(c, "verify", c.Home, "postgresql://decepticon:synthetic@127.0.0.1:55434/decepticon_quantum")
 	if err != nil {
