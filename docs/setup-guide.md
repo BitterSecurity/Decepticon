@@ -817,7 +817,7 @@ decepticon stop             # Stop all services, keep data
 decepticon status           # Show running services
 decepticon logs [service]   # Follow service logs
 decepticon update           # Explicitly refresh config/images and upgrade when available
-decepticon remove           # Uninstall Decepticon completely
+decepticon remove           # Uninstall Decepticon. Workspace files may remain.
 decepticon --version        # Show installed version
 ```
 

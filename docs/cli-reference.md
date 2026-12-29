@@ -19,8 +19,13 @@
 | `decepticon kg-health` | Diagnose the Neo4j knowledge graph |
 | `decepticon update` | Explicitly refresh config files, Docker images, and the launcher binary when a release is available |
 | `decepticon remove` | Confirm removal and choose whether to preserve workspace data |
-| `decepticon remove --preserve-workspace` | Back up engagement data before removing the installation |
+| `decepticon remove --preserve-workspace` | Keep workspace files. Removal still deletes database volumes. |
 | `decepticon --version` | Show installed version |
+
+The interactive prompt defaults to keeping the workspace. If you keep
+an existing workspace, its files remain in `~/decepticon-workspace-backup`
+after removal. Keep this directory private. Uninstalling cannot retract
+telemetry already sent. See [retention and deletion requests](../TELEMETRY.md#where-it-goes-and-for-how-long).
 
 ### Scope and workflow selection
 
