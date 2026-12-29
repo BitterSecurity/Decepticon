@@ -12,7 +12,9 @@ the matching configuration, and the images required for the default path.
 `decepticon onboard` collects the model credentials. Running `decepticon`
 starts the backend when needed and opens the interactive TUI. The same
 executable accepts noninteractive subcommands with machine-readable results.
-The user does not select or install individual runtime images.
+With no terminal, the default command reports how to use a noninteractive
+subcommand instead of waiting for TUI input. The user does not select or
+install individual runtime images.
 
 The host executable is the **CLI**: it owns installation updates, onboarding,
 start/stop, status, diagnostics, and automation-friendly commands. Its default
@@ -40,8 +42,8 @@ The TUI currently includes Docker CLI and a host Docker socket mount for
 ## Target distribution
 
 1. Publish one immutable OSS version that pins the host executable,
-   Compose/config, server image, and infrastructure image set. The install and update paths
-   verify that set before claiming readiness, and preserve the previous
+   Compose/config, server image, and infrastructure image set. The install and
+   update paths verify that set before claiming readiness, and preserve the previous
    installation and data for rollback. Authentication setup remains a separate
    `onboard` step because the installer cannot invent model credentials.
 2. Expose `decepticon` as the only required host command. Keep script
@@ -86,7 +88,8 @@ host installation or change the server's execution ownership.
 - Check that every default image exists for amd64 and arm64, that each image
   has the installed version, and that no default service silently pulls
   `latest`. Test the host TUI with a real PTY and the server API, and test
-  noninteractive output and exit codes through the same executable.
+  noninteractive output, exit codes, and no-terminal behavior through the same
+  executable.
 - Verify that the server and any transition TUI container have no host Docker
   socket, that Blue lifecycle calls cross only the intended control boundary,
   and that separate OpenShell sandbox policies still admit the correct tools.
