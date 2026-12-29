@@ -17,7 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed validation of Store, Assistant, and cron journal keys before v2 checkpoint migration starts PostgreSQL or creates a Quantum target; installed upgrade and rollback remain open ([PR #2191](https://github.com/BitterSecurity/Decepticon/pull/2191); [issues #2034](https://github.com/BitterSecurity/Decepticon/issues/2034), [#1254](https://github.com/BitterSecurity/Decepticon/issues/1254)).
+- Merged validation of Store, Assistant, and cron journal keys before v2 checkpoint migration starts PostgreSQL or creates a Quantum target; installed upgrade and rollback remain open ([PR #2191](https://github.com/BitterSecurity/Decepticon/pull/2191); [issues #2034](https://github.com/BitterSecurity/Decepticon/issues/2034), [#1254](https://github.com/BitterSecurity/Decepticon/issues/1254)).
 - Changelog sync review for the merged v2 checkpoint preflight ([PR #2190](https://github.com/BitterSecurity/Decepticon/pull/2190)).
 - Merged stopped v2.2.2 checkpoint preflight before Quantum target creation, using the selected versioned helper to reject unsupported source data without leaving an empty target; installed upgrade, run/retry import and rollback qualification remain open ([PR #2188](https://github.com/BitterSecurity/Decepticon/pull/2188); [issues #2034](https://github.com/BitterSecurity/Decepticon/issues/2034), [#1254](https://github.com/BitterSecurity/Decepticon/issues/1254)).
 - Changelog sync review for the merged authenticated disabled-cron import ([PR #2187](https://github.com/BitterSecurity/Decepticon/pull/2187)).
