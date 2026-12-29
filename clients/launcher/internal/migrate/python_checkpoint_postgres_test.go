@@ -170,6 +170,9 @@ func startIsolatedPostgres(t *testing.T) *Ctx {
 	}
 	c := &Ctx{Home: t.TempDir(), Env: map[string]string{
 		"POSTGRES_PORT": port, "POSTGRES_PASSWORD": "synthetic-only",
+		"QUANTUM_STORE_JOURNAL_KEY_HEX":     strings.Repeat("1", 64),
+		"QUANTUM_ASSISTANT_JOURNAL_KEY_HEX": strings.Repeat("2", 64),
+		"QUANTUM_CRON_AUTH_KEY_HEX":         strings.Repeat("3", 64),
 	}}
 	adminURI, _, err := quantumURIs(c)
 	if err != nil {
