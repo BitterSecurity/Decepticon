@@ -419,6 +419,8 @@ class Proof:
             and isinstance(catalog.get("source_files"), list)
             and isinstance(catalog.get("run_rows"), list)
             and isinstance(catalog.get("counter_rows"), list)
+            and isinstance(catalog.get("non_json_shapes"), list)
+            and all(isinstance(shape, str) for shape in catalog["non_json_shapes"])
         )
         if not self.check(
             "seed",
@@ -460,6 +462,7 @@ class Proof:
             "retry_counter_count": len(counters),
             "orphan_retry_counter_count": sum(not row["present_in_runs"] for row in counters),
             "run_status_counts": dict(sorted(statuses.items())),
+            "non_json_shapes": catalog.get("non_json_shapes"),
         }
         self.check(
             "seed", "v2 run and retry counts recorded without IDs", True, self.run_catalog_summary

@@ -618,6 +618,7 @@ fn run_inventory(
     }
     let mut seen = BTreeSet::new();
     let mut run_rows = Vec::with_capacity(runs.len());
+    let mut non_json_shapes = BTreeSet::new();
     for (source_index, record) in runs.iter().enumerate() {
         let row =
             pickle_dict(record).ok_or_else(|| decode_error("run-catalog run row is not a dict"))?;
@@ -662,6 +663,11 @@ fn run_inventory(
         if !seen.insert(run_id) {
             return Err(decode_error("run-catalog duplicate run ID"));
         }
+        for field in ["metadata", "kwargs"] {
+            if let Some(value) = dict_get(row, field) {
+                collect_non_json_shapes(value, field, &mut non_json_shapes);
+            }
+        }
         run_rows.push(json!({
             "source_index": source_index,
             "run_id": run_id.to_string(),
@@ -695,6 +701,7 @@ fn run_inventory(
         "source_retry_sha256": file_sha(".langgraph_retry_counter.pckl")?,
         "run_rows": run_rows,
         "counter_rows": counter_rows,
+        "non_json_shapes": non_json_shapes,
     }))
 }
 
@@ -2691,6 +2698,77 @@ fn plain_json_pickle(value: &PickleValue) -> bool {
             matches!(key, HashableValue::String(_)) && plain_json_pickle(value)
         }),
         _ => false,
+    }
+}
+
+// Report only schema paths and pickle kinds. Source keys outside the pinned
+// run schema are deliberately hidden; this inventory must never reveal user
+// metadata, authentication context, values, or IDs in a public CI artifact.
+fn collect_non_json_shapes(value: &PickleValue, path: &str, shapes: &mut BTreeSet<String>) {
+    if shapes.len() >= 32 || path.len() > 160 {
+        return;
+    }
+    match value {
+        PickleValue::List(items) | PickleValue::Tuple(items) => {
+            if matches!(value, PickleValue::Tuple(_)) {
+                shapes.insert(format!("{path}: tuple"));
+            }
+            for item in items {
+                collect_non_json_shapes(item, &format!("{path}[]"), shapes);
+            }
+        }
+        PickleValue::Dict(items) => {
+            for (key, item) in items {
+                let segment = match key {
+                    HashableValue::String(name)
+                        if matches!(
+                            name.as_str(),
+                            "config"
+                                | "configurable"
+                                | "context"
+                                | "metadata"
+                                | "input"
+                                | "command"
+                                | "stream_mode"
+                                | "interrupt_before"
+                                | "interrupt_after"
+                                | "webhook"
+                                | "feedback_keys"
+                                | "temporary"
+                                | "subgraphs"
+                                | "resumable"
+                                | "checkpoint_during"
+                                | "durability"
+                                | "tags"
+                        ) =>
+                    {
+                        name.as_str()
+                    }
+                    HashableValue::String(_) => "<key>",
+                    _ => {
+                        shapes.insert(format!("{path}: non-string-key"));
+                        "<key>"
+                    }
+                };
+                collect_non_json_shapes(item, &format!("{path}.{segment}"), shapes);
+            }
+        }
+        _ if !plain_json_pickle(value) => {
+            let kind = match value {
+                PickleValue::Int(_) => "large-int",
+                PickleValue::F64(_) => "non-finite-float",
+                PickleValue::Bytes(_) => "bytes",
+                PickleValue::Uuid(_) => "uuid",
+                PickleValue::Set(_) => "set",
+                PickleValue::FrozenSet(_) => "frozenset",
+                PickleValue::Item(_) => "item",
+                PickleValue::UnbuiltItem(_) => "unbuilt-item",
+                PickleValue::Global(_, _) => "global",
+                _ => "other",
+            };
+            shapes.insert(format!("{path}: {kind}"));
+        }
+        _ => {}
     }
 }
 
@@ -4799,16 +4877,36 @@ mod tests {
     use super::{
         DecodedAssistant, DecodedAssistantVersion, HashableValue, OPS, PickleValue, SourceFile,
         V2_2_2_DEFAULT_GRAPH_IDS, assistant_baseline, assistant_baseline_matches,
-        assistant_version_catalog, bridge_checkpoint_id, catalog_row, decode_assistants,
-        decode_run_retry_counts, decode_runs, decode_store_items, hex, jsonable, pickle_int,
-        preserves_source_version_order, read_intent, read_receipt, require_empty_target,
-        require_jsonb_assistant, source_manifest_sha256, unpickle, v2_2_2_default_assistant_id,
-        verify_intent, write_intent, write_receipt,
+        assistant_version_catalog, bridge_checkpoint_id, catalog_row, collect_non_json_shapes,
+        decode_assistants, decode_run_retry_counts, decode_runs, decode_store_items, hex, jsonable,
+        pickle_int, preserves_source_version_order, read_intent, read_receipt,
+        require_empty_target, require_jsonb_assistant, source_manifest_sha256, unpickle,
+        v2_2_2_default_assistant_id, verify_intent, write_intent, write_receipt,
     };
     #[cfg(unix)]
     use super::{WorkDir, copy_store};
     use sha2::{Digest, Sha256};
     use std::collections::{BTreeMap, BTreeSet};
+
+    #[test]
+    fn non_json_shape_inventory_hides_private_keys_and_values() {
+        let value = PickleValue::Dict(BTreeMap::from([(
+            HashableValue::String("config".into()),
+            PickleValue::Dict(BTreeMap::from([(
+                HashableValue::String("secret-user-key".into()),
+                PickleValue::Tuple(vec![PickleValue::Bytes(b"secret-value".to_vec())]),
+            )])),
+        )]));
+        let mut shapes = BTreeSet::new();
+        collect_non_json_shapes(&value, "kwargs", &mut shapes);
+        assert_eq!(
+            shapes,
+            BTreeSet::from([
+                "kwargs.config.<key>: tuple".to_owned(),
+                "kwargs.config.<key>[]: bytes".to_owned(),
+            ])
+        );
+    }
 
     fn run_fixture(status: &str) -> (PickleValue, uuid::Uuid, uuid::Uuid) {
         let run_id = uuid::Uuid::parse_str("11111111-1111-4111-8111-111111111111").unwrap();

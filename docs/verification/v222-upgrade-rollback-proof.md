@@ -427,10 +427,28 @@ was 404 after that candidate re-entry. All seven original source files were
 preserved at the measured checkpoints. The local synthetic PostgreSQL result
 therefore does not qualify the installed migration.
 
-The next harness revision runs that same selected helper's read-only
+The next harness revision ran that same selected helper's read-only
 `preflight` directly on the stopped disposable v2 volume before the launcher
-asks for consent. It records a bounded, redacted first error while preserving
+asked for consent. It recorded a bounded, redacted first error while preserving
 the launcher's private operator-facing error and keeping the source mounted
-read-only with no network. It also requires the expected one successful run
+read-only with no network. It also required the expected one successful run
 and matching retry counter so a fixture that stopped exercising this boundary
-cannot count as a passing upgrade. These checks still need a hosted result.
+could not count as a passing upgrade.
+
+The exact head `82f2e7cc9c6b6768df97e85696066a6c41ec466b` passed
+[full CI](https://github.com/BitterSecurity/Decepticon/actions/runs/52629247878):
+38 successful jobs, one intentional duplicate security-scan skip, zero
+failures. Its separate [installed run](https://github.com/BitterSecurity/Decepticon/actions/runs/52629247855)
+reported **63 passed, 6 failed**. The selected helper's first refusal was
+`decode failed: terminal run metadata or kwargs is not plain JSON`. The same
+source chat contained one successful run with one matching retry counter and
+no orphan. Migration and the old-thread candidate read still failed, as did
+candidate-only reads in both v2 rollback installs and v2 rollback-era work on
+candidate re-entry. The extra failed assertion is the explicit helper
+preflight, not a newly passing upgrade. This bounds the next investigation to
+the run metadata/kwargs serialization, without exposing their contents.
+
+The next diagnostic adds a source-only inventory of non-JSON pickle kinds and
+schema paths in those two fields. It hides arbitrary source keys and all
+values, and leaves the fail-closed migration check unchanged. Local Rust
+tests, Clippy, Ruff, and formatting passed. Its installed result is pending.
