@@ -601,6 +601,9 @@ jobs:
       - name: POSIX installer regression
         if: runner.os != 'Windows'
         run: bash tests/test_install_transaction.sh
+      - name: Containerized cosign live verification
+        if: runner.os == 'Linux'
+        run: bash tests/test_install_cosign_container_live.sh
       - name: Windows installer regression
         if: runner.os == 'Windows'
         shell: pwsh

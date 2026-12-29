@@ -14,7 +14,21 @@ $signatureTemp = Join-Path ([IO.Path]::GetTempPath()) ('decepticon-signature-tes
 New-Item -ItemType Directory -Path $signatureTemp | Out-Null
 $script:failPull = $false
 $script:exitPull = $false
+$script:containerCalls = 0
 function docker {
+    if ($args[0] -eq 'run') {
+        $script:containerCalls++
+        if ($args -notcontains $CosignImage) { throw 'verifier image was not pinned by digest' }
+        if ($args -notcontains '--read-only') { throw 'verifier container was writable' }
+        if (($args -join ' ') -match 'docker\.sock') { throw 'verifier received the Docker socket' }
+        $mount = @($args | Where-Object { $_ -like 'type=bind,source=*' })[0]
+        if ($mount -notmatch 'source=(.+),target=/verify,readonly') { throw 'missing read-only verifier mount' }
+        $script:verifierStage = $Matches[1]
+        if ((Get-Content -Raw (Join-Path $script:verifierStage 'bundle')).Trim() -ne 'bundle') { throw 'bundle was not staged' }
+        if ((Get-Content -Raw (Join-Path $script:verifierStage 'blob')).Trim() -ne 'blob') { throw 'blob was not staged' }
+        $global:LASTEXITCODE = 0
+        return
+    }
     if ($args -join ' ' -ne 'compose --profile cli pull') { throw "unexpected Docker invocation: $args" }
     foreach ($key in $secrets) {
         if ([Environment]::GetEnvironmentVariable($key, 'Process') -ne 'decepticon-render-only-placeholder') {
@@ -67,6 +81,11 @@ try {
         $script:expectedIdentity = "https://github.com/BitterSecurity/Decepticon/.github/workflows/release.yml@refs/tags/v$version"
         Assert-AssetSignature 'checksums.txt' (Join-Path $signatureTemp 'artifact') $version
     }
+    Set-Content -LiteralPath (Join-Path $signatureTemp 'artifact') -Value 'blob'
+    function Test-Command { param($Name) if ($Name -eq 'cosign') { return $false }; [bool](Get-Command $Name -ErrorAction SilentlyContinue) }
+    Assert-AssetSignature 'checksums.txt' (Join-Path $signatureTemp 'artifact') '3.0.0-rc.1'
+    if ($script:containerCalls -ne 1) { throw 'container verifier was not used exactly once' }
+    if (Test-Path -LiteralPath $script:verifierStage) { throw 'verifier stage was not removed' }
     Write-Host 'PASS: render-only secrets scoped to success, thrown errors and nonzero Docker exits'
 } finally {
     [Environment]::SetEnvironmentVariable('TEMP', $originalTemp, 'Process')
