@@ -92,6 +92,13 @@ authorization to publish; follow the user's or maintainer's actual release scope
    skipped job is not an executed test. Resolve new actionable scanner findings;
    a justified false positive needs a documented boundary and evidence, not a
    disabled rule. Do not waive a failing required check to publish.
+   Run `gh workflow run ci.yml --ref main` for a full candidate source check,
+   then confirm the completed run's `head_sha` equals the selected merged SHA.
+   This manual run selects every path-gated CI lane, including image builds and
+   platform qualifications. A normal `main` push can skip untouched lanes; its
+   green aggregate alone is not full candidate qualification. The source CI
+   builds local test images and does not qualify published image digests or an
+   installed upgrade; check those release gates separately.
 3. **Actual local product.** Test launcher → engagement → service startup →
    interactive CLI on a separate installation. When releasing from WSL, run it
    directly in WSL. Use separate `DECEPTICON_HOME`, Compose project/stack names,

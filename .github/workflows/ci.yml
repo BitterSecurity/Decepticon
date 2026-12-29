@@ -29,6 +29,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Re-run every qualification lane on an exact candidate commit. A normal
+  # main push remains path-gated and cannot stand in for this release check.
+  workflow_dispatch:
   # Merge-queue ready: when the repo enables a merge queue, the same
   # required checks run on the queued merge commit. No-op until then.
   merge_group:
@@ -45,23 +48,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      python: ${{ steps.app.outputs.python }}
-      cli: ${{ steps.app.outputs.cli }}
-      desktop: ${{ steps.app.outputs.desktop }}
-      windows-store: ${{ steps.app.outputs.windows-store }}
-      windows-attach: ${{ steps.app.outputs.windows-attach }}
-      security-qualification: ${{ steps.qualifications.outputs.security }}
-      launcher: ${{ steps.app.outputs.launcher }}
-      compose: ${{ steps.app.outputs.compose }}
-      telemetry: ${{ steps.app.outputs.telemetry }}
-      rust: ${{ steps.app.outputs.rust }}
-      scanner: ${{ steps.app.outputs.scanner }}
-      docker-images: ${{ steps.docker.outputs.changes }}
-      workflows: ${{ steps.app.outputs.workflows }}
+      python: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.python }}
+      cli: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.cli }}
+      desktop: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.desktop }}
+      windows-store: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.windows-store }}
+      windows-attach: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.windows-attach }}
+      security-qualification: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.qualifications.outputs.security }}
+      launcher: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.launcher }}
+      compose: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.compose }}
+      telemetry: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.telemetry }}
+      rust: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.rust }}
+      scanner: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.scanner }}
+      docker-images: ${{ github.event_name == 'workflow_dispatch' && '["langgraph","litellm","sandbox","cli","c2-sliver","skillogy","c2-havoc","quantum-agent","rea"]' || steps.docker.outputs.changes }}
+      workflows: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.workflows }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590 # v3.0.3
         id: app
+        if: github.event_name != 'workflow_dispatch'
         with:
           filters: |
             telemetry:
@@ -142,6 +146,7 @@ jobs:
               - '.github/actions/**'
       - uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590 # v3.0.3
         id: qualifications
+        if: github.event_name != 'workflow_dispatch'
         with:
           predicate-quantifier: every
           filters: |
@@ -156,6 +161,7 @@ jobs:
       # `outputs.changes` directly as the list of images to build.
       - uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590 # v3.0.3
         id: docker
+        if: github.event_name != 'workflow_dispatch'
         with:
           filters: |
             langgraph:
@@ -402,10 +408,10 @@ jobs:
         # lane below still runs them.
         run: make ci-test
       - name: Pytest with coverage (main — mirrors `make ci-test-coverage`)
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: make ci-test-coverage
       - name: Upload coverage artifact
-        if: github.event_name == 'push' && always()
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: coverage-xml
@@ -933,6 +939,13 @@ jobs:
         env:
           RESULTS: ${{ toJSON(needs) }}
           RUST_SELECTED: ${{ needs.changes.outputs.rust }}
+          SCANNER_SELECTED: ${{ needs.changes.outputs.scanner }}
+          COMPOSE_SELECTED: ${{ github.event_name == 'push' || needs.changes.outputs.compose == 'true' }}
+          PYTHON_SELECTED: ${{ needs.changes.outputs.python }}
+          CLI_SELECTED: ${{ needs.changes.outputs.cli }}
+          LAUNCHER_SELECTED: ${{ needs.changes.outputs.launcher }}
+          DOCKER_SELECTED: ${{ needs.changes.outputs.docker-images != '[]' }}
+          TELEMETRY_SELECTED: ${{ needs.changes.outputs.telemetry }}
           DESKTOP_SELECTED: ${{ needs.changes.outputs.desktop }}
           SECURITY_SELECTED: ${{ needs.changes.outputs.security-qualification }}
           WINDOWS_STORE_SELECTED: ${{ needs.changes.outputs.windows-store }}
@@ -955,7 +968,7 @@ jobs:
             echo "::error::$bad required job(s) did not succeed or intentionally skip."
             exit 1
           fi
-          for selection in "rust:$RUST_SELECTED" "desktop-qualification:$DESKTOP_SELECTED" "security-qualification:$SECURITY_SELECTED" "work-store-qualification:$WINDOWS_STORE_SELECTED" "work-attach-qualification:$WINDOWS_ATTACH_SELECTED" "security:$SECURITY_LANE_SELECTED" "actionlint:$ACTIONLINT_SELECTED" "secret-scan:$SECRET_SCAN_SELECTED"; do
+          for selection in "rust:$RUST_SELECTED" "sandbox-scanner:$SCANNER_SELECTED" "compose-validate:$COMPOSE_SELECTED" "python:$PYTHON_SELECTED" "cli:$CLI_SELECTED" "launcher:$LAUNCHER_SELECTED" "docker-build:$DOCKER_SELECTED" "docker-build-arm64:$DOCKER_SELECTED" "telemetry:$TELEMETRY_SELECTED" "desktop-qualification:$DESKTOP_SELECTED" "security-qualification:$SECURITY_SELECTED" "work-store-qualification:$WINDOWS_STORE_SELECTED" "work-attach-qualification:$WINDOWS_ATTACH_SELECTED" "security:$SECURITY_LANE_SELECTED" "actionlint:$ACTIONLINT_SELECTED" "secret-scan:$SECRET_SCAN_SELECTED"; do
             job=${selection%%:*}
             selected=${selection#*:}
             if [ "$selected" != "true" ] && [ "$selected" != "false" ]; then
@@ -980,6 +993,6 @@ jobs:
           fetch-depth: 0
       - uses: trufflesecurity/trufflehog@1aa1871f9ae24a8c8a3a48a9345514acf42beb39
         with:
-          base: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          base: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before || format('{0}^', github.sha) }}
           head: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
           extra_args: --only-verified

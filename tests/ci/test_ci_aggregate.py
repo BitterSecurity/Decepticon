@@ -97,6 +97,13 @@ class CiAggregateTests(unittest.TestCase):
         expected: bool,
         *,
         rust_selected: str = "false",
+        scanner_selected: str = "false",
+        compose_selected: str = "false",
+        python_selected: str = "false",
+        cli_selected: str = "false",
+        launcher_selected: str = "false",
+        docker_selected: str = "false",
+        telemetry_selected: str = "false",
         desktop_selected: str = "false",
         security_selected: str = "false",
         security_lane_selected: str = "false",
@@ -112,6 +119,13 @@ class CiAggregateTests(unittest.TestCase):
                 **os.environ,
                 "RESULTS": payload,
                 "RUST_SELECTED": rust_selected,
+                "SCANNER_SELECTED": scanner_selected,
+                "COMPOSE_SELECTED": compose_selected,
+                "PYTHON_SELECTED": python_selected,
+                "CLI_SELECTED": cli_selected,
+                "LAUNCHER_SELECTED": launcher_selected,
+                "DOCKER_SELECTED": docker_selected,
+                "TELEMETRY_SELECTED": telemetry_selected,
                 "DESKTOP_SELECTED": desktop_selected,
                 "SECURITY_SELECTED": security_selected,
                 "SECURITY_LANE_SELECTED": security_lane_selected,
@@ -245,6 +259,57 @@ class CiAggregateTests(unittest.TestCase):
                 results[job] = {"result": status}
                 self.assert_outcome(json.dumps(results), False, **{argument: "true"})
 
+    def test_full_run_requires_every_selected_lane_to_execute(self) -> None:
+        selected = {
+            "rust_selected": "true",
+            "scanner_selected": "true",
+            "compose_selected": "true",
+            "python_selected": "true",
+            "cli_selected": "true",
+            "launcher_selected": "true",
+            "docker_selected": "true",
+            "telemetry_selected": "true",
+            "desktop_selected": "true",
+            "security_selected": "true",
+            "windows_store_selected": "true",
+            "windows_attach_selected": "true",
+            "security_lane_selected": "true",
+            "actionlint_selected": "true",
+            "secret_scan_selected": "true",
+        }
+        results = {job: {"result": "success"} for job in JOBS}
+        self.assert_outcome(json.dumps(results), True, **selected)
+        for job in JOBS:
+            if job == "changes":
+                continue
+            with self.subTest(job=job):
+                results[job] = {"result": "skipped"}
+                self.assert_outcome(json.dumps(results), False, **selected)
+                results[job] = {"result": "success"}
+
+    def test_manual_full_run_forces_all_outputs_and_coverage(self) -> None:
+        workflow = yaml.load(
+            (ROOT / ".github/workflows/ci.yml").read_text(), Loader=yaml.BaseLoader
+        )
+        self.assertIn("workflow_dispatch", workflow["on"])
+        changes = workflow["jobs"]["changes"]
+        for step in changes["steps"]:
+            if step.get("id") in {"app", "qualifications", "docker"}:
+                self.assertEqual(step["if"], "github.event_name != 'workflow_dispatch'")
+        for name, expression in changes["outputs"].items():
+            self.assertIn("github.event_name == 'workflow_dispatch'", expression, name)
+        self.assertIn('"sandbox"', changes["outputs"]["docker-images"])
+        self.assertIn('"quantum-agent"', changes["outputs"]["docker-images"])
+        python_steps = workflow["jobs"]["python"]["steps"]
+        coverage = next(
+            step for step in python_steps if step.get("name", "").startswith("Pytest with coverage")
+        )
+        self.assertIn("workflow_dispatch", coverage["if"])
+        self.assertIn(
+            "format('{0}^', github.sha)",
+            workflow["jobs"]["secret-scan"]["steps"][1]["with"]["base"],
+        )
+
     def test_path_selected_qualifications_control_required_success(self) -> None:
         workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
         steps = workflow["jobs"]["changes"]["steps"]
@@ -372,7 +437,7 @@ class CiAggregateTests(unittest.TestCase):
         filters = yaml.safe_load(app["with"]["filters"])
         self.assertEqual(
             jobs["changes"]["outputs"]["workflows"],
-            "${{ steps.app.outputs.workflows }}",
+            "${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.workflows }}",
         )
         for path, expected in (
             (".github/workflows/ci.yml", True),
