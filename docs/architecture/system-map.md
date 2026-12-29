@@ -69,7 +69,7 @@ decepticon  (bare command) / decepticon start
   -> compose up --profile cli --profile openshell
   -> services: postgres, litellm, neo4j, sandbox, langgraph,
      time-window-resumer, skillogy, cli, openshell-gateway-init,
-     openshell-public-web-image, openshell-gateway
+     openshell-gateway
   -> Ink TUI (clients/cli) -> LangGraph HTTP :2024
   -> Python graphs from langgraph.json
   -> LiteLLM, Neo4j, Skillogy, HTTP sandbox :9999, OpenShell gateway
@@ -201,8 +201,8 @@ Plugin graphs currently registered in `graph_registry.py`:
 | Telemetry identity `$DECEPTICON_HOME/telemetry` | Host files | Same | CLI and agent container | required |
 | OpenShell data dir | Host bind, default `/var/lib/openshell` | Same | Gateway | required |
 | Default sandbox container | Kali image, Python `decepticon_sandbox.server` :9999 | Isolated sandbox; daemon may stay until a measured port | LangGraph `HTTPSandbox` | required |
-| OpenShell gateway services | Upstream gateway + init + public-web image | Same permission boundary | Default start | required |
-| `decepticon-sandbox-web` | Rust binary in `public-web` image | Same | OpenShell public-web path | required |
+| OpenShell gateway services | Upstream gateway + init | Same permission boundary | Default start | required |
+| `decepticon-sandbox-web` | Rust binary in `sandbox` image | Same image, separate web policy | OpenShell public-web path | required |
 | `decepticon-sandbox-scanner` | Rust native CLI | Same | Admitted scanner tool | required |
 | Python sandbox web/browser modules | Python in sandbox image | Keep where the Kali tool path still needs them | Sandbox daemon, browser tools | required today |
 | Optional `rea-mcp` | Profile `reversing` | Same optional workload | Reverser path | required when reversing |
@@ -303,9 +303,11 @@ Default no-profile services: `litellm`, `postgres`, `neo4j`, `sandbox`,
 `langgraph`, `time-window-resumer`, `skillogy`.
 
 Launcher default start adds profiles `cli` and `openshell`:
-`cli`, `openshell-public-web-image`, `openshell-gateway-init`,
-`openshell-gateway`. Those 11 names are the Stage 0 / A0 required
-service set.
+`cli`, `openshell-gateway-init`,
+`openshell-gateway`. The current launcher closure has 10 services; the
+recorded Stage 0 / A0 baseline retains its historical 11-service set.
+Its eleventh service, `openshell-public-web-image`, was a one-shot image
+check and is absent from the current Compose stack.
 
 Optional profiles: `reversing` (`rea-mcp`), `c2-sliver` (`c2-sliver`),
 `ad` (`bhce-postgres-init`, `bhce-neo4j`, `bhce`), `c2-havoc`

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure the 11-service launcher stack per container. Does not build or pull images."""
+"""Measure the 10-service launcher stack per container. Does not build or pull images."""
 
 from __future__ import annotations
 
@@ -19,9 +19,9 @@ PROJECT = "decepticon-a0"
 PROFILES = ("cli", "openshell")
 REQUIRED_SERVICES = tuple(
     "postgres litellm neo4j sandbox langgraph cli openshell-gateway-init "
-    "openshell-public-web-image openshell-gateway skillogy time-window-resumer".split()
+    "openshell-gateway skillogy time-window-resumer".split()
 )
-ONE_SHOT_SERVICES = frozenset({"openshell-gateway-init", "openshell-public-web-image"})
+ONE_SHOT_SERVICES = frozenset({"openshell-gateway-init"})
 IDLE_SERVICES = tuple(s for s in REQUIRED_SERVICES if s not in ONE_SHOT_SERVICES)
 SECRET_KEYS = tuple(
     "LITELLM_MASTER_KEY LITELLM_SALT_KEY POSTGRES_PASSWORD NEO4J_PASSWORD "
@@ -45,7 +45,6 @@ def required_images(image_tag: str) -> tuple[str, ...]:
         "neo4j:5.26.28-community",
         *(tag.format(name) for name in names[1:4]),
         "quay.io/ai-openshell/gateway:0.1.12",
-        "decepticon-public-web:local",
         tag.format(names[4]),
     )
 
