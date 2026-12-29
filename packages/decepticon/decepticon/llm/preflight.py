@@ -148,9 +148,11 @@ def validate_local_model(
 
 
 _NO_PROVIDER_MESSAGE = (
-    "No usable model provider is configured. Run `decepticon onboard` "
-    "to select a provider (API key, subscription, or a local model "
-    "server), or set a non-placeholder credential in ~/.decepticon/.env. "
+    "No usable model provider is configured. Enter at least one model "
+    "API key, sign in to a subscription, or select a model that is "
+    "actually loaded in a local server (LM Studio/Ollama). Run "
+    "`decepticon onboard` to configure one, or set a non-placeholder "
+    "credential in ~/.decepticon/.env. "
     "Placeholder values from the stock template do not count as configured."
 )
 

@@ -46,6 +46,8 @@ function lookupError(error: unknown): string {
 
 let commandEpoch = 0;
 
+const NO_CONFIGURED_MODEL_GUIDANCE = "No model is configured for this installation. Enter at least one model API key, sign in to a subscription, or select a model that is actually loaded in a local server (LM Studio/Ollama), then restart. Placeholder values in .env do not count.";
+
 const SUPPORTED_MODELS: Record<string, string[]> = {
   // Cloud Anthropic
   "Anthropic API": [
@@ -226,13 +228,18 @@ const model: Command = {
       }
       if (epoch !== commandEpoch) return;
       const groups = configuredModelGroups(SUPPORTED_MODELS, env);
+      const locallyConfigured = Object.values(groups).flat();
       for (const [group, ids] of Object.entries(groups)) {
         const matches = ids.filter((id) => registered.has(id));
         if (matches.length) groups[group] = matches;
         else delete groups[group];
       }
       const configured = Object.values(groups).flat();
+      const emptyRouteGuidance = locallyConfigured.length
+        ? "Locally configured model routes are not registered by LiteLLM. Check the proxy and local .env."
+        : NO_CONFIGURED_MODEL_GUIDANCE;
       if (ctx.openPicker) {
+        if (!configured.length) ctx.addSystemEvent(emptyRouteGuidance);
         ctx.openPicker({
           title: `Registered LiteLLM routes · provider entitlement unverified (current: ${current || "default"})`,
           options: [
@@ -261,7 +268,7 @@ const model: Command = {
           listed.add(id);
         }
       }
-      if (!configured.length) lines.push("  No locally configured routes are registered on LiteLLM. Check the proxy and local .env.");
+      if (!configured.length) lines.push(`  ${emptyRouteGuidance}`);
       lines.push("");
       lines.push("Usage:");
       lines.push("  /model <id>     Switch the primary model for the next message");
