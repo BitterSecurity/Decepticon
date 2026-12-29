@@ -325,3 +325,29 @@ the rollback must not silently disappear when the candidate restarts. A prior
 were imported. The original v2 source's seven files are hashed after its
 rollback-era write and again after the candidate is stopped; those hashes must
 match. These new assertions still need a hosted installed result.
+
+## Hosted run and retry inventory, 2026-12-30 KST
+
+The exact PR head `c61320d3b2ba91798a9bc0af2c60fb39b8631091` ran the
+[installed workflow](https://github.com/BitterSecurity/Decepticon/actions/runs/52610940151)
+on an isolated Ubuntu 24.04 runner. Four candidate images and the launcher
+built from that checkout. The published v2.2.2 installer started, created a
+thread, and completed an ordinary chat against the isolated model stub. The
+stopped source contained **one `success` run and one retry counter**, with no
+orphan counter. The candidate helper's seven source digests matched the
+independent read-only SHA-256 inventory. The harness emitted only these
+aggregate counts; it did not retain run IDs or payloads in the report.
+
+The run reported **49 passed, 4 failed**. The same four product checks failed:
+the selected helper refused unsupported source data before target creation,
+the original conversation was 404 on the candidate after an explicit fresh
+start, and the candidate-only conversation was 404 under both v2 rollback
+installations. The seven original files were byte-identical after the failed
+migration, before the in-place rollback restart, and in the restored backup
+volume. Both v2 rollbacks reopened the original conversation identically and
+accepted new writes. The helper's private first-refusal detail and target
+database absence were not measured directly in this run. This is a source
+candidate test, not qualification of a downloaded v3 artifact or image digest.
+
+The rollback-era v2 write and candidate re-entry checks described above were
+added after `c61320d3` and are not included in these 49/4 results.
