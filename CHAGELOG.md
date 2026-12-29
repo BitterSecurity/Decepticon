@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review for the merged #2146 sandbox web packaging status ([PR #2147](https://github.com/BitterSecurity/Decepticon/pull/2147)).
 - Merged packaging of the Rust public-web CLI in the released sandbox image, with one versioned image for separate engagement and public-web OpenShell sandboxes; standalone public-web image publication is removed ([PR #2146](https://github.com/BitterSecurity/Decepticon/pull/2146)).
 - Changelog sync review for the merged #2113 CI gate status ([PR #2145](https://github.com/BitterSecurity/Decepticon/pull/2145)).
 - Merged CI path gating for security and actionlint jobs while retaining a required secret scan on every PR; restored the Docker image change output used by the required check ([PR #2113](https://github.com/BitterSecurity/Decepticon/pull/2113)).
