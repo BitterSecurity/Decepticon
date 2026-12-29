@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Synthetic installer failures; no network or installed files are touched.
 set -euo pipefail
+trap 'printf "installer synthetic test failed at line %s\n" "$LINENO" >&2' ERR
 installer="$(cd "$(dirname "$0")/.." && pwd)/scripts/install.sh"
 fixture="$(mktemp -d)"
 trap 'rm -rf -- "$fixture"' EXIT
@@ -17,14 +18,17 @@ run_case() {
         DECEPTICON_VERSION="3.0.0-rc"
         RELEASE_BASE="https://invalid.example"
         curl() {
-            local output="${@: -1}"
+            local output
+            for output; do :; done
             printf candidate-binary > "$output"
             [[ "$MODE" != download ]]
         }
         verify_launcher_binary() { [[ "$MODE" != checksum ]]; }
         if [[ "$MODE" == marker ]]; then
             mv() {
-                if [[ "${@: -1}" == "$FIXTURE/home/.version" ]]; then return 1; fi
+                local destination
+                for destination; do :; done
+                if [[ "$destination" == "$FIXTURE/home/.version" ]]; then return 1; fi
                 command mv "$@"
             }
         fi
@@ -49,7 +53,11 @@ INSTALLER_FUNCTIONS="$functions_file" FIXTURE="$fixture" bash -c '
     source "$INSTALLER_FUNCTIONS"
     DECEPTICON_VERSION="3.0.0-rc"
     RELEASE_BASE="https://invalid.example"
-    curl() { printf candidate-binary > "${@: -1}"; }
+    curl() {
+        local output
+        for output; do :; done
+        printf candidate-binary > "$output"
+    }
     verify_launcher_binary() { return 0; }
     install_launcher_and_marker "$FIXTURE/bin" "$FIXTURE/home"
 ' >/dev/null
