@@ -814,11 +814,21 @@ mod tests {
         let missing = invoke_tool(json!({"target": "x"}))
             .await
             .expect("missing engine stays a tool error");
-        assert!(missing.contains("Field required"), "{missing}");
+        assert!(
+            missing.contains("Error invoking tool 'fuzz_harness'")
+                && missing.contains("engine")
+                && missing.to_lowercase().contains("required"),
+            "{missing}"
+        );
         let typed = invoke_tool(json!({"engine": 1, "target": "x"}))
             .await
             .expect("non-string engine stays a tool error");
-        assert!(typed.contains("Input should be a valid string"), "{typed}");
+        assert!(
+            typed.contains("Error invoking tool 'fuzz_harness'")
+                && typed.contains("engine")
+                && typed.to_lowercase().contains("string"),
+            "{typed}"
+        );
         let unknown = invoke_tool(json!({"engine": "LIBFUZZER", "target": "parser"}))
             .await
             .expect("unknown engine json");
