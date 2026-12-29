@@ -18,6 +18,7 @@ dated version section and add a comparison link.
 ## [Unreleased]
 
 - Merged publication and exact-tag candidate verification of the dedicated public-web image so installed OpenShell stacks can pull it without the source Dockerfile. The final image and installed-home start still require release qualification ([PR #2133](https://github.com/BitterSecurity/Decepticon/pull/2133); [issue #1254](https://github.com/BitterSecurity/Decepticon/issues/1254)).
+- Changelog sync review for the merged #2133 status ([PR #2144](https://github.com/BitterSecurity/Decepticon/pull/2144)).
 - Changelog sync review for merged #2136 and #2142 status and the missing #2111 record ([PR #2143](https://github.com/BitterSecurity/Decepticon/pull/2143)).
 - docs\(readme\): simplify the Install section ([PR #2111](https://github.com/BitterSecurity/Decepticon/pull/2111)).
 - Merged read-only stopped v2.2.2 run and retry inventory with orphan counters and source hash checks; nonempty run migration and installed rollback remain unsupported ([PR #2142](https://github.com/BitterSecurity/Decepticon/pull/2142); [issue #1254](https://github.com/BitterSecurity/Decepticon/issues/1254)).
