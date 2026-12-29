@@ -372,8 +372,10 @@ download_files() {
 # Keep the previous marker intact if staging or replacement fails. This is
 # committed only after the launcher download and verification succeed.
 write_version_marker() (
-    local install_dir="$1" stage
+    local install_dir="$1"
     [[ ! -d "$install_dir/.version" ]] || exit 1
+    # This function is a subshell. Keep stage in that subshell's global scope:
+    # macOS Bash 3.2 runs EXIT after local variables have gone out of scope.
     stage=$(mktemp "$install_dir/.version.tmp.XXXXXX")
     trap 'rm -f "$stage"' EXIT
     printf '%s\n' "$DECEPTICON_VERSION" > "$stage" || exit 1
@@ -460,7 +462,8 @@ create_launcher() (
 
     local download_url="$RELEASE_BASE/v${DECEPTICON_VERSION}/${binary_name}"
     info "Downloading launcher binary ($binary_name)..."
-    local stage
+    # Keep stage visible to the EXIT trap on macOS Bash 3.2. The surrounding
+    # subshell prevents this variable from leaking into the installer.
     stage=$(mktemp "$bin_dir/.decepticon.download.XXXXXX")
     trap 'rm -f "$stage"' EXIT
     if ! curl -fsSL "$download_url" -o "$stage" 2>/dev/null; then
