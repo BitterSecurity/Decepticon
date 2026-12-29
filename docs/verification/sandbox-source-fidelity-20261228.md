@@ -32,8 +32,9 @@ the Obscura and scanner binaries from their builder stages. It compares their
 bytes with the corresponding binaries copied out of the final image, records
 both SHA-256 values, image ID, platform and checkout commit, and runs both
 packaged commands without network or write access. The Obscura builder checks
-out the declared commit before compiling. This exact-head hosted result is
-pending; a successful Dockerfile syntax check alone is not a full build.
+out the declared commit before compiling. The integrated source head was built and the comparisons and restricted
+packaged commands passed on the hosted linux/amd64 job. A successful Dockerfile
+syntax check alone is not a full build.
 
 Before the RC uses the sandbox image:
 
@@ -60,4 +61,16 @@ Local `docker build --check -f containers/sandbox.Dockerfile .` reported no
 warnings, the CI image path test passed 8/8 with 897 subtests, and the
 changelog sync check found no pending entries. The root filesystem had about
 1 GiB free, so no local full sandbox image build or binary execution is
-claimed. The exact integrated PR head requires hosted build evidence.
+claimed. The hosted image and binary proof for integrated HEAD
+`8b0720b4219101de8035e8e82ae44fdff5130c5e` succeeded in
+[Docker build (sandbox)](https://github.com/BitterSecurity/Decepticon/actions/runs/52523122543/job/162497471361)
+on 2026-12-29. Its CI job compared the two exported builder binaries to
+those in the final image with `cmp`, ran packaged commands in a restricted
+container, and recorded image `sha256:a4dcec817e3d9456a0cedfff9ad7034945c238b8ef21ad519b1466fa6448ee50`
+for `linux/amd64`. The final Obscura binary SHA-256 was
+`e7ec3ca5fb68d0d88c3fff72e14502ef30f560188027697f5cb8fe8d0b0076d4`;
+the scanner binary SHA-256 was
+`a9d5d2282eb9d09f5e4746c3d202af20357ff2c001f237edbcbb9ada03f8e8a1`.
+All 42 final-head checks succeeded with one intentional skip. This qualifies
+the PR source commit on amd64; the RC published images on both architectures
+still require their own digest-bound proof.
