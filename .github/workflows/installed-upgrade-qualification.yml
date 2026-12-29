@@ -49,7 +49,8 @@ jobs:
             docker buildx build --platform linux/amd64 --load \
               --file "containers/${name}.Dockerfile" \
               --tag "$ref" \
-              --cache-from type=gha \
+              --cache-from "type=gha,scope=decepticon-${name}-amd64" \
+              --cache-to "type=gha,scope=decepticon-${name}-amd64,mode=max,ignore-error=true" \
               .
             docker image inspect --format '{{.Id}}' "$ref"
             df -h /
