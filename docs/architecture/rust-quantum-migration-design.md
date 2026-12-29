@@ -25,13 +25,14 @@ deletion is a separate approval.
 
 ## 1. Target architecture: one Rust backend + Quantum Agent + Postgres
 
-- The CLI, TUI, MCP, and desktop are independent clients that retain their
-  current implementation stacks. They consume one Rust backend's API, events,
-  state, and errors. Quantum Agent owns agent execution.
-- The default deployment includes a versioned product image with the Rust
-  server replacing today's LangGraph container; the same server binary can
-  also be built natively. The desktop connects to that backend. The product
-  image's eventual client contents follow the distribution contract.
+- The host CLI and its interactive TUI mode, MCP, and desktop consume one
+  Rust backend's API, events, state, and errors. Quantum Agent owns agent
+  execution. The existing Go launcher and Node TUI remain a transition path
+  until one host executable provides both CLI and TUI modes.
+- The default deployment includes a versioned Rust server image replacing
+  today's LangGraph container; the same server binary can also be built
+  natively. The desktop connects to that backend. The host executable and
+  backend image boundary follow the distribution contract.
 - There is one store: Postgres. Conversations, execution, checkpoints, and
   scheduled runs use the Quantum runtime's default Postgres path. The Work
   domain tables (work items, intake, RoE approvals, sandbox assignments, and an
