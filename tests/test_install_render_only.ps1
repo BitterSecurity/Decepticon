@@ -7,7 +7,8 @@ $source = [regex]::Replace($source, '(?m)^Main\s*$', '')
 $secrets = @('LITELLM_MASTER_KEY', 'LITELLM_SALT_KEY', 'POSTGRES_PASSWORD', 'NEO4J_PASSWORD', 'BHCE_POSTGRES_PASSWORD', 'BHCE_NEO4J_PASSWORD', 'BHCE_DEFAULT_ADMIN_PASSWORD', 'BHCE_JWT_SIGNING_KEY')
 $original = @{}
 foreach ($key in $secrets) { $original[$key] = [Environment]::GetEnvironmentVariable($key, 'Process') }
-$originalExitCode = $global:LASTEXITCODE
+$priorExitVariable = Get-Variable -Name LASTEXITCODE -Scope Global -ErrorAction SilentlyContinue
+$originalExitCode = if ($null -ne $priorExitVariable) { $priorExitVariable.Value } else { $null }
 $script:failPull = $false
 $script:exitPull = $false
 function docker {
@@ -45,5 +46,9 @@ try {
     Write-Host 'PASS: render-only secrets scoped to success, thrown errors and nonzero Docker exits'
 } finally {
     foreach ($key in $secrets) { [Environment]::SetEnvironmentVariable($key, $original[$key], 'Process') }
-    $global:LASTEXITCODE = $originalExitCode
+    if ($null -ne $priorExitVariable) {
+        $global:LASTEXITCODE = $originalExitCode
+    } else {
+        Remove-Variable -Name LASTEXITCODE -Scope Global -ErrorAction SilentlyContinue
+    }
 }
