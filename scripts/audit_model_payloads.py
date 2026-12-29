@@ -35,7 +35,7 @@ def main() -> None:
         for row in json.loads((root / "config/litellm_prod_catalog.json").read_text())["routes"]
     )
     identities.update(model for tiers in METHOD_MODELS.values() for model in tiers.values())
-    picker = (root / "clients/cli/src/commands/model.ts").read_text()
+    picker = (root / "clients/tui/src/commands/model.ts").read_text()
     picker = picker[picker.index("const SUPPORTED_MODELS") : picker.index("function flatten")]
     identities.update(
         value for value in re.findall(r'"([^"\n]+/[^"\n]+)"', picker) if "<" not in value

@@ -74,7 +74,7 @@ jobs:
               - 'containers/quantum-agent.Dockerfile'
               - '.github/workflows/ci.yml'
             scanner:
-              - 'runtime/sandbox-scanner/**'
+              - 'sandbox/tools/scanner/**'
               - '.github/workflows/ci.yml'
             python:
               - 'packages/decepticon/**'
@@ -100,7 +100,7 @@ jobs:
               - '.github/workflows/discord-contribute.yml'
               - '.github/workflows/vouch-command.yml'
             cli:
-              - 'clients/cli/**'
+              - 'clients/tui/**'
               - 'clients/shared/**'
               - 'package.json'
               - 'package-lock.json'
@@ -176,11 +176,11 @@ jobs:
               - '.github/workflows/ci.yml'
             sandbox:
               - 'containers/sandbox.Dockerfile'
-              - 'runtime/sandbox-web/**'
+              - 'sandbox/tools/web/**'
               - '.github/workflows/release.yml'
-              - 'runtime/sandbox-scanner/Cargo.toml'
-              - 'runtime/sandbox-scanner/Cargo.lock'
-              - 'runtime/sandbox-scanner/src/**'
+              - 'sandbox/tools/scanner/Cargo.toml'
+              - 'sandbox/tools/scanner/Cargo.lock'
+              - 'sandbox/tools/scanner/src/**'
               # Skills no longer ship in the sandbox image — they live under
               # packages/decepticon/src/decepticon/skills and are read
               # in-process by the langgraph service (see
@@ -190,7 +190,7 @@ jobs:
               - '.github/workflows/ci.yml'
             cli:
               - 'containers/cli.Dockerfile'
-              - 'clients/cli/**'
+              - 'clients/tui/**'
               - 'clients/shared/**'
               - 'package.json'
               - 'package-lock.json'
@@ -259,7 +259,7 @@ jobs:
     timeout-minutes: 30
     defaults:
       run:
-        working-directory: runtime/sandbox-scanner
+        working-directory: sandbox/tools/scanner
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - name: Install pinned Rust toolchain
@@ -559,9 +559,9 @@ jobs:
       # the downstream build runs.
       - name: Build shared streaming workspace
         run: npm run build --workspace=@decepticon/streaming
-      - run: cd clients/cli && npm run typecheck
+      - run: cd clients/tui && npm run typecheck
       - name: Run CLI tests
-        run: cd clients/cli && npm test --if-present
+        run: cd clients/tui && npm test --if-present
 
   # Go launcher: vet + test. Mirrors what release.yml runs before GoReleaser
   # builds the binaries on tag push, so a broken `go test ./...` is caught

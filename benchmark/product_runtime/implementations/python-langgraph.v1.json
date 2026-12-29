@@ -117,7 +117,7 @@
     {"path": "clients/launcher/cmd/serve.go", "marker": "Use:   \"serve\""},
     {"path": "clients/launcher/cmd/mcp.go", "marker": "decepticon mcp serve"},
     {"path": "clients/launcher/internal/compose/compose.go", "marker": "RunMCPStdio"},
-    {"path": "clients/cli/src/hooks/useAgent.ts", "marker": "@langchain/langgraph-sdk"},
+    {"path": "clients/tui/src/hooks/useAgent.ts", "marker": "@langchain/langgraph-sdk"},
     {"path": "docker-compose.yml", "marker": "time-window-resumer:"},
     {"path": "docker-compose.quantum.yml", "marker": "decepticon-quantum-server"}
   ]

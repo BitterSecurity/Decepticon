@@ -70,7 +70,7 @@ decepticon  (bare command) / decepticon start
   -> services: postgres, litellm, neo4j, sandbox, langgraph,
      time-window-resumer, skillogy, cli, openshell-gateway-init,
      openshell-gateway
-  -> Ink TUI (clients/cli) -> LangGraph HTTP :2024
+  -> Ink TUI (clients/tui) -> LangGraph HTTP :2024
   -> Python graphs from langgraph.json
   -> LiteLLM, Neo4j, Skillogy, HTTP sandbox :9999, OpenShell gateway
 ```
@@ -134,7 +134,7 @@ runtime alive.
 | Bare `decepticon` and `decepticon start` | Go launcher `runStart` | Same launcher, Quantum backend | Operator TTY | required |
 | `decepticon attach`, `engagements`, `cancel` | Go launcher | Same client operations on Engagement IDs | Operator | required |
 | `decepticon serve --engagement` | Go launcher `runStartMode` | Same desktop/scripted start | Desktop bootstrap, scripts | required |
-| Ink TUI `clients/cli` (`decepticon-ink`) | TypeScript Ink + `@langchain/langgraph-sdk` | Thin TUI on the shared contract | Launcher `cli` service | required |
+| Ink TUI `clients/tui` (`decepticon-ink`) | TypeScript Ink + `@langchain/langgraph-sdk` | Thin TUI on the shared contract | Launcher `cli` service | required |
 | `decepticon status`, `logs`, `doctor`, `stop` | Go launcher | Same | Operator | required |
 | `decepticon kg-health` | Go launcher calling Python `decepticon-kg-health` | Keep until a measured native replacement | Operator | required today |
 | `decepticon skill install` | Go launcher | Same client adapter | Operator | required |

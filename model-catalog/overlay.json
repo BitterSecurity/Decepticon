@@ -2029,7 +2029,7 @@
     }
   },
   "cli": {
-    "path": "clients/cli/src/commands/currentProdModels.ts",
+    "path": "clients/tui/src/commands/currentProdModels.ts",
     "groups": {
       "Current prod / anthropic": [
         "anthropic/claude-fable-5-1",
