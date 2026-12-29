@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed read-only stopped v2.2.2 run and retry inventory with orphan counters and source hash checks; nonempty run migration and installed rollback remain unsupported ([PR #2142](https://github.com/BitterSecurity/Decepticon/pull/2142); [issue #1254](https://github.com/BitterSecurity/Decepticon/issues/1254)).
 - Proposed decoding of published v2.2.2 retry UUID keys and empty bytes pickles so unsupported live retry data is refused explicitly before target writes ([PR #2136](https://github.com/BitterSecurity/Decepticon/pull/2136); [issue #1254](https://github.com/BitterSecurity/Decepticon/issues/1254)).
 - Proposed tool-result telemetry status from the matching explicit ToolMessage in Python and Quantum commands; unclassified outputs remain unknown, and no execution behavior changes ([PR #2128](https://github.com/BitterSecurity/Decepticon/pull/2128); [issue #2096](https://github.com/BitterSecurity/Decepticon/issues/2096)).
 - Proposed preservation and validation of published v2.2.2 store Item slot fields during checkpoint preflight; nonempty stores still refuse migration before target writes ([PR #2095](https://github.com/BitterSecurity/Decepticon/pull/2095); [issue #2034](https://github.com/BitterSecurity/Decepticon/issues/2034)).
