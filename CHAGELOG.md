@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed disclosing telemetry retention and deletion limits in the launcher and Python consent notices ([PR #2172](https://github.com/BitterSecurity/Decepticon/pull/2172)).
 - Changelog sync review for the merged Store Item import ([PR #2170](https://github.com/BitterSecurity/Decepticon/pull/2170)).
 - Merged bounded v2.2.2 Item-only store import preserving namespace, key, JSON value and both timestamps, with an atomic imported baseline and source receipt. A separate installation key binds the imported source digest to authenticated Store changes; the helper rejects same-credential SQL cause spoofing, and onboarding/start/migrate preserve and pass the key. Vectors, retry data, unsupported source shapes, whole-volume rollback and installed release qualification remain separate gates ([PR #2105](https://github.com/BitterSecurity/Decepticon/pull/2105); [issue #2034](https://github.com/BitterSecurity/Decepticon/issues/2034)).
 - Changelog sync review for the merged #2127 LM Studio route ([PR #2168](https://github.com/BitterSecurity/Decepticon/pull/2168)).
