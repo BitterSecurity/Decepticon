@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review for the merged #2148 Quantum server structure status ([PR #2149](https://github.com/BitterSecurity/Decepticon/pull/2149)).
 - Merged separation of Quantum server OpenShell connection and admitted tool composition into its own module, with documented runtime ownership boundaries and no execution behavior change ([PR #2148](https://github.com/BitterSecurity/Decepticon/pull/2148)).
 - Changelog sync review for the merged #2146 sandbox web packaging status ([PR #2147](https://github.com/BitterSecurity/Decepticon/pull/2147)).
 - Merged packaging of the Rust public-web CLI in the released sandbox image, with one versioned image for separate engagement and public-web OpenShell sandboxes; standalone public-web image publication is removed ([PR #2146](https://github.com/BitterSecurity/Decepticon/pull/2146)).
