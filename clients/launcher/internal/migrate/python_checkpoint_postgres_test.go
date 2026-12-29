@@ -140,7 +140,7 @@ func startIsolatedPostgres(t *testing.T) *Ctx {
 	if os.Getenv("DECEPTICON_DATA_GUARD_ISOLATED") != "YES" {
 		t.Skip("set DECEPTICON_DATA_GUARD_ISOLATED=YES for disposable Postgres")
 	}
-	out, err := exec.Command("docker", "run", "--rm", "-d", "-p", "127.0.0.1::5432",
+	out, err := exec.Command("docker", "run", "-d", "-p", "127.0.0.1::5432",
 		"-e", "POSTGRES_USER=decepticon", "-e", "POSTGRES_PASSWORD=synthetic-only",
 		"-e", "POSTGRES_DB=litellm", "postgres:16-alpine").CombinedOutput()
 	if err != nil {
@@ -158,7 +158,9 @@ func startIsolatedPostgres(t *testing.T) *Ctx {
 			break
 		}
 		if time.Now().After(portDeadline) {
-			t.Fatalf("read test Postgres port: %v: %s", err, out)
+			state, _ := exec.Command("docker", "inspect", "--format", "{{.State.Status}} exit={{.State.ExitCode}}", id).CombinedOutput()
+			logs, _ := exec.Command("docker", "logs", id).CombinedOutput()
+			t.Fatalf("read test Postgres port: %v: %s; state=%s; logs=%s", err, out, state, logs)
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
