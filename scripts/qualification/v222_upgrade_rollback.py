@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import fcntl
+import ipaddress
 import itertools
 import json
 import os
@@ -22,6 +23,7 @@ import re
 import secrets
 import select
 import shutil
+import socket
 import struct
 import subprocess
 import sys
@@ -36,6 +38,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 SNAPSHOT_HELPER = Path(__file__).resolve().parent / "v222_rollback_snapshot.sh"
 OLD_TAG = "v2.2.2"
+REQUIRED_CANDIDATE_IMAGES = ("quantum-agent", "litellm", "skillogy", "sandbox")
 ENGAGEMENT = "upgrade-proof"
 QUESTION = "upgrade proof: saved question"
 ANSWER = "upgrade proof: saved answer"
@@ -275,6 +278,8 @@ class Proof:
         self.restored_project = f"{self.project}b"
         self.checks: list[dict[str, object]] = []
         self.candidate_thread = ""
+        self.candidate_image_ids: dict[str, str] = {}
+        self.stub_host = ""
 
     def check(self, phase: str, name: str, passed: bool, detail: object = "") -> bool:
         self.checks.append({"phase": phase, "name": name, "passed": passed, "detail": detail})
@@ -285,6 +290,96 @@ class Proof:
     def require(self, phase: str, name: str, passed: bool, detail: object = "") -> None:
         if not self.check(phase, name, passed, detail):
             raise RuntimeError(f"cannot continue after: {name}")
+
+    def inspect_candidate_images(self) -> dict[str, str]:
+        images = {}
+        for name in REQUIRED_CANDIDATE_IMAGES:
+            ref = f"ghcr.io/bittersecurity/decepticon-{name}:{self.args.tag}"
+            done = subprocess.run(
+                ["docker", "image", "inspect", "--format", "{{.Id}}", ref],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=False,
+            )
+            image_id = done.stdout.strip()
+            self.require(
+                "preflight",
+                f"candidate image {ref} is present locally",
+                done.returncode == 0 and bool(re.fullmatch(r"sha256:[0-9a-f]{64}", image_id)),
+                done.stderr[-300:] if done.returncode else image_id,
+            )
+            images[ref] = image_id
+        return images
+
+    def start_stub(self) -> ThreadingHTTPServer:
+        host = self.args.stub_host
+        if not host:
+            # A UDP connect chooses the host's outbound interface without
+            # sending a packet. Rootless Docker need not expose its bridge
+            # gateway as a bindable address on the host.
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as route:
+                route.connect(("192.0.2.1", 9))
+                host = route.getsockname()[0]
+        try:
+            address = ipaddress.IPv4Address(host)
+        except ipaddress.AddressValueError:
+            self.check("preflight", "stub host is a valid IPv4 address", False, host)
+            raise RuntimeError("cannot continue after: invalid stub host") from None
+        self.require(
+            "preflight",
+            "stub binds a non-loopback host IPv4 address",
+            not (address.is_loopback or address.is_multicast or address.is_unspecified),
+            host,
+        )
+        stub = ThreadingHTTPServer((host, self.args.stub_port), Stub)
+        threading.Thread(target=stub.serve_forever, daemon=True).start()
+        self.stub_host = host
+        try:
+            probe = subprocess.run(
+                [
+                    "docker",
+                    "run",
+                    "--rm",
+                    "--pull=never",
+                    "--network",
+                    "bridge",
+                    *[
+                        part
+                        for key in (
+                            "HTTP_PROXY",
+                            "HTTPS_PROXY",
+                            "ALL_PROXY",
+                            "http_proxy",
+                            "https_proxy",
+                            "all_proxy",
+                        )
+                        for part in ("--env", f"{key}=")
+                    ],
+                    "alpine:3.20",
+                    "wget",
+                    "-Y",
+                    "off",
+                    "-qO-",
+                    "--timeout=5",
+                    f"http://{host}:{self.args.stub_port}/v1/models",
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            self.require(
+                "preflight",
+                "a disposable Docker container reaches the model stub",
+                probe.returncode == 0 and "proof-model" in probe.stdout,
+                probe.stderr[-400:] if probe.returncode else probe.stdout[-300:],
+            )
+        except (RuntimeError, OSError, subprocess.SubprocessError):
+            stub.shutdown()
+            raise
+        return stub
 
     # v2.2.2
 
@@ -315,7 +410,7 @@ class Proof:
             "DECEPTICON_COMPOSE_PROJECT": self.project,
             "DECEPTICON_STACK_NAME": self.project,
             **{key: str(base + offset) for offset, key in enumerate(PORT_KEYS)},
-            "CUSTOM_OPENAI_API_BASE": f"http://host.docker.internal:{self.args.stub_port}/v1",
+            "CUSTOM_OPENAI_API_BASE": f"http://{self.stub_host}:{self.args.stub_port}/v1",
             "CUSTOM_OPENAI_API_KEY": f"sk-proof-{secrets.token_hex(16)}",
             "CUSTOM_OPENAI_MODEL": "proof-model",
             "DECEPTICON_LITELLM_MODELS": "custom/proof-model",
@@ -604,20 +699,10 @@ class Proof:
                     subprocess.run(["docker", *remove_args, *ids], stdout=subprocess.DEVNULL)
 
     def run(self) -> int:
-        gateway = subprocess.check_output(
-            [
-                "docker",
-                "network",
-                "inspect",
-                "bridge",
-                "--format",
-                "{{(index .IPAM.Config 0).Gateway}}",
-            ],
-            text=True,
-        ).strip()
-        stub = ThreadingHTTPServer((gateway, self.args.stub_port), Stub)
-        threading.Thread(target=stub.serve_forever, daemon=True).start()
+        stub = None
         try:
+            self.candidate_image_ids = self.inspect_candidate_images()
+            stub = self.start_stub()
             self.install_old()
             before = self.seed()
             self.install.stop("old-stop")
@@ -641,11 +726,14 @@ class Proof:
                     install.stop("final-stop")
             if not self.args.keep:
                 self.cleanup()
-            stub.shutdown()
+            if stub is not None:
+                stub.shutdown()
             report = {
                 "dataset": self.args.dataset,
                 "restart_before_upgrade": self.args.restart_before_upgrade,
                 "candidate_tag": self.args.tag,
+                "candidate_local_image_ids": self.candidate_image_ids,
+                "model_stub_host": self.stub_host,
                 "root": str(self.install.root),
                 "checks": self.checks,
             }
@@ -664,6 +752,9 @@ def main() -> int:
     parser.add_argument("--restart-before-upgrade", action="store_true")
     parser.add_argument("--port-base", type=int, default=31000)
     parser.add_argument("--stub-port", type=int, default=18099)
+    parser.add_argument(
+        "--stub-host", help="host IPv4 reachable from Docker; default: host route address"
+    )
     parser.add_argument("--keep", action="store_true", help="keep containers and volumes")
     return Proof(parser.parse_args()).run()
 

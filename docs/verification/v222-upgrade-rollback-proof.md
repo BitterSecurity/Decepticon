@@ -145,6 +145,12 @@ GitHub and `ghcr.io` (including `pkg-containers.githubusercontent.com`), the
 v2.2.2 images, and candidate images tagged
 `ghcr.io/bittersecurity/decepticon-{quantum-agent,litellm,skillogy,sandbox}:<tag>`.
 Run one copy at a time: the OpenShell gateway uses fixed host ports.
+The model stub binds the host's outbound IPv4 address and verifies access
+from a disposable Docker container before touching the old installation.
+Use `--stub-host <host IPv4>` if that route is not reachable from Docker;
+the selected address must belong to the host. The probe requires a local
+`alpine:3.20` image. A failed image or stub preflight writes `report.json`
+and leaves the old installation uncreated.
 
 ```sh
 (cd clients/launcher && go build -ldflags \
@@ -166,8 +172,12 @@ must start from the versioned `decepticon-sandbox` image shipped with its web
 CLI. A client without the installed Quantum API token must receive 401; the
 authorized client must still complete the API checks. Work started on the
 candidate must remain readable after rollback for that preservation check to
-pass. The historical results above predate these script changes and cannot
-qualify a newer candidate.
+pass. Before installing the disposable old release, the script checks that
+the four required candidate images are present locally and records their
+immutable local image IDs in `report.json`. Those IDs identify what this host
+ran; they do not establish a GHCR digest or prove which source built an image.
+The historical results above predate these script changes and cannot qualify
+a newer candidate.
 
 ## Not covered
 
