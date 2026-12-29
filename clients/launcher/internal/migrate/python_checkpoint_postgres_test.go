@@ -2,6 +2,7 @@ package migrate
 
 import (
 	"context"
+	"encoding/hex"
 	"fmt"
 	"net"
 	"os"
@@ -142,27 +143,26 @@ func startIsolatedPostgres(t *testing.T) *Ctx {
 	}
 	out, err := exec.Command("docker", "run", "-d", "-p", "127.0.0.1::5432",
 		"-e", "POSTGRES_USER=decepticon", "-e", "POSTGRES_PASSWORD=synthetic-only",
-		"-e", "POSTGRES_DB=litellm", "postgres:16-alpine").CombinedOutput()
+		"-e", "POSTGRES_DB=litellm", "postgres:16-alpine").Output()
 	if err != nil {
-		t.Fatalf("start test Postgres: %v: %s", err, out)
+		if exit, ok := err.(*exec.ExitError); ok {
+			t.Fatalf("start test Postgres: %v: %s", err, exit.Stderr)
+		}
+		t.Fatalf("start test Postgres: %v", err)
 	}
 	id := strings.TrimSpace(string(out))
+	if len(id) != 64 {
+		t.Fatalf("docker run did not return one container ID: %q", id)
+	}
+	if _, err := hex.DecodeString(id); err != nil {
+		t.Fatalf("docker run returned malformed container ID: %v", err)
+	}
 	t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", id).Run() })
-	// A newly created container can briefly return "page not found" from
-	// docker port even after run -d returns its ID. Keep this a bounded setup
-	// retry; a persistent daemon or container failure must still fail the test.
-	portDeadline := time.Now().Add(15 * time.Second)
-	for {
-		out, err = exec.Command("docker", "port", id, "5432/tcp").CombinedOutput()
-		if err == nil {
-			break
-		}
-		if time.Now().After(portDeadline) {
-			state, _ := exec.Command("docker", "inspect", "--format", "{{.State.Status}} exit={{.State.ExitCode}}", id).CombinedOutput()
-			logs, _ := exec.Command("docker", "logs", id).CombinedOutput()
-			t.Fatalf("read test Postgres port: %v: %s; state=%s; logs=%s", err, out, state, logs)
-		}
-		time.Sleep(100 * time.Millisecond)
+	out, err = exec.Command("docker", "port", id, "5432/tcp").CombinedOutput()
+	if err != nil {
+		state, _ := exec.Command("docker", "inspect", "--format", "{{.State.Status}} exit={{.State.ExitCode}}", id).CombinedOutput()
+		logs, _ := exec.Command("docker", "logs", id).CombinedOutput()
+		t.Fatalf("read test Postgres port: %v: %s; state=%s; logs=%s", err, out, state, logs)
 	}
 	_, port, err := net.SplitHostPort(strings.TrimSpace(string(out)))
 	if err != nil {
