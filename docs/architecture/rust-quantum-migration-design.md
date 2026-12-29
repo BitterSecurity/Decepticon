@@ -38,6 +38,21 @@ deletion is a separate approval.
 - A CLI engagement and a desktop Work item are the same resource, an
   **Engagement**. Whichever client creates it, every client can see it.
 
+### Runtime code ownership during the switch
+
+| Boundary | Owner | Rule for migration units |
+|---|---|---|
+| Process startup and graph registration | `runtime/quantum-agent/src/bin/server.rs` | Keep the binary as composition code. Move external service setup into focused modules; do not put scope decisions in the entry point. |
+| OpenShell connection and graph tool wiring | `runtime/quantum-agent/src/bin/server/openshell.rs` | Read deployment settings and assemble admitted tool handles here. Engagement and public-web sandboxes may share the same image, but retain separate instances and network policies. |
+| Sandbox admission, RoE and public-web policy | `runtime/quantum-agent/src/sandbox/` | Verify trusted scope and the live sandbox binding before tool use. Client input and retrieved content cannot select or widen policy. |
+| Agent and workflow execution | `runtime/quantum-agent/src/agent/`, `execution_graph.rs`, `workflow/`, `opplan/` | Quantum Agent owns execution; preserve immutable workflow pins and OPPLAN state across resume. |
+| Engagement and Work records | `runtime/quantum-agent/src/dc_v1.rs`, `work_store/` | Use the shared Engagement identity and Postgres target; retain existing records and checkpoint compatibility until migration is verified. |
+| Client adapters | `clients/`, `runtime/quantum-agent/src/mcp/`, `operator_api/` | Translate authorized client requests into the shared backend contract; no client owns a second execution runtime. |
+
+Move one ownership boundary at a time with caller and failure-path tests. A
+source-tree move by itself does not qualify an OSS switch: verify the resulting
+binary, image, client path, and persisted state before changing the default.
+
 ## 2. Track A — runtime migration (A0–A6)
 
 - **A0 Efficiency measurement.** On cloud Ubuntu, measure per-container memory,
