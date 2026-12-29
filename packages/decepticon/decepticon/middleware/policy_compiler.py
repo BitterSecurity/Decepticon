@@ -88,12 +88,12 @@ class CompiledRoePolicy:
 def roe_ports() -> tuple[int, ...]:
     """Ports pinned on every compiled host/CIDR endpoint (sorted, deduped)."""
     raw = os.environ.get("DECEPTICON_OPENSHELL_ROE_PORTS")
-    tokens = raw.split(",") if raw is not None else _DEFAULT_ROE_PORTS
+    raw_tokens = (
+        [token.strip() for token in raw.split(",") if token.strip()] if raw is not None else []
+    )
+    tokens = raw_tokens if raw_tokens else _DEFAULT_ROE_PORTS
     ports: set[int] = set()
     for token in tokens:
-        token = token.strip()
-        if not token:
-            continue
         try:
             port = int(token)
         except ValueError as exc:
@@ -122,7 +122,8 @@ def roe_binaries() -> tuple[str, ...]:
     raw = os.environ.get("DECEPTICON_OPENSHELL_ROE_BINARIES")
     if raw is None:
         return (ANY_BINARY_GLOB,)
-    return tuple(sorted({p.strip() for p in raw.split(",") if p.strip()}))
+    configured = tuple(sorted({p.strip() for p in raw.split(",") if p.strip()}))
+    return configured or (ANY_BINARY_GLOB,)
 
 
 def _sensitive_tlds(rules: MachineEnforcement) -> tuple[str, ...]:

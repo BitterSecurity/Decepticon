@@ -110,18 +110,28 @@ impl PolicyOptions {
                 }
                 ports.insert(port as u16);
             }
-            ports.into_iter().collect()
+            if ports.is_empty() {
+                DEFAULT_PORTS.to_vec()
+            } else {
+                ports.into_iter().collect()
+            }
         } else {
             DEFAULT_PORTS.to_vec()
         };
         let binaries = if let Some(raw) = env.get("DECEPTICON_OPENSHELL_ROE_BINARIES") {
-            raw.split(',')
+            let configured: Vec<String> = raw
+                .split(',')
                 .map(str::trim)
                 .filter(|path| !path.is_empty())
                 .map(str::to_string)
                 .collect::<BTreeSet<_>>()
                 .into_iter()
-                .collect()
+                .collect();
+            if configured.is_empty() {
+                vec!["**".into()]
+            } else {
+                configured
+            }
         } else {
             vec!["**".into()]
         };
