@@ -35,6 +35,16 @@ it("does not show the whole catalogue without configured providers", async () =>
   expect(result.events[0]).toContain("actually loaded");
 });
 
+it("distinguishes configured routes missing from the proxy from missing credentials", async () => {
+  vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
+  vi.stubEnv("ANTHROPIC_API_KEY", `sk-ant-${"a".repeat(40)}`);
+  stubInventory();
+  const result = await run("");
+  expect(result.picker?.options).toEqual([{ label: "Default credential chain", value: "clear" }]);
+  expect(result.events[0]).toContain("not registered by LiteLLM");
+  expect(result.events[0]).not.toContain("at least one model API key");
+});
+
 it("offers only registered configured routes in the picker", async () => {
   vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
   vi.stubEnv("ANTHROPIC_API_KEY", `sk-ant-${"a".repeat(40)}`);
