@@ -46,6 +46,7 @@ pub fn test_sink(mode: TelemetryMode, transport: Transport) -> Arc<TelemetrySink
             version: "1.1.13".into(),
             os_name: "linux".into(),
             arch: "x86_64".into(),
+            finding_key_secret: None,
         },
         Some(transport),
     )

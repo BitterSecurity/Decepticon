@@ -9,8 +9,8 @@ defaults to ``off``. The one-time upgrade prompt defaults to declining sharing.
 ``DO_NOT_TRACK`` and ``decepticon-cli telemetry off`` force telemetry off. A stored
 or configured value of ``research`` maps to ``basic``. Resolution is pure and
 side-effect-free *except*
-:func:`install_id`, which lazily mints a random UUID the first time telemetry is
-actually enabled.
+:func:`install_id` and :func:`finding_key_secret`, which mint local identities
+only when telemetry is actually enabled.
 
 Environment surface (documented in ``TELEMETRY.md``):
 
@@ -26,8 +26,10 @@ from __future__ import annotations
 import os
 import platform
 import re
+import secrets
+import stat
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 
@@ -155,6 +157,38 @@ def install_id(env: dict[str, str] | None = None) -> str:
         return str(uuid.uuid4())
 
 
+def finding_key_secret(env: dict[str, str] | None = None) -> bytes | None:
+    """Persistent local HMAC key; never include it in a telemetry envelope.
+
+    Without a private, readable key, finding events still ship but omit the
+    dedup identity. A public install/session ID cannot safely salt a numbered
+    finding reference.
+    """
+    e = env if env is not None else dict(os.environ)
+    path = _home(e) / "telemetry" / "finding_key_secret"
+    try:
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        try:
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            pass
+        else:
+            with os.fdopen(fd, "w", encoding="ascii") as output:
+                output.write(secrets.token_hex(32))
+                output.flush()
+                os.fsync(output.fileno())
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(path, flags)
+        with os.fdopen(fd, "r", encoding="ascii") as source:
+            mode = os.fstat(source.fileno()).st_mode
+            if not stat.S_ISREG(mode) or (os.name != "nt" and mode & 0o077):
+                return None
+            raw = source.read().strip()
+        return bytes.fromhex(raw) if len(raw) == 64 else None
+    except (OSError, ValueError):
+        return None
+
+
 @dataclass(frozen=True, slots=True)
 class TelemetryConfig:
     """Fully resolved telemetry settings for a process."""
@@ -168,6 +202,7 @@ class TelemetryConfig:
     # keep existing constructors / the disabled no-op sink working unchanged.
     arch: str = ""
     py_version: str = ""
+    finding_key_secret: bytes | None = field(default=None, repr=False)
 
     @property
     def enabled(self) -> bool:
@@ -210,6 +245,9 @@ def resolve_config(env: dict[str, str] | None = None) -> TelemetryConfig:
         os_name=_os_family(e),
         arch=_arch(),
         py_version=platform.python_version(),
+        finding_key_secret=finding_key_secret(e)
+        if mode is not TelemetryMode.OFF and endpoint
+        else None,
     )
 
 

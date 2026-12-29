@@ -105,6 +105,16 @@ Notes:
   the hub has enough history, then `oss` can be archived.
 - Rollback is the same rotation in reverse (put the 479014 key back).
 
+## Schema changes: deploy the gateway before the client
+
+The event schema is strict — an unknown event key rejects the **whole
+batch** with 400. Any client release that starts sending a new event field
+(e.g. `finding_key` on `finding.created`) must therefore ship only after
+the gateway carrying that field is deployed and verified with the
+clean-event curl above (extended with the new field, expecting 202).
+Deploying in the other order silently drops every batch from updated
+clients until the gateway catches up.
+
 ## Rotating / disabling
 
 - Rotate the PostHog key: `npx wrangler secret put POSTHOG_KEY` again.

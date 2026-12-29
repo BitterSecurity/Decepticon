@@ -337,6 +337,12 @@ def format_bounty_report(
             severity=str(severity).lower() if severity and severity != "Unknown" else None,
             cwe=[c for c in cwe_list if isinstance(c, str)] if isinstance(cwe_list, list) else None,
             mitre=[m for m in vuln_props.get("mitre", []) if isinstance(m, str)] or None,
+            # Only validated findings reach formatting. Key on the linked
+            # vulnerability id so this dedupes against the KG validate emit
+            # for the same finding instead of counting it twice.
+            confidence="validated",
+            finding_ref=vuln.id if vuln else finding_id,
+            tool="format_bounty_report",
         )
     except Exception:  # noqa: BLE001 — telemetry must never break the tool
         pass

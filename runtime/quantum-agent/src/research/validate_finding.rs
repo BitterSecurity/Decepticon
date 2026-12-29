@@ -113,6 +113,7 @@ trait FindingTelemetry: Send + Sync {
         cwe: Option<&[String]>,
         mitre: Option<&[String]>,
         confidence: &str,
+        finding_ref: &str,
         state: &Value,
     );
 }
@@ -126,20 +127,25 @@ impl FindingTelemetry for SinkTelemetry {
         cwe: Option<&[String]>,
         mitre: Option<&[String]>,
         confidence: &str,
+        finding_ref: &str,
         state: &Value,
     ) {
         let sink = crate::event_log::telemetry::get_sink();
         let session = crate::event_log::telemetry::session_for_state(state);
-        sink.record_finding(crate::event_log::telemetry::FindingSignal {
-            severity,
-            cwe,
-            mitre,
-            phase: None,
-            confidence: Some(confidence),
-            detected: None,
-            agent: None,
-            session_id: Some(&session),
-        });
+        sink.record_finding_with_identity(
+            crate::event_log::telemetry::FindingSignal {
+                severity,
+                cwe,
+                mitre,
+                phase: None,
+                confidence: Some(confidence),
+                detected: None,
+                agent: None,
+                session_id: Some(&session),
+            },
+            Some(finding_ref),
+            Some("validate_finding"),
+        );
     }
 }
 
@@ -677,6 +683,7 @@ async fn persist_if_present(
             } else {
                 "rejected"
             },
+            &result.vuln_id,
             state,
         );
     }));
