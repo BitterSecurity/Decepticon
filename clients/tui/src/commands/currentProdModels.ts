@@ -260,7 +260,8 @@ export const CURRENT_PROD_MODELS: Record<string, string[]> = {
     "anthropic/claude-opus-4-6",
     "anthropic/claude-opus-4-5",
     "anthropic/claude-opus-5-6",
-    "anthropic/claude-sonnet-5-6"
+    "anthropic/claude-sonnet-5-6",
+    "anthropic/claude-fable-5-2"
   ],
   "Shared catalog / bedrock": [
     "bedrock/anthropic.claude-opus-4-7",
@@ -363,7 +364,9 @@ export const CURRENT_PROD_MODELS: Record<string, string[]> = {
     "openrouter/z-ai/glm-5-turbo"
   ],
   "Shared catalog / mistral": [
-    "mistral/mistral-large-4"
+    "mistral/mistral-large-4",
+    "mistral/mistral-5-flash",
+    "mistral/mistral-5-nano"
   ],
   "Shared catalog / moonshot": [
     "moonshot/kimi-k2.7-code-highspeed"

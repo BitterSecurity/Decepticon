@@ -3,6 +3,9 @@ export const CONFIGURED_MODEL_ROUTES: Record<string, readonly string[]> = {
   "anthropic/claude-fable-5-1": [
     "ANTHROPIC_API_KEY"
   ],
+  "anthropic/claude-fable-5-2": [
+    "ANTHROPIC_API_KEY"
+  ],
   "anthropic/claude-haiku-4-5": [
     "ANTHROPIC_API_KEY"
   ],
@@ -259,6 +262,12 @@ export const CONFIGURED_MODEL_ROUTES: Record<string, readonly string[]> = {
     "MINIMAX_API_KEY"
   ],
   "mistral/codestral-latest": [
+    "MISTRAL_API_KEY"
+  ],
+  "mistral/mistral-5-flash": [
+    "MISTRAL_API_KEY"
+  ],
+  "mistral/mistral-5-nano": [
     "MISTRAL_API_KEY"
   ],
   "mistral/mistral-large-2512": [

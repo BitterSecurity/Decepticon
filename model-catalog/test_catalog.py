@@ -72,6 +72,9 @@ def test_new_public_models_are_optional_until_proxy_qualified() -> None:
         "openai/gpt-6.3-astra",
         "anthropic/claude-opus-5-6",
         "anthropic/claude-sonnet-5-6",
+        "anthropic/claude-fable-5-2",
+        "mistral/mistral-5-flash",
+        "mistral/mistral-5-nano",
         "gemini/gemini-4-neon",
         "gemini/gemini-helium",
     ):

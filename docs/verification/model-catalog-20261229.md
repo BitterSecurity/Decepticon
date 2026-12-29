@@ -1,11 +1,11 @@
 # Public model catalog review — 2026-12-29
 
-The OSS catalog has 217 public entries after this update. The upstream LiteLLM
-map snapshot is BerriAI/litellm@3eab5fea2911a63d251f7d9a59fdee2661df22b0,
+The OSS catalog has 220 public entries after this update. The upstream LiteLLM
+map snapshot is BerriAI/litellm@2bf0b12890a7575e12f68eee7929be246f99a05e,
 model_prices_and_context_window.json, SHA-256
 9ad832f77e94c63de6b776f927f04277b23ea3cb7873d8d0f954b9defd2432af.
-The snapshot contains 7,940 map keys. The upstream review report records 99
-exact provider-matched catalog routes and 294 unlisted upstream candidate keys.
+The snapshot contains 7,940 map keys. The upstream review report records 102
+exact provider-matched catalog routes and 291 unlisted upstream candidate keys.
 The other 118 catalog routes use aliases, reseller endpoints or local policy
 that cannot inherit a different provider's cost safely. These counts are
 review coverage, not proof that every upstream model works.
@@ -18,6 +18,8 @@ Provider-confirmed changes:
 | OpenAI GPT-6.2 Sol, GPT-6.2 Astra, GPT-6.3 Astra | [Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol), [Astra 6.2](https://developers.openai.com/api/docs/models/gpt-6.2-astra), [Astra 6.3](https://developers.openai.com/api/docs/models/gpt-6.3-astra): add current public API identities, prices and 922K input / 128K output limits. Credential-gated optional routes until pinned proxy live qualification. |
 | Claude Sonnet 5.5, Sonnet 5.6, Opus 5.6 | [Sonnet 5.5](https://platform.claude.com/docs/en/models/sonnet-5-5/overview) cache-read correction; [Sonnet 5.6](https://platform.claude.com/docs/en/models/sonnet-5-6/overview) and [Opus 5.6](https://platform.claude.com/docs/en/models/opus-5-6/overview) optional routes. Their [migration guidance](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide) includes thinking and retention changes. |
 | Gemini 4 Argon and Carbon | [Google's deprecation list](https://ai.google.dev/gemini-api/docs/deprecations) moves Argon calls to Carbon at Carbon rates on December 15. Keep the legacy route optional with corrected cost, remove it from the default active list, and register Carbon. [Google pricing](https://aistudio.google.com/docs/pricing#gemini-4-carbon) confirms the rates. |
+| Claude Fable 5.2 | [Anthropic model page](https://platform.claude.com/docs/en/models/fable-5-2/overview) confirms model ID, rates and required 30-day retention; register as optional only. |
+| Mistral 5 Flash and Nano | [Mistral public preview notes](https://docs.mistral.ai/resources/release-notes/2026-12-17-mistral-5-nano-and-flash-public-preview) confirm IDs, prices and 1M context; register as optional only. |
 | Gemini 4 Neon and Helium | [Google pricing](https://aistudio.google.com/docs/pricing) confirms their API identities and base/cache/output rates; add optional routes pending live access checks. |
 | Mistral Large 4 | [Mistral pricing](https://docs.mistral.ai/inference/pricing) lists $0.70 input / $0.07 cached / $2.10 output per million; remove expired preview-promotion metadata. The moving mistral-large-latest alias is left untouched because its target was not independently established. |
 | Groq GPT-OSS 20B and 120B | [20B](https://console.groq.com/docs/model/openai/gpt-oss-20b) and [120B](https://console.groq.com/docs/model/openai/gpt-oss-120b) provider prices replace old values. |

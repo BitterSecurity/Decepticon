@@ -5,7 +5,7 @@ model identity, LiteLLM upstream routing, public capabilities/cost metadata and
 optional picker labels/reasoning choices. Add a public model here once. Never
 copy a SaaS model inventory into a product runtime by hand.
 
-The 2026-12-29 review contains 217 public records. Provider-specific route and
+The 2026-12-29 review contains 220 public records. Provider-specific route and
 price overrides remain explicit. See the dated verification document for the
 sources and measured scope. New metadata fields require local generator review.
 

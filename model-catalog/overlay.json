@@ -202,7 +202,10 @@
         "anthropic/claude-sonnet-5-6",
         "gemini/gemini-4-argon",
         "gemini/gemini-4-neon",
-        "gemini/gemini-helium"
+        "gemini/gemini-helium",
+        "anthropic/claude-fable-5-2",
+        "mistral/mistral-5-flash",
+        "mistral/mistral-5-nano"
       ],
       "routes": [
         {
