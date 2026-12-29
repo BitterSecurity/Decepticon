@@ -111,14 +111,14 @@ Use the [Feature Request](https://github.com/BitterSecurity/Decepticon/issues/ne
 - **Logging**: `from decepticon_core.utils.logging import get_logger; log = get_logger("module.sub")`
 - **Runtime knowledge skills**: `packages/decepticon/decepticon/skills/**/SKILL.md`
 - **External CLI wrapper skills**: see [external-agent integration](docs/integrations/external-agents.md)
-- **CLI (TypeScript)**: Ink.js components in `clients/cli/src/`
+- **CLI (TypeScript)**: Ink.js components in `clients/tui/src/`
 
 ## Project Structure
 
 ```
 packages/            Python core, framework, and SDK packages
 clients/launcher/    Go launcher (installed decepticon command)
-clients/cli/         Ink.js terminal UI (TypeScript)
+clients/tui/         Ink.js terminal UI (TypeScript)
 clients/shared/      Shared TypeScript streaming support
 benchmark/           Benchmark harnesses and adapters
 containers/          Dockerfiles

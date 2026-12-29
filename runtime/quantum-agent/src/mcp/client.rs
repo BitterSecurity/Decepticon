@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use futures::StreamExt;
-use reqwest::Client;
+use reqwest::{Client, Url};
 use serde_json::{Value, json};
 
 use super::McpError;
@@ -12,6 +12,7 @@ const PAGE: usize = 100;
 #[derive(Clone)]
 pub(crate) struct QuantumClient {
     http: Client,
+    other_http: Client,
     base: String,
 }
 
@@ -24,12 +25,21 @@ pub(crate) struct GraphInfo {
 
 impl QuantumClient {
     pub(crate) fn new(config: &ServerConfig) -> Result<Self, McpError> {
-        let http = Client::builder()
+        let http = decepticon_quantum_runtime::api_auth::with_client_token_for_url(
+            Client::builder(),
+            &config.langgraph_url,
+        )
+        .timeout(Duration::from_secs_f64(config.request_timeout_seconds))
+        .build()
+        .map_err(|error| McpError::startup(format!("http client: {error}")))?;
+        let other_http = Client::builder()
             .timeout(Duration::from_secs_f64(config.request_timeout_seconds))
+            .redirect(reqwest::redirect::Policy::none())
             .build()
-            .map_err(|error| McpError::startup(format!("http client: {error}")))?;
+            .map_err(|error| McpError::startup(format!("other http client: {error}")))?;
         Ok(Self {
             http,
+            other_http,
             base: config.langgraph_url.trim_end_matches('/').to_owned(),
         })
     }
@@ -205,8 +215,16 @@ impl QuantumClient {
         method: reqwest::Method,
         url: &str,
     ) -> Result<Value, String> {
-        let response = self
-            .http
+        let same_origin = Url::parse(&self.base)
+            .ok()
+            .zip(Url::parse(url).ok())
+            .is_some_and(|(base, target)| base.origin() == target.origin());
+        let client = if same_origin {
+            &self.http
+        } else {
+            &self.other_http
+        };
+        let response = client
             .request(method.clone(), url)
             .send()
             .await
@@ -251,5 +269,63 @@ fn compact_data(data: &str) -> String {
         data.to_owned()
     } else {
         format!("{}…", &data[..600])
+    }
+}
+
+#[cfg(test)]
+mod credential_tests {
+    use super::*;
+    use axum::{Json, Router, http::HeaderMap, routing::get};
+
+    fn app() -> Router {
+        Router::new().route(
+            "/check",
+            get(|headers: HeaderMap| async move {
+                Json(json!({"key": headers.get("x-api-key").and_then(|value| value.to_str().ok())}))
+            }),
+        )
+    }
+
+    #[tokio::test]
+    async fn blue_origin_never_receives_quantum_api_header() {
+        let api_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let blue_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let api_url = format!("http://{}", api_listener.local_addr().unwrap());
+        let blue_url = format!("http://{}", blue_listener.local_addr().unwrap());
+        let api_server =
+            tokio::spawn(async move { axum::serve(api_listener, app()).await.unwrap() });
+        let blue_server =
+            tokio::spawn(async move { axum::serve(blue_listener, app()).await.unwrap() });
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.insert(
+            "x-api-key",
+            reqwest::header::HeaderValue::from_static("synthetic-install-token"),
+        );
+        let client = QuantumClient {
+            http: Client::builder()
+                .default_headers(headers)
+                .no_proxy()
+                .redirect(reqwest::redirect::Policy::none())
+                .build()
+                .unwrap(),
+            other_http: Client::builder()
+                .no_proxy()
+                .redirect(reqwest::redirect::Policy::none())
+                .build()
+                .unwrap(),
+            base: api_url.clone(),
+        };
+        let api = client
+            .request_json(reqwest::Method::GET, &format!("{api_url}/check"))
+            .await
+            .unwrap();
+        let blue = client
+            .request_json(reqwest::Method::GET, &format!("{blue_url}/check"))
+            .await
+            .unwrap();
+        api_server.abort();
+        blue_server.abort();
+        assert_eq!(api["key"], "synthetic-install-token");
+        assert!(blue["key"].is_null());
     }
 }

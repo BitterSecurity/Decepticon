@@ -259,7 +259,7 @@ log = get_logger("agents.recon.scanner")
 log.info("recon scan complete", extra={"host_count": len(hosts)})
 ```
 
-`print` is for `clients/cli` and `scripts/` only. Everywhere else,
+`print` is for `clients/tui` and `scripts/` only. Everywhere else,
 use the project logger so output is structured and routable.
 
 ### Suppressed return values

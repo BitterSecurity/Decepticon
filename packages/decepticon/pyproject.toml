@@ -1,10 +1,9 @@
 [project]
 name = "decepticon"
-# Sentinel — replaced with the git tag at Docker build time via ARG VERSION
-# in containers/langgraph.Dockerfile. Source-tree value is intentionally
-# stable (not bumped per release) so contributors never need a manual
-# version commit before tagging.
-version = "0.0.0"
+# Dev version (<root VERSION>.dev0) — replaced with the git tag at Docker
+# build time via ARG VERSION in containers/langgraph.Dockerfile. After each
+# final release, one sync PR bumps VERSION and these fields (RELEASE.md).
+version = "2.2.2.dev0"
 description = "AI-powered autonomous red team testing framework"
 readme = "README.md"
 license = { text = "Apache-2.0" }

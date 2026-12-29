@@ -60,6 +60,22 @@ describe("TelemetryBatch schema", () => {
     expect(TelemetryBatch.safeParse(batch).success).toBe(true);
   });
 
+  it("accepts a hashed finding_key and rejects a raw finding id", () => {
+    const key = "a".repeat(32);
+    const good = {
+      ...VALID,
+      events: [
+        { type: "finding.created", ts: 1, tool: "check_finding_report", severity: "high", confidence: "verified", finding_key: key },
+      ],
+    };
+    expect(TelemetryBatch.safeParse(good).success).toBe(true);
+    const bad = {
+      ...VALID,
+      events: [{ type: "finding.created", ts: 1, finding_key: "FIND-001" }],
+    };
+    expect(TelemetryBatch.safeParse(bad).success).toBe(false);
+  });
+
   it("rejects a removed event type (hitl.decision / user.input)", () => {
     const bad = { ...VALID, events: [{ type: "hitl.decision", ts: 1, decision: "deny" }] };
     expect(TelemetryBatch.safeParse(bad).success).toBe(false);

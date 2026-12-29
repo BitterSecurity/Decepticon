@@ -1,5 +1,6 @@
 use std::collections::HashMap;
-use std::fs;
+use std::fs::{self, OpenOptions};
+use std::io::{Read, Write};
 use std::path::PathBuf;
 
 use uuid::Uuid;
@@ -7,6 +8,8 @@ use uuid::Uuid;
 const TRUTHY: &[&str] = &["1", "true", "yes", "on"];
 const OS_FAMILIES: &[&str] = &["linux", "darwin", "windows"];
 const NIL_INSTALL_ID: &str = "00000000-0000-0000-0000-000000000000";
+/// `<root VERSION>-dev`; kept in sync by tests/test_dev_version_sources.py.
+pub const DEV_VERSION: &str = "2.2.2-dev";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TelemetryMode {
@@ -32,6 +35,82 @@ pub struct TelemetryConfig {
     pub version: String,
     pub os_name: String,
     pub arch: String,
+    pub finding_key_secret: Option<FindingKeySecret>,
+}
+
+#[derive(Clone)]
+pub struct FindingKeySecret([u8; 32]);
+
+impl std::fmt::Debug for FindingKeySecret {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("FindingKeySecret([redacted])")
+    }
+}
+
+impl FindingKeySecret {
+    pub fn from_bytes(bytes: [u8; 32]) -> Self {
+        Self(bytes)
+    }
+
+    pub fn as_bytes(&self) -> &[u8; 32] {
+        &self.0
+    }
+}
+
+fn finding_key_secret(env: &HashMap<String, String>) -> Option<FindingKeySecret> {
+    let path = home(env).join("telemetry").join("finding_key_secret");
+    fs::create_dir_all(path.parent()?).ok()?;
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    if let Ok(mut file) = options.open(&path) {
+        let mut bytes = [0_u8; 32];
+        bytes[..16].copy_from_slice(Uuid::new_v4().as_bytes());
+        bytes[16..].copy_from_slice(Uuid::new_v4().as_bytes());
+        let secret = FindingKeySecret::from_bytes(bytes);
+        let encoded = secret
+            .as_bytes()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>();
+        file.write_all(encoded.as_bytes()).ok()?;
+        file.sync_all().ok()?;
+    }
+    #[cfg(unix)]
+    let mut file = {
+        use rustix::fs::{Mode, OFlags};
+        let descriptor =
+            rustix::fs::open(&path, OFlags::RDONLY | OFlags::NOFOLLOW, Mode::empty()).ok()?;
+        std::fs::File::from(descriptor)
+    };
+    #[cfg(not(unix))]
+    let mut file = std::fs::File::open(&path).ok()?;
+    let info = file.metadata().ok()?;
+    if !info.is_file() {
+        return None;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if info.permissions().mode() & 0o077 != 0 {
+            return None;
+        }
+    }
+    let mut encoded = String::new();
+    file.read_to_string(&mut encoded).ok()?;
+    let encoded = encoded.trim();
+    if encoded.len() != 64 {
+        return None;
+    }
+    let mut bytes = [0_u8; 32];
+    for (index, byte) in bytes.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&encoded[index * 2..index * 2 + 2], 16).ok()?;
+    }
+    Some(FindingKeySecret(bytes))
 }
 
 impl TelemetryConfig {
@@ -148,17 +227,19 @@ pub fn resolve_config(env: &HashMap<String, String>) -> TelemetryConfig {
     } else {
         NIL_INSTALL_ID.to_owned()
     };
+    let secret = if mode != TelemetryMode::Off && endpoint.is_some() {
+        finding_key_secret(env)
+    } else {
+        None
+    };
     TelemetryConfig {
         mode,
         endpoint,
         install_id,
-        version: env
-            .get("DECEPTICON_VERSION")
-            .cloned()
-            .filter(|value| !value.is_empty())
-            .unwrap_or_else(|| "0.0.0".into()),
+        version: resolve_version(env),
         os_name: os_family(env),
         arch: arch_slug(),
+        finding_key_secret: secret,
     }
 }
 
@@ -188,4 +269,23 @@ fn arch_slug() -> String {
             .chars()
             .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '-'));
     if ok { raw } else { String::new() }
+}
+
+fn normalize_version(raw: &str) -> Option<String> {
+    let value = raw.trim().strip_prefix('v').unwrap_or(raw.trim());
+    match value.to_ascii_lowercase().as_str() {
+        "" | "0.0.0" | "dev" | "latest" => None,
+        // PEP 440 dev form from Python package metadata.
+        _ => match value.strip_suffix(".dev0") {
+            Some(base) => Some(format!("{base}-dev")),
+            None => Some(value.to_owned()),
+        },
+    }
+}
+
+fn resolve_version(env: &HashMap<String, String>) -> String {
+    match env.get("DECEPTICON_VERSION") {
+        Some(value) => normalize_version(value).unwrap_or_else(|| DEV_VERSION.into()),
+        None => normalize_version(env!("CARGO_PKG_VERSION")).unwrap_or_else(|| DEV_VERSION.into()),
+    }
 }

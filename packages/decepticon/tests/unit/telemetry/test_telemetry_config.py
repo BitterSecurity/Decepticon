@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import os
+
 from decepticon.telemetry.config import (
     TelemetryMode,
+    finding_key_secret,
     install_id,
     resolve_config,
     resolve_mode,
@@ -58,6 +61,31 @@ def test_off_config_does_not_mint_install_id(tmp_path) -> None:
     assert not (tmp_path / "telemetry").exists()  # purely side-effect-free when off
 
 
+def test_finding_key_uses_persistent_private_secret(tmp_path) -> None:
+    env = {"DECEPTICON_HOME": str(tmp_path)}
+    first = finding_key_secret(env)
+    assert first is not None and len(first) == 32
+    assert finding_key_secret(env) == first
+    path = tmp_path / "telemetry" / "finding_key_secret"
+    assert path.read_text() == first.hex()
+    if os.name != "nt":
+        assert path.stat().st_mode & 0o077 == 0
+    path.write_text("corrupted")
+    assert finding_key_secret(env) is None
+
+
+def test_finding_key_rejects_symlink(tmp_path) -> None:
+    if os.name == "nt":
+        return
+    home = tmp_path / "home"
+    (home / "telemetry").mkdir(parents=True)
+    private = tmp_path / "private"
+    private.write_text("01" * 32)
+    private.chmod(0o600)
+    (home / "telemetry" / "finding_key_secret").symlink_to(private)
+    assert finding_key_secret({"DECEPTICON_HOME": str(home)}) is None
+
+
 def test_host_os_allowlist_is_used_when_valid() -> None:
     for family in ("linux", "darwin", "windows", "Darwin", " WINDOWS "):
         cfg = resolve_config({"DECEPTICON_HOST_OS": family})
@@ -72,3 +100,12 @@ def test_host_os_falls_back_when_unset_or_invalid(monkeypatch) -> None:
     assert resolve_config({"DECEPTICON_HOST_OS": "freebsd"}).os_name == "darwin"
     monkeypatch.setattr("decepticon.telemetry.config.platform.system", lambda: "FreeBSD")
     assert resolve_config({"DECEPTICON_HOST_OS": "plan9"}).os_name == "linux"
+
+
+def test_unstamped_version_is_latest_release_dev_cohort() -> None:
+    for raw in ("", "0.0.0", "dev", "latest"):
+        assert resolve_config({"DECEPTICON_VERSION": raw}).version == "2.2.2-dev"
+    # PEP 440 dev metadata and stamped releases normalize/pass through.
+    assert resolve_config({"DECEPTICON_VERSION": "2.2.2.dev0"}).version == "2.2.2-dev"
+    assert resolve_config({"DECEPTICON_VERSION": "v2.2.2"}).version == "2.2.2"
+    assert resolve_config({"DECEPTICON_VERSION": "v2.3.0"}).version == "2.3.0"

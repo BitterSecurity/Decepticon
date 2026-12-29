@@ -11,8 +11,9 @@ import hashlib
 import os
 import tempfile
 import time
-from http.client import HTTPResponse
+from http.client import IncompleteRead
 from pathlib import Path
+from typing import BinaryIO
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
@@ -48,19 +49,27 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _open_stix_url(url: str) -> HTTPResponse:
-    """Open the pinned STIX URL, retrying only transient HTTP failures."""
+def _download_stix(url: str, handle: BinaryIO) -> None:
+    """Retry a transient transfer from byte zero, including response reads."""
     delay = _INITIAL_RETRY_DELAY_SECONDS
     for attempt in range(1, _DOWNLOAD_ATTEMPTS + 1):
+        handle.seek(0)
+        handle.truncate()
         try:
-            return urlopen(url, timeout=30)  # noqa: S310 -- pinned HTTPS URL + hash below
+            with urlopen(url, timeout=30) as response:  # noqa: S310 -- pinned URL + hash below
+                while chunk := response.read(1024 * 1024):
+                    handle.write(chunk)
+            return
         except HTTPError as exc:
             retryable = exc.code in _RETRYABLE_HTTP_STATUS and attempt < _DOWNLOAD_ATTEMPTS
             if not retryable:
                 raise
             exc.close()
-            time.sleep(delay)
-            delay *= 2
+        except (TimeoutError, ConnectionResetError, IncompleteRead):
+            if attempt == _DOWNLOAD_ATTEMPTS:
+                raise
+        time.sleep(delay)
+        delay *= 2
     raise RuntimeError("STIX download retry loop exhausted without a response")
 
 
@@ -94,9 +103,8 @@ def ensure_stix_bundle(
     fd, temporary_name = tempfile.mkstemp(prefix=f".{output.name}.", dir=output.parent)
     temporary = Path(temporary_name)
     try:
-        with os.fdopen(fd, "wb") as handle, _open_stix_url(url) as response:
-            while chunk := response.read(1024 * 1024):
-                handle.write(chunk)
+        with os.fdopen(fd, "wb") as handle:
+            _download_stix(url, handle)
         _validate_hash(temporary, expected_sha256)
         temporary.replace(output)
     except Exception:

@@ -172,7 +172,46 @@ data = pickle.loads(path.read_bytes())
 if suffix == "custom_assistant":
     custom = dict(data["assistants"][0])
     custom["assistant_id"] = uuid.uuid4()
+    custom["version"] = 2
+    custom["name"] = "custom-v2"
+    custom["config"] = {"configurable": {"qa": "second"}}
+    custom["context"] = {"qa": "second"}
+    custom["metadata"] = {"qa": "custom"}
     data["assistants"].append(custom)
+    version = dict(data["assistant_versions"][0])
+    version["assistant_id"] = custom["assistant_id"]
+    version["metadata"] = {"qa": "first"}
+    version["name"] = "custom-v1"
+    data["assistant_versions"].append(version)
+    second = {key: value for key, value in custom.items() if key != "updated_at"}
+    second["created_at"] = custom["updated_at"]
+    data["assistant_versions"].append(second)
+elif suffix == "orphan_custom_version":
+    version = dict(data["assistant_versions"][0])
+    version["assistant_id"] = uuid.uuid4()
+    data["assistant_versions"].append(version)
+elif suffix in ("custom_non_json", "custom_missing_version", "custom_v5"):
+    custom = dict(data["assistants"][0])
+    custom["assistant_id"] = (
+        uuid.uuid5(uuid.NAMESPACE_DNS, "not-a-v2-auto-created-id")
+        if suffix == "custom_v5" else uuid.uuid4()
+    )
+    if suffix == "custom_non_json":
+        custom["config"] = {"payload": b"not-json"}
+    data["assistants"].append(custom)
+    if suffix != "custom_missing_version":
+        version = dict(data["assistant_versions"][0])
+        version["assistant_id"] = custom["assistant_id"]
+        data["assistant_versions"].append(version)
+elif suffix == "unsupported_custom_graph":
+    custom = dict(data["assistants"][0])
+    custom["assistant_id"] = uuid.uuid4()
+    custom["graph_id"] = "unregistered_graph"
+    data["assistants"].append(custom)
+    version = dict(data["assistant_versions"][0])
+    version["assistant_id"] = custom["assistant_id"]
+    version["graph_id"] = "unregistered_graph"
+    data["assistant_versions"].append(version)
 elif suffix == "modified_default":
     data["assistants"][0]["metadata"]["user_note"] = "preserve"
 elif suffix == "modified_version":
@@ -419,9 +458,85 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
                 path.write_bytes(original)
         self.assertEqual(file_hashes(self.source), self.before)
 
+    def test_custom_assistant_and_versions_survive_receipt(self) -> None:
+        path = self.source / ".langgraph_ops.pckl"
+        subprocess.run([PYTHON, "-c", MUTATE_OPS, str(path), "custom_assistant"], check=True)
+        self.before = file_hashes(self.source)
+        create_database(self.dst)
+        self.cli("migrate", str(self.source), db_uri(self.dst))
+        self.cli("verify", str(self.source), db_uri(self.dst))
+        self.assertEqual(file_hashes(self.source), self.before)
+        assistant_id = psql(
+            db_uri(self.dst),
+            "SELECT assistant_id FROM lgs_assistant WHERE data->'metadata'->>'qa'='custom'",
+        )
+        self.assertTrue(assistant_id)
+        self.assertEqual(
+            psql(
+                db_uri(self.dst),
+                f"SELECT count(*) FROM lgs_assistant WHERE assistant_id='{assistant_id}'",
+            ),
+            "1",
+        )
+        self.assertEqual(
+            psql(
+                db_uri(self.dst),
+                f"SELECT count(*) FROM lgs_assistant_version WHERE assistant_id='{assistant_id}'",
+            ),
+            "2",
+        )
+        psql(
+            db_uri(self.dst),
+            f"UPDATE lgs_assistant_version SET data=jsonb_set(data, '{{name}}', '\"tampered\"'::jsonb) "
+            f"WHERE assistant_id='{assistant_id}' AND version=1",
+        )
+        refused = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("custom assistant version differs", refused.stderr)
+        psql(
+            db_uri(self.dst),
+            f"UPDATE lgs_assistant_version SET data=jsonb_set(data, '{{name}}', '\"custom-v1\"'::jsonb) "
+            f"WHERE assistant_id='{assistant_id}' AND version=1",
+        )
+        self.cli("verify", str(self.source), db_uri(self.dst))
+        psql(
+            db_uri(self.dst),
+            f"UPDATE lgs_assistant SET data=jsonb_set(data, '{{name}}', '\"tampered\"'::jsonb) "
+            f"WHERE assistant_id='{assistant_id}'",
+        )
+        refused = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("custom assistant current version", refused.stderr)
+        self.assertEqual(file_hashes(self.source), self.before)
+
+    def test_nonempty_item_import_rejects_same_credential_sql_spoof(self) -> None:
+        fixture = (
+            ROOT / "runtime/python-checkpoint-migrate/tests/fixtures/v222_item_store_protocol2.pckl"
+        )
+        (self.source / "store.pckl").write_bytes(fixture.read_bytes())
+        before = file_hashes(self.source)
+        create_database(self.dst)
+        self.cli("migrate", str(self.source), db_uri(self.dst))
+        self.cli("verify", str(self.source), db_uri(self.dst))
+        self.assertGreater(int(psql(db_uri(self.dst), "SELECT count(*) FROM store")), 0)
+        psql(
+            db_uri(self.dst),
+            "BEGIN; SET LOCAL quantum.store_mutation_cause = 'api_batch'; "
+            "DELETE FROM store; COMMIT",
+        )
+        refused = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("unsigned mutations", refused.stderr)
+        self.assertEqual(file_hashes(self.source), before)
+
     def test_unmapped_ops_and_auxiliary_data_refused_before_target_writes(self) -> None:
         cases = (
-            ("custom_assistant", ".langgraph_ops.pckl", "system seeds"),
+            ("orphan_custom_version", ".langgraph_ops.pckl", "orphan custom assistant version"),
+            ("custom_non_json", ".langgraph_ops.pckl", "non-JSON config"),
+            ("custom_missing_version", ".langgraph_ops.pckl", "version history is incomplete"),
+            ("custom_v5", ".langgraph_ops.pckl", "not a v2 auto-created UUIDv4"),
+            (
+                "unsupported_custom_graph",
+                ".langgraph_ops.pckl",
+                "malformed or duplicate custom assistant",
+            ),
             ("modified_default", ".langgraph_ops.pckl", "system seed"),
             ("modified_version", ".langgraph_ops.pckl", "system seed"),
             ("cron", ".langgraph_ops.pckl", "ops crons"),
@@ -434,7 +549,7 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
                 "differs from its latest root checkpoint",
             ),
             ("bad_ops_shape", ".langgraph_ops.pckl", "ops assistants"),
-            ("store", "store.pckl", "contains unmapped data"),
+            ("store", "store.pckl", "namespace is not a string tuple"),
             ("vectors", "store.vectors.pckl", "contains unmapped data"),
             ("retry", ".langgraph_retry_counter.pckl", "contains unmapped data"),
         )

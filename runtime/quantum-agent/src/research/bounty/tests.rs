@@ -68,6 +68,8 @@ impl FindingTelemetry for CaptureTelemetry {
         severity: Option<&str>,
         cwe: Option<&[String]>,
         mitre: Option<&[String]>,
+        _finding_ref: &str,
+        _state: &Value,
     ) {
         self.events.lock().expect("events").push(json!({
             "severity": severity,
@@ -85,6 +87,8 @@ impl FindingTelemetry for PanicTelemetry {
         _severity: Option<&str>,
         _cwe: Option<&[String]>,
         _mitre: Option<&[String]>,
+        _finding_ref: &str,
+        _state: &Value,
     ) {
         panic!("telemetry boom");
     }

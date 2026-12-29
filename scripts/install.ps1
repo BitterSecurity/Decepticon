@@ -27,6 +27,9 @@ $Repo        = 'BitterSecurity/Decepticon'
 $Branch      = if ($env:BRANCH) { $env:BRANCH } else { 'main' }
 $RawBase     = "https://raw.githubusercontent.com/$Repo/$Branch"
 $ReleaseBase = "https://github.com/$Repo/releases/download"
+# Pinned upstream verifier for Docker-only hosts. It receives public assets,
+# not the host Docker socket or installation secrets.
+$CosignImage = 'ghcr.io/sigstore/cosign/cosign@sha256:14c59b6bf8c81a92558aef3628978860e0ca4997797cff8d1bb363d61266134d'
 
 function Write-Info    { param($m) Write-Host $m -ForegroundColor DarkGray }
 function Write-Success { param($m) Write-Host $m -ForegroundColor Green }
@@ -109,6 +112,26 @@ function Test-VersionAtLeast {
 }
 
 $script:UnsignedWarned = $false
+function Invoke-CosignContainerVerification {
+    param($Bundle, $Path, $Identity)
+    $stage = Join-Path $env:TEMP ('decepticon-verifier-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $stage | Out-Null
+    try {
+        Copy-Item -LiteralPath $Bundle -Destination (Join-Path $stage 'bundle')
+        Copy-Item -LiteralPath $Path -Destination (Join-Path $stage 'blob')
+        docker run --rm --read-only --cap-drop=ALL `
+            --security-opt no-new-privileges --tmpfs '/tmp:rw,mode=1777' `
+            --mount "type=bind,source=$stage,target=/verify,readonly" `
+            -e HOME=/tmp $CosignImage verify-blob `
+            --bundle /verify/bundle --certificate-identity $Identity `
+            --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' `
+            /verify/blob
+        if ($LASTEXITCODE -ne 0) { throw "Containerized cosign verification failed with exit code $LASTEXITCODE" }
+    } finally {
+        Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
 function Assert-AssetSignature {
     param($Name, $Path, $Version)
     $bundleUrl = "$ReleaseBase/v$Version/$Name.bundle"
@@ -120,26 +143,27 @@ function Assert-AssetSignature {
         $found = $false
     }
     if ($found) {
-        if (-not (Test-Command 'cosign')) {
-            Remove-Item $bundle -ErrorAction SilentlyContinue
-            Write-Err "v$Version publishes a Sigstore bundle for $Name, but cosign is not on PATH."
-            Write-Err 'Install cosign: https://docs.sigstore.dev/cosign/system_config/installation/'
-            if (Test-SkipVerify) { Write-SkipVerify; return }
-            exit 1
-        }
         $ok = $false
+        $usedContainer = $false
+        $identity = "https://github.com/BitterSecurity/Decepticon/.github/workflows/release.yml@refs/tags/v$Version"
         try {
-            & cosign verify-blob --yes `
-                --bundle $bundle `
-                --certificate-identity-regexp '^https://github.com/BitterSecurity/Decepticon/\.github/workflows/release\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$' `
-                --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' `
-                $Path
+            if (Test-Command 'cosign') {
+                & cosign verify-blob `
+                    --bundle $bundle --certificate-identity $identity `
+                    --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' `
+                    $Path
+            } else {
+                $usedContainer = $true
+                Write-Info "Verifying $Name with a digest-pinned cosign container."
+                Invoke-CosignContainerVerification $bundle $Path $identity
+            }
             if ($LASTEXITCODE -eq 0) { $ok = $true }
         } catch {
             $ok = $false
         }
         Remove-Item $bundle -ErrorAction SilentlyContinue
         if (-not $ok) {
+            if ($usedContainer -and (Test-SkipVerify)) { Write-SkipVerify; return }
             Write-Err "Sigstore verification failed for $Name. Refusing to continue."
             exit 1
         }
@@ -178,15 +202,77 @@ function Assert-Sha256 {
     }
 }
 
+# Keep the installed launcher and version marker until the candidate has
+# downloaded and passed the release checksum. The backup is retained if a
+# failed replacement cannot be restored automatically.
+function Install-LauncherBinary {
+    param($Version, $Arch, $InstallDir, $BinDir)
+    $binaryName = "decepticon-windows-$Arch.exe"
+    $binaryPath = Join-Path $BinDir 'decepticon.exe'
+    $stage = Join-Path $BinDir ('.decepticon.download.' + [guid]::NewGuid().ToString('N'))
+    $backup = Join-Path $BinDir ('.decepticon.backup.' + [guid]::NewGuid().ToString('N'))
+    $marker = Join-Path $InstallDir '.version'
+    $markerStage = Join-Path $InstallDir ('.version.tmp.' + [guid]::NewGuid().ToString('N'))
+    $markerBackup = Join-Path $InstallDir ('.version.backup.' + [guid]::NewGuid().ToString('N'))
+    $sumsPath = Join-Path $InstallDir ('.checksums.tmp.' + [guid]::NewGuid().ToString('N'))
+    if (Test-Path -LiteralPath $binaryPath -PathType Container) {
+        throw "Launcher path is a directory: $binaryPath"
+    }
+    $hadBinary = Test-Path -LiteralPath $binaryPath
+    $committed = $false
+    Write-Info "Downloading launcher binary ($binaryName)..."
+    try {
+        Invoke-WebRequest -Uri "$ReleaseBase/v$Version/$binaryName" -OutFile $stage
+        if ($env:DECEPTICON_SKIP_VERIFY -ne '1') {
+            Invoke-WebRequest -Uri "$ReleaseBase/v$Version/checksums.txt" -OutFile $sumsPath
+            Assert-AssetSignature 'checksums.txt' $sumsPath $Version
+            $expected = $null
+            foreach ($line in Get-Content $sumsPath) {
+                $p = $line -split '\s+', 2 | Where-Object { $_ }
+                if ($p.Count -eq 2 -and $p[1].Trim() -eq $binaryName) { $expected = $p[0].Trim() }
+            }
+            Assert-Sha256 $stage $expected $binaryName
+        }
+        Set-Content -LiteralPath $markerStage -Value $Version
+        if ($hadBinary) { Move-Item -LiteralPath $binaryPath -Destination $backup -ErrorAction Stop }
+        try {
+            Move-Item -LiteralPath $stage -Destination $binaryPath -ErrorAction Stop
+            if (Test-Path -LiteralPath $marker) {
+                [IO.File]::Replace($markerStage, $marker, $markerBackup)
+            } else {
+                Move-Item -LiteralPath $markerStage -Destination $marker -ErrorAction Stop
+            }
+            $committed = $true
+        } finally {
+            if (-not $committed) {
+                if (Test-Path -LiteralPath $binaryPath) { Remove-Item -LiteralPath $binaryPath -Force }
+                if ($hadBinary -and (Test-Path -LiteralPath $backup)) {
+                    Move-Item -LiteralPath $backup -Destination $binaryPath -ErrorAction Stop
+                }
+            }
+        }
+    } finally {
+        Remove-Item -LiteralPath $stage, $markerStage, $sumsPath -ErrorAction SilentlyContinue
+        if ($committed) {
+            Remove-Item -LiteralPath $backup, $markerBackup -ErrorAction SilentlyContinue
+        }
+    }
+    Write-Success "Launcher installed to $binaryPath"
+}
+
 function Invoke-ComposePullWithRenderOnlySecrets {
-    $secrets = @('LITELLM_MASTER_KEY', 'LITELLM_SALT_KEY', 'POSTGRES_PASSWORD', 'NEO4J_PASSWORD', 'BHCE_POSTGRES_PASSWORD', 'BHCE_NEO4J_PASSWORD', 'BHCE_DEFAULT_ADMIN_PASSWORD', 'BHCE_JWT_SIGNING_KEY')
+    $secrets = @('LITELLM_MASTER_KEY', 'LITELLM_SALT_KEY', 'QUANTUM_STORE_JOURNAL_KEY_HEX', 'POSTGRES_PASSWORD', 'NEO4J_PASSWORD', 'BHCE_POSTGRES_PASSWORD', 'BHCE_NEO4J_PASSWORD', 'BHCE_DEFAULT_ADMIN_PASSWORD', 'BHCE_JWT_SIGNING_KEY')
     $previous = @{}
     try {
         foreach ($key in $secrets) {
             $previous[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
             [Environment]::SetEnvironmentVariable($key, 'decepticon-render-only-placeholder', 'Process')
         }
+        $global:LASTEXITCODE = 0
         docker compose --profile cli pull
+        if ($LASTEXITCODE -ne 0) {
+            throw "Docker image pull failed with exit code $LASTEXITCODE"
+        }
     } finally {
         foreach ($key in $previous.Keys) {
             [Environment]::SetEnvironmentVariable($key, $previous[$key], 'Process')
@@ -242,37 +328,10 @@ function Main {
         }
         Remove-Item $manifestPath -ErrorAction SilentlyContinue
     }
-    Set-Content -Path (Join-Path $installDir '.version') -Value $version
     Write-Success 'Configuration files downloaded.'
 
     # ── Launcher binary ──────────────────────────────────────────────
-    $binaryName = "decepticon-windows-$arch.exe"
-    $binaryPath = Join-Path $binDir 'decepticon.exe'
-    Write-Info "Downloading launcher binary ($binaryName)..."
-    try {
-        Invoke-WebRequest -Uri "$ReleaseBase/v$version/$binaryName" -OutFile $binaryPath
-    } catch {
-        Write-Err "No launcher binary for windows/$arch in v$version."
-        exit 1
-    }
-    if ($env:DECEPTICON_SKIP_VERIFY -ne '1') {
-        $sumsPath = Join-Path $env:TEMP 'decepticon-checksums.txt'
-        try {
-            Invoke-WebRequest -Uri "$ReleaseBase/v$version/checksums.txt" -OutFile $sumsPath
-            Assert-AssetSignature 'checksums.txt' $sumsPath $version
-            $expected = $null
-            foreach ($line in Get-Content $sumsPath) {
-                $p = $line -split '\s+', 2 | Where-Object { $_ }
-                if ($p.Count -eq 2 -and $p[1].Trim() -eq $binaryName) { $expected = $p[0].Trim() }
-            }
-            Remove-Item $sumsPath -ErrorAction SilentlyContinue
-            Assert-Sha256 $binaryPath $expected $binaryName
-        } catch {
-            Write-Err 'Failed to verify launcher binary; set DECEPTICON_SKIP_VERIFY=1 to opt out.'
-            exit 1
-        }
-    }
-    Write-Success "Launcher installed to $binaryPath"
+    Install-LauncherBinary $version $arch $installDir $binDir
 
     # ── PATH (user scope) ────────────────────────────────────────────
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
@@ -296,7 +355,9 @@ function Main {
         try {
             Invoke-ComposePullWithRenderOnlySecrets
         } catch {
-            Write-Warn 'Warning: failed to pull some images - run "decepticon update" later.'
+            Write-Err 'Docker image pull failed; Decepticon installation is incomplete.'
+            Write-Err 'Rerun the installer to fetch the missing versioned images.'
+            throw
         } finally {
             Pop-Location
         }

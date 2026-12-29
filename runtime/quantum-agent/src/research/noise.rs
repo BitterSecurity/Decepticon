@@ -1390,7 +1390,12 @@ mod tests {
             Some(unused.path().to_str().unwrap()),
         )
         .await;
-        assert!(missing.contains("host: Field required"), "{missing}");
+        assert!(
+            missing.contains("Error invoking tool 'acquire_request_slot'")
+                && missing.contains("host")
+                && missing.to_lowercase().contains("required"),
+            "{missing}"
+        );
         assert!(!unused.path().join("noise").exists());
     }
 }

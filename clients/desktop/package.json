@@ -1,6 +1,6 @@
 {
   "name": "@decepticon/desktop",
-  "version": "0.0.0",
+  "version": "2.2.2-dev",
   "private": true,
   "type": "module",
   "scripts": {

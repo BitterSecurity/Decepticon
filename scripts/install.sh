@@ -42,6 +42,9 @@ RAW_BASE="https://raw.githubusercontent.com/$REPO/$BRANCH"
 # copy of compose/litellm; their integrity is verified against
 # config-checksums.txt fetched from RELEASE_BASE.
 RELEASE_BASE="https://github.com/$REPO/releases/download"
+# Pinned upstream verifier, used only when cosign is absent from the host.
+# The container receives public release assets, never the Docker socket.
+COSIGN_IMAGE="ghcr.io/sigstore/cosign/cosign@sha256:14c59b6bf8c81a92558aef3628978860e0ca4997797cff8d1bb363d61266134d"
 
 # ── Colors ────────────────────────────────────────────────────────
 RED='\033[0;31m'
@@ -176,29 +179,50 @@ warn_unsigned_once() {
 
 # Verify a release asset's Sigstore bundle when one is published.
 # Releases at or after 2.3.0 must publish one. Older releases warn once.
+verify_bundle_in_container() (
+    local bundle="$1" dest="$2" identity="$3"
+    local issuer="${4:-https://token.actions.githubusercontent.com}"
+    # Keep stage visible to the EXIT trap in macOS Bash 3.2.
+    stage=$(mktemp -d)
+    trap 'rm -rf "$stage"' EXIT
+    cp "$bundle" "$stage/bundle"
+    cp "$dest" "$stage/blob"
+    chmod 755 "$stage"
+    chmod 644 "$stage/bundle" "$stage/blob"
+    docker run --rm --read-only --cap-drop=ALL \
+        --security-opt no-new-privileges --tmpfs /tmp:rw,mode=1777 \
+        --mount "type=bind,source=$stage,target=/verify,readonly" \
+        -e HOME=/tmp "$COSIGN_IMAGE" verify-blob \
+        --bundle /verify/bundle --certificate-identity "$identity" \
+        --certificate-oidc-issuer "$issuer" \
+        /verify/blob
+)
+
 verify_asset_signature() {
     local name="$1" dest="$2"
     local bundle bundle_url
     bundle="$(mktemp)"
     bundle_url="$RELEASE_BASE/v${DECEPTICON_VERSION}/${name}.bundle"
     if curl -fsSL "$bundle_url" -o "$bundle"; then
-        if ! command -v cosign >/dev/null 2>&1; then
+        local identity="https://github.com/BitterSecurity/Decepticon/.github/workflows/release.yml@refs/tags/v${DECEPTICON_VERSION}"
+        local verified=0
+        local used_container=0
+        if command -v cosign >/dev/null 2>&1; then
+            cosign verify-blob --bundle "$bundle" \
+                --certificate-identity "$identity" \
+                --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
+                "$dest" && verified=1
+        else
+            used_container=1
+            info "Verifying ${name} with a digest-pinned cosign container."
+            verify_bundle_in_container "$bundle" "$dest" "$identity" && verified=1
+        fi
+        if [[ "$verified" != "1" ]]; then
             rm -f "$bundle"
-            error "v${DECEPTICON_VERSION} publishes a Sigstore bundle for ${name}, but cosign is not on PATH."
-            error "Install cosign: https://docs.sigstore.dev/cosign/system_config/installation/"
-            error "Or set DECEPTICON_SKIP_VERIFY=1 after accepting an unverified install."
-            if skip_verify; then
+            if [[ "$used_container" == "1" ]] && skip_verify; then
                 announce_skip
                 return 0
             fi
-            exit 1
-        fi
-        if ! cosign verify-blob --yes \
-            --bundle "$bundle" \
-            --certificate-identity-regexp '^https://github.com/BitterSecurity/Decepticon/\.github/workflows/release\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$' \
-            --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
-            "$dest"; then
-            rm -f "$bundle"
             error "Sigstore verification failed for ${name}. Refusing to continue."
             exit 1
         fi
@@ -367,9 +391,21 @@ download_files() {
     # vector that previously let an attacker swap docker-compose.yml.
     verify_config_manifest "$install_dir"
 
-    # Version marker
-    echo "$DECEPTICON_VERSION" > "$install_dir/.version"
 }
+
+# Keep the previous marker intact if staging or replacement fails. This is
+# committed only after the launcher download and verification succeed.
+write_version_marker() (
+    local install_dir="$1"
+    [[ ! -d "$install_dir/.version" ]] || exit 1
+    # This function is a subshell. Keep stage in that subshell's global scope:
+    # macOS Bash 3.2 runs EXIT after local variables have gone out of scope.
+    stage=$(mktemp "$install_dir/.version.tmp.XXXXXX")
+    trap 'rm -f "$stage"' EXIT
+    printf '%s\n' "$DECEPTICON_VERSION" > "$stage" || exit 1
+    chmod 644 "$stage" || exit 1
+    mv -f "$stage" "$install_dir/.version" || exit 1
+)
 
 # Download config-checksums.txt for the resolved release tag, then verify
 # every config file we wrote in download_files. The manifest is in
@@ -419,7 +455,7 @@ verify_config_manifest() {
 }
 
 # ── Download launcher binary ─────────────────────────────────────
-create_launcher() {
+create_launcher() (
     local bin_dir="$1"
 
     mkdir -p "$bin_dir"
@@ -450,7 +486,11 @@ create_launcher() {
 
     local download_url="$RELEASE_BASE/v${DECEPTICON_VERSION}/${binary_name}"
     info "Downloading launcher binary ($binary_name)..."
-    if ! curl -fsSL "$download_url" -o "$bin_dir/decepticon" 2>/dev/null; then
+    # Keep stage visible to the EXIT trap on macOS Bash 3.2. The surrounding
+    # subshell prevents this variable from leaking into the installer.
+    stage=$(mktemp "$bin_dir/.decepticon.download.XXXXXX")
+    trap 'rm -f "$stage"' EXIT
+    if ! curl -fsSL "$download_url" -o "$stage" 2>/dev/null; then
         error "No launcher binary for ${os}/${arch} in v${DECEPTICON_VERSION}."
         error "Supported targets: linux/amd64, linux/arm64, darwin/amd64, darwin/arm64."
         error "If you need another target, please open an issue."
@@ -461,10 +501,40 @@ create_launcher() {
     # asset for the same tag. The OSS launcher executes as the user's
     # session entry point — pinning its integrity is the highest-value
     # check in the installer.
-    verify_launcher_binary "$bin_dir/decepticon" "$binary_name"
+    verify_launcher_binary "$stage" "$binary_name" || exit 1
 
-    chmod 755 "$bin_dir/decepticon"
-}
+    chmod 755 "$stage" || exit 1
+    mv -f "$stage" "$bin_dir/decepticon" || exit 1
+)
+
+install_launcher_and_marker() (
+    local bin_dir="$1" install_dir="$2" backup_dir="" old_binary
+    old_binary="$bin_dir/decepticon"
+    if [[ -e "$old_binary" || -L "$old_binary" ]]; then
+        backup_dir=$(mktemp -d "$bin_dir/.decepticon.rollback.XXXXXX")
+        if ! cp -Pp "$old_binary" "$backup_dir/decepticon"; then
+            rm -rf "$backup_dir"
+            exit 1
+        fi
+    fi
+    if ! create_launcher "$bin_dir"; then
+        [[ -z "$backup_dir" ]] || rm -rf "$backup_dir"
+        exit 1
+    fi
+    if ! write_version_marker "$install_dir"; then
+        if [[ -n "$backup_dir" ]]; then
+            mv -f "$backup_dir/decepticon" "$old_binary" || {
+                error "Could not restore launcher; previous binary retained at $backup_dir/decepticon"
+                exit 1
+            }
+        else
+            rm -f "$old_binary"
+        fi
+        [[ -z "$backup_dir" ]] || rmdir "$backup_dir"
+        exit 1
+    fi
+    [[ -z "$backup_dir" ]] || rm -rf "$backup_dir"
+)
 
 # Download the GoReleaser-produced checksums.txt, extract the line for
 # our binary, and compare. Aborts on mismatch.
@@ -611,8 +681,9 @@ pull_images() {
         BHCE_DEFAULT_ADMIN_PASSWORD="decepticon-render-only-placeholder" \
         BHCE_JWT_SIGNING_KEY="decepticon-render-only-placeholder" \
         docker compose --profile cli pull) || {
-        warn "Warning: Failed to pull some images."
-        info "You can pull them manually later: decepticon update"
+        error "Docker image pull failed; Decepticon installation is incomplete."
+        error "Rerun the installer to fetch the missing versioned images."
+        return 1
     }
 }
 
@@ -643,7 +714,7 @@ main() {
     success "Configuration files downloaded."
 
     # Launcher
-    create_launcher "$bin_dir"
+    install_launcher_and_marker "$bin_dir" "$install_dir"
     success "Launcher installed to $bin_dir/decepticon"
 
     # PATH

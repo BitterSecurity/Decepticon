@@ -64,6 +64,9 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 	}
 
 	hasUpdate := updater.CompareVersions(version, release.TagName)
+	if forceUpdate && version != "dev" && version != "" && updater.CompareVersions(release.TagName, version) {
+		return fmt.Errorf("selected release %s is older than installed launcher %s; --force only refreshes the same version", release.TagName, version)
+	}
 	if !hasUpdate && !forceUpdate {
 		ui.Success(fmt.Sprintf("Already up to date (%s)", version))
 		return nil

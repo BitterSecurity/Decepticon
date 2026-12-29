@@ -80,8 +80,8 @@ func TestUpdateCommandBoundary(t *testing.T) {
 	const models = "model_list: []\n"
 	const payload = "MZowned-update-fixture\n"
 	for _, tc := range []struct {
-		name, failure, wantError string
-		force, current, install  bool
+		name, failure, wantError       string
+		force, current, install, older bool
 	}{
 		{name: "config_failure", failure: "config", wantError: "config sync"},
 		{name: "pull_failure", failure: "pull", wantError: "image pull"},
@@ -91,9 +91,10 @@ func TestUpdateCommandBoundary(t *testing.T) {
 		{name: "force_config_failure", force: true, current: true, failure: "config", wantError: "config sync"},
 		{name: "force_pull_failure", force: true, current: true, failure: "pull", wantError: "image pull"},
 		{name: "force_refresh", force: true, current: true},
+		{name: "force_older_release", force: true, older: true, wantError: "older than"},
 		{name: "already_current", current: true},
 		{name: "install_and_stamp", install: true},
-		{name: "stamp_failure_reports_installed_binary", install: true, failure: "stamp", wantError: "binary updated to v9.9.9; write version stamp"},
+		{name: "stamp_failure_restores_previous_binary", install: true, failure: "stamp", wantError: "binary restored after version stamp failure"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			home := t.TempDir()
@@ -101,9 +102,19 @@ func TestUpdateCommandBoundary(t *testing.T) {
 			if tc.current {
 				initialVersion = "9.9.9"
 			}
+			if tc.older {
+				initialVersion = "3.0.0-rc.1"
+			}
+			releaseTag := "v9.9.9"
+			if tc.older {
+				releaseTag = "v2.2.2"
+			}
 			stamp := filepath.Join(home, ".version")
 			if tc.failure == "stamp" {
 				if err := os.Mkdir(stamp, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(stamp, "user-file"), []byte("keep"), 0o600); err != nil {
 					t.Fatal(err)
 				}
 			} else if err := os.WriteFile(stamp, []byte(initialVersion), 0o644); err != nil {
@@ -117,6 +128,17 @@ func TestUpdateCommandBoundary(t *testing.T) {
 			data := filepath.Join(home, "operator-data")
 			if err := os.WriteFile(data, []byte("keep me"), 0o600); err != nil {
 				t.Fatal(err)
+			}
+			if tc.older {
+				for _, name := range []string{"docker-compose.yml", "config/litellm.yaml"} {
+					path := filepath.Join(home, name)
+					if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(path, []byte("keep previous config"), 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
 			}
 			binDir := t.TempDir()
 			calls := filepath.Join(home, "runtime-calls")
@@ -139,7 +161,7 @@ func TestUpdateCommandBoundary(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch {
 				case r.URL.Path == "/api/releases/latest":
-					_ = json.NewEncoder(w).Encode(updater.Release{TagName: "v9.9.9", Assets: []updater.Asset{
+					_ = json.NewEncoder(w).Encode(updater.Release{TagName: releaseTag, Assets: []updater.Asset{
 						{Name: assetName, BrowserDownloadURL: base + "/binary"},
 						{Name: updater.BinaryChecksumsAsset, BrowserDownloadURL: base + "/binary-checksums"},
 						{Name: updater.ConfigManifestAsset, BrowserDownloadURL: base + "/config-checksums"},
@@ -184,6 +206,14 @@ func TestUpdateCommandBoundary(t *testing.T) {
 				executable = filepath.Join(binDir, "launcher.exe")
 				copyUpdateTestExecutable(t, executable)
 			}
+			var previousBinaryHash [32]byte
+			if tc.failure == "stamp" {
+				previousBinary, err := os.ReadFile(executable)
+				if err != nil {
+					t.Fatal(err)
+				}
+				previousBinaryHash = sha256.Sum256(previousBinary)
+			}
 			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 			defer cancel()
 			child := exec.CommandContext(ctx, executable, "-test.run=^TestUpdateCommandProcess$")
@@ -221,13 +251,13 @@ func TestUpdateCommandBoundary(t *testing.T) {
 			} else if !strings.Contains(string(out), "Update complete") {
 				t.Fatalf("successful update missed completion:\n%s", out)
 			}
-			if tc.failure == "config" || tc.failure == "pull" || tc.current {
+			if tc.failure == "config" || tc.failure == "pull" || tc.current || tc.older {
 				if binaryRequests.Load() != 0 {
 					t.Fatalf("binary downloaded despite failed prerequisite or refresh-only run")
 				}
 			}
 			runtimeCalls, readErr := os.ReadFile(calls)
-			if tc.failure == "config" || (tc.current && !tc.force) {
+			if tc.failure == "config" || (tc.current && !tc.force) || tc.older {
 				if !os.IsNotExist(readErr) {
 					t.Fatalf("runtime invoked before config success: %s, %v", runtimeCalls, readErr)
 				}
@@ -253,12 +283,28 @@ func TestUpdateCommandBoundary(t *testing.T) {
 					t.Fatalf("checksum failure moved original executable: %v", err)
 				}
 			}
+			if tc.failure == "stamp" {
+				if strings.Contains(string(out), "Binary updated to") {
+					t.Fatalf("failed marker commit announced a completed binary update:\n%s", out)
+				}
+				if got, err := os.ReadFile(filepath.Join(stamp, "user-file")); err != nil || string(got) != "keep" {
+					t.Fatalf("previous stamp directory changed: %q, %v", got, err)
+				}
+				got, err := os.ReadFile(executable)
+				if err != nil || sha256.Sum256(got) != previousBinaryHash {
+					t.Fatalf("previous executable not restored after stamp failure: %v", err)
+				}
+				backups, err := filepath.Glob(filepath.Join(binDir, ".decepticon.rollback-*"))
+				if err != nil || len(backups) != 0 {
+					t.Fatalf("rollback backups left after successful restore: %v, %v", backups, err)
+				}
+			}
 			if isolatedBinary {
 				if _, err := os.Stat(executable + ".tmp"); !os.IsNotExist(err) {
 					t.Fatalf("temporary binary left after update: %v", err)
 				}
 			}
-			if tc.install {
+			if tc.install && tc.failure != "stamp" {
 				got, err := os.ReadFile(executable)
 				if err != nil || string(got) != payload {
 					t.Fatalf("binary not replaced: %v", err)
@@ -275,6 +321,17 @@ func TestUpdateCommandBoundary(t *testing.T) {
 			}
 			if got, err := os.ReadFile(data); err != nil || string(got) != "keep me" {
 				t.Fatalf("operator data changed: %q, %v", got, err)
+			}
+			if tc.older {
+				if configRequests.Load() != 0 {
+					t.Fatal("older release fetched configuration after refusal")
+				}
+				for _, name := range []string{"docker-compose.yml", "config/litellm.yaml"} {
+					got, err := os.ReadFile(filepath.Join(home, name))
+					if err != nil || string(got) != "keep previous config" {
+						t.Fatalf("%s changed on older release refusal: %q, %v", name, got, err)
+					}
+				}
 			}
 		})
 	}

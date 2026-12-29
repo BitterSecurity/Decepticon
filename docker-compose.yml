@@ -213,6 +213,28 @@ services:
       # context. work_mem is lowered from the 4MB default because queries
       # are simple key-value lookups.
       POSTGRES_INITDB_ARGS: "--data-checksums"
+    # The official image runs /docker-entrypoint-initdb.d only with empty
+    # PGDATA. Reject the published legacy BHCE secret before *every* start,
+    # including a restart after a failed first boot or an existing volume.
+    # Preserve the official entrypoint and all original postgres arguments.
+    entrypoint:
+      - bash
+      - -ec
+      - |-
+        #!/usr/bin/env bash
+        set -euo pipefail
+
+        if [[ "$${BHCE_DEFAULT_ADMIN_PASSWORD:-}" == "DecepticonBhceLocal2026!" ]]; then
+            echo 'BHCE admin password is the published legacy default. Set a new BHCE_DEFAULT_ADMIN_PASSWORD before starting ad; existing installations must also reset the admin account.' >&2
+            exit 1
+        fi
+
+        if [[ -z "$${BHCE_DEFAULT_ADMIN_PASSWORD:-}" ]]; then
+            echo 'BHCE_DEFAULT_ADMIN_PASSWORD is required before starting ad.' >&2
+            exit 1
+        fi
+        exec /usr/local/bin/docker-entrypoint.sh "$$@"
+      - --
     command:
       - "postgres"
       - "-c"
@@ -489,21 +511,6 @@ services:
   # `make openshell-up ENGINE=...` or the launcher; the Docker defaults here
   # make the plain `--profile openshell` path work unchanged.
   #
-  openshell-public-web-image:
-    image: decepticon-public-web:local
-    build:
-      context: .
-      dockerfile: containers/public-web.Dockerfile
-    network_mode: none
-    read_only: true
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    restart: "no"
-    profiles:
-      - openshell
-
   # Data dir /var/lib/openshell is bind-mounted at the SAME absolute path on
   # host and container: the gateway extracts the supervisor binary there and
   # passes that path to the compute daemon as a host-side bind source, so the
@@ -532,8 +539,6 @@ services:
     container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-openshell-gateway
     depends_on:
       openshell-gateway-init:
-        condition: service_completed_successfully
-      openshell-public-web-image:
         condition: service_completed_successfully
     command: ["--config", "/etc/openshell/gateway.toml"]
     # The gateway joins decepticon-net (no host networking): langgraph
@@ -626,6 +631,10 @@ services:
       DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:-}
       DECEPTICON_QUANTUM_MODEL: ${DECEPTICON_QUANTUM_MODEL:-}
       DECEPTICON_QUANTUM_MODEL_KEY_FILE: /run/secrets/decepticon_litellm_key
+      # Shared bearer token for the local agent API. The server refuses an
+      # unauthenticated non-loopback bind; `decepticon onboard`/`start`
+      # generates and persists this value in .env.
+      DECEPTICON_QUANTUM_API_TOKEN: ${DECEPTICON_QUANTUM_API_TOKEN:-}
       DECEPTICON_QUANTUM_MODEL_ROUTE_MODE: litellm
       DECEPTICON_MODEL_PROFILE: ${DECEPTICON_MODEL_PROFILE:-eco}
       DECEPTICON_PLUGINS: ${DECEPTICON_PLUGINS:-standard}
@@ -668,6 +677,19 @@ services:
       DECEPTICON_MODEL_VULNRESEARCH: ${DECEPTICON_MODEL_VULNRESEARCH:-}
       DECEPTICON_MODEL_WIRELESS_OPERATOR: ${DECEPTICON_MODEL_WIRELESS_OPERATOR:-}
       DECEPTICON_LANGUAGE: ${DECEPTICON_LANGUAGE:-en}
+      # Telemetry wiring (#2097/#2098): bare keys forward the launcher
+      # .env/shell values only when set, preserving the shipped opt-out
+      # semantics and letting the image-stamped version stand when no
+      # installed version is pinned. DECEPTICON_HOME points at the
+      # telemetry-only mount below so install_id/mode/opt_out persist
+      # across container recreation and image updates without exposing
+      # the whole host home (or .env) to the runtime.
+      DECEPTICON_VERSION:
+      DECEPTICON_TELEMETRY:
+      DECEPTICON_TELEMETRY_ENDPOINT:
+      DECEPTICON_HOST_OS:
+      DO_NOT_TRACK:
+      DECEPTICON_HOME: /decepticon-home
       # Operator settings. A bare key forwards the .env/shell value only when
       # set, so the runtime keeps its own default otherwise.
       BENCHMARK_MODE:
@@ -697,18 +719,20 @@ services:
       DECEPTICON_NEO4J_PASSWORD: ${NEO4J_PASSWORD:?NEO4J_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}
       DECEPTICON_OPENSHELL_ENDPOINT: ${DECEPTICON_OPENSHELL_ENDPOINT:-}
       DECEPTICON_OPENSHELL_WORKSPACE: ${DECEPTICON_OPENSHELL_WORKSPACE:-default}
-      DECEPTICON_OPENSHELL_IMAGE: ${DECEPTICON_OPENSHELL_IMAGE:-}
-      DECEPTICON_PUBLIC_WEB_IMAGE: ${DECEPTICON_PUBLIC_WEB_IMAGE:-}
+      DECEPTICON_OPENSHELL_IMAGE: ${DECEPTICON_OPENSHELL_IMAGE:-ghcr.io/bittersecurity/decepticon-sandbox:${DECEPTICON_VERSION:-latest}}
+      DECEPTICON_PUBLIC_WEB_IMAGE: ${DECEPTICON_PUBLIC_WEB_IMAGE:-${DECEPTICON_OPENSHELL_IMAGE:-ghcr.io/bittersecurity/decepticon-sandbox:${DECEPTICON_VERSION:-latest}}}
       DECEPTICON_OPENSHELL_ROE_PORTS: ${DECEPTICON_OPENSHELL_ROE_PORTS:-}
       DECEPTICON_OPENSHELL_ROE_BINARIES: ${DECEPTICON_OPENSHELL_ROE_BINARIES:-}
       DECEPTICON_OSINT_EGRESS_HOSTS: ${DECEPTICON_OSINT_EGRESS_HOSTS:-}
       SANDBOX_URL: http://sandbox:9999
       DECEPTICON_REA_URL: http://rea-mcp:8082
       DATABASE_URI: postgresql://decepticon:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}@postgres:5432/decepticon_quantum
+      QUANTUM_STORE_JOURNAL_KEY_HEX: ${QUANTUM_STORE_JOURNAL_KEY_HEX:-}
       QUANTUM_AGENT_CLUSTER: "false"
       QUANTUM_AGENT_POSTGRES_POOL_MAX_SIZE: "10"
     volumes:
       - ${DECEPTICON_ENGAGEMENT_WORKSPACE:-${DECEPTICON_HOME:-~/.decepticon}/workspace}:/workspace
+      - ${DECEPTICON_HOME:-~/.decepticon}/telemetry:/decepticon-home/telemetry
     secrets:
       - decepticon_litellm_key
     depends_on:
@@ -745,6 +769,9 @@ services:
     image: ghcr.io/bittersecurity/decepticon-quantum-agent:${DECEPTICON_VERSION:-latest}
     entrypoint: ["decepticon-time-window-resume"]
     command: ["--watch", "--url", "http://langgraph:2024"]
+    environment:
+      - QUANTUM_AGENT_API_KEY=${DECEPTICON_QUANTUM_API_TOKEN:-}
+      - DECEPTICON_QUANTUM_API_TOKEN=${DECEPTICON_QUANTUM_API_TOKEN:-}
     depends_on:
       langgraph:
         condition: service_healthy
@@ -766,7 +793,7 @@ services:
       context: .
       dockerfile: containers/cli.Dockerfile
       args:
-        VERSION: ${VERSION:-0.0.0}
+        VERSION: ${VERSION:-2.2.2-dev}
     container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-cli
     stdin_open: true
     tty: true
@@ -782,6 +809,8 @@ services:
     environment:
       - DECEPTICON_RUNTIME_ENGAGEMENT=${DECEPTICON_RUNTIME_ENGAGEMENT:-}
       - DECEPTICON_API_URL=http://langgraph:2024
+      - DECEPTICON_QUANTUM_API_TOKEN=${DECEPTICON_QUANTUM_API_TOKEN:-}
+      - LANGGRAPH_API_KEY=${DECEPTICON_QUANTUM_API_TOKEN:-}
       - DECEPTICON_LITELLM_URL=http://litellm:4000
       - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY is required - set it in .env (decepticon onboard generates installation secrets)}
       - BLUE_SENSOR_URL=http://blue-receiver:8082

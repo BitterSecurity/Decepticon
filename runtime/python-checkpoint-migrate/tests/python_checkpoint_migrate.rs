@@ -69,6 +69,410 @@ fn inspect_prints_hashes_and_no_pickle_values() {
 
 #[cfg(target_os = "linux")]
 #[test]
+fn v222_retry_uuid_count_is_refused_before_target_connection() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("source");
+    fs::create_dir(&source).unwrap();
+    let empty_dict = b"\x80\x02}q\x00.";
+    for name in [
+        ".langgraph_checkpoint.1.pckl",
+        ".langgraph_checkpoint.2.pckl",
+        ".langgraph_checkpoint.3.pckl",
+        ".langgraph_ops.pckl",
+        "store.pckl",
+        "store.vectors.pckl",
+    ] {
+        fs::write(source.join(name), empty_dict).unwrap();
+    }
+    let retry = include_bytes!("fixtures/v222_retry_uuid_protocol2.pckl");
+    fs::write(source.join(".langgraph_retry_counter.pckl"), retry).unwrap();
+    let output = cli(&[
+        "migrate",
+        source.to_str().unwrap(),
+        "postgresql://synthetic@127.0.0.1:1/absent",
+    ]);
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr)
+            .contains(".langgraph_retry_counter.pckl contains unmapped data"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        fs::read(source.join(".langgraph_retry_counter.pckl")).unwrap(),
+        retry
+    );
+}
+
+#[test]
+fn v222_nonempty_run_is_refused_after_supported_pickle_shapes() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("source");
+    let script = r#"
+import pickle, sys, uuid
+from pathlib import Path
+root = Path(sys.argv[1]); root.mkdir()
+empty = pickle.dumps({}, protocol=2)
+for name in ('.langgraph_checkpoint.1.pckl', '.langgraph_checkpoint.2.pckl',
+             '.langgraph_checkpoint.3.pckl', '.langgraph_retry_counter.pckl',
+             'store.pckl', 'store.vectors.pckl'):
+    (root / name).write_bytes(empty)
+run = {'run_id': uuid.UUID('12345678-1234-5678-1234-567812345678'),
+       'status': 'pending', 'kwargs': {'input': b''}}
+ops = {'runs': [run], 'threads': [], 'assistants': [],
+       'assistant_versions': [], 'crons': []}
+(root / '.langgraph_ops.pckl').write_bytes(pickle.dumps(ops, protocol=2))
+"#;
+    assert!(
+        Command::new("python3")
+            .args(["-c", script, source.to_str().unwrap()])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let original = fs::read(source.join(".langgraph_ops.pckl")).unwrap();
+    let output = cli(&[
+        "migrate",
+        source.to_str().unwrap(),
+        "postgresql://synthetic@127.0.0.1:1/absent",
+    ]);
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr)
+            .contains("ops runs is not an empty list; migration refused before target writes"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        fs::read(source.join(".langgraph_ops.pckl")).unwrap(),
+        original
+    );
+}
+
+#[test]
+fn run_catalog_keeps_orphan_retry_attempts_without_exposing_payloads() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("source");
+    let script = r#"
+import pickle, sys, uuid
+from datetime import datetime, timezone
+from pathlib import Path
+root = Path(sys.argv[1]); root.mkdir()
+empty = pickle.dumps({}, protocol=2)
+for name in ('.langgraph_checkpoint.1.pckl', '.langgraph_checkpoint.2.pckl',
+             '.langgraph_checkpoint.3.pckl', 'store.pckl', 'store.vectors.pckl'):
+    (root / name).write_bytes(empty)
+live = uuid.UUID('12345678-1234-5678-1234-567812345678')
+orphan = uuid.UUID('87654321-4321-8765-4321-876543218765')
+thread = uuid.UUID('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee')
+assistant = uuid.UUID('11111111-2222-3333-4444-555555555555')
+created = datetime(2026, 12, 29, tzinfo=timezone.utc)
+ops = {'runs': [{'run_id': live, 'thread_id': thread,
+                 'assistant_id': assistant, 'created_at': created,
+                 'updated_at': created, 'status': 'pending',
+                 'metadata': {'private': 'private-synthetic-metadata'},
+                 'kwargs': {'input': 'private-synthetic-payload', 'empty': b''},
+                 'multitask_strategy': 'reject'}],
+       'threads': [], 'assistants': [], 'assistant_versions': [], 'crons': []}
+(root / '.langgraph_ops.pckl').write_bytes(pickle.dumps(ops, protocol=2))
+(root / '.langgraph_retry_counter.pckl').write_bytes(
+    pickle.dumps({live: 2, orphan: 1}, protocol=2))
+"#;
+    assert!(
+        Command::new("python3")
+            .args(["-c", script, source.to_str().unwrap()])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let originals = fs::read_dir(&source)
+        .unwrap()
+        .map(|entry| {
+            let path = entry.unwrap().path();
+            (path.clone(), fs::read(path).unwrap())
+        })
+        .collect::<Vec<_>>();
+    let output = cli(&["run-catalog", source.to_str().unwrap()]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["format"], "decepticon-v2.2.2-run-inventory-v1");
+    assert_eq!(report["run_rows"][0]["status"], "pending");
+    assert_eq!(report["run_rows"][0]["claimed_attempts"], 2);
+    assert_eq!(report["counter_rows"][0]["present_in_runs"], true);
+    assert_eq!(report["counter_rows"][1]["present_in_runs"], false);
+    assert_eq!(report["counter_rows"][1]["claimed_attempts"], 1);
+    assert!(!String::from_utf8_lossy(&output.stdout).contains("private-synthetic-payload"));
+    assert!(!String::from_utf8_lossy(&output.stdout).contains("private-synthetic-metadata"));
+    for (path, bytes) in originals {
+        assert_eq!(fs::read(path).unwrap(), bytes);
+    }
+    let invalid = r#"
+import pickle, sys
+from pathlib import Path
+path = Path(sys.argv[1]) / '.langgraph_ops.pckl'
+ops = pickle.loads(path.read_bytes())
+ops['runs'][0]['status'] = 'private-synthetic-status'
+path.write_bytes(pickle.dumps(ops, protocol=2))
+"#;
+    assert!(
+        Command::new("python3")
+            .args(["-c", invalid, source.to_str().unwrap()])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let output = cli(&["run-catalog", source.to_str().unwrap()]);
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("run status is invalid"));
+    assert!(!String::from_utf8_lossy(&output.stderr).contains("private-synthetic-status"));
+    let invalid_retry = r#"
+import pickle, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+ops_path = root / '.langgraph_ops.pckl'
+ops = pickle.loads(ops_path.read_bytes())
+ops['runs'][0]['status'] = 'pending'
+ops_path.write_bytes(pickle.dumps(ops, protocol=2))
+(root / '.langgraph_retry_counter.pckl').write_bytes(
+    pickle.dumps({'private-synthetic-key': 1}, protocol=2))
+"#;
+    assert!(
+        Command::new("python3")
+            .args(["-c", invalid_retry, source.to_str().unwrap()])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let output = cli(&["run-catalog", source.to_str().unwrap()]);
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("retry key is not a UUID"));
+    assert!(!String::from_utf8_lossy(&output.stderr).contains("private-synthetic-key"));
+
+    let incomplete_run = r#"
+import pickle, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+ops_path = root / '.langgraph_ops.pckl'
+ops = pickle.loads(ops_path.read_bytes())
+ops['runs'][0].pop('assistant_id')
+ops_path.write_bytes(pickle.dumps(ops, protocol=2))
+(root / '.langgraph_retry_counter.pckl').write_bytes(pickle.dumps({}, protocol=2))
+"#;
+    assert!(
+        Command::new("python3")
+            .args(["-c", incomplete_run, source.to_str().unwrap()])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let output = cli(&["run-catalog", source.to_str().unwrap()]);
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("run row is incomplete"));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn official_item_store_preflights_before_target_connection() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("source");
+    let script = r#"
+import pickle, sys
+from pathlib import Path
+root = Path(sys.argv[1]); root.mkdir()
+for name in ('.langgraph_checkpoint.1.pckl', '.langgraph_checkpoint.2.pckl',
+             '.langgraph_checkpoint.3.pckl', '.langgraph_retry_counter.pckl',
+             'store.vectors.pckl'):
+    (root / name).write_bytes(pickle.dumps({}, protocol=2))
+(root / '.langgraph_ops.pckl').write_bytes(pickle.dumps({
+    'runs': [], 'threads': [], 'assistants': [], 'assistant_versions': [], 'crons': []
+}, protocol=2))
+"#;
+    assert!(
+        Command::new("python3")
+            .args(["-c", script, source.to_str().unwrap()])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let item_bytes = include_bytes!("fixtures/v222_item_store_protocol2.pckl");
+    fs::write(source.join("store.pckl"), item_bytes).unwrap();
+    let source_bytes = || {
+        fs::read_dir(&source)
+            .unwrap()
+            .map(|entry| {
+                let path = entry.unwrap().path();
+                (
+                    path.file_name().unwrap().to_owned(),
+                    fs::read(path).unwrap(),
+                )
+            })
+            .collect::<std::collections::BTreeMap<_, _>>()
+    };
+    let before = source_bytes();
+    let output = cli(&[
+        "migrate",
+        source.to_str().unwrap(),
+        "postgresql://synthetic@127.0.0.1:1/absent",
+    ]);
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    // Valid Item data passed auxiliary preflight; this minimal test's empty
+    // assistant roster is deliberately insufficient for a full migration.
+    assert!(
+        stderr.contains("ops assistants or versions differ from the v2.2.2 system seeds"),
+        "{stderr}"
+    );
+    assert_eq!(source_bytes(), before);
+
+    let nonempty = Command::new("python3").args(["-c", "import pickle,sys; open(sys.argv[1], 'wb').write(pickle.dumps({'unknown': 1}, protocol=2))", source.join("store.vectors.pckl").to_str().unwrap()]).status().unwrap();
+    assert!(nonempty.success());
+    let vector_before = source_bytes();
+    let refused = cli(&[
+        "migrate",
+        source.to_str().unwrap(),
+        "postgresql://synthetic@127.0.0.1:1/absent",
+    ]);
+    assert!(!refused.status.success());
+    assert!(
+        String::from_utf8_lossy(&refused.stderr)
+            .contains("store.vectors.pckl contains unmapped data")
+    );
+    assert_eq!(source_bytes(), vector_before);
+    fs::write(
+        source.join("store.vectors.pckl"),
+        before
+            .get(&std::ffi::OsString::from("store.vectors.pckl"))
+            .unwrap(),
+    )
+    .unwrap();
+
+    let nonempty = Command::new("python3").args(["-c", "import pickle,sys; open(sys.argv[1], 'wb').write(pickle.dumps({'unknown': 1}, protocol=2))", source.join(".langgraph_retry_counter.pckl").to_str().unwrap()]).status().unwrap();
+    assert!(nonempty.success());
+    let retry_before = source_bytes();
+    let refused = cli(&[
+        "migrate",
+        source.to_str().unwrap(),
+        "postgresql://synthetic@127.0.0.1:1/absent",
+    ]);
+    assert!(!refused.status.success());
+    assert!(
+        String::from_utf8_lossy(&refused.stderr)
+            .contains(".langgraph_retry_counter.pckl contains unmapped data")
+    );
+    assert_eq!(source_bytes(), retry_before);
+    fs::write(
+        source.join(".langgraph_retry_counter.pckl"),
+        before
+            .get(&std::ffi::OsString::from(".langgraph_retry_counter.pckl"))
+            .unwrap(),
+    )
+    .unwrap();
+
+    let mut malformed = item_bytes.to_vec();
+    let key_field = malformed
+        .windows(3)
+        .position(|part| part == b"key")
+        .unwrap();
+    malformed[key_field + 2] = b'z';
+    fs::write(source.join("store.pckl"), &malformed).unwrap();
+    let refused = cli(&[
+        "migrate",
+        source.to_str().unwrap(),
+        "postgresql://synthetic@127.0.0.1:1/absent",
+    ]);
+    assert!(!refused.status.success());
+    assert!(
+        String::from_utf8_lossy(&refused.stderr)
+            .contains("store.pckl Item slots are not the published five fields")
+    );
+    assert_eq!(fs::read(source.join("store.pckl")).unwrap(), malformed);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn catalog_reports_every_source_ordinal_without_raw_fields() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("source");
+    let fixture = r#"
+import pickle, sys
+from datetime import datetime, timezone
+from pathlib import Path
+from uuid import UUID
+root = Path(sys.argv[1]); root.mkdir()
+aid = UUID('b4beb031-4e87-5408-99e1-66c7ab19cfeb')
+now = datetime(2026, 12, 28, tzinfo=timezone.utc)
+seed = {'assistant_id': aid, 'graph_id': 'decepticon',
+        'config': {'api_key': 'secret-do-not-print'}, 'context': {},
+        'metadata': {'created_by': 'system'}, 'name': 'decepticon',
+        'description': None, 'version': 1, 'created_at': now}
+current = dict(seed, updated_at=now)
+edited = dict(seed, version=2, name='edited')
+ops = {'runs': [], 'threads': [], 'assistants': [current],
+       'assistant_versions': [seed, edited, dict(seed)], 'crons': []}
+for name, data in {'.langgraph_ops.pckl': ops,
+                   '.langgraph_checkpoint.1.pckl': {},
+                   '.langgraph_checkpoint.2.pckl': {},
+                   '.langgraph_checkpoint.3.pckl': {},
+                   '.langgraph_retry_counter.pckl': {},
+                   'store.pckl': {}, 'store.vectors.pckl': {}}.items():
+    (root / name).write_bytes(pickle.dumps(data, protocol=2))
+"#;
+    assert!(
+        Command::new("python3")
+            .args(["-c", fixture, source.to_str().unwrap()])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let before = fs::read(source.join(".langgraph_ops.pckl")).unwrap();
+    let output = cli(&["catalog", source.to_str().unwrap()]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(!String::from_utf8_lossy(&output.stdout).contains("secret-do-not-print"));
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let versions = report["assistant_version_rows"].as_array().unwrap();
+    assert_eq!(versions.len(), 3);
+    assert_eq!(versions[0]["source_index"], 0);
+    assert_eq!(versions[1]["source_index"], 1);
+    assert_eq!(versions[2]["source_index"], 2);
+    assert_eq!(versions[1]["old_api_get_versions_rank_unfiltered"], 0);
+    assert_eq!(versions[0]["old_api_get_versions_rank_unfiltered"], 1);
+    assert_eq!(versions[2]["old_api_get_versions_rank_unfiltered"], 2);
+    assert_eq!(versions[0]["old_api_set_latest_first_match"], true);
+    assert_eq!(versions[2]["old_api_set_latest_first_match"], false);
+    assert_eq!(
+        fs::read(source.join(".langgraph_ops.pckl")).unwrap(),
+        before
+    );
+    fs::write(source.join("unknown.pckl"), b"unexpected").unwrap();
+    let refused = cli(&["catalog", source.to_str().unwrap()]);
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("exactly seven"));
+    fs::remove_file(source.join("unknown.pckl")).unwrap();
+    let mut writer = Command::new("sleep")
+        .arg("30")
+        .current_dir(&source)
+        .spawn()
+        .unwrap();
+    let live = cli(&["catalog", source.to_str().unwrap()]);
+    let _ = writer.kill();
+    let _ = writer.wait();
+    assert!(!live.status.success());
+    assert!(String::from_utf8_lossy(&live.stderr).contains("SOURCE is live"));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
 fn inspect_refuses_symlink_and_directory_entries() {
     let dir = tempfile::tempdir().unwrap();
     let outside = tempfile::NamedTempFile::new().unwrap();

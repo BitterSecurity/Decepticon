@@ -1590,9 +1590,8 @@ dependencies = [
 
 [[package]]
 name = "quantum-agent"
-version = "0.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c7f4028d9946ba9331e1175940d0473849db7e3017e3607ad8abb364b03a5fe0"
+version = "0.0.5"
+source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=e4cf08c32830a0594a8a1d466cbcd7be0f122535#e4cf08c32830a0594a8a1d466cbcd7be0f122535"
 dependencies = [
  "indexmap",
  "libc",
@@ -1608,17 +1607,18 @@ dependencies = [
 
 [[package]]
 name = "quantum-agent-api"
-version = "0.0.1"
+version = "0.0.5"
+source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=e4cf08c32830a0594a8a1d466cbcd7be0f122535#e4cf08c32830a0594a8a1d466cbcd7be0f122535"
 dependencies = [
  "async-trait",
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bytes",
  "chrono",
  "chrono-tz",
  "deadpool-postgres",
  "futures",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "hmac",
  "http-body-util",
  "indexmap",
@@ -1635,7 +1635,7 @@ dependencies = [
  "tokio",
  "tokio-postgres",
  "tower",
- "tower-http",
+ "tower-http 0.7.1",
  "tracing",
  "tracing-subscriber",
  "url",
@@ -1644,7 +1644,8 @@ dependencies = [
 
 [[package]]
 name = "quantum-agent-checkpoint"
-version = "0.0.1"
+version = "0.0.5"
+source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=e4cf08c32830a0594a8a1d466cbcd7be0f122535#e4cf08c32830a0594a8a1d466cbcd7be0f122535"
 dependencies = [
  "aes",
  "eax",
@@ -1660,35 +1661,36 @@ dependencies = [
 
 [[package]]
 name = "quantum-agent-checkpoint-postgres"
-version = "0.0.1"
+version = "0.0.5"
+source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=e4cf08c32830a0594a8a1d466cbcd7be0f122535#e4cf08c32830a0594a8a1d466cbcd7be0f122535"
 dependencies = [
  "futures",
+ "hmac",
  "indexmap",
  "postgres_array",
  "quantum-agent-checkpoint",
  "rmp-serde",
  "rustc-hash",
  "serde_json",
+ "sha2 0.11.3",
  "tokio",
  "tokio-postgres",
 ]
 
 [[package]]
 name = "quantum-agent-derive"
-version = "0.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "83ffff8ad0dafdeeef22f3393b76272acd425a2c89b17a5e5952f3386b7eebfa"
+version = "0.0.5"
+source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=e4cf08c32830a0594a8a1d466cbcd7be0f122535#e4cf08c32830a0594a8a1d466cbcd7be0f122535"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 2.0.119",
+ "syn 3.0.10",
 ]
 
 [[package]]
 name = "quantum-agent-sdk"
-version = "0.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "845daf1bf5c264880db5a72b1ac5d811b3a6aca353c04ca21d70ddcc227dd68e"
+version = "0.0.5"
+source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=e4cf08c32830a0594a8a1d466cbcd7be0f122535#e4cf08c32830a0594a8a1d466cbcd7be0f122535"
 dependencies = [
  "async-stream",
  "bytes",
@@ -1980,7 +1982,7 @@ dependencies = [
  "tokio-rustls",
  "tokio-util",
  "tower",
- "tower-http",
+ "tower-http 0.6.11",
  "tower-service",
  "url",
  "wasm-bindgen",
@@ -2557,6 +2559,24 @@ checksum = "4cfcf7e2740e6fc6d4d688b4ef00650406bb94adf4731e43c096c3a19fe40840"
 dependencies = [
  "bitflags",
  "bytes",
+ "futures-util",
+ "http",
+ "http-body",
+ "pin-project-lite",
+ "tower",
+ "tower-layer",
+ "tower-service",
+ "url",
+]
+
+[[package]]
+name = "tower-http"
+version = "0.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "08a05a66a4fdd61cbbe0a1d755ffe0ca6aba159dd4820936a0ff8a8278245b9c"
+dependencies = [
+ "bitflags",
+ "bytes",
  "futures-core",
  "futures-util",
  "http",
@@ -2574,7 +2594,6 @@ dependencies = [
  "tower-layer",
  "tower-service",
  "tracing",
- "url",
  "uuid",
 ]
 

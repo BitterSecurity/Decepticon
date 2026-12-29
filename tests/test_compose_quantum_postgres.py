@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import stat
 import subprocess
 from pathlib import Path
 
@@ -58,6 +59,28 @@ def test_quantum_overlay_text_uses_shared_postgres() -> None:
     assert "quantum-db-init:" in base
     assert "@postgres:5432/decepticon_quantum" in base
     assert "quantum-postgres:" not in base
+
+
+def test_postgres_init_scripts_are_directly_executable() -> None:
+    scripts = sorted((ROOT / "containers" / "postgres-init").glob("*.sh"))
+    assert scripts, "the Postgres first-boot mount must contain its init scripts"
+    for script in scripts:
+        assert script.is_file()
+        if os.name != "nt":
+            assert stat.S_IMODE(script.stat().st_mode) & 0o111 == 0o111, (
+                f"{script} needs executable bits for all users: the Postgres entrypoint "
+                "may execute Docker Desktop bind mounts directly"
+            )
+        assert script.read_bytes().startswith(b"#!/usr/bin/env bash\n")
+        if (ROOT / ".git").exists() and shutil.which("git"):
+            entry = subprocess.run(
+                ["git", "ls-files", "--stage", "--", str(script.relative_to(ROOT))],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout
+            assert entry.split()[0] == "100755", f"Git must ship {script} as executable"
 
 
 def _compose_env() -> dict[str, str]:

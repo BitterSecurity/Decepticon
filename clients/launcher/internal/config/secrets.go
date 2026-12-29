@@ -11,6 +11,9 @@ import (
 type InstallationSecrets struct {
 	LiteLLMMasterKey string
 	LiteLLMSaltKey   string
+	// QuantumAPIToken authenticates the local Quantum agent API (:2024).
+	QuantumAPIToken  string
+	StoreJournalKey  string
 	PostgresPassword string
 	Neo4jPassword    string
 	// BHCE (BloodHound CE, compose profile `ad`) credentials. Generated
@@ -32,6 +35,14 @@ func NewInstallationSecrets() (InstallationSecrets, error) {
 	saltKey, err := randomHex(32)
 	if err != nil {
 		return InstallationSecrets{}, fmt.Errorf("generate LiteLLM salt key: %w", err)
+	}
+	apiToken, err := randomHex(32)
+	if err != nil {
+		return InstallationSecrets{}, fmt.Errorf("generate Quantum API token: %w", err)
+	}
+	storeJournalKey, err := NewStoreJournalKey()
+	if err != nil {
+		return InstallationSecrets{}, fmt.Errorf("generate Store journal key: %w", err)
 	}
 	postgresPassword, err := randomHex(24)
 	if err != nil {
@@ -61,6 +72,8 @@ func NewInstallationSecrets() (InstallationSecrets, error) {
 	return InstallationSecrets{
 		LiteLLMMasterKey:     "sk-" + masterKey,
 		LiteLLMSaltKey:       "sk-" + saltKey,
+		QuantumAPIToken:      apiToken,
+		StoreJournalKey:      storeJournalKey,
 		PostgresPassword:     postgresPassword,
 		Neo4jPassword:        neo4jPassword,
 		BhcePostgresPassword: bhcePostgresPassword,
@@ -70,6 +83,24 @@ func NewInstallationSecrets() (InstallationSecrets, error) {
 		BhceDefaultAdminPassword: "Bhce-" + bhceAdminSecret + "-9!",
 		BhceJWTSigningKey:        bhceJWTKey,
 	}, nil
+}
+
+// NewQuantumAPIToken returns one fresh bearer token for the local Quantum API.
+func NewQuantumAPIToken() (string, error) {
+	return randomHex(32)
+}
+
+// NewStoreJournalKey is independent of the database password and API token.
+func NewStoreJournalKey() (string, error) {
+	return randomHex(32)
+}
+
+func ValidStoreJournalKey(value string) bool {
+	if len(value) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(value)
+	return err == nil
 }
 
 func randomHex(byteLength int) (string, error) {

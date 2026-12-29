@@ -4,6 +4,8 @@ This guide describes source at remote main `0fc3de26`. Installation and releases
 are separate; compare the deployed revision with [CHAGELOG.md](../CHAGELOG.md).
 For capability, knowledge, workflow and client ownership, use the
 [extension contract](design/extension-contract.md).
+The [proposed v3 repository boundaries](design/v3-repository-boundaries.md)
+describe the planned Rust consumer layout; this page describes current source.
 
 ## Runtime topology
 

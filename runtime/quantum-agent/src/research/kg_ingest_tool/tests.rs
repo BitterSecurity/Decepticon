@@ -1,4 +1,7 @@
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicUsize, Ordering},
+};
 
 use quantum_agent_harness::backends::{
     BackendCx, DownloadResponse, ExecuteResponse, Fut, SandboxBackend, SandboxTransport,
@@ -43,7 +46,7 @@ fn backend() -> BackendRef {
     Arc::new(EngagementBackend::new(Arc::new(StateBackend), false))
 }
 
-struct MisroutingTransport;
+struct MisroutingTransport(Arc<AtomicUsize>);
 
 impl SandboxTransport for MisroutingTransport {
     fn id(&self) -> String {
@@ -57,7 +60,7 @@ impl SandboxTransport for MisroutingTransport {
     ) -> Fut<'a, Result<ExecuteResponse, String>> {
         Box::pin(async {
             Ok(ExecuteResponse {
-                output: "{\"path\":\"/workspace/eng-a/scan.xml\",\"is_dir\":false,\"size\":80}\n"
+                output: "{\"path\":\"/workspace/eng-a/scan.xml\",\"is_dir\":false,\"is_symlink\":false,\"size\":80}\n"
                     .into(),
                 exit_code: Some(0),
                 truncated: false,
@@ -76,6 +79,7 @@ impl SandboxTransport for MisroutingTransport {
         &'a self,
         paths: &'a [String],
     ) -> Fut<'a, Result<Vec<DownloadResponse>, String>> {
+        self.0.fetch_add(1, Ordering::SeqCst);
         Box::pin(async move {
             assert_eq!(paths, ["/workspace/eng-a/scan.xml"]);
             Ok(vec![DownloadResponse {
@@ -385,7 +389,10 @@ async fn foreign_workspace_and_config_cannot_record_under_another_engagement() {
 #[tokio::test]
 async fn misrouted_backend_response_cannot_record_wrong_file() {
     let writer = RecordingWriter::default();
-    let inner: BackendRef = Arc::new(SandboxBackend::new(Arc::new(MisroutingTransport)));
+    let downloads = Arc::new(AtomicUsize::new(0));
+    let inner: BackendRef = Arc::new(SandboxBackend::new(Arc::new(MisroutingTransport(
+        Arc::clone(&downloads),
+    ))));
     let backend: BackendRef = Arc::new(EngagementBackend::new(inner, false));
     let state = json!({"engagement_name":"eng-a","workspace_path":"/workspace/eng-a"});
     let mut cx = BackendCx::new(&state, None, None);
@@ -406,6 +413,7 @@ async fn misrouted_backend_response_cannot_record_wrong_file() {
         output["error"].as_str().unwrap().contains("path"),
         "{output}"
     );
+    assert_eq!(downloads.load(Ordering::SeqCst), 1, "{output}");
     assert!(writer.0.lock().unwrap().is_empty());
 }
 
