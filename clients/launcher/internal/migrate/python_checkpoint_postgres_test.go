@@ -148,9 +148,19 @@ func startIsolatedPostgres(t *testing.T) *Ctx {
 	}
 	id := strings.TrimSpace(string(out))
 	t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", id).Run() })
-	out, err = exec.Command("docker", "port", id, "5432/tcp").CombinedOutput()
-	if err != nil {
-		t.Fatalf("read test Postgres port: %v: %s", err, out)
+	// A newly created container can briefly return "page not found" from
+	// docker port even after run -d returns its ID. Keep this a bounded setup
+	// retry; a persistent daemon or container failure must still fail the test.
+	portDeadline := time.Now().Add(15 * time.Second)
+	for {
+		out, err = exec.Command("docker", "port", id, "5432/tcp").CombinedOutput()
+		if err == nil {
+			break
+		}
+		if time.Now().After(portDeadline) {
+			t.Fatalf("read test Postgres port: %v: %s", err, out)
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
 	_, port, err := net.SplitHostPort(strings.TrimSpace(string(out)))
 	if err != nil {
