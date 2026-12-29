@@ -433,6 +433,29 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         self.assertIn("live assistants differ from mutation journal", refusal.stderr)
         self.assertEqual(file_hashes(self.source), self.before)
 
+    @unittest.expectedFailure
+    def test_verify_rejects_spoofed_api_cause_from_database_writer(self) -> None:
+        # Known release blocker: the shipped owner credential can set this
+        # ordinary custom GUC and make a direct SQL delete look like an API call.
+        create_database(self.dst)
+        self.cli("migrate", str(self.source), db_uri(self.dst))
+        assistant_id = psql(
+            db_uri(self.dst), "SELECT assistant_id FROM lgs_assistant ORDER BY assistant_id LIMIT 1"
+        )
+        before = int(psql(db_uri(self.dst), "SELECT count(*) FROM lgs_assistant"))
+        psql(
+            db_uri(self.dst),
+            "BEGIN; "
+            "SELECT set_config('quantum.assistant_mutation_cause', 'api_delete', true); "
+            f"DELETE FROM lgs_assistant WHERE assistant_id = '{assistant_id}'; "
+            "COMMIT",
+        )
+        self.assertEqual(
+            int(psql(db_uri(self.dst), "SELECT count(*) FROM lgs_assistant")), before - 1
+        )
+        self.assertEqual(file_hashes(self.source), self.before)
+        self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+
     def test_verify_rejects_receipt_without_assistant_baseline(self) -> None:
         create_database(self.dst)
         self.cli("migrate", str(self.source), db_uri(self.dst))

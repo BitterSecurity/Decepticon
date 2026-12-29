@@ -940,7 +940,9 @@ fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
     if open_source(&store.dir)?.files != recorded.files {
         return Err(io::Error::other("SOURCE changed during verification"));
     }
-    println!("migration receipt verified; live assistant journal verified");
+    println!(
+        "migration receipt verified; live assistant journal consistent (mutation provenance unauthenticated)"
+    );
     Ok(())
 }
 

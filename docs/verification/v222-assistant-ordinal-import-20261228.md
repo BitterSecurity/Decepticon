@@ -238,8 +238,9 @@ Measured on disposable PostgreSQL 16.16:
   changing live counts. Disabling both triggers, deleting one assistant and
   cascading versions, then re-enabling them made `verify` exit 1 because live
   rows differed from the journal. Disabling one trigger with unchanged live
-  rows also made `verify` exit 1; re-enabling it restored success. This
-  reproduces and closes the observed receipt-only false-success path.
+  rows also made `verify` exit 1; re-enabling it restored success. These
+  checks detect unclassified writes and trigger bypass, but do not authenticate
+  the actor that supplied a recognized cause.
 - Quantum API update and set-latest on a 21/43 target retained duplicate
   version ordering and passed a subsequent helper `verify`. Quantum API delete
   on another imported target passed `verify` while the source receipt retained
@@ -256,13 +257,54 @@ Measured on disposable PostgreSQL 16.16:
   tests passed 9/9, including exact-pin refusal; they do not cover old paused
   production WorkV1 continuation.
 
-The journal is a same-database diagnostic, not an authentication or external
-backup anchor. A writer with privileges to set the custom transaction cause,
-alter triggers and journal rows, or roll back the whole database can forge a
-consistent state. PostgreSQL role separation, an external durable anchor,
-whole-volume rollback, and source-backed installed restore remain unproved.
+An additional direct SQL counterexample used the same database credential as
+the server and importer, set `quantum.assistant_mutation_cause` to `api_delete`
+inside its transaction, then deleted one assistant. The named-volume target
+changed from 21/43 to 20/41 assistants/versions; the journal grew from 64 to
+67 events; separate helper `verify` still exited 0. This is a confirmed false
+success for the stronger claim that all post-import changes came from the API.
+The current `verify` checks internal journal consistency only. It must not be
+used as a release or installed-data integrity gate in this configuration.
+
+The fundamental cause is missing authentication at the database mutation
+boundary: Compose gives the Quantum server the `decepticon` PostgreSQL owner
+credential, while the trigger treats a freely settable custom session variable
+as provenance. A durable fix must remove direct assistant/version DML from the
+runtime role, constrain authorized writes to audited database routines or use
+an independently held signing key and verify signed transitions outside the
+database. Importer, runtime and verifier privileges must be distinct and
+tested with the credentials shipped to OSS users. A database owner or someone
+who can roll back the entire volume is outside any same-database-only trust
+boundary; whole-volume backup and restore require independent evidence.
+Source-backed installed restore and old WorkV1 continuation remain unproved.
 Changing the Quantum source updates the Work graph API contract and pin from
 `4ace7b41` to `59cc89d4`; old paused WorkV1 resume is still blocked by #2044.
+
+### Required provenance contract before this draft can merge
+
+The API mutation claim requires a boundary independent of the PostgreSQL
+credential. A distinct SQL role by itself is insufficient when the direct SQL
+writer can use the same role as the API. The intended design is to create a
+per-install signing key outside PostgreSQL, grant its private half only to the
+Quantum API process (and a separate import key only to the stopped importer),
+and pin the verification public keys outside the target database. Each
+assistant/version transaction must sign a canonical commitment to its complete
+journal event range, prior signed head, cause, and post-write state **before
+the transaction commits**. The verifier must require that every event after
+the sealed import belongs to exactly one valid signed transaction, in order,
+and that its signed head matches live rows. Missing signatures, a gap, extra
+events, a changed event, or a wrong key must fail. The API signing step must
+roll back the entire transaction on failure. An external durable high-water
+mark or equivalent restore record is needed to distinguish a whole-database
+rollback to an old, otherwise valid signed prefix.
+
+Acceptance needs the actual OSS install credentials and process isolation:
+direct SQL with `api_delete` and the database password alone must cause
+`verify` to exit nonzero; API create/update/set-latest/delete must succeed;
+all cases must survive server and database restart; missing/rotated keys and
+restored volumes must fail safely or follow a documented recovery procedure.
+Until these tests pass on an exact candidate image and installed launcher,
+the current journal consistency check cannot qualify v3.0.0-rc.
 This draft is not qualified for merge or v3 RC publication until that behavior,
 the full installed migration path, and remaining unsupported data classes are
 resolved. Earlier measurements in this file refer to pre-journal helper heads.

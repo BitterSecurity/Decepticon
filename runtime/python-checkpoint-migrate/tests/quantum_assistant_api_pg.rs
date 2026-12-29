@@ -148,7 +148,7 @@ fn framework_delete_removes_live_assistant_without_touching_receipt() {
             String::from_utf8_lossy(&output.stderr)
         );
         assert!(
-            String::from_utf8_lossy(&output.stdout).contains("live assistant journal verified")
+            String::from_utf8_lossy(&output.stdout).contains("live assistant journal consistent")
         );
     });
 }
