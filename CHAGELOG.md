@@ -173,6 +173,7 @@ dated version section and add a comparison link.
 - feat\(launcher\): support --client opencode in skill install ([PR #1878](https://github.com/BitterSecurity/Decepticon/pull/1878)).
 - test: make the two host-dependent suites hermetic ([PR #1924](https://github.com/BitterSecurity/Decepticon/pull/1924)).
 - fix\(privacy\): explain what the telemetry preview leaves out ([PR #1949](https://github.com/BitterSecurity/Decepticon/pull/1949)).
+- Proposed privacy warning about identifying text and IDs in masked telemetry exports ([PR #2179](https://github.com/BitterSecurity/Decepticon/pull/2179)).
 - docs: clarify what the telemetry gateway can receive beyond counts ([PR #1950](https://github.com/BitterSecurity/Decepticon/pull/1950)).
 - feat\(quantum\): port unattached bounty finding tools ([PR #1945](https://github.com/BitterSecurity/Decepticon/pull/1945)).
 - feat\(quantum\): port unattached finding retest tools ([PR #1943](https://github.com/BitterSecurity/Decepticon/pull/1943)).
