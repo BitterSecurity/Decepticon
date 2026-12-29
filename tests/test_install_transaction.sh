@@ -4,14 +4,16 @@ set -euo pipefail
 installer="$(cd "$(dirname "$0")/.." && pwd)/scripts/install.sh"
 fixture="$(mktemp -d)"
 trap 'rm -rf -- "$fixture"' EXIT
+functions_file="$fixture/install-functions.sh"
+sed '$d' "$installer" > "$functions_file"
 mkdir -p "$fixture/bin" "$fixture/home"
 printf old-binary > "$fixture/bin/decepticon"
 printf '2.2.2\n' > "$fixture/home/.version"
 
 run_case() {
     local mode="$1"
-    if INSTALLER="$installer" FIXTURE="$fixture" MODE="$mode" bash -c '
-        source <(sed "\$d" "$INSTALLER")
+    if INSTALLER_FUNCTIONS="$functions_file" FIXTURE="$fixture" MODE="$mode" bash -c '
+        source "$INSTALLER_FUNCTIONS"
         DECEPTICON_VERSION="3.0.0-rc"
         RELEASE_BASE="https://invalid.example"
         curl() {
@@ -43,8 +45,8 @@ ln -sf "$fixture/linked-launcher" "$fixture/bin/decepticon"
 run_case marker
 [[ -L "$fixture/bin/decepticon" ]]
 [[ "$(cat "$fixture/linked-launcher")" == old-binary ]]
-INSTALLER="$installer" FIXTURE="$fixture" bash -c '
-    source <(sed "\$d" "$INSTALLER")
+INSTALLER_FUNCTIONS="$functions_file" FIXTURE="$fixture" bash -c '
+    source "$INSTALLER_FUNCTIONS"
     DECEPTICON_VERSION="3.0.0-rc"
     RELEASE_BASE="https://invalid.example"
     curl() { printf candidate-binary > "${@: -1}"; }
@@ -54,8 +56,8 @@ INSTALLER="$installer" FIXTURE="$fixture" bash -c '
 [[ "$(cat "$fixture/bin/decepticon")" == candidate-binary ]]
 [[ "$(cat "$fixture/home/.version")" == 3.0.0-rc ]]
 
-if INSTALLER="$installer" FIXTURE="$fixture" bash -c '
-    source <(sed "\$d" "$INSTALLER")
+if INSTALLER_FUNCTIONS="$functions_file" FIXTURE="$fixture" bash -c '
+    source "$INSTALLER_FUNCTIONS"
     DECEPTICON_VERSION="3.0.0-rc"
     SKIP_PULL=false
     docker() { return 17; }
@@ -66,8 +68,8 @@ if INSTALLER="$installer" FIXTURE="$fixture" bash -c '
 fi
 grep -q 'installation is incomplete' "$fixture/pull.out"
 
-if INSTALLER="$installer" FIXTURE="$fixture" bash -c '
-    source <(sed "\$d" "$INSTALLER")
+if INSTALLER_FUNCTIONS="$functions_file" FIXTURE="$fixture" bash -c '
+    source "$INSTALLER_FUNCTIONS"
     HOME="$FIXTURE"
     DECEPTICON_HOME="$FIXTURE/home"
     DECEPTICON_VERSION="3.0.0-rc"
@@ -86,8 +88,8 @@ if INSTALLER="$installer" FIXTURE="$fixture" bash -c '
 fi
 ! grep -q 'Decepticon installed successfully' "$fixture/main-pull.out"
 
-INSTALLER="$installer" FIXTURE="$fixture" bash -c '
-    source <(sed "\$d" "$INSTALLER")
+INSTALLER_FUNCTIONS="$functions_file" FIXTURE="$fixture" bash -c '
+    source "$INSTALLER_FUNCTIONS"
     SKIP_PULL=true
     docker() { return 17; }
     pull_images "$FIXTURE/home"
