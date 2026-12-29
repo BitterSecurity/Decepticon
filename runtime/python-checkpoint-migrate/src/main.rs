@@ -76,6 +76,7 @@ enum PickleValue {
     Item(BTreeMap<HashableValue, PickleValue>),
     UnbuiltItem(usize),
     Global(String, String),
+    Instance(String, String, usize),
 }
 
 #[derive(Clone, Debug)]
@@ -2778,7 +2779,17 @@ fn collect_non_json_shapes(value: &PickleValue, path: &str, shapes: &mut BTreeSe
                 PickleValue::Item(_) => "item",
                 PickleValue::UnbuiltItem(_) => "unbuilt-item",
                 PickleValue::Global(module, name) => {
-                    shapes.insert(format!("{path}: {}", known_global_kind(module, name)));
+                    shapes.insert(format!(
+                        "{path}: {}",
+                        known_global_kind(module, name, "global")
+                    ));
+                    return;
+                }
+                PickleValue::Instance(module, name, _) => {
+                    shapes.insert(format!(
+                        "{path}: {}",
+                        known_global_kind(module, name, "instance")
+                    ));
                     return;
                 }
                 _ => "other",
@@ -2789,7 +2800,7 @@ fn collect_non_json_shapes(value: &PickleValue, path: &str, shapes: &mut BTreeSe
     }
 }
 
-fn known_global_kind(module: &str, name: &str) -> String {
+fn known_global_kind(module: &str, name: &str, kind: &str) -> String {
     // The qualification fixture is synthetic, but run-catalog is also a
     // general CLI. Only qualified names in public dependency namespaces are
     // disclosed; arbitrary application classes remain hidden.
@@ -2831,9 +2842,9 @@ fn known_global_kind(module: &str, name: &str) -> String {
                 .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
     };
     if public_module && module.split('.').all(identifier) && identifier(name) {
-        format!("global {module}.{name}")
+        format!("{kind} {module}.{name}")
     } else {
-        "global".to_owned()
+        kind.to_owned()
     }
 }
 
@@ -3290,7 +3301,13 @@ impl<'a> PickleReader<'a> {
                             }
                             PickleValue::UnbuiltItem(self.i)
                         }
-                        other => other,
+                        PickleValue::Global(module, name) => {
+                            if !matches!(&args, PickleValue::Tuple(parts) if parts.is_empty()) {
+                                return Err("unknown NEWOBJ arguments are not empty".into());
+                            }
+                            PickleValue::Instance(module, name, self.i)
+                        }
+                        _ => return Err("NEWOBJ needs a class global".into()),
                     };
                     self.stack.push(instance);
                 }
@@ -3299,7 +3316,10 @@ impl<'a> PickleReader<'a> {
                     let inst = self.pop()?;
                     let built = apply_build(inst.clone(), state)?;
                     if matches!(&inst, PickleValue::Global(module, _) if module == "__newobj_uuid__")
-                        || matches!(&inst, PickleValue::UnbuiltItem(_))
+                        || matches!(
+                            &inst,
+                            PickleValue::UnbuiltItem(_) | PickleValue::Instance(_, _, _)
+                        )
                     {
                         for memoized in self.memo.values_mut() {
                             if *memoized == inst {
@@ -3726,6 +3746,7 @@ fn jsonable(value: &PickleValue) -> io::Result<Value> {
         PickleValue::Global(module, name) => {
             return Err(decode_error(format!("unresolved global {module}.{name}")));
         }
+        PickleValue::Instance(_, _, _) => return Err(decode_error("unresolved pickle instance")),
         PickleValue::Item(_) => return Err(decode_error("store Item outside store preflight")),
         PickleValue::UnbuiltItem(_) => return Err(decode_error("unbuilt store Item")),
         PickleValue::F64(number) => json!(*number),
@@ -4994,6 +5015,41 @@ mod tests {
                 "kwargs.config.configurable.<key>: global".to_owned(),
             ])
         );
+    }
+
+    #[test]
+    fn pickle_global_class_and_newobj_instance_are_distinct() {
+        let class = unpickle(b"\x80\x02cstarlette.authentication\nUnauthenticatedUser\n.").unwrap();
+        let instance =
+            unpickle(b"\x80\x02cstarlette.authentication\nUnauthenticatedUser\n)\x81.").unwrap();
+        assert!(matches!(class, PickleValue::Global(_, _)));
+        assert!(matches!(instance, PickleValue::Instance(_, _, _)));
+        assert_ne!(class, instance);
+    }
+
+    #[test]
+    fn newobj_build_updates_memoized_instance() {
+        let first = unpickle(b"\x80\x02cfoo\nBar\n)\x81q\x00}bh\x00\x86.").unwrap();
+        assert_eq!(
+            first,
+            PickleValue::Tuple(vec![
+                PickleValue::Dict(BTreeMap::new()),
+                PickleValue::Dict(BTreeMap::new()),
+            ])
+        );
+    }
+
+    #[test]
+    fn newobj_build_does_not_replace_another_instance_of_the_same_class() {
+        let value =
+            unpickle(b"\x80\x02cfoo\nBar\n)\x81q\x00cfoo\nBar\n)\x81q\x01}bh\x00\x87.").unwrap();
+        let PickleValue::Tuple(items) = value else {
+            panic!("expected tuple");
+        };
+        assert_eq!(items.len(), 3);
+        assert!(matches!(items[0], PickleValue::Instance(_, _, _)));
+        assert!(matches!(items[1], PickleValue::Dict(_)));
+        assert_eq!(items[0], items[2]);
     }
 
     fn run_fixture(status: &str) -> (PickleValue, uuid::Uuid, uuid::Uuid) {
