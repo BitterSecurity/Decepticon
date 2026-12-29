@@ -275,6 +275,7 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         self, *args: str, status: int = 0, hide_python: bool = False
     ) -> subprocess.CompletedProcess[str]:
         env = os.environ.copy()
+        env["QUANTUM_ASSISTANT_JOURNAL_KEY_HEX"] = "11" * 32
         if hide_python:
             stub = Path(self.scratch.name) / "no-python"
             stub.mkdir(exist_ok=True)
@@ -433,10 +434,9 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         self.assertIn("live assistants differ from mutation journal", refusal.stderr)
         self.assertEqual(file_hashes(self.source), self.before)
 
-    @unittest.expectedFailure
     def test_verify_rejects_spoofed_api_cause_from_database_writer(self) -> None:
-        # Known release blocker: the shipped owner credential can set this
-        # ordinary custom GUC and make a direct SQL delete look like an API call.
+        # The shipped DB credential can set this custom GUC. Authentication
+        # must reject the write even though its cause looks like an API call.
         create_database(self.dst)
         self.cli("migrate", str(self.source), db_uri(self.dst))
         assistant_id = psql(
@@ -455,6 +455,43 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         )
         self.assertEqual(file_hashes(self.source), self.before)
         self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+
+    def test_migrate_requires_signing_key_before_target_writes(self) -> None:
+        create_database(self.dst)
+        env = os.environ.copy()
+        env.pop("QUANTUM_ASSISTANT_JOURNAL_KEY_HEX", None)
+        result = subprocess.run(
+            [self.bin, "migrate", str(self.source), db_uri(self.dst)],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+            env=env,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("assistant journal signing key is missing", result.stderr)
+        self.assertEqual(
+            psql(db_uri(self.dst), "SELECT count(*) FROM pg_tables WHERE schemaname='public'"),
+            "0",
+        )
+        self.assertEqual(file_hashes(self.source), self.before)
+
+    def test_verify_rejects_replaced_signing_key(self) -> None:
+        create_database(self.dst)
+        self.cli("migrate", str(self.source), db_uri(self.dst))
+        env = os.environ.copy()
+        env["QUANTUM_ASSISTANT_JOURNAL_KEY_HEX"] = "22" * 32
+        result = subprocess.run(
+            [self.bin, "verify", str(self.source), db_uri(self.dst)],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+            env=env,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("assistant authenticated import anchor differs", result.stderr)
+        self.assertEqual(file_hashes(self.source), self.before)
 
     def test_verify_rejects_receipt_without_assistant_baseline(self) -> None:
         create_database(self.dst)

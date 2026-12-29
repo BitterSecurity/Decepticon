@@ -70,9 +70,9 @@
       {"path":"role_roster.json","sha256":"f241ba4eb2059928179b380f436a67ac7192a22a4ea35e5b1d85f23d0d75d156"}
     ],
     "quantum_api": [
-      {"path":"Cargo.lock","sha256":"423bce9397c176932dfbd1e99f0b14e43ac6777219b094d054e11ed29d91d92b"},
-      {"path":"Cargo.toml","sha256":"81386af1c74a003b19a42b1f5162d5d1d2cf7cbc4aaa1b543e350f482ef00959"},
-      {"path":"assets/work_quantum_api_contract.json","sha256":"e55e1a48cc1de073f12ce9626fb7429f4d9baf642006031888cd13b7ed0bb202"}
+      {"path":"Cargo.lock","sha256":"eb3d128a0d6e0dfdf25926e537f00c70db0fb51b9554dbe16e9551012d2bb3c4"},
+      {"path":"Cargo.toml","sha256":"8d1ab0f5059a2d33ee29339e60380e29d4324ea9e0a43051e207f3740c5f26a2"},
+      {"path":"assets/work_quantum_api_contract.json","sha256":"05f2d474d7353b3896f72ebf3c1e52437622c6162e2d02753a682d725b73657c"}
     ],
     "observation_policy": [
       {"path":"src/agent.rs","sha256":"076210533d5d492353341199668482e224744d77ee054f9607974420acbe6af9"},

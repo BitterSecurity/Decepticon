@@ -13,6 +13,7 @@ fn binary() -> PathBuf {
 fn cli(args: &[&str]) -> std::process::Output {
     Command::new(binary())
         .args(args)
+        .env("QUANTUM_ASSISTANT_JOURNAL_KEY_HEX", "11".repeat(32))
         .output()
         .expect("run python_checkpoint_migrate")
 }

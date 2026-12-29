@@ -317,6 +317,9 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if err := ensureQuantumAPIToken(env); err != nil {
 		return fmt.Errorf("ensure Quantum API token: %w", err)
 	}
+	if err := ensureAssistantJournalKey(env); err != nil {
+		return fmt.Errorf("ensure assistant journal key: %w", err)
+	}
 	if err := migrateLegacyCredentials(env); err != nil {
 		return fmt.Errorf("upgrade legacy credentials: %w", err)
 	}
@@ -747,6 +750,31 @@ func ensureQuantumAPIToken(env map[string]string) error {
 	}
 	env[key] = token
 	return os.Setenv(key, token)
+}
+
+// Keep this key outside PostgreSQL and stable across restarts. A replacement
+// key cannot authenticate a previously signed database and must fail closed.
+func ensureAssistantJournalKey(env map[string]string) error {
+	const key = "QUANTUM_ASSISTANT_JOURNAL_KEY_HEX"
+	value := strings.TrimSpace(os.Getenv(key))
+	if value == "" {
+		value = strings.TrimSpace(env[key])
+	}
+	if value == "" {
+		generated, err := config.NewAssistantJournalKey()
+		if err != nil {
+			return err
+		}
+		if err := config.SetEnvKey(config.EnvPath(), key, generated); err != nil {
+			return err
+		}
+		value = generated
+	}
+	if !config.ValidAssistantJournalKey(value) {
+		return fmt.Errorf("assistant journal key must be 32 bytes of hex")
+	}
+	env[key] = value
+	return os.Setenv(key, value)
 }
 
 // checkDefaultCredentials refuses to start when compose fallback credentials

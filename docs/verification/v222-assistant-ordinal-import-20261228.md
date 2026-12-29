@@ -305,6 +305,48 @@ all cases must survive server and database restart; missing/rotated keys and
 restored volumes must fail safely or follow a documented recovery procedure.
 Until these tests pass on an exact candidate image and installed launcher,
 the current journal consistency check cannot qualify v3.0.0-rc.
+
+### 2026-12-29 KST: authenticated journal integration under test
+
+Merged QuantumAgent PRs #64 and #65 (`e2d46002`) implement a separate authenticated verifier. A 32-byte
+installation key outside PostgreSQL seeds an import-bound HMAC chain and the
+Quantum API signs its assistant event range in the same transaction before
+commit. The trigger serializes event IDs through the state lock. This branch
+pins that merged revision and its Work graph contract. The launcher generates
+and retains `QUANTUM_ASSISTANT_JOURNAL_KEY_HEX` during onboarding or the
+first upgraded start, passes it to the server and stopped migration helper,
+and rejects a missing or malformed key before migration target writes.
+`verify` calls the authenticated source anchor and reports that narrower
+claim only after its HMAC, receipt, live-row and source checks pass.
+
+Measured on disposable PostgreSQL 16.16 with the newly built helper:
+the full 15-case migration suite passed, including the formerly expected
+failure. The direct SQL writer used the same DB credential, set `api_delete`
+and deleted an assistant; `verify` exited nonzero. The other cases preserve
+legitimate import and source checks. Go launcher `cmd`, `internal/config`
+and `internal/migrate` packages passed locally. Compose contract tests passed
+54/54 after a local checkout executable-bit correction and accepting either
+numeric or decimal-string memory bytes from Docker Compose v2.40.3. An
+initial local run failed those two environment-dependent assertions plus a
+missing render-only key placeholder; the latter was added to the dogfood
+recipe. QuantumAgent exact-head Rust CI passed on PRs #64 and #65 with disposable
+PostgreSQL and a synthetic key. The Decepticon exact-head CI and an installed
+candidate image remain unverified. The host operator who can read the key, whole-volume
+rollback, old production WorkV1 continuation and other v2.2.2 data classes
+remain outside this proof.
+Further review found that #64 could append with a different but well-formed
+replacement key before `verify` reported failure. Merged QuantumAgent PR #65
+adds an import-key proof checked before each API commit. Its PostgreSQL
+integration test and exact-head CI passed. This branch pins that merged fix;
+Decepticon exact-head CI and installed credential recovery remain pending.
+The final source is `e2d460021d4de79e2f444cf964fc3eac61bc08ac`, tree
+`949c8cc30e73dca102d006847be6a6afbb76049a`, with Work graph pin
+`d1bc689b0fff73e2fd5fd5ca5a1461f2879fa5e50599a513456c2dac3544154f`.
+On this final pin the helper default Rust suite passed 20 unit and 14 CLI
+cases; four unit database cases and three API database cases were intentionally
+ignored in that invocation. The disposable PostgreSQL 16.16 migration suite
+passed 15/15 after the replaced-key assertion was updated for #65's new
+import-key error, and the focused Work graph pin test passed 1/1.
 This draft is not qualified for merge or v3 RC publication until that behavior,
 the full installed migration path, and remaining unsupported data classes are
 resolved. Earlier measurements in this file refer to pre-journal helper heads.

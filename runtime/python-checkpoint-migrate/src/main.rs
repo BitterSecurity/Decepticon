@@ -854,6 +854,7 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
             ));
         }
     }
+    require_assistant_journal_key()?;
     require_empty_target(target)?;
     if hashes(&open_source(&store.dir)?) != before {
         return Err(io::Error::other(
@@ -899,6 +900,7 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
 }
 
 fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
+    require_assistant_journal_key()?;
     let store = open_source(source)?;
     refuse_missing(&store)?;
     refuse_live(&store)?;
@@ -940,9 +942,7 @@ fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
     if open_source(&store.dir)?.files != recorded.files {
         return Err(io::Error::other("SOURCE changed during verification"));
     }
-    println!(
-        "migration receipt verified; live assistant journal consistent (mutation provenance unauthenticated)"
-    );
+    println!("migration receipt verified; live assistant journal authenticated");
     Ok(())
 }
 
@@ -968,10 +968,19 @@ fn verify_assistant_import_anchor(target: &TargetDb, source_sha256: &str) -> io:
         let meta = PgMeta::connect(&target.uri, 1)
             .await
             .map_err(io::Error::other)?;
-        meta.verify_assistant_import_anchor(source_sha256)
+        meta.verify_assistant_import_anchor_authenticated(source_sha256)
             .await
             .map_err(io::Error::other)
     })
+}
+
+fn require_assistant_journal_key() -> io::Result<()> {
+    let key = std::env::var("QUANTUM_ASSISTANT_JOURNAL_KEY_HEX")
+        .map_err(|_| io::Error::other("assistant journal signing key is missing"))?;
+    if key.len() != 64 || !key.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(io::Error::other("assistant journal signing key is invalid"));
+    }
+    Ok(())
 }
 
 fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io::Result<()> {
