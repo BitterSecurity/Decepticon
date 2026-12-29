@@ -134,6 +134,19 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked,id=sandbo
     CARGO_TARGET_DIR=/build/target cargo build --release --locked --bin decepticon-sandbox-scanner && \
     install -Dm0755 /build/target/release/decepticon-sandbox-scanner /out/decepticon-sandbox-scanner
 
+# The public-web CLI runs in a separately policy-bound OpenShell sandbox,
+# using the same released image as engagement tools.
+FROM rust:1.100-slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea254483aebf9e93fbac6f3bc AS sandbox-web-build
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates clang libclang-dev cmake g++ git make perl pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /build/web
+COPY runtime/sandbox-web/ ./
+RUN --mount=type=cache,target=/usr/local/cargo/registry,id=sandbox-web-cargo-registry \
+    --mount=type=cache,target=/build/web/target,id=sandbox-web-target \
+    cargo build --release --locked --bin decepticon-sandbox-web \
+    && install -Dm755 target/release/decepticon-sandbox-web /out/decepticon-sandbox-web
+
 FROM kalilinux/kali-rolling@sha256:ab7f9873e9d976d62f59e172350604dd980339f567bfb2eaa5c2bdfaa2dc42b7
 
 # Consolidated package install — one RUN layer to maximize cache hits
@@ -249,6 +262,9 @@ COPY --from=obscura-build /out/ /usr/local/bin/
 COPY --from=sandbox-scanner-build --chmod=0755 /out/decepticon-sandbox-scanner /usr/local/bin/decepticon-sandbox-scanner
 RUN test -x /usr/local/bin/decepticon-sandbox-scanner \
     && /usr/local/bin/decepticon-sandbox-scanner --help >/dev/null
+COPY --from=sandbox-web-build --chmod=0755 /out/decepticon-sandbox-web /usr/local/bin/decepticon-sandbox-web
+RUN test -x /usr/local/bin/decepticon-sandbox-web \
+    && /usr/local/bin/decepticon-sandbox-web --help >/dev/null
 
 # ── Tools NOT yet wired into apt-install ──
 # Deliberately deferred to follow-up PRs because they need either a

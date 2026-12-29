@@ -144,8 +144,8 @@ jobs:
             --clobber
 
   # Multi-arch images that build well under QEMU (Python wheels, simple
-  # binaries). Rust public-web and the heavier images use docker-heavy
-  # with native arm64 runners to avoid long emulated builds.
+  # binaries). The sandbox and other heavy images use docker-heavy with
+  # native arm64 runners to avoid long emulated builds.
   docker:
     name: Build & push ${{ matrix.image }}
     if: github.event_name == 'push'
@@ -305,9 +305,8 @@ jobs:
           path: sbom-${{ matrix.image }}.cdx.json
 
   # Split heavy images per platform onto native runners. Sandbox and
-  # c2-sliver have costly Kali apt layers; public-web compiles Rust and
-  # exceeded 30 minutes under QEMU in PR CI. Per-platform digests are
-  # stitched into a manifest by docker-heavy-merge.
+  # c2-sliver have costly Kali apt layers; the sandbox also compiles the Rust
+  # web CLI. Per-platform digests are stitched by docker-heavy-merge.
   docker-heavy:
     name: Build & push ${{ matrix.image }} (${{ matrix.platform }})
     if: github.event_name == 'push'
@@ -336,14 +335,6 @@ jobs:
             dockerfile: containers/rea.Dockerfile
             platform: amd64
             runs-on: ubuntu-latest
-          - image: decepticon-public-web
-            dockerfile: containers/public-web.Dockerfile
-            platform: amd64
-            runs-on: ubuntu-latest
-          - image: decepticon-public-web
-            dockerfile: containers/public-web.Dockerfile
-            platform: arm64
-            runs-on: ubuntu-24.04-arm
     runs-on: ${{ matrix.runs-on }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -397,7 +388,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [decepticon-sandbox, decepticon-c2-sliver, decepticon-rea, decepticon-public-web]
+        image: [decepticon-sandbox, decepticon-c2-sliver, decepticon-rea]
     runs-on: ubuntu-latest
     environment: pypi-release
     steps:

@@ -46,20 +46,13 @@ class CandidateIdentityTest(unittest.TestCase):
         self.rendered = self.root / "rendered.json"
         self.registry = "ghcr.io/bittersecurity"
         self.images = {name: "sha256:" + "a" * 64 for name in identity.SERVICES.values()}
-        self.images.update(
-            {name: "sha256:" + "a" * 64 for name, _ in identity.PROFILE_SERVICES.values()}
-        )
         self.services = {
             service: {"image": f"{self.registry}/{image}:1.2.3"}
             for service, image in identity.SERVICES.items()
         }
-        for service, (image, profile) in identity.PROFILE_SERVICES.items():
-            self.services[service] = {
-                "image": f"{self.registry}/{image}:1.2.3",
-                "profiles": [profile],
-            }
         self.services["langgraph"]["environment"] = {
-            "DECEPTICON_PUBLIC_WEB_IMAGE": f"{self.registry}/decepticon-public-web:1.2.3"
+            "DECEPTICON_OPENSHELL_IMAGE": f"{self.registry}/decepticon-sandbox:1.2.3",
+            "DECEPTICON_PUBLIC_WEB_IMAGE": f"{self.registry}/decepticon-sandbox:1.2.3",
         }
         self.services["langgraph"]["entrypoint"] = ["/bin/sh", "-ec"]
         self.services["langgraph"]["command"] = [identity.LIVE_LANGGRAPH_SCRIPT]
@@ -115,24 +108,24 @@ class CandidateIdentityTest(unittest.TestCase):
             self.verify()
 
     def test_missing_or_mismatched_public_web_candidate_fails_closed(self):
-        self.services["openshell-public-web-image"]["image"] = "decepticon-public-web:local"
+        self.services["langgraph"]["environment"]["DECEPTICON_PUBLIC_WEB_IMAGE"] = (
+            "decepticon-sandbox:local"
+        )
         self.write_rendered()
-        with self.assertRaisesRegex(ValueError, "profile image mismatch"):
+        with self.assertRaisesRegex(ValueError, "web sandbox image mismatch"):
             self.verify()
-        self.services["openshell-public-web-image"]["image"] = (
-            self.registry + "/decepticon-public-web:1.2.3"
+
+    def test_engagement_sandbox_uses_the_same_candidate_image(self):
+        self.services["langgraph"]["environment"]["DECEPTICON_OPENSHELL_IMAGE"] = ""
+        self.write_rendered()
+        with self.assertRaisesRegex(ValueError, "engagement sandbox image mismatch"):
+            self.verify()
+        self.services["langgraph"]["environment"]["DECEPTICON_OPENSHELL_IMAGE"] = (
+            f"{self.registry}/decepticon-sandbox:1.2.3"
         )
         self.services["langgraph"]["environment"]["DECEPTICON_PUBLIC_WEB_IMAGE"] = ""
         self.write_rendered()
-        with self.assertRaisesRegex(ValueError, "profile image mismatch"):
-            self.verify()
-        self.services["langgraph"]["environment"]["DECEPTICON_PUBLIC_WEB_IMAGE"] = (
-            self.registry + "/decepticon-public-web:1.2.3"
-        )
-        del self.images["decepticon-public-web"]
-        self.write_record()
-        self.write_rendered()
-        with self.assertRaisesRegex(ValueError, "profile image mismatch"):
+        with self.assertRaisesRegex(ValueError, "web sandbox image mismatch"):
             self.verify()
 
     def test_new_default_project_service_requires_review(self):
@@ -411,15 +404,13 @@ class CandidateRenderTest(unittest.TestCase):
                 rendered["services"][service]["image"],
                 f"ghcr.io/bittersecurity/{image}:1.2.3-rc.1",
             )
-        for service, (image, profile) in identity.PROFILE_SERVICES.items():
-            self.assertIn(profile, rendered["services"][service]["profiles"])
-            self.assertEqual(
-                rendered["services"][service]["image"],
-                f"ghcr.io/bittersecurity/{image}:1.2.3-rc.1",
-            )
         self.assertEqual(
             rendered["services"]["langgraph"]["environment"]["DECEPTICON_PUBLIC_WEB_IMAGE"],
-            "ghcr.io/bittersecurity/decepticon-public-web:1.2.3-rc.1",
+            "ghcr.io/bittersecurity/decepticon-sandbox:1.2.3-rc.1",
+        )
+        self.assertEqual(
+            rendered["services"]["langgraph"]["environment"]["DECEPTICON_OPENSHELL_IMAGE"],
+            "ghcr.io/bittersecurity/decepticon-sandbox:1.2.3-rc.1",
         )
         identity.require_quantum_commands(rendered["services"])
         postgres_images = [

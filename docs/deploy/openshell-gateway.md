@@ -60,18 +60,16 @@ admits out of the box; an explicit operator value is always respected,
 including `0`, which fails closed. `make openshell-up` honors the same
 env var manually. See Security notes below.
 
-The `openshell` profile uses the versioned
-`ghcr.io/bittersecurity/decepticon-public-web:${DECEPTICON_VERSION}` image.
-An installed home pulls the published image; a source checkout can build it
-from `containers/public-web.Dockerfile`. The release candidate records its
-digest and verifies both the profile service and Quantum server point to the
-same version. Its one-shot service exits after checking the Rust web CLI.
-Set `DECEPTICON_PUBLIC_WEB_IMAGE` to another available image only when it
-contains the same Rust CLI at `/usr/local/bin/decepticon-sandbox-web`.
-After changing the web CLI source in a checkout, run
-`docker compose --profile openshell build openshell-public-web-image` before
-restarting the gateway. A sandbox already running from a rebuilt image keeps
-its old image bytes. Inspect `dcptw-*` entries with
+The released `decepticon-sandbox` image contains both the engagement tools and
+the Rust public-web CLI at `/usr/local/bin/decepticon-sandbox-web`. Quantum
+uses that same versioned image for its separate `dcptw-*` public-web sandbox;
+the two sandbox instances retain different OpenShell network policies. The
+release candidate verifies the Quantum web image setting matches the sandbox
+image and its recorded digest. Set `DECEPTICON_PUBLIC_WEB_IMAGE` to another
+image only when it contains the compatible Rust CLI. After changing the web
+CLI source in a checkout, rebuild `decepticon-sandbox` before restarting the
+gateway. A sandbox already running from a rebuilt image keeps its old image
+bytes. Inspect `dcptw-*` entries with
 `openshell sandbox list` and `openshell sandbox get NAME -o json`, then use
 `openshell sandbox delete NAME` for those public-web sandboxes before the next
 web request. When using an immutable image tag or digest, changing
