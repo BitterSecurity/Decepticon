@@ -211,6 +211,7 @@ dated version section and add a comparison link.
 - fix\(compose\): start published LiteLLM through a root-drop wrapper ([PR #1915](https://github.com/BitterSecurity/Decepticon/pull/1915)).
 - fix: remove vulnerable dependencies from isolated Python fixtures ([PR #1900](https://github.com/BitterSecurity/Decepticon/pull/1900)).
 - docs\(quantum\): match Claude OAuth content\_filter to Python invoke ([PR #1913](https://github.com/BitterSecurity/Decepticon/pull/1913)).
+- Proposed guidance on keeping backup manifests, local paths, and database names out of public reports ([PR #2184](https://github.com/BitterSecurity/Decepticon/pull/2184)).
 - feat\(quantum\): add offline checkpoint database backup ([PR #1911](https://github.com/BitterSecurity/Decepticon/pull/1911)).
 - docs\(quantum\): close Windows event log append obligation ([PR #1906](https://github.com/BitterSecurity/Decepticon/pull/1906)).
 - feat\(quantum\): port basic telemetry onto the event path ([PR #1902](https://github.com/BitterSecurity/Decepticon/pull/1902)).
