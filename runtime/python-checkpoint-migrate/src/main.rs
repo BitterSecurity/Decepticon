@@ -875,6 +875,10 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
     }
     write_receipt(target, &intent, &decoded.items)?;
     seal_store_journal(target, &source_manifest_sha256(&store.files)?)?;
+    // The seal authenticates target history, but cannot infer SOURCE rows from its digest.
+    // Recheck the live target after sealing so a write between the first check and
+    // the seal cannot become an authenticated, source-divergent baseline.
+    verify_target(target, &decoded, true)?;
     verify(source, target)?;
     let mut readable = 0usize;
     let mut empty = 0usize;

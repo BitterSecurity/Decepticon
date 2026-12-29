@@ -189,3 +189,15 @@ After applying `cargo +1.100 fmt` to the helper manifest, the exact helper
 --all-targets` (14 unit and 9 integration passed; 6 disposable tests ignored),
 and `clippy --locked --all-targets -- -D warnings` all passed locally. The
 format-only correction does not change the measured migration behavior.
+
+### Post-seal source equality check (2026-12-29)
+
+The Store seal authenticates the target event history but receives only a
+digest of the source files. It cannot infer the expected Item values from that
+digest. The first target equality check ran before writing the receipt and
+sealing the journal. A write during that gap could therefore become part of a
+validly signed but source-divergent baseline. Migration now repeats the strict
+target equality check immediately after sealing, before its final independent
+`verify`. A write before sealing fails source equality; a write after sealing
+fails authenticated journal verification. Rust formatting and diff checks
+passed for this correction. The fresh exact-head hosted CI is pending.
