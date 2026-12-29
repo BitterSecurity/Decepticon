@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/installed-upgrade-qualification.yml'
+      - 'runtime/python-checkpoint-migrate/**'
       - 'scripts/qualification/v222_upgrade_rollback.py'
       - 'scripts/qualification/v222_rollback_snapshot.sh'
   workflow_dispatch:
