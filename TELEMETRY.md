@@ -226,11 +226,10 @@ anonymization.
 - **Identity:** a random `install_id` (never machine- or IP-derived) plus a
   per-engagement `session_id` that is a salted hash. Neither is linked to an
   account; we cannot contact you from telemetry alone.
-- **Retention.** The client, the gateway, and the exporter in this
-  repository set no retention period and no deletion trigger. The gateway
-  forwards batches to the maintainers' PostHog project. No code in this
-  repository expires those events. There is no fixed expiry here, and
-  there is no self-service deletion.
+- **Retention.** The code sets no retention period for events or training exports.
+  The gateway forwards batches to the maintainers' PostHog project. The
+  client, gateway, and exporter define no automatic deletion trigger.
+  There is no self-service deletion.
 - **Separate copies.** `telemetry-gateway/export_corpus.py` can write
   training JSONL reconstructed from PostHog.
   `telemetry-gateway/redact_corpus.py` can write a training set and a
