@@ -469,23 +469,6 @@ class Proof:
         started = self.check(
             "upgrade", "candidate `serve` starts after `migrate`", code == 0, output[-1500:]
         )
-        if not started and self.args.gateway_image_workaround:
-            subprocess.run(
-                [
-                    "docker",
-                    "tag",
-                    self.args.gateway_image_workaround,
-                    "decepticon-public-web:local",
-                ],
-                check=True,
-            )
-            code, output = install.serve("new-serve-with-workaround")
-            started = self.check(
-                "upgrade",
-                "candidate `serve` starts once decepticon-public-web:local is supplied by hand",
-                code == 0,
-                output[-1500:],
-            )
         _, help_text = install.run("new-help", [str(install.launcher), "--help"])
         _, old_help = install.run("old-help", [str(old / "decepticon"), "--help"])
         removed = sorted(command_names(old_help) - command_names(help_text))
@@ -517,8 +500,8 @@ class Proof:
         status, _ = install.request("POST", "/threads/search", {"limit": 10})
         self.check(
             "upgrade",
-            "a client that sends no token still reaches /threads/search",
-            status == 200,
+            "a client without the installed API token is rejected",
+            status == 401,
             status,
         )
         status, assistants = install.request(
@@ -681,10 +664,6 @@ def main() -> int:
     parser.add_argument("--restart-before-upgrade", action="store_true")
     parser.add_argument("--port-base", type=int, default=31000)
     parser.add_argument("--stub-port", type=int, default=18099)
-    parser.add_argument(
-        "--gateway-image-workaround",
-        help="local image to tag as decepticon-public-web:local if the candidate cannot start",
-    )
     parser.add_argument("--keep", action="store_true", help="keep containers and volumes")
     return Proof(parser.parse_args()).run()
 

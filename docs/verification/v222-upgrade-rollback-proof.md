@@ -161,6 +161,14 @@ The script exits 1 while any check fails and writes `report.json` plus one log p
 launcher command. It removes its containers and volumes unless `--keep` is given,
 and leaves its `/tmp/decepticon-rollback-*` directories, which hold the backup.
 
+The current script has no local public-web image workaround: the candidate
+must start from the versioned `decepticon-sandbox` image shipped with its web
+CLI. A client without the installed Quantum API token must receive 401; the
+authorized client must still complete the API checks. Work started on the
+candidate must remain readable after rollback for that preservation check to
+pass. The historical results above predate these script changes and cannot
+qualify a newer candidate.
+
 ## Not covered
 
 Windows and macOS, a real model, the interactive CLI session, web, C2 and BHCE
@@ -181,3 +189,15 @@ The installed upgrade and rollback test was not rerun on this head. The
 measurements above remain explicitly tied to `2b567789` and cannot qualify
 the current candidate. PR #2133's public-web release image work is still
 separate and has not been published or exercised by this test.
+
+## Latest source review, 2026-12-29 KST
+
+The harness was replayed on `main` `e84f3833`. The `#2133` statement above
+records the earlier review; `#2146` subsequently packaged the Rust web CLI in
+the released sandbox image and removed the separate public-web image service.
+The harness no longer supplies a fake local image after a failed `serve`.
+It also expects the intended 401 response for a client without the Quantum
+API token, while continuing to require authorized API access. Candidate-only
+work still must survive rollback to pass the preservation check. No installed
+upgrade or rollback measurement was run on `e84f3833`; all results in the
+table above remain historical.
