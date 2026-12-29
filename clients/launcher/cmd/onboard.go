@@ -799,7 +799,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 			huh.NewGroup(
 				huh.NewNote().
 					Title("LM Studio").
-					Description("LM Studio runs a local OpenAI-compatible server.\nLaunch the LM Studio app, load a model, and start\nthe server (Developer tab → Start). The default\nport is 1234. If exactly one model is loaded, the\nwizard detects and selects it automatically."),
+					Description("LM Studio runs a local OpenAI-compatible server.\nLoad a model and start the server (Developer tab).\nThe LiteLLM container must reach that server;\ncheck its network bind if startup reports failure.\nIf one model is listed, the wizard selects it."),
 				huh.NewInput().
 					Title("LMSTUDIO_API_BASE").
 					Placeholder(defaultLMStudioAPIBase).

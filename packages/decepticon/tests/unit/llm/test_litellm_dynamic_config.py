@@ -944,6 +944,41 @@ _CUSTOM_OPENAI_ENV = {
 }
 
 
+def test_onboarded_lmstudio_model_is_registered_in_proxy_config(tmp_path: Path) -> None:
+    env = {
+        "DECEPTICON_AUTH_PRIORITY": "lmstudio_local",
+        "LMSTUDIO_API_BASE": "http://fixture:18080/v1",
+        "LMSTUDIO_MODEL": "fixture-model",
+        "LMSTUDIO_API_KEY": "lm-studio",
+    }
+    with patch.dict(os.environ, env, clear=True):
+        output = write_dynamic_config(
+            _MODULE_PATH.parent / "litellm.yaml", tmp_path / "runtime.yaml"
+        )
+    routes = yaml.safe_load(output.read_text())["model_list"]
+    assert any(route["model_name"] == "lm_studio/fixture-model" for route in routes)
+
+
+def test_legacy_lmstudio_placeholder_is_not_registered() -> None:
+    env = {
+        "LMSTUDIO_API_BASE": "http://host.docker.internal:1234/v1",
+        "LMSTUDIO_MODEL": "your-lmstudio-model-here",
+        "LMSTUDIO_API_KEY": "lm-studio",
+    }
+    assert not any(name.startswith("lm_studio/") for name in collect_requested_models(env))
+
+
+def test_lmstudio_model_only_uses_container_defaults(tmp_path: Path) -> None:
+    with patch.dict(os.environ, {"LMSTUDIO_MODEL": "fixture-model"}, clear=True):
+        output = write_dynamic_config(
+            _MODULE_PATH.parent / "litellm.yaml", tmp_path / "runtime.yaml"
+        )
+    routes = yaml.safe_load(output.read_text())["model_list"]
+    route = next(route for route in routes if route["model_name"] == "lm_studio/fixture-model")
+    assert route["litellm_params"]["api_base"] == "http://host.docker.internal:1234/v1"
+    assert route["litellm_params"]["api_key"] == "lm-studio"
+
+
 def test_collect_requested_models_registers_onboarded_custom_openai_endpoint() -> None:
     assert collect_requested_models(_CUSTOM_OPENAI_ENV) == {"custom/qwen3-coder"}
     params = build_model_entry("custom/qwen3-coder")["litellm_params"]
