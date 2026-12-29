@@ -681,10 +681,6 @@
         "mode": "chat"
       },
       "review_differences": {
-        "max_input_tokens": {
-          "catalog": 1050000,
-          "upstream": 922000
-        },
         "mode": {
           "catalog": "responses",
           "upstream": "chat"

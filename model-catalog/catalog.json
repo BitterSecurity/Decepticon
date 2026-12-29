@@ -2571,8 +2571,10 @@
         "output_cost_per_token_above_272k_tokens": 7.5e-06,
         "cache_read_input_token_cost_above_272k_tokens": 1e-07,
         "cache_creation_input_token_cost_above_272k_tokens": 2.5e-06,
-        "max_input_tokens": 1050000,
-        "max_output_tokens": 128000
+        "max_input_tokens": 922000,
+        "max_output_tokens": 128000,
+        "pricing_source": "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+        "pricing_checked_at": "2026-12-29"
       },
       "ui": {
         "id": "openai/gpt-6.1-terra",

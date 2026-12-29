@@ -92,6 +92,7 @@ def test_terra_is_a_responses_model_with_public_prices_and_reasoning() -> None:
     assert terra["info"]["input_cost_per_token"] == 0.000001
     assert terra["info"]["output_cost_per_token"] == 0.000005
     assert terra["info"]["cache_read_input_token_cost"] == 0.00000005
+    assert terra["info"]["max_input_tokens"] == 922000
     assert terra["ui"]["reasoningEfforts"] == ["none", "low", "medium", "high", "xhigh", "max"]
     routes = yaml.safe_load((ROOT / "config/litellm.yaml").read_text())["model_list"]
     route = next(r for r in routes if r["model_name"] == terra["id"])
