@@ -746,17 +746,27 @@ func runPythonCheckpointCommand(c *Ctx, action, source, target string) ([]byte, 
 	if action != "migrate" && action != "verify" {
 		return nil, fmt.Errorf("invalid Python checkpoint action %q", action)
 	}
+	key := strings.TrimSpace(c.Env["QUANTUM_STORE_JOURNAL_KEY_HEX"])
 	if strings.TrimSpace(os.Getenv(pythonCheckpointBinEnv)) != "" {
 		bin, err := pythonCheckpointMigrateBin()
 		if err != nil {
 			return nil, err
 		}
-		return exec.Command(bin, action, source, target).CombinedOutput()
+		if !config.ValidStoreJournalKey(key) {
+			return nil, fmt.Errorf("Store journal key is missing or invalid")
+		}
+		cmd := exec.Command(bin, action, source, target)
+		cmd.Env = append(os.Environ(), "QUANTUM_STORE_JOURNAL_KEY_HEX="+key)
+		return cmd.CombinedOutput()
 	}
 	cmd, err := checkpointContainerCommandForAction(c, action, source, target)
 	if err != nil {
 		return nil, err
 	}
+	if !config.ValidStoreJournalKey(key) {
+		return nil, fmt.Errorf("Store journal key is missing or invalid")
+	}
+	cmd.Env = append(os.Environ(), "QUANTUM_STORE_JOURNAL_KEY_HEX="+key)
 	return cmd.CombinedOutput()
 }
 
@@ -809,6 +819,7 @@ func checkpointContainerArgsForAction(c *Ctx, action, source, target string) ([]
 	image := "ghcr.io/bittersecurity/decepticon-quantum-agent:" + version
 	return []string{"run", "--rm", "--network", "container:" + postgres,
 		"--user", "0:0", "--mount", mount,
+		"--env", "QUANTUM_STORE_JOURNAL_KEY_HEX",
 		"--entrypoint", "python_checkpoint_migrate", image, action, "/source", uri.String()}, nil
 }
 

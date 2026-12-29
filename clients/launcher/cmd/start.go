@@ -317,6 +317,9 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if err := ensureQuantumAPIToken(env); err != nil {
 		return fmt.Errorf("ensure Quantum API token: %w", err)
 	}
+	if err := ensureStoreJournalKey(env); err != nil {
+		return fmt.Errorf("ensure Store journal key: %w", err)
+	}
 	if err := migrateLegacyCredentials(env); err != nil {
 		return fmt.Errorf("upgrade legacy credentials: %w", err)
 	}
@@ -760,6 +763,31 @@ func ensureQuantumAPIToken(env map[string]string) error {
 	}
 	env[key] = token
 	return os.Setenv(key, token)
+}
+
+// Persist the signing key outside PostgreSQL. A replacement key cannot
+// authenticate an existing Store journal and must fail closed.
+func ensureStoreJournalKey(env map[string]string) error {
+	const name = "QUANTUM_STORE_JOURNAL_KEY_HEX"
+	value := strings.TrimSpace(os.Getenv(name))
+	if value == "" {
+		value = strings.TrimSpace(env[name])
+	}
+	if value == "" {
+		generated, err := config.NewStoreJournalKey()
+		if err != nil {
+			return err
+		}
+		if err := config.SetEnvKey(config.EnvPath(), name, generated); err != nil {
+			return err
+		}
+		value = generated
+	}
+	if !config.ValidStoreJournalKey(value) {
+		return fmt.Errorf("Store journal key must be 32 bytes of hex")
+	}
+	env[name] = value
+	return os.Setenv(name, value)
 }
 
 // checkDefaultCredentials refuses to start when compose fallback credentials
