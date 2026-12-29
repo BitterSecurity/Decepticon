@@ -306,6 +306,8 @@ Launcher default start adds profiles `cli` and `openshell`:
 `cli`, `openshell-gateway-init`,
 `openshell-gateway`. The current launcher closure has 10 services; the
 recorded Stage 0 / A0 baseline retains its historical 11-service set.
+Its eleventh service, `openshell-public-web-image`, was a one-shot image
+check and is absent from the current Compose stack.
 
 Optional profiles: `reversing` (`rea-mcp`), `c2-sliver` (`c2-sliver`),
 `ad` (`bhce-postgres-init`, `bhce-neo4j`, `bhce`), `c2-havoc`
