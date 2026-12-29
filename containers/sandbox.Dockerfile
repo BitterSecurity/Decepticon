@@ -105,8 +105,9 @@ FROM rust:1-slim-bookworm@sha256:f2c004e3d2d8b547e8cf7ffbc29205385f4e71d23e53e4e
 ARG INSTALL_OBSCURA=true
 ARG OBSCURA_REPO=https://github.com/h4ckf0r0day/obscura.git
 ARG OBSCURA_COMMIT=3bae60909615ed5a2ca263a12c300a4a545ed3ce
+# Keep downloaded crates cached; compiled outputs belong to this source layer.
+# A shared target cache can reuse a binary built for a different Obscura commit.
 RUN --mount=type=cache,target=/usr/local/cargo/registry,id=obscura-cargo-registry \
-    --mount=type=cache,target=/build/target,id=obscura-target \
     set -eu; \
     mkdir -p /out; \
     if [ "$INSTALL_OBSCURA" != "true" ]; then \
@@ -129,10 +130,18 @@ FROM rust:1.100-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee8
 WORKDIR /build/scanner
 COPY sandbox/tools/scanner/Cargo.toml sandbox/tools/scanner/Cargo.lock ./
 COPY sandbox/tools/scanner/src/ ./src/
+# Keep compiled scanner outputs in the layer that copied its exact source.
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked,id=sandbox-scanner-cargo-registry \
-    --mount=type=cache,target=/build/target,sharing=locked,id=sandbox-scanner-target \
     CARGO_TARGET_DIR=/build/target cargo build --release --locked --bin decepticon-sandbox-scanner && \
     install -Dm0755 /build/target/release/decepticon-sandbox-scanner /out/decepticon-sandbox-scanner
+
+# Export only the built bytes for CI comparison with the final image. These
+# stages do not change the default sandbox image, which remains the last stage.
+FROM scratch AS sandbox-obscura-proof
+COPY --from=obscura-build /out/obscura /obscura
+
+FROM scratch AS sandbox-scanner-proof
+COPY --from=sandbox-scanner-build /out/decepticon-sandbox-scanner /decepticon-sandbox-scanner
 
 # The public-web CLI runs in a separately policy-bound OpenShell sandbox,
 # using the same released image as engagement tools.

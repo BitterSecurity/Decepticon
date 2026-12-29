@@ -641,6 +641,34 @@ jobs:
             --security-opt no-new-privileges:true --user 1000:1000 \
             --entrypoint /usr/local/bin/decepticon-sandbox-web \
             decepticon-sandbox:ci --help
+      - name: Verify sandbox Rust binaries match their build stages
+        if: matrix.image == 'sandbox'
+        shell: bash
+        run: |
+          set -euo pipefail
+          proof="$RUNNER_TEMP/sandbox-source-proof"
+          mkdir -p "$proof/obscura" "$proof/scanner" "$proof/final"
+          docker buildx build -f containers/sandbox.Dockerfile \
+            --target sandbox-obscura-proof \
+            --output "type=local,dest=$proof/obscura" .
+          docker buildx build -f containers/sandbox.Dockerfile \
+            --target sandbox-scanner-proof \
+            --output "type=local,dest=$proof/scanner" .
+          container=$(docker create decepticon-sandbox:ci)
+          trap 'docker rm -f "$container" >/dev/null' EXIT
+          docker cp "$container:/usr/local/bin/obscura" "$proof/final/obscura"
+          docker cp "$container:/usr/local/bin/decepticon-sandbox-scanner" "$proof/final/decepticon-sandbox-scanner"
+          cmp "$proof/obscura/obscura" "$proof/final/obscura"
+          cmp "$proof/scanner/decepticon-sandbox-scanner" "$proof/final/decepticon-sandbox-scanner"
+          sha256sum "$proof/final/obscura" "$proof/final/decepticon-sandbox-scanner"
+          docker image inspect --format 'image={{.Id}} platform={{.Os}}/{{.Architecture}}' decepticon-sandbox:ci
+          git rev-parse HEAD
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges:true --user 1000:1000 \
+            --entrypoint /usr/local/bin/obscura decepticon-sandbox:ci --version
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges:true --user 1000:1000 \
+            --entrypoint /usr/local/bin/decepticon-sandbox-scanner decepticon-sandbox:ci --help
       - name: LiteLLM authenticated Ollama-only inventory smoke
         if: matrix.image == 'litellm'
         run: |
