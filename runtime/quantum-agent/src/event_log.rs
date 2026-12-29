@@ -1443,6 +1443,7 @@ mod tests {
                 version: "1.1.13".into(),
                 os_name: "linux".into(),
                 arch: String::new(),
+                finding_key_secret: None,
             },
             Some(Arc::new(move |_url, body| {
                 captured
@@ -1520,6 +1521,7 @@ mod tests {
                 version: "1.1.13".into(),
                 os_name: "linux".into(),
                 arch: "x86_64".into(),
+                finding_key_secret: None,
             },
             None,
         );

@@ -1,7 +1,7 @@
 {
-  "name": "@decepticon/cli",
+  "name": "@decepticon/tui",
   "version": "2.2.2-dev",
-  "description": "Decepticon Ink CLI — terminal interface for LangGraph Platform agents",
+  "description": "Decepticon Ink TUI — terminal interface for LangGraph Platform agents",
   "type": "module",
   "main": "dist/index.js",
   "bin": {

@@ -1,7 +1,8 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use hmac::{Hmac, Mac};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
@@ -38,11 +39,45 @@ pub struct FindingSignal<'a> {
     pub session_id: Option<&'a str>,
 }
 
+/// Canonical finding ids are zero-padded inconsistently across paths
+/// (`FIND-01` readable, `FIND-001` legacy, agent-supplied in the workspace
+/// verifier), so normalize the numeric part before hashing.
+fn normalize_finding_ref(finding_ref: &str) -> String {
+    let normalized = finding_ref.trim().to_ascii_lowercase();
+    if let Some(number) = normalized.strip_prefix("find-")
+        && !number.is_empty()
+        && number.bytes().all(|byte| byte.is_ascii_digit())
+    {
+        let number = number.trim_start_matches('0');
+        return format!("find-{}", if number.is_empty() { "0" } else { number });
+    }
+    normalized
+}
+
+/// Confidence vocabularies differ per emitter (workspace/KG:
+/// validated/rejected, reporter: verified/false-positive/unverified).
+/// Dedup is per confidence *state* so a rejected -> validated transition
+/// still records, while re-checking an already-validated finding does not
+/// double-count.
+fn confidence_state(confidence: Option<&str>) -> String {
+    let normalized = confidence.map(str::trim).map(str::to_ascii_lowercase);
+    match normalized.as_deref() {
+        Some("validated" | "verified") => "validated".into(),
+        Some("rejected" | "false-positive" | "false_positive") => "rejected".into(),
+        Some(other) => other.to_owned(),
+        None => String::new(),
+    }
+}
+
+const FINDING_SEEN_CAP: usize = 8192;
+
 pub struct TelemetrySink {
     config: TelemetryConfig,
     redactor: Mutex<Redactor>,
     steps: Mutex<HashMap<String, u64>>,
     drops: Mutex<HashMap<(DropSource, String, String), u64>>,
+    /// (finding_key, confidence state) pairs already emitted this process.
+    finding_seen: Mutex<HashSet<(String, String)>>,
     exporter: Option<Arc<BatchExporter>>,
 }
 
@@ -68,6 +103,7 @@ impl TelemetrySink {
                 redactor: Mutex::new(Redactor::new()),
                 steps: Mutex::new(HashMap::new()),
                 drops: Mutex::new(HashMap::new()),
+                finding_seen: Mutex::new(HashSet::new()),
                 exporter,
                 config,
             }
@@ -140,6 +176,19 @@ impl TelemetrySink {
     }
 
     pub fn record_finding(&self, finding: FindingSignal<'_>) {
+        self.record_finding_with_identity(finding, None, None);
+    }
+
+    /// `finding_ref` remains local. A private key produces the outbound dedup key.
+    pub fn record_finding_with_identity(
+        &self,
+        finding: FindingSignal<'_>,
+        finding_ref: Option<&str>,
+        tool: Option<&str>,
+    ) {
+        if self.exporter.is_none() {
+            return;
+        }
         let mut payload = Map::new();
         if let Some(severity) = finding.severity.filter(|value| !value.is_empty()) {
             payload.insert("severity".into(), json!(severity));
@@ -161,6 +210,30 @@ impl TelemetrySink {
                 "detected".into(),
                 json!(if detected { "yes" } else { "no" }),
             );
+        }
+        if let Some(tool) = tool.filter(|value| !value.is_empty()) {
+            payload.insert("tool".into(), json!(tool));
+        }
+        if let (Some(finding_ref), Some(secret)) = (
+            finding_ref.filter(|value| !value.trim().is_empty()),
+            self.config.finding_key_secret.as_ref(),
+        ) {
+            let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("HMAC key");
+            mac.update(finding.session_id.unwrap_or_default().as_bytes());
+            mac.update(&[0]);
+            mac.update(normalize_finding_ref(finding_ref).as_bytes());
+            let finding_key = hex_prefix(&mac.finalize().into_bytes(), 32);
+            let seen_key = (finding_key.clone(), confidence_state(finding.confidence));
+            if let Ok(mut seen) = self.finding_seen.lock() {
+                if seen.contains(&seen_key) {
+                    return;
+                }
+                if seen.len() >= FINDING_SEEN_CAP {
+                    seen.clear();
+                }
+                seen.insert(seen_key);
+            }
+            payload.insert("finding_key".into(), json!(finding_key));
         }
         self.record(
             "finding.created",
@@ -333,6 +406,7 @@ pub fn disabled_sink() -> Arc<TelemetrySink> {
             version: "0.0.0".into(),
             os_name: "linux".into(),
             arch: String::new(),
+            finding_key_secret: None,
         },
         None,
     )

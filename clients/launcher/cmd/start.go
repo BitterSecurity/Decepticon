@@ -548,6 +548,19 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if err := waitForStartupServices(cmd.Context(), c, env, existingEngagement); err != nil {
 		return fmt.Errorf("service readiness: %w; inspect `decepticon doctor` and `decepticon logs` (services kept)", err)
 	}
+	modelFlag, _ := cmd.Flags().GetString("model")
+	sessionModel := effectiveSessionModel(modelFlag, os.Getenv("DECEPTICON_MODEL_OVERRIDE"), env["DECEPTICON_MODEL_OVERRIDE"])
+	if backgroundRun || (existingEngagement != "" && !attachInteractive) {
+		sessionModel = "" // no interactive CLI receives a per-session model
+	}
+	if desktopRuntime == nil {
+		if err := verifyLMStudioContainerRoute(cmd.Context(), env, sessionModel, c.ExecCapture); err != nil {
+			if lmStudioIsPrimary(env, sessionModel) {
+				return err
+			}
+			ui.Warning("LM Studio fallback is unavailable: " + err.Error())
+		}
+	}
 	// Keep the selected history stable until the configured services are ready.
 	releaseCheckpointDecision()
 
@@ -606,8 +619,8 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	for key, value := range controlsEnv {
 		cliEnv[key] = value
 	}
-	if modelFlag, _ := cmd.Flags().GetString("model"); modelFlag != "" {
-		cliEnv["DECEPTICON_MODEL_OVERRIDE"] = modelFlag
+	if sessionModel != "" {
+		cliEnv["DECEPTICON_MODEL_OVERRIDE"] = sessionModel
 	}
 	applyResumeEnv(cliEnv, thread, continueThread)
 	if choice.Target != "" {

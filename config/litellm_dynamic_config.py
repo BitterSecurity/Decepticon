@@ -495,6 +495,25 @@ def _ollama_model_from_env(source: Mapping[str, str]) -> str | None:
     return f"ollama_chat/{model}"
 
 
+def _lmstudio_model_from_env(source: Mapping[str, str]) -> str | None:
+    """Register the model selected by launcher onboarding without an override."""
+    base = _clean_model(source.get("LMSTUDIO_API_BASE"))
+    model = _clean_model(source.get("LMSTUDIO_MODEL"))
+    if (source.get("LMSTUDIO_API_BASE") or "").strip() and base is None:
+        return None
+    if (source.get("LMSTUDIO_MODEL") or "").strip() and model is None:
+        return None
+    if (source.get("LMSTUDIO_API_KEY") or "").strip() and not _configured_credential(
+        source.get("LMSTUDIO_API_KEY")
+    ):
+        return None
+    if base is None and model is None:
+        return None
+    if model is None:
+        model = "qwen2.5-coder-7b-instruct"
+    return model if model.lower().startswith("lm_studio/") else f"lm_studio/{model}"
+
+
 def _vllm_model_from_env(source: Mapping[str, str]) -> str | None:
     """Derive ``hosted_vllm/<model>`` from VLLM_API_BASE / VLLM_MODEL.
 
@@ -608,9 +627,8 @@ def _compat_gateway_models_from_env(source: Mapping[str, str]) -> set[str]:
 def collect_requested_models(env: Mapping[str, str] | None = None) -> set[str]:
     """Collect model IDs requested through DECEPTICON_MODEL* env vars.
 
-    Also picks up the OSS-friendly ``OLLAMA_MODEL`` shortcut so a user
-    can pull any local model and just point the launcher at it without
-    learning the LiteLLM model-id syntax.
+    Also picks up the local Ollama and LM Studio models selected by
+    launcher onboarding without requiring a separate model override.
     """
     source = env if env is not None else os.environ
     models: set[str] = set()
@@ -627,6 +645,10 @@ def collect_requested_models(env: Mapping[str, str] | None = None) -> set[str]:
     ollama_model = _ollama_model_from_env(source)
     if ollama_model is not None:
         models.add(ollama_model)
+
+    lmstudio_model = _lmstudio_model_from_env(source)
+    if lmstudio_model is not None:
+        models.add(lmstudio_model)
 
     vllm_model = _vllm_model_from_env(source)
     if vllm_model is not None:
@@ -1173,6 +1195,7 @@ def merge_dynamic_models(
 ) -> dict[str, Any]:
     """Append requested models not already present in a LiteLLM config."""
     merged = copy.deepcopy(dict(config))
+    source = env if env is not None else os.environ
 
     # Conditionally inject subscription OAuth routes
     _inject_subscription_routes(merged, env)
@@ -1185,7 +1208,7 @@ def merge_dynamic_models(
             model_list.append(route)
             existing.add(route["model_name"])
 
-    for model_name in sorted(collect_requested_models(env)):
+    for model_name in sorted(collect_requested_models(source)):
         if model_name in existing:
             # Already registered by ``_inject_subscription_routes`` (or a
             # static entry in litellm.yaml). Skip the API-key validator —
@@ -1194,7 +1217,14 @@ def merge_dynamic_models(
             # they are valid subscription targets.
             continue
         validate_model_name(model_name)
-        model_list.append(build_model_entry(model_name))
+        route = build_model_entry(model_name)
+        if model_name.startswith("lm_studio/"):
+            params = route["litellm_params"]
+            if not source.get("LMSTUDIO_API_BASE", "").strip():
+                params["api_base"] = "http://host.docker.internal:1234/v1"
+            if not source.get("LMSTUDIO_API_KEY", "").strip():
+                params["api_key"] = "lm-studio"
+        model_list.append(route)
         existing.add(model_name)
 
     merged["model_list"] = model_list

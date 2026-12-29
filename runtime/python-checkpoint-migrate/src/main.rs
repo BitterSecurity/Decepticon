@@ -65,6 +65,7 @@ enum PickleValue {
     F64(f64),
     Bytes(Vec<u8>),
     String(String),
+    Uuid(u128),
     List(Vec<PickleValue>),
     Tuple(Vec<PickleValue>),
     Set(BTreeSet<HashableValue>),
@@ -84,6 +85,7 @@ enum HashableValue {
     F64(f64),
     Bytes(Vec<u8>),
     String(String),
+    Uuid(u128),
     Tuple(Vec<HashableValue>),
     FrozenSet(BTreeSet<HashableValue>),
 }
@@ -109,8 +111,9 @@ impl Ord for HashableValue {
                 HashableValue::F64(_) => 3,
                 HashableValue::Bytes(_) => 4,
                 HashableValue::String(_) => 5,
-                HashableValue::Tuple(_) => 6,
-                HashableValue::FrozenSet(_) => 7,
+                HashableValue::Uuid(_) => 6,
+                HashableValue::Tuple(_) => 7,
+                HashableValue::FrozenSet(_) => 8,
             }
         }
         match (self, other) {
@@ -123,6 +126,7 @@ impl Ord for HashableValue {
             (Self::F64(a), Self::F64(b)) => a.total_cmp(b),
             (Self::Bytes(a), Self::Bytes(b)) => a.cmp(b),
             (Self::String(a), Self::String(b)) => a.cmp(b),
+            (Self::Uuid(a), Self::Uuid(b)) => a.cmp(b),
             (Self::Tuple(a), Self::Tuple(b)) => a.cmp(b),
             (Self::FrozenSet(a), Self::FrozenSet(b)) => a.cmp(b),
             _ => rank(self).cmp(&rank(other)),
@@ -130,8 +134,7 @@ impl Ord for HashableValue {
     }
 }
 
-const USAGE: &str =
-    "usage: python_checkpoint_migrate [-h] {inspect,catalog,migrate,verify} SOURCE [TARGET]";
+const USAGE: &str = "usage: python_checkpoint_migrate [-h] {inspect,catalog,run-catalog,migrate,verify} SOURCE [TARGET]";
 const OPS: &str = ".langgraph_ops.pckl";
 
 const QUANTUM_KEYS: &[&str] = &[
@@ -200,6 +203,7 @@ const DECEPTICON_BRIDGE_CHANNELS: &[&str] = &[
 enum Action {
     Inspect(OsString),
     Catalog(OsString),
+    RunCatalog(OsString),
     Migrate(OsString, OsString),
     Verify(OsString, OsString),
 }
@@ -373,6 +377,7 @@ fn parse_args() -> Result<Option<Action>, String> {
     match operands.as_slice() {
         [a, s] if a == "inspect" => Ok(Some(Action::Inspect(s.clone()))),
         [a, s] if a == "catalog" => Ok(Some(Action::Catalog(s.clone()))),
+        [a, s] if a == "run-catalog" => Ok(Some(Action::RunCatalog(s.clone()))),
         [a, s, t] if a == "migrate" => Ok(Some(Action::Migrate(s.clone(), t.clone()))),
         [a, s, t] if a == "verify" => Ok(Some(Action::Verify(s.clone(), t.clone()))),
         [] => Err("expected ACTION SOURCE [TARGET]".to_owned()),
@@ -390,6 +395,7 @@ fn run(action: Action) -> io::Result<()> {
     match action {
         Action::Inspect(source) => inspect(Path::new(&source)),
         Action::Catalog(source) => catalog(Path::new(&source)),
+        Action::RunCatalog(source) => run_catalog(Path::new(&source)),
         Action::Migrate(source, target) => migrate(Path::new(&source), &uri(&target)?),
         Action::Verify(source, target) => verify(Path::new(&source), &uri(&target)?),
     }
@@ -490,6 +496,188 @@ fn catalog(source: &Path) -> io::Result<()> {
         serde_json::to_string_pretty(&report).map_err(io::Error::other)?
     );
     Ok(())
+}
+
+/// Inventory v2 run attempts without selecting a Quantum execution mapping.
+/// Include counters whose run rows were deleted by the old API.
+fn run_catalog(source: &Path) -> io::Result<()> {
+    let store = open_source(source)?;
+    refuse_missing(&store)?;
+    refuse_live(&store)?;
+    let expected = [
+        ".langgraph_checkpoint.1.pckl",
+        ".langgraph_checkpoint.2.pckl",
+        ".langgraph_checkpoint.3.pckl",
+        OPS,
+        ".langgraph_retry_counter.pckl",
+        "store.pckl",
+        "store.vectors.pckl",
+    ]
+    .into_iter()
+    .collect::<BTreeSet<_>>();
+    let actual = store
+        .files
+        .iter()
+        .map(|file| file.name.as_str())
+        .collect::<BTreeSet<_>>();
+    if actual != expected {
+        return Err(decode_error(
+            "run-catalog requires exactly seven v2.2.2 source files",
+        ));
+    }
+    let before = hashes(&store);
+    let work = WorkDir::create()?;
+    copy_store(&store.dir, &work.source)?;
+    if open_source(&work.source)?.files != store.files
+        || hashes(&open_source(&store.dir)?) != before
+    {
+        return Err(decode_error("run-catalog source changed during snapshot"));
+    }
+    let ops = load_pickle(&work.source.join(OPS))?;
+    let retry = load_pickle(&work.source.join(".langgraph_retry_counter.pckl"))?;
+    let report = run_inventory(&store.files, &ops, &retry)?;
+    if hashes(&open_source(&store.dir)?) != before {
+        return Err(decode_error("run-catalog source changed during decode"));
+    }
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&report).map_err(io::Error::other)?
+    );
+    Ok(())
+}
+
+fn run_uuid(value: &PickleValue) -> io::Result<uuid::Uuid> {
+    let text = uuid_text(value).or_else(|| match value {
+        PickleValue::String(text) => Some(text.clone()),
+        _ => None,
+    });
+    text.as_deref()
+        .and_then(|text| uuid::Uuid::parse_str(text).ok())
+        .ok_or_else(|| decode_error("run-catalog run UUID is malformed"))
+}
+
+fn run_inventory(
+    files: &[SourceFile],
+    ops: &PickleValue,
+    retry: &PickleValue,
+) -> io::Result<Value> {
+    let ops = pickle_dict(ops).ok_or_else(|| decode_error("run-catalog ops is not a dict"))?;
+    let expected = [
+        "runs",
+        "threads",
+        "assistants",
+        "assistant_versions",
+        "crons",
+    ];
+    if ops.len() != expected.len()
+        || ops.keys().any(|key| match key {
+            HashableValue::String(name) => !expected.contains(&name.as_str()),
+            _ => true,
+        })
+        || ["threads", "assistants", "assistant_versions", "crons"]
+            .into_iter()
+            .any(|name| !matches!(dict_get(ops, name), Some(PickleValue::List(_))))
+    {
+        return Err(decode_error(
+            "run-catalog ops collections have an unknown shape",
+        ));
+    }
+    let runs = match dict_get(ops, "runs") {
+        Some(PickleValue::List(rows)) => rows,
+        _ => return Err(decode_error("run-catalog runs is not a list")),
+    };
+    let retry = pickle_dict(retry)
+        .ok_or_else(|| decode_error("run-catalog retry counter is not a dict"))?;
+    let mut counts = BTreeMap::new();
+    for (key, value) in retry {
+        let HashableValue::Uuid(bits) = key else {
+            return Err(decode_error("run-catalog retry key is not a UUID"));
+        };
+        let Some(count) = pickle_i64(value).filter(|count| *count >= 0) else {
+            return Err(decode_error("run-catalog retry count is invalid"));
+        };
+        counts.insert(uuid::Uuid::from_u128(*bits), count);
+    }
+    let mut seen = BTreeSet::new();
+    let mut run_rows = Vec::with_capacity(runs.len());
+    for (source_index, record) in runs.iter().enumerate() {
+        let row =
+            pickle_dict(record).ok_or_else(|| decode_error("run-catalog run row is not a dict"))?;
+        // These fields are required by the pinned langgraph-api 0.10.0 Run
+        // schema. A partial record must not look like a valid run inventory.
+        if [
+            "run_id",
+            "thread_id",
+            "assistant_id",
+            "created_at",
+            "updated_at",
+            "status",
+            "metadata",
+            "kwargs",
+            "multitask_strategy",
+        ]
+        .into_iter()
+        .any(|field| dict_get(row, field).is_none())
+        {
+            return Err(decode_error("run-catalog run row is incomplete"));
+        }
+        let run_id = run_uuid(
+            dict_get(row, "run_id").ok_or_else(|| decode_error("run-catalog run ID is missing"))?,
+        )?;
+        let thread_id = run_uuid(
+            dict_get(row, "thread_id")
+                .ok_or_else(|| decode_error("run-catalog thread ID is missing"))?,
+        )?;
+        // The published langgraph-api 0.10.0 RunStatus literal has these six
+        // values. Never echo an arbitrary source string as a status.
+        let status = match dict_get(row, "status") {
+            Some(PickleValue::String(status))
+                if matches!(
+                    status.as_str(),
+                    "pending" | "running" | "error" | "success" | "timeout" | "interrupted"
+                ) =>
+            {
+                status
+            }
+            _ => return Err(decode_error("run-catalog run status is invalid")),
+        };
+        if !seen.insert(run_id) {
+            return Err(decode_error("run-catalog duplicate run ID"));
+        }
+        run_rows.push(json!({
+            "source_index": source_index,
+            "run_id": run_id.to_string(),
+            "thread_id": thread_id.to_string(),
+            "status": status,
+            "claimed_attempts": counts.get(&run_id),
+        }));
+    }
+    let counter_rows = counts
+        .iter()
+        .map(|(run_id, claimed_attempts)| {
+            json!({
+                "run_id": run_id.to_string(),
+                "claimed_attempts": claimed_attempts,
+                "present_in_runs": seen.contains(run_id),
+            })
+        })
+        .collect::<Vec<_>>();
+    let file_sha = |name| -> io::Result<String> {
+        files
+            .iter()
+            .find(|file| file.name == name)
+            .map(|file| file.sha256.clone())
+            .ok_or_else(|| decode_error("run-catalog source file is missing"))
+    };
+    Ok(json!({
+        "format": "decepticon-v2.2.2-run-inventory-v1",
+        "source_files": files,
+        "source_inventory_sha256": hex(&Sha256::digest(serde_json::to_vec(files).map_err(io::Error::other)?)),
+        "source_ops_sha256": file_sha(OPS)?,
+        "source_retry_sha256": file_sha(".langgraph_retry_counter.pckl")?,
+        "run_rows": run_rows,
+        "counter_rows": counter_rows,
+    }))
 }
 
 fn catalog_row(record: &PickleValue, current: bool, source_index: usize) -> io::Result<Value> {
@@ -2724,6 +2912,7 @@ fn pickle_hashable(value: PickleValue) -> Result<HashableValue, String> {
         PickleValue::F64(number) => HashableValue::F64(number),
         PickleValue::Bytes(bytes) => HashableValue::Bytes(bytes),
         PickleValue::String(text) => HashableValue::String(text),
+        PickleValue::Uuid(bits) => HashableValue::Uuid(bits),
         PickleValue::Tuple(items) => HashableValue::Tuple(
             items
                 .into_iter()
@@ -2770,6 +2959,9 @@ fn reduce_global(callable: PickleValue, args: PickleValue) -> Result<PickleValue
             }
             Ok(PickleValue::Set(set))
         }
+        ("__builtin__" | "builtins", "bytes") if args.is_empty() => {
+            Ok(PickleValue::Bytes(Vec::new()))
+        }
         ("datetime", "datetime") => datetime_from_reduce(&args),
         ("datetime", "date") => date_from_reduce(&args),
         ("datetime", "timedelta" | "timezone") => Ok(PickleValue::Tuple(args)),
@@ -2779,6 +2971,22 @@ fn reduce_global(callable: PickleValue, args: PickleValue) -> Result<PickleValue
 }
 
 fn apply_build(inst: PickleValue, state: PickleValue) -> Result<PickleValue, String> {
+    if matches!(&inst, PickleValue::Global(module, _) if module == "__newobj_uuid__") {
+        let PickleValue::Dict(fields) = state else {
+            return Err("UUID BUILD is not a dict".into());
+        };
+        if fields.len() != 1 {
+            return Err("UUID BUILD has unexpected fields".into());
+        }
+        let bits = match fields.get(&HashableValue::String("int".to_owned())) {
+            Some(PickleValue::I64(number)) if *number >= 0 => *number as u128,
+            Some(PickleValue::Int(number)) => number
+                .parse::<u128>()
+                .map_err(|_| "UUID BUILD int is outside u128")?,
+            _ => return Err("UUID BUILD has invalid int".into()),
+        };
+        return Ok(PickleValue::Uuid(bits));
+    }
     if matches!(inst, PickleValue::UnbuiltItem(_)) {
         return match state {
             PickleValue::Tuple(parts) => match parts.as_slice() {
@@ -2916,6 +3124,7 @@ fn jsonable(value: &PickleValue) -> io::Result<Value> {
         PickleValue::F64(number) => json!(*number),
         PickleValue::Bytes(bytes) => Value::String(python_bytes_repr(bytes)),
         PickleValue::String(text) => Value::String(text.clone()),
+        PickleValue::Uuid(bits) => Value::String(uuid::Uuid::from_u128(*bits).to_string()),
         PickleValue::List(items) | PickleValue::Tuple(items) => {
             let mut out = Vec::with_capacity(items.len());
             for item in items {
@@ -2999,6 +3208,9 @@ fn offset_text(seconds: i64) -> String {
 }
 
 fn uuid_text(value: &PickleValue) -> Option<String> {
+    if let PickleValue::Uuid(bits) = value {
+        return Some(uuid::Uuid::from_u128(*bits).to_string());
+    }
     let map = pickle_dict(value)?;
     if map.len() != 1 {
         return None;
@@ -3143,6 +3355,7 @@ fn hashable_text(value: &HashableValue) -> String {
         HashableValue::F64(number) => number.to_string(),
         HashableValue::Bytes(bytes) => python_bytes_repr(bytes),
         HashableValue::String(text) => text.clone(),
+        HashableValue::Uuid(bits) => uuid::Uuid::from_u128(*bits).to_string(),
         HashableValue::Tuple(items) => {
             format!(
                 "({})",
@@ -4627,5 +4840,35 @@ mod tests {
             ))
         );
         assert!(pickle_int(&vec![0; 257]).is_err());
+    }
+
+    #[test]
+    fn protocol_two_retry_uuid_key_is_decoded_without_dropping_count() {
+        let data = include_bytes!("../tests/fixtures/v222_retry_uuid_protocol2.pckl");
+        let value = unpickle(data).unwrap();
+        let PickleValue::Dict(entries) = value else {
+            panic!("retry counter is not a dict");
+        };
+        assert_eq!(
+            entries.get(&HashableValue::Uuid(0x12345678_1234_5678_1234_567812345678)),
+            Some(&PickleValue::I64(1))
+        );
+        assert_eq!(entries.len(), 1);
+        assert_eq!(
+            unpickle(b"\x80\x02}q\x00}q\x01K\x01sK\x02s."),
+            Err("unhashable pickle dict key".into())
+        );
+    }
+
+    #[test]
+    fn protocol_two_empty_bytes_reduce_is_decoded_strictly() {
+        assert_eq!(
+            unpickle(b"\x80\x02c__builtin__\nbytes\nq\x00)Rq\x01."),
+            Ok(PickleValue::Bytes(Vec::new()))
+        );
+        assert_eq!(
+            unpickle(b"\x80\x02c__builtin__\nbytes\nK\x01\x85R."),
+            Err("unsupported pickle reduce __builtin__.bytes".into())
+        );
     }
 }

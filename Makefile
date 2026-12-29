@@ -146,7 +146,7 @@ dogfood: launcher
 	@{ \
 	  echo '# Dogfood-owned. Later launcher rebuilds use the checkout as the build context.'; \
 	  echo 'services:'; \
-	  for svc in litellm sandbox openshell-public-web-image rea-mcp langgraph cli c2-sliver skillogy; do \
+	  for svc in litellm sandbox rea-mcp langgraph cli c2-sliver skillogy; do \
 	    echo "  $$svc:"; \
 	    echo '    build:'; \
 	    echo '      context: "$(CURDIR)"'; \
@@ -273,8 +273,8 @@ dev:
 cli-dev: infra
 	@$(COMPOSE_WATCH) watch --no-up --quiet langgraph &
 	npm run build --workspace=@decepticon/streaming
-	cd clients/cli && npm run build
-	cd clients/cli && (npm run dev & DECEPTICON_API_URL=$${DECEPTICON_API_URL:-http://localhost:2024} node --watch dist/index.js & wait)
+	cd clients/tui && npm run build
+	cd clients/tui && (npm run dev & DECEPTICON_API_URL=$${DECEPTICON_API_URL:-http://localhost:2024} node --watch dist/index.js & wait)
 
 # Internal: bring up backend infra (built from local code).
 # Chains the dev override so local-dev workflows (cli-dev) pick up
@@ -367,9 +367,9 @@ quality-cli: node-install
 	# streaming workspace must be built first — its package.json main
 	# resolves to dist/, which cli's typecheck + build consume.
 	npm run build --workspace=@decepticon/streaming
-	npm run typecheck --workspace=@decepticon/cli
-	npm run build --workspace=@decepticon/cli
-	npm run test --workspace=@decepticon/cli -- $(CLI_TEST_ARGS)
+	npm run typecheck --workspace=@decepticon/tui
+	npm run build --workspace=@decepticon/tui
+	npm run test --workspace=@decepticon/tui -- $(CLI_TEST_ARGS)
 
 # The optional Worker has a separate lockfile; the root workspace audit cannot see it.
 .PHONY: telemetry-install telemetry-check telemetry-build quality-telemetry

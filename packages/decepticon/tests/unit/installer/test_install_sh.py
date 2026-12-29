@@ -355,7 +355,7 @@ printf 'PROCEEDED\\n'
     assert "PROCEEDED" in skipped.stdout
 
 
-def test_asset_signature_bundle_without_cosign_aborts_unless_skip_verify(
+def test_asset_signature_container_failure_aborts_unless_skip_verify(
     tmp_path: Path,
 ) -> None:
     manifest = tmp_path / "manifest.txt"
@@ -363,6 +363,7 @@ def test_asset_signature_bundle_without_cosign_aborts_unless_skip_verify(
     commands = (
         MOCK_SIGNATURE_CURL
         + """
+docker() { return 17; }
 verify_asset_signature "config-checksums.txt" "$MANIFEST"
 printf 'PROCEEDED\\n'
 """
@@ -374,7 +375,7 @@ printf 'PROCEEDED\\n'
         _signature_env(None, BUNDLE_PRESENT="1", MANIFEST=str(manifest)),
     )
     assert failed.returncode == 1
-    assert "cosign is not on PATH" in failed.stderr
+    assert "Sigstore verification failed" in failed.stderr
     assert "PROCEEDED" not in failed.stdout
 
     skipped = run_installer_function(
