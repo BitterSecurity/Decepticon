@@ -179,6 +179,16 @@ ran; they do not establish a GHCR digest or prove which source built an image.
 The historical results above predate these script changes and cannot qualify
 a newer candidate.
 
+For a source candidate, `.github/workflows/installed-upgrade-qualification.yml`
+runs the same harness on a disposable Ubuntu Docker runner when the workflow or
+harness changes. It builds the four required images from the exact checkout,
+then builds the launcher and attempts the ordinary-chat upgrade and both
+rollback checks. The job preserves only `report.json` as an artifact, without
+the throwaway installation home, backup archives, or command logs. A failed
+run is evidence of its recorded refusal, not a release qualification. Even a
+passing source run would need separate downloaded release artifact and GHCR
+digest qualification under `RELEASE.md`.
+
 ## Not covered
 
 Windows and macOS, a real model, the interactive CLI session, web, C2 and BHCE
