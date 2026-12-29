@@ -128,6 +128,8 @@ When `DECEPTICON_TRUSTED_STATE_ROOT` or `DECEPTICON_TRUSTED_STATE_DIR` is set,
 the Rust runtime reads a host-owned `roe.json` and requires the workspace's
 `plan/roe.json` to contain identical bytes. OpenShell admission repeats that
 comparison on every admitted operation, including after the first binding.
+Configured trusted paths must be absolute; a present but empty path is refused
+instead of falling back to workspace authorization files.
 The trusted root must be mounted only into the runtime,
 never into an agent-writable sandbox. For a runtime mounted at `/workspace`,
 `DECEPTICON_RUNTIME_ENGAGEMENT` selects the engagement under that root; an

@@ -19,6 +19,30 @@ fn environment_value(key: &str) -> Result<String, String> {
     }
 }
 
+fn location_from_value(value: Option<&str>, key: &str) -> Result<String, String> {
+    let Some(value) = value else {
+        return Ok(String::new());
+    };
+    let value = value.trim();
+    if value.is_empty() {
+        return Err(format!("Trusted state environment {key} is empty"));
+    }
+    if !Path::new(value).is_absolute() {
+        return Err(format!("Trusted state environment {key} must be absolute"));
+    }
+    Ok(value.to_owned())
+}
+
+fn location_value(key: &str) -> Result<String, String> {
+    match std::env::var(key) {
+        Ok(value) => location_from_value(Some(&value), key),
+        Err(std::env::VarError::NotPresent) => location_from_value(None, key),
+        Err(std::env::VarError::NotUnicode(_)) => {
+            Err(format!("Trusted state environment {key} is not UTF-8"))
+        }
+    }
+}
+
 fn valid_label(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 128
@@ -34,7 +58,13 @@ fn directory_from_values(
     root: &str,
     bound: &str,
 ) -> Result<Option<PathBuf>, String> {
+    if !root.trim().is_empty() && !Path::new(root.trim()).is_absolute() {
+        return Err("Trusted state root must be absolute".into());
+    }
     if !explicit.trim().is_empty() {
+        if !Path::new(explicit.trim()).is_absolute() {
+            return Err("Trusted state directory must be absolute".into());
+        }
         return Ok(Some(PathBuf::from(explicit.trim())));
     }
     if root.trim().is_empty() {
@@ -86,8 +116,8 @@ fn directory_from_values(
 pub(crate) fn directory(workspace: &Path) -> Result<Option<PathBuf>, String> {
     directory_from_values(
         workspace,
-        &environment_value(DIR_ENV)?,
-        &environment_value(ROOT_ENV)?,
+        &location_value(DIR_ENV)?,
+        &location_value(ROOT_ENV)?,
         &environment_value(BOUND_ENV)?,
     )
 }
@@ -109,8 +139,8 @@ pub(crate) fn read_regular(path: &Path) -> io::Result<Vec<u8>> {
 pub(crate) fn roe_bytes(workspace: &Path) -> Result<Vec<u8>, String> {
     roe_bytes_with_values(
         workspace,
-        &environment_value(DIR_ENV)?,
-        &environment_value(ROOT_ENV)?,
+        &location_value(DIR_ENV)?,
+        &location_value(ROOT_ENV)?,
         &environment_value(BOUND_ENV)?,
         &read_regular,
     )
@@ -151,17 +181,34 @@ mod tests {
 
     #[test]
     fn bound_workspace_uses_host_trusted_directory() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().to_str().unwrap();
         assert_eq!(
-            directory_from_values(Path::new("/workspace"), "", "/trusted", "eng-a").unwrap(),
-            Some(PathBuf::from("/trusted/eng-a"))
+            directory_from_values(Path::new("/workspace"), "", root, "eng-a").unwrap(),
+            Some(Path::new(root).join("eng-a"))
         );
         assert_eq!(
-            directory_from_values(Path::new("/workspace/eng-a"), "", "/trusted", "").unwrap(),
-            Some(PathBuf::from("/trusted/eng-a"))
+            directory_from_values(Path::new("/workspace/eng-a"), "", root, "").unwrap(),
+            Some(Path::new(root).join("eng-a"))
         );
-        assert!(directory_from_values(Path::new("/workspace"), "", "/trusted", "").is_err());
+        assert!(directory_from_values(Path::new("/workspace"), "", root, "").is_err());
+        assert!(directory_from_values(Path::new("/workspace"), "", root, "../other").is_err());
+    }
+
+    #[test]
+    fn configured_trusted_locations_must_be_nonempty_and_absolute() {
+        let root = tempfile::tempdir().unwrap();
+        let absolute = root.path().to_str().unwrap();
+        assert_eq!(location_from_value(None, ROOT_ENV).unwrap(), "");
+        assert!(location_from_value(Some("  "), ROOT_ENV).is_err());
+        assert!(location_from_value(Some("trusted"), ROOT_ENV).is_err());
+        assert_eq!(
+            location_from_value(Some(absolute), ROOT_ENV).unwrap(),
+            absolute
+        );
+        assert!(directory_from_values(Path::new("/workspace"), "", "trusted", "eng-a").is_err());
         assert!(
-            directory_from_values(Path::new("/workspace"), "", "/trusted", "../other").is_err()
+            directory_from_values(Path::new("/workspace"), "approvals", absolute, "eng-a").is_err()
         );
     }
 
