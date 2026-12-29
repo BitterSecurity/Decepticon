@@ -174,6 +174,8 @@ var basicDisclosure = []string{
 	"Masking is best-effort: recognized identifiers become placeholders, " +
 		"a step that still looks like an identifier is dropped, and other " +
 		"names or details in free text can remain.",
+	"The code sets no retention period for events or training exports.",
+	"Turning sharing off does not delete data already sent.",
 }
 
 func normalizeSpace(s string) string { return strings.Join(strings.Fields(s), " ") }

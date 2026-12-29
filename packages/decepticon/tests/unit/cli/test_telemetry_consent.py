@@ -14,6 +14,8 @@ BASIC_DISCLOSURE = (
     "Masking is best-effort: recognized identifiers become placeholders, "
     "a step that still looks like an identifier is dropped, and other "
     "names or details in free text can remain.",
+    "The code sets no retention period for events or training exports.",
+    "Turning sharing off does not delete data already sent.",
 )
 
 TELEMETRY_MD = Path(__file__).resolve().parents[5] / "TELEMETRY.md"
