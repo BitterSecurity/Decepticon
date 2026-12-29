@@ -568,6 +568,9 @@ func migratePythonCheckpointsLive(c *Ctx, store string) error {
 	if err := preflightPythonCheckpointSource(c, hostStore); err != nil {
 		return err
 	}
+	if err := validateCheckpointJournalKeys(c.Env); err != nil {
+		return fmt.Errorf("Python checkpoint migration credentials are invalid before target creation: %w", err)
+	}
 	if err := ensurePostgres(c); err != nil {
 		return err
 	}
@@ -781,14 +784,8 @@ func runPythonCheckpointCommand(c *Ctx, action, source, target string) ([]byte, 
 	assistantKey := strings.TrimSpace(c.Env["QUANTUM_ASSISTANT_JOURNAL_KEY_HEX"])
 	cronKey := strings.TrimSpace(c.Env["QUANTUM_CRON_AUTH_KEY_HEX"])
 	journalEnv := func() ([]string, error) {
-		if !config.ValidStoreJournalKey(storeKey) {
-			return nil, fmt.Errorf("Store journal key is missing or invalid")
-		}
-		if !config.ValidAssistantJournalKey(assistantKey) {
-			return nil, fmt.Errorf("assistant journal key is missing or invalid")
-		}
-		if !config.ValidCronAuthKey(cronKey) {
-			return nil, fmt.Errorf("cron authentication key is missing or invalid")
+		if err := validateCheckpointJournalKeys(c.Env); err != nil {
+			return nil, err
 		}
 		return append(os.Environ(),
 			"QUANTUM_STORE_JOURNAL_KEY_HEX="+storeKey,
@@ -818,6 +815,19 @@ func runPythonCheckpointCommand(c *Ctx, action, source, target string) ([]byte, 
 	}
 	cmd.Env = processEnv
 	return cmd.CombinedOutput()
+}
+
+func validateCheckpointJournalKeys(env map[string]string) error {
+	if !config.ValidStoreJournalKey(strings.TrimSpace(env["QUANTUM_STORE_JOURNAL_KEY_HEX"])) {
+		return fmt.Errorf("Store journal key is missing or invalid")
+	}
+	if !config.ValidAssistantJournalKey(strings.TrimSpace(env["QUANTUM_ASSISTANT_JOURNAL_KEY_HEX"])) {
+		return fmt.Errorf("assistant journal key is missing or invalid")
+	}
+	if !config.ValidCronAuthKey(strings.TrimSpace(env["QUANTUM_CRON_AUTH_KEY_HEX"])) {
+		return fmt.Errorf("cron authentication key is missing or invalid")
+	}
+	return nil
 }
 
 func checkpointContainerCommand(c *Ctx, source, target string) (*exec.Cmd, error) {

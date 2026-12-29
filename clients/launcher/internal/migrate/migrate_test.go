@@ -586,6 +586,40 @@ func TestPythonCheckpointPreflightKeepsHelperOutputPrivate(t *testing.T) {
 	}
 }
 
+func TestPythonCheckpointMissingJournalKeyStopsBeforePostgres(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX synthetic helper")
+	}
+	for _, tc := range []struct {
+		key  string
+		want string
+	}{
+		{"QUANTUM_STORE_JOURNAL_KEY_HEX", "Store journal key"},
+		{"QUANTUM_ASSISTANT_JOURNAL_KEY_HEX", "assistant journal key"},
+		{"QUANTUM_CRON_AUTH_KEY_HEX", "cron authentication key"},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			c := newTestCtx(t, map[string]string{
+				"QUANTUM_STORE_JOURNAL_KEY_HEX":     strings.Repeat("1", 64),
+				"QUANTUM_ASSISTANT_JOURNAL_KEY_HEX": strings.Repeat("2", 64),
+				"QUANTUM_CRON_AUTH_KEY_HEX":         strings.Repeat("3", 64),
+			}, false)
+			source := seedPythonStore(t, c.Home)
+			bin := filepath.Join(c.Home, "accept-preflight")
+			if err := os.WriteFile(bin, []byte("#!/bin/sh\n[ \"$1\" = preflight ] || exit 8\nexit 0\n"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv(pythonCheckpointBinEnv, bin)
+			delete(c.Env, tc.key)
+			if err := migratePythonCheckpointsLive(c, source); err == nil ||
+				!strings.Contains(err.Error(), "before target creation") ||
+				!strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("missing %s rejection = %v", tc.key, err)
+			}
+		})
+	}
+}
+
 func TestCheckpointContainerArgsUseReleaseImageAndReadOnlySource(t *testing.T) {
 	t.Setenv("DECEPTICON_STACK_NAME", "migration-test")
 	key := strings.Repeat("a", 64)
