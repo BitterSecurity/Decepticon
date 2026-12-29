@@ -9,7 +9,6 @@ import json
 import math
 from pathlib import Path
 
-
 FIELDS = (
     "input_cost_per_token",
     "output_cost_per_token",
@@ -94,7 +93,9 @@ def main() -> None:
     source = args.map.read_bytes()
     report = build_report(json.loads(args.catalog.read_text()), json.loads(source))
     prior = json.loads(args.output.read_text()) if args.output.exists() else None
-    comparable = lambda value: {k: v for k, v in value.items() if k != "upstream_source"}
+    def comparable(value: dict) -> dict:
+        return {k: v for k, v in value.items() if k != "upstream_source"}
+
     if prior is not None and comparable(prior) == report:
         print("No relevant LiteLLM map changes")
         return

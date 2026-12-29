@@ -19,8 +19,8 @@ from pathlib import Path
 
 import pytest
 import yaml
-from generate import Catalog
 from audit_upstream import build_report
+from generate import Catalog
 from pydantic import ValidationError
 
 ROOT = Path(__file__).resolve().parents[1]
