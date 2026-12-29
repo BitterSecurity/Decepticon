@@ -379,8 +379,9 @@ are rejected before target writes.
 Measured on a disposable PostgreSQL 16 target with a helper built from this
 combined source: the Python migration and verification suite passed 17/17,
 including same-database-credential SQL spoof rejection, nonempty Item import,
-and missing Assistant or Store key before writes. The helper's focused Rust
-CLI suite passed 14/14, the launcher's `go test ./...` passed, Compose contract
+and missing Assistant or Store key before writes. The helper's Rust unit suite
+passed 21/21 with seven database-specific cases intentionally ignored, and its
+CLI suite passed 14/14. The launcher's `go test ./...` passed, Compose contract
 tests passed 20/20, and Compose YAML rendered. The PostgreSQL container and
 its temporary data were removed afterward. These are local source checks;
 exact-head hosted CI and installed candidate qualification must be recorded

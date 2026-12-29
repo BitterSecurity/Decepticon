@@ -4754,7 +4754,7 @@ mod tests {
             uri: uri.clone(),
             name: "search-path-proof".into(),
         };
-        assert_eq!(super::read_receipt(&target).unwrap().len(), 7);
+        assert_eq!(super::read_receipt(&target).unwrap().files.len(), 7);
         let source = include_bytes!("../tests/fixtures/v222_item_store_protocol2.pckl");
         let items = decode_store_items(&unpickle(source).unwrap()).unwrap();
         let rt = tokio::runtime::Builder::new_current_thread()
