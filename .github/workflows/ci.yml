@@ -74,7 +74,7 @@ jobs:
               - 'containers/quantum-agent.Dockerfile'
               - '.github/workflows/ci.yml'
             scanner:
-              - 'runtime/sandbox-scanner/**'
+              - 'sandbox/tools/scanner/**'
               - '.github/workflows/ci.yml'
             python:
               - 'packages/decepticon/**'
@@ -176,11 +176,11 @@ jobs:
               - '.github/workflows/ci.yml'
             sandbox:
               - 'containers/sandbox.Dockerfile'
-              - 'runtime/sandbox-web/**'
+              - 'sandbox/tools/web/**'
               - '.github/workflows/release.yml'
-              - 'runtime/sandbox-scanner/Cargo.toml'
-              - 'runtime/sandbox-scanner/Cargo.lock'
-              - 'runtime/sandbox-scanner/src/**'
+              - 'sandbox/tools/scanner/Cargo.toml'
+              - 'sandbox/tools/scanner/Cargo.lock'
+              - 'sandbox/tools/scanner/src/**'
               # Skills no longer ship in the sandbox image — they live under
               # packages/decepticon/src/decepticon/skills and are read
               # in-process by the langgraph service (see
@@ -259,7 +259,7 @@ jobs:
     timeout-minutes: 30
     defaults:
       run:
-        working-directory: runtime/sandbox-scanner
+        working-directory: sandbox/tools/scanner
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - name: Install pinned Rust toolchain

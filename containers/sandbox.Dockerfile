@@ -127,8 +127,8 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,id=obscura-cargo-registr
 
 FROM rust:1.100-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS sandbox-scanner-build
 WORKDIR /build/scanner
-COPY runtime/sandbox-scanner/Cargo.toml runtime/sandbox-scanner/Cargo.lock ./
-COPY runtime/sandbox-scanner/src/ ./src/
+COPY sandbox/tools/scanner/Cargo.toml sandbox/tools/scanner/Cargo.lock ./
+COPY sandbox/tools/scanner/src/ ./src/
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked,id=sandbox-scanner-cargo-registry \
     --mount=type=cache,target=/build/target,sharing=locked,id=sandbox-scanner-target \
     CARGO_TARGET_DIR=/build/target cargo build --release --locked --bin decepticon-sandbox-scanner && \
@@ -141,7 +141,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates clang libclang-dev cmake g++ git make perl pkg-config \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /build/web
-COPY runtime/sandbox-web/ ./
+COPY sandbox/tools/web/ ./
 RUN --mount=type=cache,target=/usr/local/cargo/registry,id=sandbox-web-cargo-registry \
     --mount=type=cache,target=/build/web/target,id=sandbox-web-target \
     cargo build --release --locked --bin decepticon-sandbox-web \
