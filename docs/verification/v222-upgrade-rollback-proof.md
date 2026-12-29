@@ -297,3 +297,13 @@ surfaced the safe generic preflight refusal. This run did not directly query
 the target database before startup or expose the helper's private first
 refusal. It does not qualify migration, candidate-only work preservation
 through rollback, or published candidate artifacts.
+
+The next harness revision invokes the candidate helper's read-only
+`run-catalog` on the stopped synthetic v2 volume and records only aggregate
+run statuses, retry counter count, and orphan counter count. It checks the
+catalog's seven source digests against the independently measured SHA-256
+values before attempting migration. The helper's synthetic fixture decoded
+one pending run, two counters, and one orphan without emitting private
+payload text. The ordinary-chat installed source still needs this inventory
+measured on the new head; no run/retry data is discarded or imported by this
+diagnostic step.

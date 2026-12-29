@@ -32,6 +32,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -290,6 +291,7 @@ class Proof:
         self.candidate_image_ids: dict[str, str] = {}
         self.stub_host = ""
         self.source_sha256: dict[str, dict[str, str]] = {}
+        self.run_catalog_summary: dict[str, object] = {}
 
     def check(self, phase: str, name: str, passed: bool, detail: object = "") -> bool:
         self.checks.append({"phase": phase, "name": name, "passed": passed, "detail": detail})
@@ -376,6 +378,91 @@ class Proof:
             done.stderr[-400:] if done.returncode else sorted(hashes),
         )
         return hashes
+
+    def catalog_source_runs(self) -> None:
+        """Record only aggregate v2 run state, never source IDs or payloads."""
+        image = f"ghcr.io/bittersecurity/decepticon-quantum-agent:{self.args.tag}"
+        volume = f"{self.project}_langgraph_data"
+        done = subprocess.run(
+            [
+                "docker",
+                "run",
+                "--rm",
+                "--pull=never",
+                "--network",
+                "none",
+                "--user",
+                "0:0",
+                "--mount",
+                f"type=volume,src={volume},dst=/source,readonly",
+                "--entrypoint",
+                "python_checkpoint_migrate",
+                image,
+                "run-catalog",
+                "/source",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+        try:
+            catalog = json.loads(done.stdout) if done.returncode == 0 else None
+        except json.JSONDecodeError:
+            catalog = None
+        valid = (
+            isinstance(catalog, dict)
+            and catalog.get("format") == "decepticon-v2.2.2-run-inventory-v1"
+            and isinstance(catalog.get("source_files"), list)
+            and isinstance(catalog.get("run_rows"), list)
+            and isinstance(catalog.get("counter_rows"), list)
+        )
+        if not self.check(
+            "seed",
+            "candidate helper catalogs stopped v2 run and retry state",
+            valid,
+            f"helper exit {done.returncode}" if not valid else "",
+        ):
+            return
+        source_files = catalog["source_files"]
+        source_hashes = {
+            row["name"]: row["sha256"]
+            for row in source_files
+            if isinstance(row, dict)
+            and isinstance(row.get("name"), str)
+            and isinstance(row.get("sha256"), str)
+        }
+        if not self.check(
+            "seed",
+            "run catalog matches the independently hashed source files",
+            source_hashes == self.source_sha256["before"]
+            and len(source_files) == len(SOURCE_FILES),
+        ):
+            return
+        runs = catalog["run_rows"]
+        counters = catalog["counter_rows"]
+        if not self.check(
+            "seed",
+            "run catalog rows have the expected summary shape",
+            all(isinstance(row, dict) and isinstance(row.get("status"), str) for row in runs)
+            and all(
+                isinstance(row, dict) and isinstance(row.get("present_in_runs"), bool)
+                for row in counters
+            ),
+        ):
+            return
+        statuses = Counter(row["status"] for row in runs)
+        self.run_catalog_summary = {
+            "run_count": len(runs),
+            "retry_counter_count": len(counters),
+            "orphan_retry_counter_count": sum(not row["present_in_runs"] for row in counters),
+            "run_status_counts": dict(sorted(statuses.items())),
+        }
+        self.check(
+            "seed", "v2 run and retry counts recorded without IDs", True, self.run_catalog_summary
+        )
+        print(f"v2 run catalog summary: {json.dumps(self.run_catalog_summary, sort_keys=True)}")
+        sys.stdout.flush()
 
     def start_stub(self) -> ThreadingHTTPServer:
         host = self.args.stub_host
@@ -807,6 +894,7 @@ class Proof:
                     "seed", "v2.2.2 stops again before source hashing", code == 0, output[-600:]
                 )
             self.source_sha256["before"] = self.source_hashes(self.project, "seed")
+            self.catalog_source_runs()
             before["env"] = self.install.env
             self.snapshot()
             self.upgrade(before)
@@ -828,6 +916,7 @@ class Proof:
                 "candidate_tag": self.args.tag,
                 "candidate_local_image_ids": self.candidate_image_ids,
                 "v2_source_sha256": self.source_sha256,
+                "v2_run_catalog_summary": self.run_catalog_summary,
                 "model_stub_host": self.stub_host,
                 "root": str(self.install.root),
                 "checks": self.checks,
