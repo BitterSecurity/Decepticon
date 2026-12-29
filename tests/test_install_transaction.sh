@@ -118,4 +118,34 @@ INSTALLER_FUNCTIONS="$functions_file" FIXTURE="$fixture" bash -c '
     pull_images "$FIXTURE/home"
 ' >"$fixture/skip.out" 2>&1
 grep -q 'SKIP_PULL=true' "$fixture/skip.out"
+
+for version in 3.0.0-rc.1 3.0.0; do
+    INSTALLER_FUNCTIONS="$functions_file" VERSION_UNDER_TEST="$version" bash -c '
+        source "$INSTALLER_FUNCTIONS"
+        DECEPTICON_VERSION="$VERSION_UNDER_TEST"
+        RELEASE_BASE="https://invalid.example"
+        curl() {
+            local output
+            for output; do :; done
+            printf bundle > "$output"
+        }
+        cosign() {
+            [[ "$1" == verify-blob ]]
+            local expected="https://github.com/BitterSecurity/Decepticon/.github/workflows/release.yml@refs/tags/v${DECEPTICON_VERSION}"
+            local identity=""
+            while (($#)); do
+                if [[ "$1" == --certificate-identity ]]; then
+                    identity="$2"
+                    break
+                fi
+                shift
+            done
+            [[ "$identity" == "$expected" ]]
+        }
+        verify_asset_signature checksums.txt /dev/null
+    ' >"$fixture/signature-$version.out" 2>&1 || {
+        cat "$fixture/signature-$version.out" >&2
+        exit 1
+    }
+done
 echo 'PASS: shell installer stages binary and marker and reports image pull failures'
