@@ -52,6 +52,12 @@ func TestPythonCheckpointFailurePreservesTargetAndSource(t *testing.T) {
 		if _, err := os.Stat(ready); err == nil {
 			break
 		}
+		select {
+		case early := <-done:
+			finished = true
+			t.Fatalf("migrator exited before import started: %v", early)
+		default:
+		}
 		if time.Now().After(deadline) {
 			t.Fatal("migrator did not start")
 		}
