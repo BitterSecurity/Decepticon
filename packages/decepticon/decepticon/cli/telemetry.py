@@ -132,9 +132,9 @@ def _enable(arg: str | None) -> int:
         return _off()
     print(_CONSENT_NOTICE, file=sys.stderr)
     set_persisted_mode(mode)
-    print(
-        f"Telemetry enabled at '{mode.value}'. Set DECEPTICON_TELEMETRY_ENDPOINT to start sending.",
-        file=sys.stderr,
+    sys.stderr.write(
+        f"Saved '{mode.value}' as your telemetry preference. "
+        "Run `decepticon-cli telemetry status` to check whether sharing is active.\n"
     )
     return 0
 

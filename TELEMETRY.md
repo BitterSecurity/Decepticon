@@ -47,7 +47,13 @@ even after identifier masking.
 | `DECEPTICON_TELEMETRY_ENDPOINT=<url>` | gateway URL; unset ⇒ nothing is sent |
 | `decepticon-cli telemetry status` | show resolved mode / endpoint / anonymous id |
 | `decepticon-cli telemetry preview` | show sample structural events without sending them |
-| `decepticon-cli telemetry off` / `on` | persistent opt-out marker (overrides env) |
+| `decepticon-cli telemetry off` | save an opt-out that overrides the environment |
+| `decepticon-cli telemetry on` | clear the opt-out and save a `basic` preference, just like `enable basic` |
+
+An explicit `DECEPTICON_TELEMETRY` value takes precedence over the saved
+`basic` preference. If the launcher is waiting for your answer after an
+upgrade, `on` does not answer that prompt. Check `decepticon-cli telemetry status`
+locally to see whether sharing is active. Keep the output private.
 
 ## What is collected
 
