@@ -121,7 +121,7 @@ def test_contract_lists_langgraph_http_paths_used_by_clients() -> None:
     }
     tui_blob = "\n".join(
         path.read_text(encoding="utf-8")
-        for path in _iter_product_files("clients/cli/src", "clients/shared")
+        for path in _iter_product_files("clients/tui/src", "clients/shared")
     )
     missing_tui = sorted(
         source
@@ -130,7 +130,7 @@ def test_contract_lists_langgraph_http_paths_used_by_clients() -> None:
     )
     assert missing_tui == []
 
-    use_agent = (ROOT / "clients/cli/src/hooks/useAgent.ts").read_text(encoding="utf-8")
+    use_agent = (ROOT / "clients/tui/src/hooks/useAgent.ts").read_text(encoding="utf-8")
     assert "runs.stream" in use_agent
     assert "runs.joinStream" in use_agent
     assert "POST /threads/{id}/runs/stream" in text
@@ -142,7 +142,7 @@ def test_contract_lists_sdk_methods_stream_modes_and_operator_routes() -> None:
     sdk_pattern = re.compile(r"\.(assistants|threads|runs)\.([A-Za-z_]+)\s*\(")
     methods: set[str] = set()
     for path in _iter_product_files(
-        "clients/cli/src",
+        "clients/tui/src",
         "clients/shared",
         "packages/decepticon/decepticon/mcp_server",
         "packages/decepticon/decepticon/cli",
@@ -168,7 +168,7 @@ def test_contract_lists_sdk_methods_stream_modes_and_operator_routes() -> None:
     )
     assert missing_modes == []
 
-    use_agent = (ROOT / "clients/cli/src/hooks/useAgent.ts").read_text(encoding="utf-8")
+    use_agent = (ROOT / "clients/tui/src/hooks/useAgent.ts").read_text(encoding="utf-8")
     events = set(re.findall(r'event\.event === "([a-z]+)"', use_agent))
     events.update(re.findall(r'event\.event !== "([a-z]+)"', use_agent))
     missing_events = sorted(name for name in events if f"`{name}`" not in text)

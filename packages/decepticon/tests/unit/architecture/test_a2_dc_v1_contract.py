@@ -91,7 +91,7 @@ def test_dc_v1_contract_lists_session_operations_and_tui_events() -> None:
     ):
         assert operation in text
 
-    types_src = (ROOT / "clients/cli/src/types.ts").read_text(encoding="utf-8")
+    types_src = (ROOT / "clients/tui/src/types.ts").read_text(encoding="utf-8")
     block = re.search(
         r"export type AgentEventType =([\s\S]*?);",
         types_src,

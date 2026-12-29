@@ -100,7 +100,7 @@ jobs:
               - '.github/workflows/discord-contribute.yml'
               - '.github/workflows/vouch-command.yml'
             cli:
-              - 'clients/cli/**'
+              - 'clients/tui/**'
               - 'clients/shared/**'
               - 'package.json'
               - 'package-lock.json'
@@ -190,7 +190,7 @@ jobs:
               - '.github/workflows/ci.yml'
             cli:
               - 'containers/cli.Dockerfile'
-              - 'clients/cli/**'
+              - 'clients/tui/**'
               - 'clients/shared/**'
               - 'package.json'
               - 'package-lock.json'
@@ -558,9 +558,9 @@ jobs:
       # the downstream build runs.
       - name: Build shared streaming workspace
         run: npm run build --workspace=@decepticon/streaming
-      - run: cd clients/cli && npm run typecheck
+      - run: cd clients/tui && npm run typecheck
       - name: Run CLI tests
-        run: cd clients/cli && npm test --if-present
+        run: cd clients/tui && npm test --if-present
 
   # Go launcher: vet + test. Mirrors what release.yml runs before GoReleaser
   # builds the binaries on tag push, so a broken `go test ./...` is caught

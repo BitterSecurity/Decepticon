@@ -3,8 +3,8 @@ name: Blue bookmark privacy
 on:
   pull_request:
     paths:
-      - clients/cli/src/utils/blueBookmarks*.ts
-      - clients/cli/src/commands/blueInbox*.ts*
+      - clients/tui/src/utils/blueBookmarks*.ts
+      - clients/tui/src/commands/blueInbox*.ts*
       - .github/workflows/blue-bookmark-privacy.yml
 
 permissions:
@@ -23,4 +23,4 @@ jobs:
           node-version: 24
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build --workspace=@decepticon/streaming
-      - run: npm --workspace @decepticon/cli test -- src/utils/blueBookmarks.test.ts src/commands/blueInbox.test.tsx --reporter=verbose
+      - run: npm --workspace @decepticon/tui test -- src/utils/blueBookmarks.test.ts src/commands/blueInbox.test.tsx --reporter=verbose
