@@ -119,6 +119,65 @@ def test_model_call_writes_llm_call_then_response_pair(tmp_path: Path):
     assert events[0].agent == "recon"
     assert events[1].payload["usage"] == {"input_tokens": 5, "output_tokens": 2}
     assert events[1].payload["stop"] == "stop"
+    # The responding model rides on the response too, so a fallback answer is
+    # not mistaken for a primary success in telemetry (issue #2093).
+    assert events[1].payload["model"] == "claude-opus"
+
+
+def test_model_call_failure_writes_llm_error_and_reraises(tmp_path: Path):
+    # Until #2093, a handler that raised produced llm.call with no following
+    # event: auth failure / rate limit / timeout / network were indistinguishable
+    # (and invisible) in the timeline. Now a leak-safe llm.error is recorded and
+    # the original exception propagates unchanged.
+    mw = EventLogMiddleware(role="exploit")
+    req = _ModelRequest(
+        tmp_path, "eng-err", messages=["a", "b"], model="auth/claude-opus-4-8", agent="exploit"
+    )
+
+    class LLMTimeoutError(RuntimeError):
+        pass
+
+    def _boom(_r):
+        # A provider error message routinely carries a URL with an embedded key —
+        # it must never reach the event log; only the class name does.
+        raise LLMTimeoutError("stalled POST https://proxy.local/v1?key=sk-SECRETVALUE")
+
+    with pytest.raises(LLMTimeoutError):
+        mw.wrap_model_call(req, _boom)
+
+    events = list(read_events(_events_path(tmp_path, "eng-err")))
+    assert [e.type for e in events] == [
+        EventType.LLM_CALL.value,
+        EventType.LLM_ERROR.value,
+    ]
+    assert events[1].payload == {"model": "auth/claude-opus-4-8", "error": "LLMTimeoutError"}
+    assert events[1].agent == "exploit"
+    # The provider message (and the secret it carried) never lands on disk.
+    assert "SECRETVALUE" not in str(events[1].payload)
+
+
+def test_async_model_call_failure_writes_llm_error_and_reraises(tmp_path: Path):
+    mw = EventLogMiddleware(role="exploit")
+
+    class RateLimitError(RuntimeError):
+        pass
+
+    async def _boom(_r):
+        raise RateLimitError("429")
+
+    async def _drive():
+        req = _ModelRequest(tmp_path, "eng-err-a", messages=["a"], model="m", agent="exploit")
+        with pytest.raises(RateLimitError):
+            await mw.awrap_model_call(req, _boom)
+
+    asyncio.run(_drive())
+
+    events = list(read_events(_events_path(tmp_path, "eng-err-a")))
+    assert [e.type for e in events] == [
+        EventType.LLM_CALL.value,
+        EventType.LLM_ERROR.value,
+    ]
+    assert events[1].payload == {"model": "m", "error": "RateLimitError"}
 
 
 def test_missing_model_name_records_unknown(tmp_path: Path):

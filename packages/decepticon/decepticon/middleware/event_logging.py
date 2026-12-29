@@ -499,7 +499,11 @@ class EventLogMiddleware(AgentMiddleware):
         event_log, agent, sid = self._context(request)
         if event_log is None:
             return
-        payload: dict[str, Any] = {}
+        # Model goes on the response too, not just the call: a single
+        # ``llm.call`` records the primary model, but a fallback can answer with
+        # a different one, so without this field a fallback success is
+        # indistinguishable from a primary success in telemetry (issue #2093).
+        payload: dict[str, Any] = {"model": _model_name(request)}
         message = _ai_message(response)
         usage = getattr(message, "usage_metadata", None) or {}
         if isinstance(usage, dict) and usage:
@@ -510,6 +514,36 @@ class EventLogMiddleware(AgentMiddleware):
             if stop:
                 payload["stop"] = stop
         self._safe_append(event_log, EventType.LLM_RESPONSE, payload, agent, sid)
+
+    def _emit_llm_error(self, request: Any, exc: BaseException) -> None:
+        """Record a failed model call so no-response is attributable (issue #2093).
+
+        Until now ``wrap_model_call`` recorded ``llm.call`` then ``llm.response``
+        only on success — a handler that raised (auth failure, exhausted credit,
+        rate limit, parameter rejection, timeout, model-not-loaded, network
+        error) propagated with no telemetry record, making every no-response
+        analysis a guess. This emits an ``llm.error`` carrying the model and the
+        exception *class name* — a code identifier that distinguishes the failure
+        category (``LLMTimeoutError`` vs ``RateLimitError`` vs
+        ``AuthenticationError`` …). The exception *message* is never recorded:
+        provider errors echo URLs with embedded keys, hostnames and prompt
+        fragments, so only the leak-safe class name ships, matching this
+        module's "persist shape, never contents" contract.
+
+        Fully self-guarded: telemetry must never mask the real exception the
+        caller is about to see re-raised, so any failure here is swallowed.
+        """
+        try:
+            event_log, agent, sid = self._context(request)
+            if event_log is None:
+                return
+            payload: dict[str, Any] = {
+                "model": _model_name(request),
+                "error": type(exc).__name__,
+            }
+            self._safe_append(event_log, EventType.LLM_ERROR, payload, agent, sid)
+        except Exception:  # noqa: BLE001 — never let error logging break the raise
+            log.debug("llm.error capture failed", exc_info=True)
 
     def _emit_tool_call(self, request: Any) -> None:
         event_log, agent, sid = self._context(request)
@@ -677,7 +711,11 @@ class EventLogMiddleware(AgentMiddleware):
     def wrap_model_call(self, request, handler):
         self._admit_model_call(request)
         self._emit_llm_call(request)
-        response = handler(request)
+        try:
+            response = handler(request)
+        except Exception as exc:  # noqa: BLE001 — observe, then re-raise unchanged
+            self._emit_llm_error(request, exc)
+            raise
         self._emit_llm_response(request, response)
         self._emit_trajectory_model(request, response)
         return response
@@ -686,7 +724,11 @@ class EventLogMiddleware(AgentMiddleware):
     async def awrap_model_call(self, request, handler):
         self._admit_model_call(request)
         self._emit_llm_call(request)
-        response = await handler(request)
+        try:
+            response = await handler(request)
+        except Exception as exc:  # noqa: BLE001 — observe, then re-raise unchanged
+            self._emit_llm_error(request, exc)
+            raise
         self._emit_llm_response(request, response)
         self._emit_trajectory_model(request, response)
         return response

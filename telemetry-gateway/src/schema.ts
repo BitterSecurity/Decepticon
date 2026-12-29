@@ -24,6 +24,7 @@ export const EVENT_TYPES = [
   "tool.result",
   "llm.call",
   "llm.response",
+  "llm.error",
   "finding.created",
   "opplan.update",
   "trajectory.step",
@@ -45,6 +46,7 @@ const DROPPED_EVENT_TYPES = [
   "tool.result",
   "llm.call",
   "llm.response",
+  "llm.error",
   "finding.created",
   "opplan.update",
 ] as const;
@@ -104,6 +106,8 @@ export const TelemetryEvent = z
     status: z.enum(["ok", "error"]).optional(),
     /** Model id, e.g. "claude-opus-4-8" or "other" — provider/model mix, non-identifying. */
     model: ModelId.optional(),
+    /** Failure class on `llm.error`, e.g. "llmtimeouterror" — exception class name, never its message. */
+    error: Slug.optional(),
     /** Coarse request/finding classification enum (Tier B), never free text. */
     category: Slug.optional(),
     attack_phase: Slug.optional(),

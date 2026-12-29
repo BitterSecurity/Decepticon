@@ -33,6 +33,7 @@ _KNOWN_TYPES = frozenset(
         "tool.result",
         "llm.call",
         "llm.response",
+        "llm.error",
         "finding.created",
         "opplan.update",
     }
@@ -185,11 +186,23 @@ def event_to_tier_a(record: dict[str, Any]) -> dict[str, Any] | None:
         if isinstance(m, int):
             ev["msgs_bucket"] = _msgs_bucket(m)
     elif etype == "llm.response":
+        # Model on the response, not only the call: lets a fallback success be
+        # told apart from a primary success (issue #2093).
+        ev["model"] = model_id(p.get("model"))
         usage = p.get("usage")
         if isinstance(usage, dict):
             total = usage.get("total_tokens") or usage.get("total")
             if isinstance(total, int):
                 ev["tokens"] = total
+    elif etype == "llm.error":
+        # Failure attribution: which model failed, and the exception class that
+        # categorizes why (timeout vs rate-limit vs auth …). The class name is a
+        # code identifier; the raw provider message is never emitted client-side,
+        # and the ``error`` slug drops anything off-shape.
+        ev["model"] = model_id(p.get("model"))
+        err = slug(p.get("error"))
+        if err:
+            ev["error"] = err
     # MITRE / CWE / CVE pass-through — forwarded only when the source payload
     # already carries them.
     for key, pat, limit in (

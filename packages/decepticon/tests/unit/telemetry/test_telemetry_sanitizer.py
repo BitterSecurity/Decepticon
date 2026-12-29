@@ -49,6 +49,42 @@ def test_llm_call_maps_model_and_msgs_bucket() -> None:
     assert ev["msgs_bucket"] == "10-50"
 
 
+def test_llm_response_forwards_model_and_tokens() -> None:
+    ev = event_to_tier_a(
+        {
+            "type": "llm.response",
+            "ts": 1.0,
+            "payload": {"model": "auth/claude-opus-4-8", "usage": {"total_tokens": 1500}},
+        }
+    )
+    assert ev is not None
+    # Model on the response tells a fallback success apart from a primary one.
+    assert ev["model"] == "auth-claude-opus-4-8"
+    assert ev["tokens"] == 1500
+
+
+def test_llm_error_maps_model_and_error_class() -> None:
+    ev = event_to_tier_a(
+        {
+            "type": "llm.error",
+            "ts": 1.0,
+            "payload": {"model": "auth/claude-opus-4-8", "error": "LLMTimeoutError"},
+        }
+    )
+    assert ev is not None
+    assert ev["model"] == "auth-claude-opus-4-8"
+    assert ev["error"] == "llmtimeouterror"
+    # Nothing identifying survives the Tier-C re-scan.
+    assert scan_tier_c(ev) is None
+
+
+def test_llm_error_without_error_class_still_forwards_model() -> None:
+    ev = event_to_tier_a({"type": "llm.error", "ts": 1.0, "payload": {"model": ""}})
+    assert ev is not None
+    assert ev["model"] == "unknown"
+    assert "error" not in ev
+
+
 def _llm_model(model: str) -> str | None:
     ev = event_to_tier_a({"type": "llm.call", "ts": 1.0, "payload": {"model": model}})
     assert ev is not None
