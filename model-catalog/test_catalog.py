@@ -55,6 +55,48 @@ def test_costs_are_numeric_and_upstream_review_does_not_confuse_resellers() -> N
     }
 
 
+def test_upstream_review_ignores_unrelated_map_revisions(tmp_path: Path) -> None:
+    catalog = tmp_path / "catalog.json"
+    upstream = tmp_path / "map.json"
+    output = tmp_path / "review.json"
+    catalog.write_text(
+        json.dumps({"models": [{"id": "openai/example", "info": {"input_cost_per_token": 1e-6}}]})
+    )
+    first = {
+        "example": {"litellm_provider": "openai", "input_cost_per_token": 1e-6},
+        "other": {"litellm_provider": "other", "input_cost_per_token": 2e-6},
+    }
+
+    def run(commit: str, entries: dict) -> bytes:
+        upstream.write_text(json.dumps(entries))
+        subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "model-catalog/audit_upstream.py"),
+                "--map",
+                str(upstream),
+                "--commit",
+                commit,
+                "--catalog",
+                str(catalog),
+                "--output",
+                str(output),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        return output.read_bytes()
+
+    original = run("a" * 40, first)
+    unrelated = copy.deepcopy(first)
+    unrelated["other"]["input_cost_per_token"] = 3e-6
+    assert run("b" * 40, unrelated) == original
+    changed = copy.deepcopy(unrelated)
+    changed["example"]["input_cost_per_token"] = 4e-6
+    assert run("c" * 40, changed) != original
+    assert json.loads(output.read_text())["upstream_source"]["commit"] == "c" * 40
+
+
 def test_new_public_models_are_optional_until_proxy_qualified() -> None:
     catalog = json.loads((ROOT / "model-catalog/catalog.json").read_text())
     models = {model["id"]: model for model in catalog["models"]}
