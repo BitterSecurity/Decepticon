@@ -410,7 +410,9 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         )
         before = psql(db_uri(self.dst), "SELECT count(*) FROM lgs_assistant")
         with self.assertRaises(RuntimeError):
-            psql(db_uri(self.dst), f"DELETE FROM lgs_assistant WHERE assistant_id = '{assistant_id}'")
+            psql(
+                db_uri(self.dst), f"DELETE FROM lgs_assistant WHERE assistant_id = '{assistant_id}'"
+            )
         self.assertEqual(psql(db_uri(self.dst), "SELECT count(*) FROM lgs_assistant"), before)
         self.cli("verify", str(self.source), db_uri(self.dst))
 
@@ -424,7 +426,9 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
             "ALTER TABLE lgs_assistant_version ENABLE TRIGGER lgs_assistant_version_mutation_row; "
             "ALTER TABLE lgs_assistant ENABLE TRIGGER lgs_assistant_mutation_row",
         )
-        self.assertEqual(int(psql(db_uri(self.dst), "SELECT count(*) FROM lgs_assistant")), int(before) - 1)
+        self.assertEqual(
+            int(psql(db_uri(self.dst), "SELECT count(*) FROM lgs_assistant")), int(before) - 1
+        )
         refusal = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
         self.assertIn("live assistants differ from mutation journal", refusal.stderr)
         self.assertEqual(file_hashes(self.source), self.before)
@@ -567,7 +571,11 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         cases = (
             ("orphan_custom_version", ".langgraph_ops.pckl", "orphan assistant version"),
             ("custom_non_json", ".langgraph_ops.pckl", "non-JSON config"),
-            ("custom_missing_version", ".langgraph_ops.pckl", "assistant current version is missing"),
+            (
+                "custom_missing_version",
+                ".langgraph_ops.pckl",
+                "assistant current version is missing",
+            ),
             ("custom_v5", ".langgraph_ops.pckl", "unsupported custom assistant identity or graph"),
             (
                 "unsupported_custom_graph",

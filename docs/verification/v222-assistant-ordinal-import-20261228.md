@@ -244,10 +244,10 @@ Measured on disposable PostgreSQL 16.16:
   version ordering and passed a subsequent helper `verify`. Quantum API delete
   on another imported target passed `verify` while the source receipt retained
   its 21-row baseline. The changed live state was classified in the journal.
-- The PostgreSQL-backed Python migration suite passed 11/11, including the
+- The PostgreSQL-backed Python migration suite passed 12/12, including the
   negative deletion case and modified system assistant payload preservation.
-  A focused twelfth case removed the receipt baseline column and confirmed
-  `verify` failed closed instead of accepting the older receipt shape.
+  One case removed the receipt baseline column and confirmed `verify` failed
+  closed instead of accepting the older receipt shape.
   The standalone Rust helper default suite passed 20 unit and 14 CLI tests,
   with 4 database-only unit and 3 API integration tests ignored by default;
   three API cases were then run explicitly against disposable databases.
