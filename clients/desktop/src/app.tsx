@@ -1,5 +1,6 @@
 import { ComposerActions } from "./composer-actions";
-import { ActivityDetails, SampleProgress } from "./review-activity";
+import { ChatError, ExecutionMessage, IntakeNotice } from "./chat-status";
+import { SampleProgress } from "./review-activity";
 import { EngagementHistory } from "./engagement-history";
 import { DocumentBody } from "./document-body";
 import { Group, Panel, Separator, usePanelRef } from "react-resizable-panels";
@@ -42,17 +43,6 @@ function readDrafts(): Record<string, Draft> {
   catch { return {}; }
 }
 function message(cause: unknown) { return cause instanceof Error ? cause.message : String(cause); }
-function executionText(event: ExecutionEvent) {
-  const content = event.content;
-  if (content.type === "ai_message" || content.type === "tool_result" || content.type === "bash_result") return [content.tool_name, content.phase, content.content].filter(Boolean).join(" ");
-  if (content.type === "subagent_start" || content.type === "subagent_message" || content.type === "subagent_tool_call" || content.type === "subagent_tool_result" || content.type === "subagent_end") return [content.agent, content.tool_name, content.tool_args, content.status, content.content].filter(Boolean).join(" ");
-  if (content.type === "ask_user_question") return content.questions?.map(question => {
-    const options = question.options?.map(option => option.description ? `${option.label}: ${option.description}` : option.label).filter(Boolean).join(", ");
-    return [question.header, question.question, options, question.multi_select ? "multi-select" : "", question.allow_other ? "allow other" : ""].filter(Boolean).join(" — ");
-  }).filter(Boolean).join(" ") || "Question paused";
-  if (content.type === "budget") return content.exhausted ? "Event budget exhausted" : `budget ${content.used_pct}% (${content.spent_usd} / ${content.cap_usd} USD)`;
-  return [content.status, content.code, content.detail].filter(Boolean).join(" ") || event.kind;
-}
 function stateLabel(work: Work) {
   return { provisioning: "Preparing engagement", interviewing: "Scope pending", needs_attention: "Needs attention" }[work.state];
 }
@@ -386,6 +376,8 @@ export function App() {
     }
   }
 
+  const lastEvent = execution.at(-1)?.content;
+  const pauseShown = runStatus === "paused" && lastEvent?.type === "status" && lastEvent.status === "paused";
   const presence = !active ? "Waiting for you" : browserPreview ? "Saved in this tab" : observationError || historyError || executionError ? "Needs attention" : status?.configured === false ? "Intake unavailable" : turns.some(turn => turn.state === "pending" || turn.state === "running") ? "Preparing a reply" : stateLabel(active);
   const chatCurrent = page === "chat" && selected === null ? "page" : undefined;
 
@@ -489,19 +481,15 @@ export function App() {
                     {turn.assistant_content.length > 600 && <ReportCard title="Open in reader" description="Assistant response" onOpen={button => openDocument(turn.id, button)} />}
                   </div></div>}</Fragment>)}
                   {browserPreview && !active && <div className="sample-attachment"><SampleProgress /><ReportCard title="Access review" description="Sample report · 2 findings" onOpen={button => openDocument(null, button)} /></div>}
-                  {execution.map(event => {
-                    const result = ["tool_result", "bash_result", "subagent_tool_result"].includes(event.content.type);
-                    return <div key={event.sequence} className="bubble-row assistant">
-                      {result ? <ActivityDetails label={event.content.tool_name || "Tool output"} defaultOpen>
-                        <pre>{executionText(event)}</pre>
-                      </ActivityDetails> : <div className="bubble">{executionText(event)}</div>}
-                    </div>;
-                  })}
-                  {runStatus && <div className="pending-note">Run {runStatus}</div>}
-                  {historyError && <p role="alert" className="error">Could not read saved history. {historyError} <button type="button" onClick={retryObservation}>Retry</button></p>}
-                  {executionError && <p role="alert" className="error">Could not refresh execution. {executionError} <button type="button" onClick={retryObservation}>Retry</button></p>}
-                  {observationError && <p role="alert" className="error">Could not refresh intake. {observationError} <button type="button" onClick={retryObservation}>Retry</button></p>}
-                  {active && !observationError && !historyError && <div className="pending-note"><span className="pending-dot" />{browserPreview ? "Browser preview saves messages in this tab. AI intake is unavailable here." : turns.some(turn => turn.state === "uncertain" || turn.state === "blocked") ? "Intake needs review before continuing." : status === null ? "Checking AI intake readiness…" : status.configured === false ? "AI intake is unavailable. Messages remain saved on this device." : turns.some(turn => turn.state === "pending" || turn.state === "running") ? "Decepticon is preparing a reply." : "AI intake is ready."}</div>}
+                  {execution.map(event => <div key={event.sequence} className="bubble-row assistant">
+                    <ExecutionMessage event={event} />
+                  </div>)}
+                  {runStatus && !pauseShown && <div className="pending-note">Run {runStatus}</div>}
+                  {historyError && <ChatError message={"Could not read saved history. " + historyError} retry={retryObservation} />}
+                  {executionError && <ChatError message={"Could not refresh execution. " + executionError} retry={retryObservation} />}
+                  {observationError && <ChatError message={"Could not refresh intake. " + observationError} retry={retryObservation} />}
+                  {active && !observationError && !historyError &&
+                    <IntakeNotice preview={browserPreview} status={status} turns={turns} />}
                 </div>
               </div>
               <div ref={dock} className="desktop-chat-dock">
