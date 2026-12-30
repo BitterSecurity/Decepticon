@@ -37,6 +37,23 @@ func nullDevice() string {
 	return "/dev/null"
 }
 
+// vertexCredentialsVolume returns the service-account file to mount, or the null
+// device when Vertex is not configured.
+func vertexCredentialsVolume(env map[string]string) string {
+	path := strings.TrimSpace(env["GOOGLE_APPLICATION_CREDENTIALS"])
+	if config.IsPlaceholder(path) {
+		return nullDevice()
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return nullDevice()
+	}
+	if info, err := os.Stat(abs); err != nil || !info.Mode().IsRegular() {
+		return nullDevice()
+	}
+	return abs
+}
+
 // Indirected so tests can swap WSL detection without touching the
 // real /proc/version or /etc/resolv.conf on the host they run on.
 var (
@@ -308,6 +325,10 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 			_ = os.Setenv("CODEX_AUTH_VOLUME", nullDevice())
 		}
 	}
+
+	// Vertex reads a service-account file, which the containers cannot see at
+	// its host path.
+	_ = os.Setenv("VERTEX_CREDENTIALS_VOLUME", vertexCredentialsVolume(env))
 
 	checkStartupUpdate(env, version, skipUpdate || existingEngagement != "")
 	// A native-selected profile overrides home discovery, including Windows

@@ -82,7 +82,6 @@ const (
 	methodKimiAPI         = "kimi_api"
 	methodZaiAPI          = "zai_api"
 	methodDashscopeAPI    = "dashscope_api"
-	methodGitHubModelsAPI = "github_models_api"
 	methodLMStudioLocal   = "lmstudio_local"
 	methodCustomOpenAIAPI = "custom_openai_api"
 )
@@ -91,7 +90,7 @@ const (
 const (
 	defaultLMStudioAPIBase = "http://host.docker.internal:1234/v1"
 	defaultLMStudioModel   = "qwen2.5-coder-7b-instruct"
-	defaultAzureAPIVersion = "2024-08-01-preview"
+	defaultAzureAPIVersion = "2025-04-01-preview"
 )
 
 // Default Ollama wiring shown to OSS users. `host.docker.internal`
@@ -142,7 +141,6 @@ var methodOrder = []string{
 	methodBedrockAPI,
 	methodVertexAPI,
 	methodAzureAPI,
-	methodGitHubModelsAPI,
 	methodGroqAPI,
 	methodTogetherAPI,
 	methodFireworksAPI,
@@ -249,7 +247,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 		awsRegion          = "us-east-1"
 		vertexCredsPath    string
 		vertexProject      string
-		vertexLocation     = "us-central1"
+		vertexLocation     = "global"
 		azureAPIKey        string
 		azureAPIBase       string
 		azureAPIVersion    = defaultAzureAPIVersion
@@ -261,7 +259,6 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 		kimiKey            string
 		zaiKey             string
 		dashscopeKey       string
-		githubToken        string
 		// Cloud Ollama
 		ollamaCloudAPIBase string
 		ollamaCloudAPIKey  string
@@ -335,15 +332,14 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 					huh.NewOption("AWS Bedrock         — Anthropic models on AWS (bedrock/*)", methodBedrockAPI),
 					huh.NewOption("GCP Vertex AI       — Anthropic + Gemini on GCP (vertex_ai/*)", methodVertexAPI),
 					huh.NewOption("Azure OpenAI        — Azure-hosted GPT deployments (azure/*)", methodAzureAPI),
-					huh.NewOption("GitHub Models       — GPT family via GitHub PAT (github/*)", methodGitHubModelsAPI),
 					huh.NewOption("Groq Cloud          — LPU-accelerated Llama (groq/*)", methodGroqAPI),
-					huh.NewOption("Together AI         — Llama / Mixtral hub (together_ai/*)", methodTogetherAPI),
-					huh.NewOption("Fireworks AI        — Llama / Mixtral hub (fireworks_ai/*)", methodFireworksAPI),
-					huh.NewOption("Cohere Command      — Command-A / Command-R (cohere/*)", methodCohereAPI),
-					huh.NewOption("Moonshot Kimi K2    — Kimi K2 (moonshot/*)", methodMoonshotAPI),
+					huh.NewOption("Together AI         — GLM-5.3 (together_ai/*)", methodTogetherAPI),
+					huh.NewOption("Fireworks AI        — GLM / DeepSeek hub (fireworks_ai/*)", methodFireworksAPI),
+					huh.NewOption("Cohere Command      — Command A+ (cohere/*)", methodCohereAPI),
+					huh.NewOption("Moonshot Kimi       — Kimi K3 / K2.7 (moonshot/*)", methodMoonshotAPI),
 					huh.NewOption("Kimi for Coding     — Kimi K3 / K2.7 Coding (kimi/*)", methodKimiAPI),
-					huh.NewOption("Z.ai GLM-4.5        — GLM-4.5 / GLM-4.5-Air (zai/*)", methodZaiAPI),
-					huh.NewOption("Alibaba DashScope   — Qwen Max/Plus/Turbo (dashscope/*)", methodDashscopeAPI),
+					huh.NewOption("Z.ai GLM            — GLM-5.3 / GLM-5.3-Flash (zai/*)", methodZaiAPI),
+					huh.NewOption("Alibaba DashScope   — Qwen 3.8 Max / Flash (dashscope/*)", methodDashscopeAPI),
 					huh.NewOption("LM Studio (local)   — local OpenAI-compatible server (lm_studio/*)", methodLMStudioLocal),
 					huh.NewOption("Local LLM (Ollama)  — any pulled model, no API key", methodOllamaLocal),
 					huh.NewOption("Ollama Cloud        — hosted Ollama (ollama_chat/* via cloud)", methodOllamaCloud),
@@ -593,7 +589,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 		huh.NewGroup(
 			huh.NewNote().
 				Title("GCP Vertex AI").
-				Description("Vertex AI uses a Google Cloud service-account JSON.\nDownload one from IAM & Admin → Service Accounts and\npaste the absolute file path. Project + region must\nmatch where you enabled Anthropic + Gemini models."),
+				Description("Vertex AI uses a Google Cloud service-account JSON.\nDownload one from IAM & Admin → Service Accounts and\npaste the absolute file path. Keep the location\nas global: Claude Opus 4.7 has no single-region endpoint."),
 			huh.NewInput().
 				Title("GOOGLE_APPLICATION_CREDENTIALS").
 				Placeholder("/abs/path/to/service-account.json").
@@ -606,7 +602,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 				Validate(nonEmpty),
 			huh.NewInput().
 				Title("VERTEXAI_LOCATION").
-				Placeholder("us-central1").
+				Placeholder("global").
 				Value(&vertexLocation).
 				Validate(nonEmpty),
 		).Title("2 / 5  ·  GCP Vertex AI").
@@ -634,18 +630,6 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 				Validate(nonEmpty),
 		).Title("2 / 5  ·  Azure OpenAI").
 			WithHideFunc(func() bool { return !contains(methods, methodAzureAPI) }),
-
-		// Step 2-cloud-iv: GitHub Models — PAT
-		huh.NewGroup(
-			huh.NewInput().
-				Title("GITHUB_TOKEN").
-				Description("Fine-grained PAT with the 'models' permission scope.\nGenerate at github.com/settings/personal-access-tokens.").
-				Placeholder("github_pat_...").
-				EchoMode(huh.EchoModePassword).
-				Value(&githubToken).
-				Validate(nonEmpty),
-		).Title("2 / 5  ·  GitHub Models").
-			WithHideFunc(func() bool { return !contains(methods, methodGitHubModelsAPI) }),
 
 		// Step 2-cloud-v: Groq
 		huh.NewGroup(
@@ -1027,13 +1011,6 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 		values["AZURE_API_KEY"] = strings.TrimSpace(azureAPIKey)
 		values["AZURE_API_BASE"] = strings.TrimSpace(azureAPIBase)
 		values["AZURE_API_VERSION"] = strings.TrimSpace(azureAPIVersion)
-	}
-	if githubToken != "" {
-		// LiteLLM's github/ provider reads GITHUB_API_KEY; the GitHub
-		// CLI + most docs use GITHUB_TOKEN. Set both so either path
-		// works without operator surprise.
-		values["GITHUB_TOKEN"] = strings.TrimSpace(githubToken)
-		values["GITHUB_API_KEY"] = strings.TrimSpace(githubToken)
 	}
 	if groqKey != "" {
 		values["GROQ_API_KEY"] = strings.TrimSpace(groqKey)

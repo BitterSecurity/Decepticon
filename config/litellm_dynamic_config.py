@@ -472,6 +472,34 @@ _ENDPOINT_ROUTES: tuple[tuple[str, str, str, tuple[str, ...], str], ...] = (
 )
 
 
+# Tier defaults for the cloud platforms, which have no catalog routes. Must match
+# METHOD_MODELS in decepticon_core.types.llm. Value: (settings, models). The
+# Vertex key file is a fixed container path, so only the project signals intent.
+_CLOUD_PLATFORM_MODELS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        ("AZURE_API_KEY", "AZURE_API_BASE"),
+        ("azure/gpt-5.5", "azure/gpt-5.4", "azure/gpt-5-nano"),
+    ),
+    (
+        ("VERTEXAI_PROJECT",),
+        (
+            "vertex_ai/claude-opus-4-7",
+            "vertex_ai/claude-sonnet-4-6",
+            "vertex_ai/gemini-3.5-flash",
+        ),
+    ),
+)
+
+
+def _cloud_platform_models_from_env(source: Mapping[str, str]) -> set[str]:
+    models: set[str] = set()
+    for settings, defaults in _CLOUD_PLATFORM_MODELS:
+        values = [(source.get(name) or "").strip() for name in settings]
+        if all(value and not _is_template_placeholder(value) for value in values):
+            models.update(defaults)
+    return models
+
+
 def _is_template_placeholder(value: str) -> bool:
     lower = value.lower()
     return lower.startswith("your-") or lower.endswith("-here")
@@ -619,6 +647,7 @@ def collect_requested_models(env: Mapping[str, str] | None = None) -> set[str]:
         models.add(vllm_model)
 
     models.update(_endpoint_models_from_env(source))
+    models.update(_cloud_platform_models_from_env(source))
     models.update(_compat_gateway_models_from_env(source))
 
     return models

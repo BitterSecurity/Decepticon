@@ -30,6 +30,7 @@ services:
       - ./config/litellm.yaml:/app/config.yaml:ro
       - ${CLAUDE_CREDENTIALS_VOLUME:-/dev/null}:/root/.claude/.credentials.json
       - ${CODEX_AUTH_VOLUME:-/dev/null}:/root/.codex/auth.json
+      - ${VERTEX_CREDENTIALS_VOLUME:-/dev/null}:/run/decepticon/vertex.json:ro
     entrypoint: ["python", "/app/litellm_startup.py"]
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     ports:
@@ -39,6 +40,8 @@ services:
       - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:-sk-decepticon-master}
       - LITELLM_SALT_KEY=${LITELLM_SALT_KEY:-sk-decepticon-salt-change-me}
       - CODEX_AUTH_PATH=/root/.codex/auth.json
+      # .env holds the host path; the launcher mounts that file here.
+      - GOOGLE_APPLICATION_CREDENTIALS=/run/decepticon/vertex.json
       - DATABASE_URL=postgresql://decepticon:${POSTGRES_PASSWORD:-decepticon}@postgres:5432/litellm
     depends_on:
       postgres:

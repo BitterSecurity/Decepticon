@@ -180,7 +180,7 @@ func TestValidateAuth_OAuthSubscriptions(t *testing.T) {
 			if err := os.MkdirAll(dir, 0o755); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(filepath.Join(dir, c.fileFmt), []byte("{}"), 0o600); err != nil {
+			if err := os.WriteFile(filepath.Join(dir, c.fileFmt), []byte(`{"access_token":"t"}`), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			env := map[string]string{c.toggle: "true"}
@@ -202,13 +202,33 @@ func TestValidateAuth_OAuthSubscriptions(t *testing.T) {
 }
 
 func TestValidateAuth_ChatGPTNativeOAuth(t *testing.T) {
-	t.Run("toggle on allows native device login without session cookie", func(t *testing.T) {
+	t.Run("toggle without a usable codex login fails with the login command", func(t *testing.T) {
 		home := t.TempDir()
 		t.Setenv("HOME", home)
 		t.Setenv("USERPROFILE", home) // Windows: os.UserHomeDir reads USERPROFILE
 		env := map[string]string{"DECEPTICON_AUTH_CHATGPT": "true"}
+		path := filepath.Join(home, ".codex", "auth.json")
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		// Python rejects the same files, so accepting them here only moves the
+		// failure to the first prompt.
+		for _, content := range []string{"", "{}", "not-json"} {
+			if content != "" {
+				if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err := ValidateAuth(env)
+			if err == nil || !strings.Contains(err.Error(), "codex login") {
+				t.Errorf("content %q: expected an error naming 'codex login', got %v", content, err)
+			}
+		}
+		if err := os.WriteFile(path, []byte(`{"tokens":{"access_token":"t"}}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
 		if err := ValidateAuth(env); err != nil {
-			t.Errorf("expected native ChatGPT OAuth to pass without launcher-side token input: %v", err)
+			t.Errorf("expected a codex login to pass: %v", err)
 		}
 	})
 
@@ -337,6 +357,52 @@ func TestValidateAuth_OAuthFallsBackToAPIKey(t *testing.T) {
 	}
 	if err := ValidateAuth(env); err != nil {
 		t.Errorf("expected fallback to API key when OAuth file missing: %v", err)
+	}
+}
+
+func TestValidateAuth_Endpoints(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // Windows: os.UserHomeDir reads USERPROFILE
+	key := "abcdefghijklmnopqrstuvwxyz012345"
+	cases := []struct {
+		name string
+		env  map[string]string
+		ok   bool
+	}{
+		{"lm studio", map[string]string{"LMSTUDIO_API_BASE": "http://h:1234/v1", "LMSTUDIO_MODEL": "qwen"}, true},
+		{"lm studio stock model", map[string]string{"LMSTUDIO_API_BASE": "http://h:1234/v1", "LMSTUDIO_MODEL": "your-lmstudio-model-here"}, false},
+		{"llama.cpp", map[string]string{"LLAMACPP_API_BASE": "http://h:8080/v1"}, true},
+		{"ollama cloud", map[string]string{"OLLAMA_CLOUD_API_KEY": key}, true},
+		{"cerebras", map[string]string{"CEREBRAS_API_KEY": key}, true},
+		{"azure", map[string]string{"AZURE_API_KEY": key, "AZURE_API_BASE": "https://r.openai.azure.com"}, true},
+		{"azure stock endpoint", map[string]string{"AZURE_API_KEY": key, "AZURE_API_BASE": "your-azure-endpoint-here"}, false},
+		{"bedrock without secret", map[string]string{"AWS_ACCESS_KEY_ID": "AKIAABCDEFGHIJKLMNOP"}, false},
+		{"retired github models", map[string]string{"GITHUB_TOKEN": "github_pat_" + key}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if err := ValidateAuth(c.env); (err == nil) != c.ok {
+				t.Errorf("ValidateAuth = %v, want ok=%v", err, c.ok)
+			}
+		})
+	}
+}
+
+func TestValidateAuth_StockTemplateIsNotConfigured(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // Windows: os.UserHomeDir reads USERPROFILE
+	path := filepath.Join(home, ".env")
+	if err := os.WriteFile(path, []byte(EnvTemplate), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env, err := LoadEnv(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ValidateAuth(env) == nil {
+		t.Error("the unedited env.example must not count as a configured provider")
 	}
 }
 

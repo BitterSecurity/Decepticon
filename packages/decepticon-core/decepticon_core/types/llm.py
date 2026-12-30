@@ -144,7 +144,7 @@ class AuthMethod(StrEnum):
     KIMI_API = "kimi_api"  # Kimi for Coding (api.kimi.com/coding)
     ZAI_API = "zai_api"  # Z.ai GLM-4.5
     DASHSCOPE_API = "dashscope_api"  # Alibaba DashScope (Qwen)
-    GITHUB_MODELS_API = "github_models_api"  # GitHub Models (PAT auth)
+    GITHUB_MODELS_API = "github_models_api"  # retired by GitHub 2026-07-30
     LMSTUDIO_LOCAL = "lmstudio_local"  # Local LM Studio (OpenAI-compatible)
     LLAMACPP_LOCAL = "llamacpp_local"  # Local llama.cpp llama-server (OpenAI-compatible)
     CUSTOM_OPENAI_API = "custom_openai_api"  # Custom OpenAI-compatible endpoint
@@ -308,12 +308,11 @@ METHOD_MODELS: dict[AuthMethod, dict[Tier, str]] = {
     # vertex_ai/<model> with GOOGLE_APPLICATION_CREDENTIALS service-account
     # JSON path + VERTEXAI_PROJECT + VERTEXAI_LOCATION.
     AuthMethod.VERTEX_API: {
-        # Vertex Anthropic models use @latest aliases when no specific
-        # snapshot is needed. Override per-role via DECEPTICON_MODEL_<ROLE>
-        # to pin a specific @YYYYMMDD snapshot from the Model Garden.
-        Tier.HIGH: "vertex_ai/claude-opus-4-7@latest",
-        Tier.MID: "vertex_ai/claude-sonnet-4-6@latest",
-        Tier.LOW: "vertex_ai/gemini-2.5-flash",
+        # Claude 4.6 and later take the bare id on Vertex (no @version) and
+        # Opus 4.7 is served from the ``global`` location, not a single region.
+        Tier.HIGH: "vertex_ai/claude-opus-4-7",
+        Tier.MID: "vertex_ai/claude-sonnet-4-6",
+        Tier.LOW: "vertex_ai/gemini-3.5-flash",
     },
     # Azure OpenAI Service — model names are deployment IDs, so the user
     # configures AZURE_API_KEY + AZURE_API_BASE + AZURE_API_VERSION + their
@@ -333,38 +332,30 @@ METHOD_MODELS: dict[AuthMethod, dict[Tier, str]] = {
         Tier.MID: "groq/openai/gpt-oss-120b",
         Tier.LOW: "groq/openai/gpt-oss-20b",
     },
-    # Together AI — together_ai/<model>.
+    # Together, Fireworks, Cohere, Moonshot, Z.ai and DashScope defaults must be
+    # ids routed by ``config/litellm_prod_catalog.json``; anything else fails at
+    # the proxy with "Invalid model name".
     AuthMethod.TOGETHER_API: {
-        Tier.HIGH: "together_ai/meta-llama/Llama-3.3-70B-Instruct-Turbo",
-        Tier.MID: "together_ai/mistralai/Mixtral-8x22B-Instruct-v0.1",
-        Tier.LOW: "together_ai/meta-llama/Llama-3.2-3B-Instruct-Turbo",
+        Tier.HIGH: "together_ai/zai-org/GLM-5.3",
+        Tier.MID: "together_ai/zai-org/GLM-5.3",
+        Tier.LOW: "together_ai/zai-org/GLM-5.3",
     },
-    # Fireworks AI — fireworks_ai/<model>. All three default to Llama
-    # variants because Fireworks-hosted Mixtral does not reliably honor
-    # the OpenAI tools schema and Decepticon agents always emit tool
-    # calls. Override via DECEPTICON_MODEL_<ROLE> for non-tool roles.
     AuthMethod.FIREWORKS_API: {
-        Tier.HIGH: "fireworks_ai/accounts/fireworks/models/llama-v3p3-70b-instruct",
-        Tier.MID: "fireworks_ai/accounts/fireworks/models/llama-v3p1-70b-instruct",
-        Tier.LOW: "fireworks_ai/accounts/fireworks/models/llama-v3p2-3b-instruct",
+        Tier.HIGH: "fireworks_ai/accounts/fireworks/models/glm-5p3",
+        Tier.MID: "fireworks_ai/accounts/fireworks/models/deepseek-v4p1-flash",
+        Tier.LOW: "fireworks_ai/accounts/fireworks/models/deepseek-v4p1-flash",
     },
-    # Cohere Command — cohere_chat/<model> (v2 API, supports tool use).
-    # The bare ``cohere/`` prefix routes to the legacy completion
-    # endpoint which silently drops the ``tools`` parameter; Decepticon
-    # agents always emit tool calls so v2 is the only viable route.
+    # The catalog routes this id to Cohere's OpenAI-compatible endpoint, which
+    # supports tools (LiteLLM's native ``cohere/`` completion route does not).
     AuthMethod.COHERE_API: {
-        Tier.HIGH: "cohere_chat/command-a-03-2025",
-        Tier.MID: "cohere_chat/command-r-plus",
-        Tier.LOW: "cohere_chat/command-r",
+        Tier.HIGH: "cohere/command-a-plus-05-2026",
+        Tier.MID: "cohere/command-a-plus-05-2026",
+        Tier.LOW: "cohere/command-a-plus-05-2026",
     },
-    # Moonshot Kimi K2 — moonshot/<model>. K2 generation uses a single
-    # ``kimi-k2-instruct`` ID (context window negotiated at the
-    # request level, not encoded in the model id). Older v1 models
-    # keep their context-tier suffixes (8k/32k/128k).
     AuthMethod.MOONSHOT_API: {
-        Tier.HIGH: "moonshot/kimi-k2-instruct",
-        Tier.MID: "moonshot/moonshot-v1-128k",
-        Tier.LOW: "moonshot/moonshot-v1-8k",
+        Tier.HIGH: "moonshot/kimi-k3",
+        Tier.MID: "moonshot/kimi-k2.7-code",
+        Tier.LOW: "moonshot/kimi-k2.6",
     },
     # Kimi for Coding is a separate platform from the legacy Moonshot
     # API above: own endpoint, own keys (KIMI_API_KEY), own model ids.
@@ -376,20 +367,20 @@ METHOD_MODELS: dict[AuthMethod, dict[Tier, str]] = {
         Tier.LOW: "kimi/kimi-for-coding-highspeed",
     },
     # Z.ai GLM family — native ``zai/`` LiteLLM provider (no custom shim
-    # needed since LiteLLM 1.55+). LOW = glm-4.5-flash, the free-tier
-    # model.
+    # needed since LiteLLM 1.55+).
     AuthMethod.ZAI_API: {
-        Tier.HIGH: "zai/glm-4.5",
-        Tier.MID: "zai/glm-4.5-air",
-        Tier.LOW: "zai/glm-4.5-flash",
+        Tier.HIGH: "zai/glm-5.3",
+        Tier.MID: "zai/glm-5.3-flash",
+        Tier.LOW: "zai/glm-5.3-flash",
     },
     # Alibaba DashScope (Qwen) — dashscope/<model>.
     AuthMethod.DASHSCOPE_API: {
-        Tier.HIGH: "dashscope/qwen-max",
-        Tier.MID: "dashscope/qwen-plus",
-        Tier.LOW: "dashscope/qwen-turbo",
+        Tier.HIGH: "dashscope/qwen3.8-max",
+        Tier.MID: "dashscope/qwen3.7-plus",
+        Tier.LOW: "dashscope/qwen3.8-flash",
     },
-    # GitHub Models — github/<model>, GITHUB_TOKEN PAT auth.
+    # GitHub retired GitHub Models on 2026-07-30. The id stays so an existing
+    # DECEPTICON_AUTH_PRIORITY still parses; it is never detected as configured.
     AuthMethod.GITHUB_MODELS_API: {
         Tier.HIGH: "github/gpt-5.5",
         Tier.MID: "github/gpt-5.4",

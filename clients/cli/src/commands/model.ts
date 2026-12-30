@@ -86,9 +86,9 @@ const SUPPORTED_MODELS: Record<string, string[]> = {
     "bedrock/anthropic.claude-haiku-4-5-20251001-v1:0",
   ],
   "GCP Vertex AI": [
-    "vertex_ai/claude-opus-4-7@latest",
-    "vertex_ai/claude-sonnet-4-6@latest",
-    "vertex_ai/gemini-2.5-flash",
+    "vertex_ai/claude-opus-4-7",
+    "vertex_ai/claude-sonnet-4-6",
+    "vertex_ai/gemini-3.5-flash",
   ],
   "Azure OpenAI": ["azure/gpt-5.5", "azure/gpt-5.4", "azure/gpt-5-nano"],
   "Groq": [
@@ -96,33 +96,25 @@ const SUPPORTED_MODELS: Record<string, string[]> = {
     "groq/meta-llama/llama-4-scout-17b-16e-instruct",
     "groq/llama-3.1-8b-instant",
   ],
-  "Together AI": [
-    "together_ai/meta-llama/Llama-3.3-70B-Instruct-Turbo",
-    "together_ai/mistralai/Mixtral-8x22B-Instruct-v0.1",
-    "together_ai/meta-llama/Llama-3.2-3B-Instruct-Turbo",
-  ],
+  "Together AI": ["together_ai/zai-org/GLM-5.3"],
   "Fireworks AI": [
-    "fireworks_ai/accounts/fireworks/models/llama-v3p3-70b-instruct",
-    "fireworks_ai/accounts/fireworks/models/llama-v3p1-70b-instruct",
-    "fireworks_ai/accounts/fireworks/models/llama-v3p2-3b-instruct",
+    "fireworks_ai/accounts/fireworks/models/glm-5p3",
+    "fireworks_ai/accounts/fireworks/models/deepseek-v4p1-flash",
   ],
   "Cohere": [
-    "cohere_chat/command-a-03-2025",
-    "cohere_chat/command-r-plus",
-    "cohere_chat/command-r",
+    "cohere/command-a-plus-05-2026",
   ],
-  "Moonshot Kimi K2": [
-    "moonshot/kimi-k2-instruct",
-    "moonshot/moonshot-v1-128k",
-    "moonshot/moonshot-v1-8k",
+  "Moonshot Kimi": [
+    "moonshot/kimi-k3",
+    "moonshot/kimi-k2.7-code",
+    "moonshot/kimi-k2.6",
   ],
-  "Z.ai GLM": ["zai/glm-4.5", "zai/glm-4.5-air", "zai/glm-4.5-flash"],
+  "Z.ai GLM": ["zai/glm-5.3", "zai/glm-5.3-flash"],
   "Alibaba DashScope (Qwen)": [
-    "dashscope/qwen-max",
-    "dashscope/qwen-plus",
-    "dashscope/qwen-turbo",
+    "dashscope/qwen3.8-max",
+    "dashscope/qwen3.7-plus",
+    "dashscope/qwen3.8-flash",
   ],
-  "GitHub Models": ["github/gpt-5.5", "github/gpt-5.4", "github/gpt-5-nano"],
   // OpenAI-compatible gateways / aggregators (oh-my-pi parity).
   // Routed via openai/ + api_base override; alias keeps the gateway prefix.
   "OpenCode Zen": [
