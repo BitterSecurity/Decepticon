@@ -1,3 +1,4 @@
+import { DocumentBody } from "./document-body";
 import { Tabs } from "@base-ui/react/tabs";
 import { WorkGlassUnderlay } from "./glass/underlay";
 import { browserPreview } from "./work-api";
@@ -63,16 +64,28 @@ export function EngagementPanel({ tool, onToolChange, response, work, status, no
       </>}
       </Tabs.Panel>)}
       <Tabs.Panel value="Report">
-        {response ? <article><h2>Assistant response</h2>{response}</article> :
+        {response ? <article><span className="eyebrow">ASSISTANT RESPONSE</span><DocumentBody text={response} /></article> :
           browserPreview ? <article className="sample-report">
             <span className="eyebrow">SAMPLE REPORT · STAGING</span>
             <h2>Access review</h2>
-            <p>Two of four checks are complete. The remaining items need evidence from the service owner.</p>
-            <h3>Findings</h3>
-            <h4>01　Audit retention is undocumented</h4>
-            <p>The sample policy lists logged events but omits the retention period. Record the approved duration and attach the policy reference.</p>
-            <h4>02　Recovery contact is unassigned</h4>
-            <p>The staging account has no named backup owner. Assign a secondary contact and confirm the recovery procedure.</p>
+            <DocumentBody text={`Two of four checks are complete. The remaining items need evidence from the service owner.
+
+| Control | Status |
+| --- | --- |
+| Account policy | Reviewed |
+| Session lifetime | Reviewed |
+| Audit retention | Pending |
+| Recovery contacts | Pending |
+
+### Findings
+
+#### 01　Audit retention is undocumented
+
+The sample policy lists logged events but omits the retention period. Record the approved duration and attach the policy reference.
+
+#### 02　Recovery contact is unassigned
+
+The staging account has no named backup owner. Assign a secondary contact and confirm the recovery procedure.`} />
           </article> : <p>Open a long assistant response in chat to read it here.</p>}
       </Tabs.Panel>
       <Tabs.Panel value="Notes">
@@ -80,8 +93,8 @@ export function EngagementPanel({ tool, onToolChange, response, work, status, no
           {work && <button type="button" onClick={() => setReading(!reading)}>{reading ? "Edit" : "Read"}</button>}
         </div>
         {!work ? <p>Send the first message to start notes for this engagement.</p> : <>
-          <p>Temporary draft. Cleared on reload or exit.</p>
-          {reading ? <article>{text || "No notes yet."}</article> :
+          <p>Markdown draft. Cleared on reload or exit.</p>
+          {reading ? <article><DocumentBody text={text || "No notes yet."} /></article> :
             <textarea aria-label="Field notes" spellCheck={false} placeholder="Record observations, evidence references and open questions…"
               value={text} onChange={event => {
                 const value = event.target.value;

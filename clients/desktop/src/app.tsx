@@ -1,3 +1,4 @@
+import { DocumentBody } from "./document-body";
 import { Group, Panel, Separator, usePanelRef } from "react-resizable-panels";
 import { ReportCard, EngagementPanel } from "./engagement-panel";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -452,10 +453,10 @@ export function App() {
                 <div ref={content} className="transcript-content">
                   {!active && <WelcomeMessage />}
                   {first && <div className="bubble-row user"><div className="bubble">{first.content}</div></div>}
-                  {turns.map(turn => <Fragment key={turn.id}>{turn.request_id !== first?.request_id && <div className="bubble-row user"><div className="bubble">{turn.user_content}</div></div>}{turn.assistant_content && <div className="bubble-row assistant"><div className="bubble">{turn.assistant_content}
+                  {turns.map(turn => <Fragment key={turn.id}>{turn.request_id !== first?.request_id && <div className="bubble-row user"><div className="bubble">{turn.user_content}</div></div>}{turn.assistant_content && <div className="bubble-row assistant"><div className="bubble"><DocumentBody text={turn.assistant_content} />
                     {turn.assistant_content.length > 600 && <ReportCard title="Open in reader" description="Assistant response" onOpen={() => openDocument(turn.id)} />}
                   </div></div>}</Fragment>)}
-                  {browserPreview && <ReportCard title="Access review" description="Sample report · 2 findings" onOpen={() => openDocument(null)} />}
+                  {browserPreview && !active && <ReportCard title="Access review" description="Sample report · 2 findings" onOpen={() => openDocument(null)} />}
                   {execution.map(event => <div key={event.sequence} className="bubble-row assistant"><div className="bubble">{executionText(event)}</div></div>)}
                   {runStatus && <div className="pending-note">Run {runStatus}</div>}
                   {historyError && <p role="alert" className="error">Could not read saved history. {historyError} <button type="button" onClick={retryObservation}>Retry</button></p>}

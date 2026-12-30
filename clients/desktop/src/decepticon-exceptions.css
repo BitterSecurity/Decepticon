@@ -276,3 +276,8 @@ html[data-native-mac="true"] .desktop-toolbar[data-overlay-titlebar=true] {
 @media (max-width: 1000px) {
   .detail-panel { position: absolute; inset-block: 0; inset-inline-end: 0; box-shadow: -15px 0 25px #06141655; }
 }
+/* Fade long transcripts before they show through the glass composer. */
+.desktop-chat[data-dock=true] .desktop-transcript {
+  --dock-edge: calc(100% - var(--desktop-chat-dock-height, 0px));
+  mask-image: linear-gradient(to bottom, black calc(var(--dock-edge) - var(--desktop-chat-dock-gap)), transparent var(--dock-edge));
+}
