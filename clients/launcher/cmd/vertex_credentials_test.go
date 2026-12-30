@@ -14,15 +14,15 @@ func TestVertexCredentialsVolume(t *testing.T) {
 	}
 	cases := map[string]string{
 		key:                                  key,
-		"":                                   nullDevice(),
-		"your-gcp-service-account-path-here": nullDevice(),
-		filepath.Join(dir, "missing.json"):   nullDevice(),
+		"":                                   "fallback",
+		"your-gcp-service-account-path-here": "fallback",
+		filepath.Join(dir, "missing.json"):   "fallback",
 		// Docker would otherwise mount a whole directory into the proxy.
-		dir: nullDevice(),
+		dir: "fallback",
 	}
 	for path, want := range cases {
 		env := map[string]string{"GOOGLE_APPLICATION_CREDENTIALS": path}
-		if got := vertexCredentialsVolume(env); got != want {
+		if got := vertexCredentialsVolume(env, "fallback"); got != want {
 			t.Errorf("vertexCredentialsVolume(%q) = %q, want %q", path, got, want)
 		}
 	}
