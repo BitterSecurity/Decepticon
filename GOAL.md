@@ -19,22 +19,25 @@ Desktop Work execution-record event parity with the TUI is
 
 ## Goal and termination conditions
 
-Migrate the Decepticon OSS backend and embedded engines to Rust, and make the
-Quantum Agent the single agent runtime across every supported execution path of
-the product. Keep every user-facing feature and execution flow that Decepticon
-OSS supports today working on both fresh installs and upgrades of existing
-installs. OSS users still download a Docker image and run it. Preserve user
-data and supported behavior. After the switch, remove legacy runtimes and
-execution dependencies that are no longer needed. Resource numbers are
-records, not switch gates. The final deliverable is a complete product that
+Move the backend orchestration and components that benefit from it to Rust,
+and make the Quantum Agent the single agent runtime across every supported
+execution path of the product. Retain Python domain tools behind versioned,
+authorized sandbox interfaces where a Rust port has no demonstrated product
+or operational benefit. Keep every user-facing feature and execution flow that
+Decepticon OSS supports today working on both fresh installs and upgrades of
+existing installs. OSS users still download a Docker image and run it.
+Preserve user data and supported behavior. After the switch, remove legacy
+runtimes and execution dependencies that are no longer needed. Resource
+numbers are records, not switch gates. The final deliverable is a complete product that
 an OSS user can install and use normally.
 
-**Execution priority is porting the Rust backend and embedded engines and
-switching every supported execution path to the Quantum Agent.** After that
-switch, measure memory, CPU, disk, elapsed time, idle memory, and idle CPU on
-real product workflows and disclose the record. Those numbers are not a pass
-or fail gate for the switch or for completion. Do not let isolated performance
-tuning delay the port or the runtime switch.
+**Execution priority is switching backend orchestration and every supported
+agent execution path to Rust and the Quantum Agent.** Port an embedded tool
+only when its boundary, deployment, compatibility, or measured operating cost
+justifies the move. After the switch, measure memory, CPU, disk, elapsed time,
+idle memory, and idle CPU on real product workflows and disclose the record.
+Those numbers are not a pass or fail gate for the switch or for completion.
+Do not let isolated performance tuning delay the port or the runtime switch.
 
 This goal is not satisfied by a plan, a partial port, a single file backup, or
 a performance win on one Rust binary. To declare completion, conditions 1, 2,
@@ -45,14 +48,17 @@ measurement record. It is not a completion gate.
    from the real install artifacts, including the Docker image OSS users
    download and run, and use the supported CLI, services, TUI, MCP, and
    desktop connection flows normally. Each path's backend and agent
-   execution runs on Rust and the Quantum Agent; the default configuration and
-   shipped artifacts do not fall back to another agent runtime.
+   orchestration and agent execution run on Rust and the Quantum Agent; the
+   default configuration and shipped artifacts do not fall back to another
+   agent runtime. Admitted Python sandbox tools may still execute as tools.
 2. After the switch, legacy backends, agent runtimes, execution dependencies,
    bridges, and temporary fallback paths that are no longer needed are
-   removed. This removal is not a switch gate. Every remaining component is
-   justified in an exhaustive list, either as required by the product or as
-   an out-of-product development tool. Counting file extensions is not
-   evidence of removal.
+   removed. This removal is not a switch gate. Retained Python tool packages
+   and their admitted bridge remain supported product components, with an
+   explicit versioned contract and authorization boundary. Every remaining
+   component is justified in an exhaustive list, either as required by the
+   product or as an out-of-product development tool. Counting file extensions
+   is not evidence of removal.
 3. Every user feature, execution flow, API, state transition, failure behavior,
    and data-preservation scenario that Decepticon OSS supports today is verified
    in the new implementation. Completion is not declared by deleting or
@@ -80,10 +86,10 @@ approval. A merge alone does not declare a deployment or a release.
 
 | Item | Decision |
 |---|---|
-| Product scope | The Decepticon OSS backend and embedded engines, their execution, packaging, and data boundaries, and the CLI, TUI, and Tauri desktop that use the same contract. |
+| Product scope | Decepticon OSS backend orchestration, selected embedded engines and retained domain tools, their execution, packaging, and data boundaries, and the CLI, TUI, and Tauri desktop that use the same contract. |
 | Clients | The CLI, TUI, MCP, skills, and desktop retain their own implementation stacks and consume the same state, event, and error contract on the Rust backend and Quantum Agent. This migration changes clients only as needed for backend connection and existing behavior. New desktop features follow the verified release candidate. |
 | Runtime target | The Quantum Agent is the single owner of agent execution. Rust is the default path for product execution. |
-| Work priority | Complete the Rust backend and embedded-engine port and the single-runtime switch to the Quantum Agent first. Then record the memory, CPU, disk, elapsed time, idle memory, and idle CPU comparison at the product level and disclose it. Those numbers are not a pass gate. |
+| Work priority | Complete the Rust orchestration boundary and single-runtime switch to the Quantum Agent first. Keep domain tools in Python when their admitted interface preserves behavior and a Rust port is not justified. Then record the memory, CPU, disk, elapsed time, idle memory, and idle CPU comparison at the product level and disclose it. Those numbers are not a pass gate. |
 | Data policy | Optional compatibility: preserve the originals and keep existing records readable. Resume is supported only for verified combinations. |
 | Verification inputs | Isolated synthetic data and approved test environments. Personal records and credentials are never placed in public evidence. |
 
