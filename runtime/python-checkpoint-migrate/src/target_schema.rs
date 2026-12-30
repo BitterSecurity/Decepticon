@@ -6,7 +6,7 @@ use tokio_postgres::error::SqlState;
 
 use crate::TargetDb;
 
-// The pinned QuantumAgent 5df85b17 PgMeta schema records versions 0..=40.
+// The pinned QuantumAgent PgMeta schema records versions 0..=40.
 // A dependency update must review this count before the verifier accepts it.
 const PINNED_META_MIGRATION_COUNT: i32 = 41;
 

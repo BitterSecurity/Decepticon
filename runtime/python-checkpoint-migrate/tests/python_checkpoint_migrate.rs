@@ -301,11 +301,13 @@ path.write_bytes(pickle.dumps(ops, protocol=2))
         fs::copy(entry.path(), current.join(entry.file_name())).unwrap();
     }
     append(&current, new_id, true);
+    let separator = if uri.contains('?') { '&' } else { '?' };
+    let read_only = format!("{uri}{separator}options=-cdefault_transaction_read_only%3Don");
     let args = [
         "plan-reentry",
         baseline.to_str().unwrap(),
         current.to_str().unwrap(),
-        &uri,
+        &read_only,
     ];
     let eligible = cli(&args);
     assert!(
@@ -316,7 +318,7 @@ path.write_bytes(pickle.dumps(ops, protocol=2))
     assert!(String::from_utf8_lossy(&eligible.stdout).contains("no re-entry writes"));
     assert!(String::from_utf8_lossy(&eligible.stdout).contains("1 terminal run(s)"));
     assert!(!String::from_utf8_lossy(&eligible.stdout).contains("migration receipt verified"));
-    let verified = cli(&["verify", baseline.to_str().unwrap(), &uri]);
+    let verified = cli(&["verify", baseline.to_str().unwrap(), &read_only]);
     assert!(verified.status.success(), "planner changed target");
 
     runtime.block_on(async {

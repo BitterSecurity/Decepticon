@@ -784,3 +784,28 @@ startup and blocks full qualification. Testing the approved upgrade requires
 an operator to review the exact bytes in a separate interactive run.
 Both fixtures require the original ordered question and answer before backup.
 A restart must match the baseline captured before restart.
+
+### Read-only re-entry diagnostics
+
+[Installed run 52801514662](https://github.com/BitterSecurity/Decepticon/actions/runs/52801514662)
+on `c360e095` measured 63 passes and three failures without scope, and 52
+passes and three failures with legacy scope. In the unscoped installation,
+the candidate PostgreSQL row fingerprints survived in-place rollback but v2
+returned 404 for the candidate chat on both rollback paths. The pre-upgrade
+archive predates that chat. Restoring subsequent work requires an additional
+source. Both runs refused re-entry after new v2 writes.
+
+A local read-only PostgreSQL 16 replay exposed SQLSTATE 25006 when the
+framework metadata constructor attempted CREATE TABLE during verification.
+The helper now opens existing metadata for verification and retains normal
+initialization for imports. The installed probe runs before the restored v2
+server can write to the baseline. It mounts both synthetic sources read-only,
+uses a read-only database session, and expects exactly one new independent
+thread with no new runs. It rechecks the file hashes and any measured candidate
+fingerprints. A valid plan never changes the receipt or grants re-entry.
+
+The migration binary alone uses
+[QuantumAgent e5c420de](https://github.com/BitterSecurity/QuantumAgent/pull/69).
+The server and saved Work graph contract retain their previous pin. The
+framework change requires separate review before this branch can merge.
+No test here establishes compatibility for a changed server graph.

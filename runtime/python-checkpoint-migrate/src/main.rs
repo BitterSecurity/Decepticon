@@ -1050,7 +1050,7 @@ fn verify_assistant_import_anchor(target: &TargetDb, source_sha256: &str) -> io:
         .enable_all()
         .build()?;
     runtime.block_on(async {
-        let meta = PgMeta::connect(&target.uri, 1)
+        let meta = PgMeta::connect_existing(&target.uri, 1)
             .await
             .map_err(io::Error::other)?;
         meta.verify_assistant_import_anchor_authenticated(source_sha256)
@@ -1078,7 +1078,7 @@ fn verify_cron_auth(target: &TargetDb, source_sha256: &str) -> io::Result<()> {
         .enable_all()
         .build()?;
     runtime.block_on(async {
-        let meta = PgMeta::connect(&target.uri, 1)
+        let meta = PgMeta::connect_existing(&target.uri, 1)
             .await
             .map_err(io::Error::other)?;
         meta.verify_cron_auth(source_sha256)
@@ -1195,7 +1195,7 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
         .enable_all()
         .build()?;
     runtime.block_on(async {
-        let meta = PgMeta::connect(&target.uri, 1)
+        let meta = PgMeta::connect_existing(&target.uri, 1)
             .await
             .map_err(io::Error::other)?;
         let pg = PgSaver::connect(&target.uri, 1)

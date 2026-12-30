@@ -1245,6 +1245,124 @@ class Proof:
         self.check("rollback-in-place", ".env keeps every operator value", not changed, changed)
         self.verify_old("rollback-in-place", self.install, before)
 
+    def probe_reentry(self) -> None:
+        """Use the still-pristine restored source before v2 opens that copy."""
+        phase = "reentry-plan"
+        install = self.install
+        current = self.source_hashes(self.project, phase)
+        self.source_sha256["after-v2-write"] = current
+        compose = [
+            "docker",
+            "compose",
+            "--project-name",
+            self.project,
+            "--env-file",
+            str(install.home / ".env"),
+            "-f",
+            str(install.home / "docker-compose.yml"),
+        ]
+        code, _ = install.run(
+            "plan-postgres", [*compose, "up", "-d", "--wait", "--no-deps", "postgres"]
+        )
+        try:
+            if not self.check(phase, "isolated PostgreSQL starts for planning", code == 0, code):
+                return
+            result = self.run_reentry_plan()
+            self.check(
+                phase,
+                "one independent rollback thread and no new runs",
+                result == "eligible",
+                result,
+            )
+            if self.candidate_target_fingerprint:
+                self.check(
+                    phase,
+                    "candidate rows still match after planning",
+                    self.target_thread_fingerprint(install, phase)
+                    == self.candidate_target_fingerprint,
+                )
+        finally:
+            code, _ = install.run("plan-stop", [*compose, "stop", "postgres"])
+            self.require(phase, "planner database stops", code == 0, code)
+        for project, expected in (
+            (self.project, current),
+            (self.restored_project, self.source_sha256["before"]),
+        ):
+            self.require(
+                phase,
+                "source hashes match after planning",
+                self.source_hashes(project, phase) == expected,
+            )
+
+    def run_reentry_plan(self) -> str:
+        keys = (
+            "QUANTUM_ASSISTANT_JOURNAL_KEY_HEX",
+            "QUANTUM_STORE_JOURNAL_KEY_HEX",
+            "QUANTUM_CRON_AUTH_KEY_HEX",
+            "POSTGRES_PASSWORD",
+        )
+        settings = self.install.env
+        if not all(settings.get(key) for key in keys):
+            return "missing planner configuration"
+        env = self.install.process_env()
+        env.update({key: settings[key] for key in keys})
+        # The harness generates a hex password. Expand it only inside the helper
+        # container, never in host process arguments or the uploaded report.
+        command = (
+            "exec python_checkpoint_migrate plan-reentry /baseline /source "
+            '"postgresql://decepticon:${POSTGRES_PASSWORD}@127.0.0.1:5432/'
+            'decepticon_quantum?options=-cdefault_transaction_read_only%3Don"'
+        )
+        try:
+            done = subprocess.run(
+                [
+                    "docker",
+                    "run",
+                    "--rm",
+                    "--pull=never",
+                    "--user",
+                    "0:0",
+                    "--network",
+                    f"container:decepticon-{self.project}-postgres",
+                    "--mount",
+                    f"type=volume,src={self.restored_project}_langgraph_data,dst=/baseline,readonly",
+                    "--mount",
+                    f"type=volume,src={self.project}_langgraph_data,dst=/source,readonly",
+                    *(arg for key in keys for arg in ("--env", key)),
+                    "--entrypoint",
+                    "/bin/sh",
+                    f"ghcr.io/bittersecurity/decepticon-quantum-agent:{self.args.tag}",
+                    "-c",
+                    command,
+                ],
+                env=env,
+                cwd=self.install.root,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                timeout=120,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            return "planner timed out"
+        expected = (
+            b"re-entry plan: 1 independent new thread(s), 0 terminal run(s); no re-entry writes"
+        )
+        if done.returncode == 0:
+            return "eligible" if done.stdout.strip() == expected else "unexpected plan"
+        for reason in (
+            "SOURCE changed outside independent threads; re-entry is unsupported",
+            "baseline thread changed during rollback",
+            "baseline run changed during rollback",
+            "new SOURCE thread collides with target data",
+            "new SOURCE run collides with target data",
+            "SOURCE has no independent new threads",
+            "SOURCE differs from migration receipt",
+            "target database has another session; stop writers first",
+        ):
+            if done.stderr.strip() == f"python_checkpoint_migrate: {reason}".encode():
+                return reason
+        return f"unclassified planner failure (exit {done.returncode})"
+
     def rollback_from_backup(self, before: dict[str, object]) -> None:
         code, output = self.install.run(
             "restore",
@@ -1269,6 +1387,8 @@ class Proof:
                 "restored v2 source files are byte-identical before restart",
                 self.source_sha256["backup-rollback"] == self.source_sha256["before"],
             )
+            if self.rollback_conversation.get("status") == 200:
+                self.probe_reentry()
             self.verify_old("rollback-from-backup", self.restored, before)
 
     def recover_candidate_after_rollback(self) -> None:

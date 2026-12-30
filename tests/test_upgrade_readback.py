@@ -64,3 +64,45 @@ class RollbackReadbackTests(unittest.TestCase):
                 else:
                     with self.assertRaisesRegex(RuntimeError, "exact seeded conversation"):
                         proof.seed()
+
+    def test_plan_requires_exact_counts_and_keeps_secrets_out_of_arguments(self):
+        from unittest.mock import patch
+
+        proof = Proof.__new__(Proof)
+        proof.project = "dcrollback123456"
+        proof.restored_project = proof.project + "b"
+        proof.args = Mock(tag="3.0.0-dev")
+        proof.install = Mock(root=Path("."))
+        proof.install.process_env.return_value = {}
+        proof.install.env = dict.fromkeys(
+            [
+                "QUANTUM_ASSISTANT_JOURNAL_KEY_HEX",
+                "QUANTUM_STORE_JOURNAL_KEY_HEX",
+                "QUANTUM_CRON_AUTH_KEY_HEX",
+                "POSTGRES_PASSWORD",
+            ],
+            "synthetic-private-value",
+        )
+        expected = (
+            b"re-entry plan: 1 independent new thread(s), 0 terminal run(s); no re-entry writes"
+        )
+        collision = "new SOURCE thread collides with target data"
+        for code, output, error, verdict in (
+            (0, expected, b"", "eligible"),
+            (0, expected.replace(b"1 independent", b"2 independent"), b"", "unexpected plan"),
+            (0, b"", b"", "unexpected plan"),
+            (1, expected, b"synthetic-private-value", "unclassified planner failure (exit 1)"),
+            (1, b"", f"python_checkpoint_migrate: {collision}".encode(), collision),
+        ):
+            with self.subTest(verdict=verdict), patch("subprocess.run") as run:
+                run.return_value = Mock(returncode=code, stdout=output, stderr=error)
+                self.assertEqual(proof.run_reentry_plan(), verdict)
+                args = run.call_args.args[0]
+                self.assertNotIn("synthetic-private-value", str(args))
+                self.assertIn(
+                    "type=volume,src=dcrollback123456b_langgraph_data,dst=/baseline,readonly", args
+                )
+                self.assertIn(
+                    "type=volume,src=dcrollback123456_langgraph_data,dst=/source,readonly", args
+                )
+                self.assertIn("default_transaction_read_only%3Don", args[-1])
