@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed dark-terminal theming for the launcher engagement picker forms ([PR #2206](https://github.com/BitterSecurity/Decepticon/pull/2206); [issue #1998](https://github.com/BitterSecurity/Decepticon/issues/1998)).
 - Changelog sync review for the merged #2204 Rust scope clarification ([PR #2205](https://github.com/BitterSecurity/Decepticon/pull/2205)).
 - Merged clarification that Rust and Quantum Agent own orchestration while admitted Python domain tools may remain, with the dated system map marked as historical; release qualification stays open ([PR #2204](https://github.com/BitterSecurity/Decepticon/pull/2204)).
 - Changelog sync review for the merged release image listing correction ([PR #2195](https://github.com/BitterSecurity/Decepticon/pull/2195)).
