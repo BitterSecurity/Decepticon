@@ -25,7 +25,7 @@ pub(super) fn require_meta_schema_current(target: &TargetDb) -> io::Result<()> {
         });
         let versions = client
             .query_one(
-                "SELECT count(*), count(*) FILTER (WHERE v >= 0 AND v < $1) \
+                "SELECT count(*), count(DISTINCT v) FILTER (WHERE v >= 0 AND v < $1) \
                  FROM public.lgs_migrations",
                 &[&PINNED_META_MIGRATION_COUNT],
             )
@@ -42,15 +42,15 @@ pub(super) fn require_meta_schema_current(target: &TargetDb) -> io::Result<()> {
                 }
             })?;
         let total: i64 = versions.get(0);
-        let pinned: i64 = versions.get(1);
-        if pinned != i64::from(PINNED_META_MIGRATION_COUNT) {
+        let supported: i64 = versions.get(1);
+        if supported != i64::from(PINNED_META_MIGRATION_COUNT) {
             return Err(io::Error::other(
                 "target schema is older than the pinned verifier; verification cannot upgrade it",
             ));
         }
-        if total != pinned {
+        if total != supported {
             return Err(io::Error::other(
-                "target schema has unpinned migrations; use the matching verifier",
+                "target schema has unpinned migrations or duplicate versions; use the matching verifier",
             ));
         }
         Ok(())

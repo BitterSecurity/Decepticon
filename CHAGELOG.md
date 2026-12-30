@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed requiring every distinct pinned Quantum migration version during read-only checkpoint verification, so duplicate history cannot hide a missing version ([PR #2225](https://github.com/BitterSecurity/Decepticon/pull/2225); [issue #1254](https://github.com/BitterSecurity/Decepticon/issues/1254)).
 - Proposed a `decepticon version` command matching the launcher `--version` output without changing installation state ([PR #2224](https://github.com/BitterSecurity/Decepticon/pull/2224); supersedes [PR #2085](https://github.com/BitterSecurity/Decepticon/pull/2085)).
 - Proposed refusal of missing, older, or unpinned Quantum metadata schemas before checkpoint migration verification can trigger framework setup; verification leaves the target schema unchanged ([PR #2223](https://github.com/BitterSecurity/Decepticon/pull/2223); [issue #2034](https://github.com/BitterSecurity/Decepticon/issues/2034)).
 - Proposed removal of the duplicate `.audit/` ignore line from #2219 while retaining the original rule from commit `0e57bfba` ([PR #2221](https://github.com/BitterSecurity/Decepticon/pull/2221)).
