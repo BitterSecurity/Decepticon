@@ -569,3 +569,17 @@ metadata or checkpoint content. A local privacy test and the regular helper
 suite passed. The exact cause on the published source remains undetermined
 until the next installed result identifies the differing field; no migration
 or rollback qualification is claimed.
+
+The pinned Quantum PostgreSQL Saver writes `empty` channel marker blobs but
+omits them from `get_tuple().checkpoint.channel_values`. A disposable
+PostgreSQL 16 test with a historical `empty` blob reproduced a bridge readback
+mismatch: the source plan contained the marker, and the framework readback did
+not. The verifier now compares the framework-visible projection while checking
+that each historical `empty` blob's type and bytes remain present in PostgreSQL.
+The same test passed after this change. A separate synthetic v2 SOURCE fixture
+with an `empty` marker passed `preflight`, `migrate`, and `verify`, read its
+historical metadata and current bridge through Quantum, and retained all seven
+SOURCE file hashes. Tampering the target marker bytes made `verify` fail;
+restoring them made it pass again. This identifies a real Saver normalization
+case and preserves the original representation, but the published installed
+source has not yet been rerun with this fix.

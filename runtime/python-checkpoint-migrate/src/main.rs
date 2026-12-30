@@ -1097,6 +1097,16 @@ fn require_cron_auth_key() -> io::Result<()> {
     Ok(())
 }
 
+fn checkpoint_readback_projection(mut checkpoint: Checkpoint) -> Checkpoint {
+    // The pinned PgSaver stores an `empty` blob for the historical version,
+    // but its `get_tuple` omits that marker from channel_values. Keep the raw
+    // SOURCE blob in PostgreSQL and compare the framework's visible form here.
+    checkpoint
+        .channel_values
+        .retain(|_, value| !value.is_empty_marker());
+    checkpoint
+}
+
 fn checkpoint_difference_summary(
     stored: &Checkpoint,
     planned: &Checkpoint,
@@ -1218,6 +1228,8 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
                 .ok_or_else(|| io::Error::other("migrated target thread is missing"))?;
             let bridge = bridge_plan(thread)?;
             if let Some(bridge) = &bridge {
+                let expected_checkpoint =
+                    checkpoint_readback_projection(bridge.checkpoint.clone());
                 let stored = saver
                     .get_tuple(&CheckpointConfig::new(
                         &thread.thread_id,
@@ -1232,7 +1244,7 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
                     .as_ref()
                     .and_then(|parent| parent.checkpoint_id.as_deref())
                     == Some(bridge.parent_id.as_str());
-                if stored.checkpoint != bridge.checkpoint
+                if stored.checkpoint != expected_checkpoint
                     || stored.metadata != bridge.metadata
                     || !parent_matches
                 {
@@ -1240,7 +1252,7 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
                         "migration bridge checkpoint differs from SOURCE plan ({})",
                         checkpoint_difference_summary(
                             &stored.checkpoint,
-                            &bridge.checkpoint,
+                            &expected_checkpoint,
                             stored.metadata != bridge.metadata,
                             !parent_matches,
                         )
@@ -1307,7 +1319,7 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
                     .await
                     .map_err(io::Error::other)?
                     .ok_or_else(|| io::Error::other("migrated target checkpoint is missing"))?;
-                let expected = checkpoint_from(item)?;
+                let expected = checkpoint_readback_projection(checkpoint_from(item)?);
                 let parent_matches = stored
                     .parent_config
                     .as_ref()
@@ -1326,6 +1338,29 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
                             !parent_matches,
                         )
                     )));
+                }
+                for (channel, blob) in &item.blobs {
+                    if blob.kind != "empty" {
+                        continue;
+                    }
+                    let row = write_client
+                        .query_opt(
+                            "SELECT type, blob FROM checkpoint_blobs WHERE thread_id=$1 AND checkpoint_ns=$2 AND channel=$3 AND version=$4",
+                            &[&thread.thread_id, &item.ns, channel, &blob.version],
+                        )
+                        .await
+                        .map_err(io::Error::other)?
+                        .ok_or_else(|| io::Error::other("migrated empty channel marker is missing"))?;
+                    let original = base64::engine::general_purpose::STANDARD
+                        .decode(&blob.data_b64)
+                        .map_err(io::Error::other)?;
+                    let kind: String = row.get(0);
+                    let data: Vec<u8> = row.get(1);
+                    if kind != blob.kind || data != original {
+                        return Err(io::Error::other(
+                            "migrated empty channel marker differs from SOURCE",
+                        ));
+                    }
                 }
                 for write in &item.writes {
                     let row = write_client
@@ -6389,6 +6424,7 @@ mod tests {
         assert!(target.name.starts_with("pcm_bridge_"));
         require_empty_target(&target).unwrap();
         let parent = "1f201fb6-c942-62f5-8000-7d084ef00f1f";
+        let marker_version = super::version_str(1u128 << 64);
         let thread = DecodedThread {
             thread_id: "22222222-2222-4222-8222-222222222222".into(),
             status: "idle".into(),
@@ -6406,13 +6442,20 @@ mod tests {
                 parent_checkpoint_id: None,
                 checkpoint: serde_json::json!({
                     "v":4,"id":parent,"ts":"2026-12-29T00:00:00+00:00",
-                    "channel_values":{},"channel_versions":{},"versions_seen":{},
+                    "channel_values":{},"channel_versions":{"messages":marker_version},"versions_seen":{},
                     "updated_channels":[]
                 }),
                 metadata: serde_json::json!({
                     "source":"loop","step":2,"writes":{"fixture":{"observed":true}}
                 }),
-                blobs: BTreeMap::new(),
+                blobs: BTreeMap::from([(
+                    "messages".into(),
+                    super::DecodedBlob {
+                        version: marker_version,
+                        kind: "empty".into(),
+                        data_b64: String::new(),
+                    },
+                )]),
                 writes: Vec::new(),
             }],
             pending_leaf_writes: false,
@@ -6455,12 +6498,30 @@ mod tests {
                 .await
                 .unwrap()
                 .unwrap();
-            assert_eq!(loaded.checkpoint, bridge.checkpoint);
+            assert_eq!(
+                loaded.checkpoint,
+                super::checkpoint_readback_projection(bridge.checkpoint)
+            );
             assert_eq!(loaded.metadata, bridge.metadata);
             assert_eq!(
                 loaded.parent_config.unwrap().checkpoint_id.as_deref(),
                 Some(parent)
             );
+            let (client, connection) =
+                tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
+                    .await
+                    .unwrap();
+            tokio::spawn(async move { let _ = connection.await; });
+            let marker = &thread.checkpoints[0].blobs["messages"];
+            let row = client
+                .query_one(
+                    "SELECT type, blob FROM checkpoint_blobs WHERE thread_id=$1 AND checkpoint_ns='' AND channel='messages' AND version=$2",
+                    &[&thread.thread_id, &marker.version],
+                )
+                .await
+                .unwrap();
+            assert_eq!(row.get::<_, String>(0), "empty");
+            assert_eq!(row.get::<_, Vec<u8>>(1), Vec::<u8>::new());
         });
     }
 

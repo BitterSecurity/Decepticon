@@ -285,13 +285,14 @@ ops['threads'] = [{'thread_id':thread_id,'status':'idle','created_at':now,
                    'interrupts':None,'error':None}]
 ops_path.write_bytes(pickle.dumps(ops, protocol=2))
 body = {'v':4,'id':checkpoint_id,'ts':now.isoformat(),
-        'channel_values':{},'channel_versions':{'messages':'1'},
+        'channel_values':{},'channel_versions':{'messages':'1','__pregel_tasks':'2'},
         'versions_seen':{},'updated_channels':[]}
 metadata = {'source':'loop','step':2,'writes':{'fixture':{'messages':messages}}}
 (root / '.langgraph_checkpoint.1.pckl').write_bytes(pickle.dumps({
     thread_id:{'':{checkpoint_id:(typed(body),typed(metadata),None)}}}, protocol=2))
 (root / '.langgraph_checkpoint.3.pckl').write_bytes(pickle.dumps({
-    (thread_id,'','messages','1'):typed(messages)}, protocol=2))
+    (thread_id,'','messages','1'):typed(messages),
+    (thread_id,'','__pregel_tasks','2'):('empty',b'')}, protocol=2))
 "#;
     assert!(
         Command::new("python3")
@@ -364,8 +365,61 @@ metadata = {'source':'loop','step':2,'writes':{'fixture':{'messages':messages}}}
             current.checkpoint.channel_values["engagement_name"].to_value(),
             "fixture"
         );
+        assert!(
+            !current
+                .checkpoint
+                .channel_values
+                .contains_key("__pregel_tasks")
+        );
         current.checkpoint.id
     });
+    runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(&uri, tokio_postgres::NoTls)
+            .await
+            .unwrap();
+        let connection = tokio::spawn(async move { connection.await.unwrap() });
+        let row = client
+            .query_one(
+                "SELECT type, blob FROM checkpoint_blobs WHERE thread_id=$1 AND checkpoint_ns='' AND channel='__pregel_tasks' AND version='2'",
+                &[&"22222222-2222-4222-8222-222222222222"],
+            )
+            .await
+            .unwrap();
+        assert_eq!(row.get::<_, String>(0), "empty");
+        assert_eq!(row.get::<_, Vec<u8>>(1), Vec::<u8>::new());
+        client
+            .execute(
+                "UPDATE checkpoint_blobs SET blob=$1 WHERE thread_id=$2 AND checkpoint_ns='' AND channel='__pregel_tasks' AND version='2'",
+                &[&vec![1u8], &"22222222-2222-4222-8222-222222222222"],
+            )
+            .await
+            .unwrap();
+        drop(client);
+        connection.await.unwrap();
+    });
+    let marker_tampered = cli(&["verify", source.to_str().unwrap(), &uri]);
+    assert!(!marker_tampered.status.success());
+    assert!(
+        String::from_utf8_lossy(&marker_tampered.stderr)
+            .contains("migrated empty channel marker differs from SOURCE")
+    );
+    runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(&uri, tokio_postgres::NoTls)
+            .await
+            .unwrap();
+        let connection = tokio::spawn(async move { connection.await.unwrap() });
+        client
+            .execute(
+                "UPDATE checkpoint_blobs SET blob=$1 WHERE thread_id=$2 AND checkpoint_ns='' AND channel='__pregel_tasks' AND version='2'",
+                &[&Vec::<u8>::new(), &"22222222-2222-4222-8222-222222222222"],
+            )
+            .await
+            .unwrap();
+        drop(client);
+        connection.await.unwrap();
+    });
+    let restored = cli(&["verify", source.to_str().unwrap(), &uri]);
+    assert!(restored.status.success());
     runtime.block_on(async {
         let (client, connection) = tokio_postgres::connect(&uri, tokio_postgres::NoTls)
             .await
