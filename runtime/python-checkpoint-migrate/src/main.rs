@@ -961,13 +961,13 @@ fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
     refuse_missing(&store)?;
     refuse_live(&store)?;
     require_public_search_path(&target.uri)?;
-    target_schema::require_meta_schema_current(target)?;
     let intent = read_intent(target)?;
     if intent.as_ref().is_some_and(|intent| !intent.completed) {
         return Err(io::Error::other(
             "migration intent is incomplete; preserve the original and partial target",
         ));
     }
+    target_schema::require_meta_schema_current(target)?;
     let recorded = read_receipt(target)?;
     if recorded.files != store.files {
         return Err(io::Error::other("SOURCE differs from migration receipt"));
