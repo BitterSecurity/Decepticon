@@ -88,5 +88,30 @@
         "temperature": 0.3
       }
     }
+  },
+  {
+    "name": "test_cerebras_current_shared_model",
+    "env": {
+      "DECEPTICON_MODEL_PROFILE": "test",
+      "DECEPTICON_AUTH_PRIORITY": "cerebras_api",
+      "CEREBRAS_API_KEY": "csk-123456789012345678901234"
+    },
+    "roles": {
+      "decepticon": {
+        "primary": "cerebras/gpt-oss-120b",
+        "fallbacks": [],
+        "temperature": 0.4
+      },
+      "detector": {
+        "primary": "cerebras/gpt-oss-120b",
+        "fallbacks": [],
+        "temperature": 0.2
+      },
+      "recon": {
+        "primary": "cerebras/gpt-oss-120b",
+        "fallbacks": [],
+        "temperature": 0.3
+      }
+    }
   }
 ]
