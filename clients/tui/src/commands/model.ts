@@ -64,7 +64,6 @@ const SUPPORTED_MODELS: Record<string, string[]> = {
   "OpenAI API": [
     "openai/gpt-5.5",
     "openai/gpt-5.4",
-    "openai/gpt-5-nano",
     "openai/gpt-5.3-codex",
   ],
   "ChatGPT OAuth": [
