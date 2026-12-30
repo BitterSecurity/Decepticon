@@ -506,6 +506,45 @@ p.write_bytes(pickle.dumps(ops, protocol=2))
             .contains("new SOURCE thread collides with target data")
     );
 
+    // A journal-authenticated target change is valid for normal verification,
+    // but must not silently merge with a second registration history.
+    fs::write(&path, &regenerated).unwrap();
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(async {
+            use quantum_agent_api::meta::MetaStore;
+            use quantum_agent_api::pg::PgMeta;
+            let meta = PgMeta::connect_existing(&uri, 1).await.unwrap();
+            let id = quantum_agent_api::state::default_assistant_id("decepticon");
+            let changed = meta
+                .assistant_update(&id, &mut |assistant| {
+                    assistant.description = Some("private-target-marker".to_owned());
+                    true
+                })
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(changed.version, 2);
+        });
+    let target_conflict = cli(&args);
+    assert!(!target_conflict.status.success());
+    assert!(target_conflict.stdout.is_empty());
+    let diagnostic = String::from_utf8_lossy(&target_conflict.stderr);
+    assert!(!diagnostic.contains("private-target-marker"));
+    assert!(
+        diagnostic.contains(
+            "target assistants=21/21/1[description,history_length,updated_at,version,versions]"
+        ),
+        "{diagnostic}"
+    );
+    let verified = cli(&["verify", baseline.to_str().unwrap(), &read_only]);
+    assert!(
+        verified.status.success(),
+        "target journal must remain valid"
+    );
+
     runtime.block_on(async {
         let (client, connection) = tokio_postgres::connect(&uri, tokio_postgres::NoTls)
             .await

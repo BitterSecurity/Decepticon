@@ -1,0 +1,61 @@
+# Redraws the README slices that show live numbers and publishes them to the
+# readme-stats branch. That branch holds one replaced commit, so main gets no
+# automated commits. The watch event covers new stars; the schedule catches
+# removed ones.
+name: README stats
+
+on:
+  watch:
+    types: [started]
+  push:
+    branches: [main]
+    paths:
+      - benchmark/results/README.md
+      - assets/readme/stats.json
+      - scripts/readme_stats.py
+      - .github/workflows/readme-stats.yml
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: readme-stats
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish live numbers
+    if: github.repository == 'BitterSecurity/Decepticon' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # replaces the readme-stats branch
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          sparse-checkout: |
+            /assets/readme/stats.json
+            /benchmark/results/README.md
+            /scripts/readme_stats.py
+          sparse-checkout-cone-mode: false
+      - name: Draw
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/readme_stats.py "$RUNNER_TEMP/readme-stats"
+      - name: Publish if a number changed
+        run: |
+          set -euo pipefail
+          export GIT_INDEX_FILE="$RUNNER_TEMP/readme-stats.index"
+          git --work-tree="$RUNNER_TEMP/readme-stats" add --all --sparse .
+          tree=$(git write-tree)
+          if git fetch --quiet --depth=1 origin readme-stats && [[ $(git rev-parse 'FETCH_HEAD^{tree}') == "$tree" ]]; then
+            echo 'No number changed.'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          commit=$(git commit-tree "$tree" -m 'chore: update live README numbers')
+          git push --force origin "$commit:refs/heads/readme-stats"

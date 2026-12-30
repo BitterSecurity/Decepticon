@@ -43,10 +43,17 @@ fn changed_fields(a: &Value, b: &Value, fields: &mut BTreeSet<&'static str>) {
             "updated_at" => "updated_at",
             "source_ordinal" => "ordinal",
             "version" => "version",
+            "config"
+                if matches!((a[key].as_object(), b[key].as_object()), (Some(x), Some(y))
+                if x.keys().chain(y.keys()).all(|k| k == "recursion_limit" || x.get(k) == y.get(k))) =>
+            {
+                "recursion_limit"
+            }
             "config" => "config",
             "context" => "context",
             "metadata" => "metadata",
-            "name" | "description" => "description",
+            "name" => "name",
+            "description" => "description",
             "value" => "value",
             "schedule" | "timezone" | "next_run_date" | "end_time" => "schedule",
             _ => "other",
@@ -174,25 +181,85 @@ fn version_matches_current(row: &DecodedAssistant, version: &DecodedAssistantVer
     version.version == 1 && version.record == Value::Object(record)
 }
 
+/// Read only the original roster. Other assistants may have been added on
+/// the target. Never interpolate target values or server errors into reports.
+async fn compare_target_roster(
+    client: &tokio_postgres::Client,
+    original: &[DecodedAssistant],
+) -> io::Result<()> {
+    let mut actual = Vec::with_capacity(original.len());
+    for seed in original {
+        let Some(row) = client
+            .query_opt(
+                "SELECT COALESCE(doc::jsonb, data) FROM lgs_assistant WHERE assistant_id=$1",
+                &[&seed.id],
+            )
+            .await
+            .map_err(|_| io::Error::other("cannot read target assistant records"))?
+        else {
+            continue;
+        };
+        let record = row
+            .try_get(0)
+            .map_err(|_| io::Error::other("invalid target assistant record"))?;
+        let rows = client.query(
+            "SELECT version, ordinal, COALESCE(doc::jsonb, data) FROM lgs_assistant_version WHERE assistant_id=$1 ORDER BY ordinal, version",
+            &[&seed.id],
+        ).await.map_err(|_| io::Error::other("cannot read target assistant versions"))?;
+        let mut versions = Vec::with_capacity(rows.len());
+        for row in rows {
+            let invalid = |_| io::Error::other("invalid target assistant version");
+            versions.push(DecodedAssistantVersion {
+                version: row.try_get(0).map_err(invalid)?,
+                source_ordinal: row.try_get(1).map_err(invalid)?,
+                record: row.try_get(2).map_err(invalid)?,
+            });
+        }
+        actual.push(DecodedAssistant {
+            id: seed.id.clone(),
+            record,
+            versions,
+        });
+    }
+    if !same_decoded(&original, &actual.as_slice())? {
+        let summary = collection_change(original, &actual, |a| &a.id)?;
+        return Err(io::Error::other(format!(
+            "target assistants={summary}; preserve both histories and review changes before re-entry"
+        )));
+    }
+    // Retain the strict import check, including the assistant/version schema.
+    verify_assistants(client, original, true)
+        .await
+        .map_err(|_| io::Error::other("target assistant validation failed"))
+}
+
 fn require_unchanged_target_assistants(
     target: &TargetDb,
     original: &[DecodedAssistant],
 ) -> io::Result<()> {
-    const CONFLICT: &str =
-        "target assistants must match the verified baseline before planning registration history";
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
     runtime.block_on(async {
-        let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
+        let (mut client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
             .await
-            .map_err(io::Error::other)?;
+            .map_err(|_| io::Error::other("cannot connect to target for assistant comparison"))?;
         tokio::spawn(async move {
             let _ = connection.await;
         });
-        verify_assistants(&client, original, true)
+        let snapshot = client
+            .build_transaction()
+            .isolation_level(tokio_postgres::IsolationLevel::RepeatableRead)
+            .read_only(true)
+            .start()
             .await
-            .map_err(|_| io::Error::other(CONFLICT))
+            .map_err(|_| io::Error::other("cannot open target assistant snapshot"))?;
+        let result = compare_target_roster(snapshot.client(), original).await;
+        snapshot
+            .rollback()
+            .await
+            .map_err(|_| io::Error::other("cannot close target assistant snapshot"))?;
+        result
     })
 }
 

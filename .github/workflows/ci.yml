@@ -293,6 +293,8 @@ jobs:
       - name: Verify rollback re-entry planning in disposable PostgreSQL
         env:
           PGPASSWORD: pcm-fixture-password
+          # Match the synthetic key supplied to the helper by the integration test.
+          QUANTUM_ASSISTANT_JOURNAL_KEY_HEX: '1111111111111111111111111111111111111111111111111111111111111111'
           DECEPTICON_REENTRY_PG_URI: postgresql://postgres:pcm-fixture-password@127.0.0.1:5432/pcm_reentry_ci
         run: |
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE pcm_reentry_ci'

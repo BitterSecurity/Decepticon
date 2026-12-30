@@ -859,3 +859,18 @@ separate preservation. The installed fixture expects 11 such rows, one new
 independent thread and no new runs. Missing records, configuration changes,
 or edited history fail the comparison. This path never writes versions,
 marks a receipt complete, or grants startup permission.
+
+### Checking the candidate's assistant history
+
+[Run 52839500599](https://github.com/BitterSecurity/Decepticon/actions/runs/52839500599)
+accepted the registration plan in the legacy-scope fixture where startup was
+refused. The unscoped fixture reached the target assistant check and failed.
+The old failure text did not distinguish a query error from changed rows.
+
+The planner reads the original roster and its version rows in a read-only
+repeatable-read transaction. It reports missing rows and changed field
+categories separately from connection, query and decoding failures. Target
+counts cover only IDs from the verified baseline. A journal-authenticated
+description edit can pass ordinary verification and still conflict with
+re-entry. Preserve both histories and inspect the changed fields before
+attempting reconciliation. Neither history is overwritten by the comparison.

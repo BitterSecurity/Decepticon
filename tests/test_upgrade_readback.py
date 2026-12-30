@@ -90,7 +90,22 @@ class RollbackReadbackTests(unittest.TestCase):
         collision = "new SOURCE thread collides with target data"
         prefix = b"python_checkpoint_migrate: SOURCE changed outside independent threads: "
         summary = b"assistants=2/2/1[updated_at,versions] items=0/0/0[] crons=0/0/0[]"
+        target = b"target assistants=21/21/1[history_length,recursion_limit,updated_at,version,versions]; preserve both histories and review changes before re-entry"
+        helper = b"python_checkpoint_migrate: "
         for code, output, error, verdict in (
+            (1, b"", helper + target, target.decode()),
+            (
+                1,
+                b"",
+                helper + target.replace(b"recursion_limit", b"private"),
+                "invalid target diagnostic",
+            ),
+            (
+                1,
+                b"",
+                helper + b"cannot read target assistant versions",
+                "cannot read target assistant versions",
+            ),
             (1, b"", prefix + summary + b"\n", summary.decode()),
             (
                 1,

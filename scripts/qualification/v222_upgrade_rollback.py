@@ -1352,14 +1352,22 @@ class Proof:
             return "unexpected plan"
         # Only expose bounded aggregate counts and schema-defined labels.
         if len(done.stderr) <= 1024:
-            label = rb"(?:created_at|updated_at|versions|history_length|ordinal|version|config|context|metadata|description|value|schedule|other|order|membership|duplicates)"
+            label = rb"(?:created_at|updated_at|versions|history_length|ordinal|version|config|recursion_limit|context|metadata|name|description|value|schedule|other|order|membership|duplicates)"
             summary = (
                 rb"[0-9]{1,10}/[0-9]{1,10}/[0-9]{1,10}\[(?:"
                 + label
                 + rb"(?:,"
                 + label
-                + rb"){0,15})?\]"
+                + rb"){0,17})?\]"
             )
+            target = b"python_checkpoint_migrate: target assistants="
+            advice = b"; preserve both histories and review changes before re-entry"
+            if re.fullmatch(target + summary + advice, done.stderr.strip()):
+                return (
+                    done.stderr.strip().removeprefix(b"python_checkpoint_migrate: ").decode("ascii")
+                )
+            if done.stderr.strip().startswith(target):
+                return "invalid target diagnostic"
             prefix = b"python_checkpoint_migrate: SOURCE changed outside independent threads: "
             if re.fullmatch(
                 prefix + b"assistants=" + summary + b" items=" + summary + b" crons=" + summary,
@@ -1370,7 +1378,14 @@ class Proof:
                 return "invalid collection diagnostic"
         for reason in (
             "SOURCE changed outside independent threads; re-entry is unsupported",
-            "target assistants must match the verified baseline before planning registration history",
+            "cannot read target assistant records",
+            "invalid target assistant record",
+            "cannot read target assistant versions",
+            "invalid target assistant version",
+            "target assistant validation failed",
+            "cannot connect to target for assistant comparison",
+            "cannot open target assistant snapshot",
+            "cannot close target assistant snapshot",
             "baseline thread changed during rollback",
             "baseline run changed during rollback",
             "new SOURCE thread collides with target data",
