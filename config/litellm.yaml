@@ -199,13 +199,6 @@ model_list:
       input_cost_per_token_above_272k_tokens: 5.0e-06
       output_cost_per_token_above_272k_tokens: 2.25e-05
       cache_read_input_token_cost_above_272k_tokens: 5.0e-07
-  - model_name: openai/gpt-5-nano
-    litellm_params:
-      model: openai/gpt-5-nano
-      api_key: os.environ/OPENAI_API_KEY
-    model_info:
-      input_cost_per_token: 5.0e-08
-      output_cost_per_token: 4.0e-07
   - model_name: openai/gpt-5.3-codex
     litellm_params:
       model: openai/gpt-5.3-codex
@@ -522,10 +515,18 @@ model_list:
       output_cost_per_token: 5.0e-06
       cache_read_input_token_cost: 1.0e-07
       cache_creation_input_token_cost: 1.25e-06
-  - model_name: cerebras/llama3.1-8b
+  - model_name: cerebras/gpt-oss-120b
     litellm_params:
-      model: cerebras/llama3.1-8b
+      model: openai/gpt-oss-120b
+      api_base: https://api.cerebras.ai/v1
       api_key: os.environ/CEREBRAS_API_KEY
+    model_info:
+      input_cost_per_token: 3.5e-07
+      output_cost_per_token: 7.5e-07
+      pricing_source: https://www.cerebras.ai/pricing
+      pricing_checked_at: '2026-12-30'
+      mode: chat
+      supports_function_calling: true
   - model_name: openai/mimo-vl
     litellm_params:
       model: openai/mimo-vl
@@ -1065,7 +1066,7 @@ router_settings:
     - openai/gpt-5.5:
         - openai/gpt-5.4
     - openai/gpt-5.4:
-        - openai/gpt-5-nano
+        - openai/gpt-6-luna
     - gemini/gemini-2.5-pro:
         - gemini/gemini-2.5-flash
     - gemini/gemini-2.5-flash:

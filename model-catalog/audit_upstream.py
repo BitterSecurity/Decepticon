@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import math
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 FIELDS = (
@@ -19,6 +20,7 @@ FIELDS = (
     "mode",
     "deprecation_date",
 )
+REVIEW_LEAD_DAYS = 30
 DIRECT_PREFIXES = {
     "openai": ("gpt-",),
     "anthropic": ("claude-", "anthropic/claude-"),
@@ -27,8 +29,11 @@ DIRECT_PREFIXES = {
 }
 
 
-def build_report(catalog: dict, upstream: dict) -> dict:
+def build_report(catalog: dict, upstream: dict, *, as_of: date | None = None) -> dict:
+    as_of = as_of or datetime.now(timezone.utc).date()
     records = {}
+    past_due_deprecations = {}
+    upcoming_deprecations = {}
     mapped_keys = set()
     for model in catalog["models"]:
         identity = model["id"]
@@ -47,6 +52,20 @@ def build_report(catalog: dict, upstream: dict) -> dict:
         mapped_keys.add(key)
         entry = upstream[key]
         fields = {name: entry[name] for name in FIELDS if name in entry}
+        deprecation = fields.get("deprecation_date")
+        if deprecation is not None:
+            if not isinstance(deprecation, str):
+                raise ValueError(f"Invalid deprecation date for {identity}: {deprecation!r}")
+            try:
+                due = date.fromisoformat(deprecation)
+            except ValueError as error:
+                raise ValueError(
+                    f"Invalid deprecation date for {identity}: {deprecation!r}"
+                ) from error
+            if due <= as_of:
+                past_due_deprecations[identity] = deprecation
+            elif (due - as_of).days <= REVIEW_LEAD_DAYS:
+                upcoming_deprecations[identity] = deprecation
         differences = {
             name: {"catalog": model["info"][name], "upstream": value}
             for name, value in fields.items()
@@ -77,6 +96,8 @@ def build_report(catalog: dict, upstream: dict) -> dict:
         "catalog_count": len(catalog["models"]),
         "mapped_count": len(records),
         "records": records,
+        "past_due_deprecations": past_due_deprecations,
+        "upcoming_deprecations": upcoming_deprecations,
         "unlisted_upstream_keys": candidates,
     }
 
@@ -85,13 +106,16 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--map", required=True, type=Path)
     parser.add_argument("--commit", required=True)
+    parser.add_argument("--as-of", type=date.fromisoformat, help="UTC review date (YYYY-MM-DD)")
     parser.add_argument("--catalog", type=Path, default=Path("model-catalog/catalog.json"))
     parser.add_argument("--output", type=Path, default=Path("model-catalog/upstream-review.json"))
     args = parser.parse_args()
     if len(args.commit) != 40 or any(c not in "0123456789abcdef" for c in args.commit):
         parser.error("--commit must be a full lowercase Git SHA")
     source = args.map.read_bytes()
-    report = build_report(json.loads(args.catalog.read_text()), json.loads(source))
+    report = build_report(
+        json.loads(args.catalog.read_text()), json.loads(source), as_of=args.as_of
+    )
     prior = json.loads(args.output.read_text()) if args.output.exists() else None
 
     def comparable(value: dict) -> dict:
@@ -109,7 +133,9 @@ def main() -> None:
     args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
     print(
         f"Review snapshot: {report['mapped_count']}/{report['catalog_count']} direct matches; "
-        f"{len(report['unlisted_upstream_keys'])} unlisted keys"
+        f"{len(report['unlisted_upstream_keys'])} unlisted keys; "
+        f"{len(report['past_due_deprecations'])} past-due and "
+        f"{len(report['upcoming_deprecations'])} upcoming deprecation signals"
     )
 
 

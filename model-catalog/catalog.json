@@ -824,8 +824,8 @@
       "info": {
         "input_cost_per_token": 3.5e-07,
         "output_cost_per_token": 7.5e-07,
-        "pricing_source": "https://www.cerebras.ai/blog/openai-gpt-oss-120b-runs-fastest-on-cerebras",
-        "pricing_checked_at": "2026-10-18",
+        "pricing_source": "https://www.cerebras.ai/pricing",
+        "pricing_checked_at": "2026-12-30",
         "mode": "chat",
         "supports_function_calling": true
       },

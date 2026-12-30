@@ -81,6 +81,7 @@
       "exclude": [
         "anthropic/claude-opus-5",
         "anthropic/claude-sonnet-5",
+        "openai/gpt-5-nano",
         "openai/gpt-5.4-mini",
         "openai/gpt-5.6-sol",
         "openai/gpt-5.6-terra",
@@ -120,7 +121,7 @@
         "groq/openai/gpt-oss-20b",
         "groq/openai/gpt-oss-120b",
         "cerebras/qwen-3.8-27b",
-        "cerebras/gpt-oss-120b",
+        "cerebras/llama3.1-8b",
         "together_ai/MiniMaxAI/MiniMax-M3",
         "together_ai/zai-org/GLM-5.3",
         "together_ai/moonshotai/Kimi-K3",
@@ -270,10 +271,6 @@
         },
         {
           "id": "openai/gpt-5.4",
-          "patch": {}
-        },
-        {
-          "id": "openai/gpt-5-nano",
           "patch": {}
         },
         {
@@ -486,7 +483,7 @@
           "patch": {}
         },
         {
-          "id": "cerebras/llama3.1-8b",
+          "id": "cerebras/gpt-oss-120b",
           "patch": {}
         },
         {
@@ -722,7 +719,7 @@
             },
             {
               "openai/gpt-5.4": [
-                "openai/gpt-5-nano"
+                "openai/gpt-6-luna"
               ]
             },
             {
@@ -1049,6 +1046,7 @@
         "openrouter/anthropic/claude-sonnet-4-6",
         "openrouter/anthropic/claude-haiku-4-5",
         "cerebras/llama3.1-8b",
+        "cerebras/gpt-oss-120b",
         "openai/mimo-vl",
         "openai/mimo-rl",
         "openai/mimo-7b",
@@ -1448,10 +1446,6 @@
         },
         {
           "id": "cerebras/qwen-3.8-27b",
-          "patch": {}
-        },
-        {
-          "id": "cerebras/gpt-oss-120b",
           "patch": {}
         },
         {
@@ -2041,6 +2035,10 @@
   },
   "cli": {
     "path": "clients/tui/src/commands/currentProdModels.ts",
+    "exclude": [
+      "openai/gpt-5-nano",
+      "cerebras/llama3.1-8b"
+    ],
     "groups": {
       "Current prod / anthropic": [
         "anthropic/claude-fable-5-1",

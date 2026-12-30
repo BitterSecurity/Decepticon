@@ -1226,6 +1226,22 @@
       }
     }
   },
+  "past_due_deprecations": {
+    "together_ai/MiniMaxAI/MiniMax-M3": "2026-11-07",
+    "fireworks_ai/accounts/fireworks/models/deepseek-v4-flash-0731": "2026-09-25",
+    "openai/gpt-5-nano": "2026-12-11",
+    "gemini/gemini-2.5-pro": "2026-12-01",
+    "gemini/gemini-2.5-flash": "2026-12-01",
+    "deepseek/deepseek-v4-flash": "2026-09-10",
+    "deepseek/deepseek-chat": "2026-07-24",
+    "deepseek/deepseek-reasoner": "2026-07-24",
+    "cerebras/llama3.1-8b": "2026-05-27",
+    "gemini/gemini-4-argon": "2026-12-15"
+  },
+  "upcoming_deprecations": {
+    "mistral/codestral-latest": "2026-12-31",
+    "anthropic/claude-opus-4-5": "2027-01-22"
+  },
   "unlisted_upstream_keys": [
     "claude-fable-5",
     "claude-haiku-4-5-20251001",
