@@ -114,18 +114,28 @@ def test_upstream_deprecation_becomes_actionable_on_its_due_date() -> None:
     before = build_report(catalog, upstream, as_of=date(2026, 12, 10))
     due = build_report(catalog, upstream, as_of=date(2026, 12, 11))
     assert before["past_due_deprecations"] == {}
+    assert build_report(catalog, upstream, as_of=date(2026, 11, 10))["upcoming_deprecations"] == {}
+    assert build_report(catalog, upstream, as_of=date(2026, 11, 11))["upcoming_deprecations"] == {
+        "openai/retired": "2026-12-11"
+    }
+    assert before["upcoming_deprecations"] == {
+        "openai/retired": "2026-12-11",
+        "openai/future": "2027-01-01",
+    }
     assert due["past_due_deprecations"] == {"openai/retired": "2026-12-11"}
+    assert due["upcoming_deprecations"] == {"openai/future": "2027-01-01"}
     assert "groq/reseller" not in due["records"]
     assert build_report(catalog, upstream, as_of=date(2027, 1, 1))["past_due_deprecations"] == {
         "openai/retired": "2026-12-11",
         "openai/future": "2027-01-01",
     }
+    assert build_report(catalog, upstream, as_of=date(2027, 1, 1))["upcoming_deprecations"] == {}
     upstream["retired"]["deprecation_date"] = "not-a-date"
     with pytest.raises(ValueError, match="Invalid deprecation date for openai/retired"):
         build_report(catalog, upstream, as_of=date(2026, 12, 11))
 
 
-def test_upstream_review_changes_on_due_day_without_a_new_map(tmp_path: Path) -> None:
+def test_upstream_review_changes_before_and_on_due_day_without_a_new_map(tmp_path: Path) -> None:
     catalog = tmp_path / "catalog.json"
     upstream = tmp_path / "map.json"
     output = tmp_path / "review.json"
@@ -155,9 +165,11 @@ def test_upstream_review_changes_on_due_day_without_a_new_map(tmp_path: Path) ->
         )
         return output.read_bytes()
 
-    before = run("2026-12-10")
+    before = run("2026-11-10")
+    advance = run("2026-11-11")
     due = run("2026-12-11")
-    assert before != due
+    assert before != advance != due
+    assert json.loads(advance)["upcoming_deprecations"] == {"openai/retired": "2026-12-11"}
     assert json.loads(due)["past_due_deprecations"] == {"openai/retired": "2026-12-11"}
     assert run("2026-12-12") == due
 

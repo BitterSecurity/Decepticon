@@ -1238,6 +1238,10 @@
     "cerebras/llama3.1-8b": "2026-05-27",
     "gemini/gemini-4-argon": "2026-12-15"
   },
+  "upcoming_deprecations": {
+    "mistral/codestral-latest": "2026-12-31",
+    "anthropic/claude-opus-4-5": "2027-01-22"
+  },
   "unlisted_upstream_keys": [
     "claude-fable-5",
     "claude-haiku-4-5-20251001",
