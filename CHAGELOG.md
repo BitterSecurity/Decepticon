@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed ignoring local `.audit/` directories to keep generated audit artifacts out of OSS commits ([PR #2219](https://github.com/BitterSecurity/Decepticon/pull/2219)).
 - Proposed removal of the shut-down direct OpenAI GPT-5 nano proxy route and TUI choices, with the GPT-5.4 fallback moved to registered GPT-6 Luna ([PR #2218](https://github.com/BitterSecurity/Decepticon/pull/2218)).
 - Proposed 30-day advance and due-date alerts for provider-matched LiteLLM model deprecations in the daily catalog review, without automatic route changes ([PR #2216](https://github.com/BitterSecurity/Decepticon/pull/2216)).
 - Proposed host-only trusted authorization state outside the sandbox-writable workspace for the Python runtime, HITL approvals, launcher/CLI provisioning and Compose, with fail-closed workspace-copy verification when configured ([PR #2116](https://github.com/BitterSecurity/Decepticon/pull/2116); [issue #2115](https://github.com/BitterSecurity/Decepticon/issues/2115)).
