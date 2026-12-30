@@ -76,7 +76,6 @@ pub fn read_workspace_policy(
 pub struct PolicyOptions {
     pub ports: Vec<u16>,
     pub binaries: Vec<String>,
-    pub osint_hosts: Vec<String>,
 }
 
 impl PolicyOptions {
@@ -84,7 +83,6 @@ impl PolicyOptions {
         let env = [
             "DECEPTICON_OPENSHELL_ROE_PORTS",
             "DECEPTICON_OPENSHELL_ROE_BINARIES",
-            "DECEPTICON_OSINT_EGRESS_HOSTS",
         ]
         .into_iter()
         .filter_map(|key| std::env::var(key).ok().map(|value| (key.into(), value)))
@@ -127,21 +125,7 @@ impl PolicyOptions {
         } else {
             vec!["**".into()]
         };
-        let osint_hosts = env.get("DECEPTICON_OSINT_EGRESS_HOSTS").map_or_else(
-            || vec!["duckduckgo.com".into(), "html.duckduckgo.com".into()],
-            |raw| {
-                raw.split(',')
-                    .map(str::trim)
-                    .filter(|host| !host.is_empty())
-                    .map(str::to_string)
-                    .collect()
-            },
-        );
-        Ok(Self {
-            ports,
-            binaries,
-            osint_hosts,
-        })
+        Ok(Self { ports, binaries })
     }
 }
 
@@ -290,24 +274,6 @@ impl Machine {
         );
         result
     }
-
-    fn target_allowed_without_scope(&self, host: &str) -> bool {
-        if self
-            .forbidden_rules()
-            .iter()
-            .any(|(_, rule, deny)| rule_covers_host(rule, host, *deny))
-        {
-            return false;
-        }
-        if !self.allow_sensitive_tlds
-            && SENSITIVE_TLDS
-                .iter()
-                .any(|tld| host.to_lowercase().ends_with(&format!(".{tld}")))
-        {
-            return false;
-        }
-        true
-    }
 }
 
 fn network(pattern: &str) -> Option<IpNet> {
@@ -384,11 +350,6 @@ fn covers(kind: &str, pattern: &str, host: &str) -> bool {
         "domain-glob" => matches_domain_glob(pattern.trim_end_matches('.'), &target),
         _ => pattern.trim_end_matches('.').eq_ignore_ascii_case(&target),
     }
-}
-
-fn rule_covers_host(rule: &ScopeRule, host: &str, deny: bool) -> bool {
-    rule.identity(deny)
-        .is_some_and(|(kind, pattern)| covers(&kind, &pattern, host))
 }
 
 fn intersects(allow: &(String, String), deny: &(String, String)) -> bool {
@@ -610,28 +571,13 @@ pub fn compile_openshell_policy(machine: &Value, options: &PolicyOptions) -> Com
         .iter()
         .map(|path| json!({"path":path}))
         .collect();
-    let mut osint = options
-        .osint_hosts
-        .iter()
-        .filter(|host| rules.target_allowed_without_scope(host))
-        .cloned()
-        .collect::<Vec<_>>();
-    osint.sort();
-    let osint_endpoints = osint.iter().map(|host| json!({
-        "host":host,"ports":options.ports,"protocol":"rest","enforcement":"enforce","access":"full"
-    })).collect::<Vec<_>>();
-    let mut osint_rule = json!({"name":"osint-allowance","endpoints":osint_endpoints});
-    if !binaries.is_empty() {
-        osint_rule["binaries"] = json!(binaries);
-    }
     let policy = json!({
         "version":1,
         "filesystem_policy":{"include_workdir":true,"read_write":["/dev/ptmx","/dev/tty","/dev/pts"]},
         "landlock":{"compatibility":"hard_requirement"},
         "process":{"run_as_user":"1000","run_as_group":"1000"},
         "network_policies":{
-            "roe_in_scope":{"name":"roe-in-scope","endpoints":endpoints,"binaries":binaries},
-            "osint_allowance":osint_rule
+            "roe_in_scope":{"name":"roe-in-scope","endpoints":endpoints,"binaries":binaries}
         }
     });
     let canonical_hash = match python_canonical(&policy) {
@@ -818,6 +764,23 @@ mod tests {
             );
             assert_eq!(section["binaries"], json!([{"path":"**"}]), "{blank:?}");
         }
+    }
+
+    #[test]
+    fn engagement_policy_grants_only_roe_destinations() {
+        let options = PolicyOptions::from_values(&HashMap::new()).expect("options");
+        let policy = compile_openshell_policy(&json!({"in_scope":["example.com"]}), &options);
+        assert_eq!(
+            policy.policy["network_policies"],
+            json!({"roe_in_scope":{
+                "name":"roe-in-scope",
+                "binaries":[{"path":"**"}],
+                "endpoints":[{
+                    "host":"example.com","ports":[80,443,8000,8080,8443],
+                    "protocol":"rest","enforcement":"enforce","access":"full"
+                }]
+            }})
+        );
     }
 
     #[test]

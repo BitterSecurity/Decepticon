@@ -729,7 +729,6 @@ services:
       DECEPTICON_PUBLIC_WEB_IMAGE: ${DECEPTICON_PUBLIC_WEB_IMAGE:-${DECEPTICON_OPENSHELL_IMAGE:-ghcr.io/bittersecurity/decepticon-sandbox:${DECEPTICON_VERSION:-latest}}}
       DECEPTICON_OPENSHELL_ROE_PORTS: ${DECEPTICON_OPENSHELL_ROE_PORTS:-}
       DECEPTICON_OPENSHELL_ROE_BINARIES: ${DECEPTICON_OPENSHELL_ROE_BINARIES:-}
-      DECEPTICON_OSINT_EGRESS_HOSTS: ${DECEPTICON_OSINT_EGRESS_HOSTS:-}
       SANDBOX_URL: http://sandbox:9999
       DECEPTICON_REA_URL: http://rea-mcp:8082
       DATABASE_URI: postgresql://decepticon:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}@postgres:5432/decepticon_quantum
