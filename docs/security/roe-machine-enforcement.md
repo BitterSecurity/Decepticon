@@ -77,8 +77,11 @@ engagement's ``approvals/`` directory read-write. The ``unbound`` mount used
 when Compose starts without an engagement does not grant approval access:
 the runtime rejects an unbound ``/workspace`` authorization lookup.
 The launcher creates the approvals bind source as the host user before Compose
-starts. Direct Compose operators must create it themselves; Compose refuses
-to create a missing bind source as root. Direct Compose also requires a
+starts. On Linux, launcher-managed Compose runs the agent as that same
+non-root UID:GID so it can read the private trusted RoE and write approvals.
+Direct Compose operators must create the bind source and set
+``DECEPTICON_RUNTIME_USER`` to the owner UID:GID of the trusted files; Compose
+refuses to create a missing bind source as root. Direct Compose also requires a
 reviewed trusted ``roe.json`` that matches the workspace copy for a scoped
 engagement.
 Operator provisioning paths (launcher scope creation/draft edit, ``/scope import``,

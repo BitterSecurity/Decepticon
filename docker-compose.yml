@@ -605,6 +605,9 @@ services:
   # reuse that image.
   langgraph:
     image: ghcr.io/bittersecurity/decepticon-quantum-agent:${DECEPTICON_VERSION:-latest}
+    # The launcher selects the host owner on Linux so this non-root service can
+    # read private trusted RoE bytes and write the separate approvals bind.
+    user: "${DECEPTICON_RUNTIME_USER:-10001:10001}"
     build:
       context: .
       dockerfile: containers/quantum-agent.Dockerfile
