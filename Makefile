@@ -52,6 +52,8 @@ export DECEPTICON_HOME ?= $(HOME)/.decepticon
 # tokens, /dev/null otherwise so docker doesn't synthesize a bind directory.
 export CLAUDE_CREDENTIALS_VOLUME ?= $(shell test -f $(HOME)/.claude/.credentials.json && echo $(HOME)/.claude/.credentials.json || echo /dev/null)
 export CODEX_AUTH_VOLUME ?= $(shell test -f $(HOME)/.codex/auth.json && echo $(HOME)/.codex/auth.json || echo /dev/null)
+# Vertex names its key file in .env; mount that file, as the launcher does.
+export VERTEX_CREDENTIALS_VOLUME ?= $(shell f=$$(sed -n 's/^GOOGLE_APPLICATION_CREDENTIALS=//p' .env 2>/dev/null | tail -1 | tr -d "\"'\r"); test -f "$$f" && echo "$$f" || echo /dev/null)
 
 .PHONY: help \
         dogfood launcher smoke \
