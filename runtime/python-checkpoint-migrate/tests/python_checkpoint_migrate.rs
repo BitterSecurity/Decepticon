@@ -107,6 +107,49 @@ fn verify_rejects_schema_drift_without_applying_migrations() {
 
     runtime
         .block_on(client.batch_execute(
+            "ALTER TABLE public.lgs_migrations DROP CONSTRAINT lgs_migrations_pkey; \
+             DELETE FROM public.lgs_migrations WHERE v=40; \
+             INSERT INTO public.lgs_migrations (v) VALUES (39)",
+        ))
+        .unwrap();
+    let duplicate = verify();
+    assert!(!duplicate.status.success());
+    assert!(
+        String::from_utf8_lossy(&duplicate.stderr).contains("verification cannot upgrade it"),
+        "a duplicate version must not hide a missing migration"
+    );
+    let counts: (i64, i64) = runtime
+        .block_on(client.query_one(
+            "SELECT count(*), count(DISTINCT v) FROM public.lgs_migrations",
+            &[],
+        ))
+        .map(|row| (row.get(0), row.get(1)))
+        .unwrap();
+    assert_eq!(counts, (41, 40), "verification changed malformed history");
+    runtime
+        .block_on(client.batch_execute("INSERT INTO public.lgs_migrations (v) VALUES (40)"))
+        .unwrap();
+    let duplicate_only = verify();
+    assert!(!duplicate_only.status.success());
+    assert!(String::from_utf8_lossy(&duplicate_only.stderr).contains("duplicate versions"));
+    let counts: (i64, i64) = runtime
+        .block_on(client.query_one(
+            "SELECT count(*), count(DISTINCT v) FROM public.lgs_migrations",
+            &[],
+        ))
+        .map(|row| (row.get(0), row.get(1)))
+        .unwrap();
+    assert_eq!(counts, (42, 41), "verification changed duplicate history");
+    runtime
+        .block_on(client.batch_execute(
+            "DELETE FROM public.lgs_migrations WHERE v=39; \
+             INSERT INTO public.lgs_migrations (v) VALUES (39); \
+             ALTER TABLE public.lgs_migrations ADD PRIMARY KEY (v)",
+        ))
+        .unwrap();
+
+    runtime
+        .block_on(client.batch_execute(
             "CREATE TABLE public.decepticon_python_migration_intent (\
                  id integer PRIMARY KEY, format_version integer NOT NULL, \
                  operation_id text NOT NULL, source_sha256 text NOT NULL, \
