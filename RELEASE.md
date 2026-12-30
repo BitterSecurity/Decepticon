@@ -261,7 +261,7 @@ and installers can select GitHub releases directly, independently of GHCR.
 | --- | --- |
 | `build-python` | Three versioned candidate wheels and sdists in the `python-dist` artifact. |
 | `launcher` | Six platform binaries, draft release, binary/config/agent-skill checksums. |
-| `docker` | Multi-arch LiteLLM, LangGraph, CLI and Skillogy. |
+| `docker` | Multi-arch LiteLLM, Quantum Agent, CLI and Skillogy. |
 | `docker-heavy` / `docker-heavy-merge` | Native amd64/arm64 sandbox and c2-sliver; REA amd64. |
 | `stage-candidate` | Attach the image-digest manifest and candidate record to the draft. |
 | `publish-pypi` | Verify the approved candidate and upload its prebuilt distributions through Trusted Publishing. |
