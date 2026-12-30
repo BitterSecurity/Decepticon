@@ -1,9 +1,18 @@
 # A1 system map
 
-Status: Stage A1 inventory of the current product. Grounding revision
+Status: historical Stage A1 product inventory. Grounding revision
 `64c91b441d1dadbc489267aa70fb20b0f116ae60`. This document extends the
 existing maps listed below. It does not replace them, and it does not
 start A2 or later stages.
+
+This is a historical inventory at the grounding revision, not a live topology
+report. In source `main` on 2026-12-30, the default Compose service named
+`langgraph` starts `decepticon-quantum-server` from the Quantum image, the
+interactive client lives under `clients/tui`, and the separate public-web
+image check has been removed. Published v2.2.2 still uses Python LangGraph.
+Use [the distribution contract](oss-distribution-contract.md) for the target
+install and client boundary, and [the release gate](../../GOAL.md) for what
+remains unverified.
 
 The migration design names this stage
 [A1 System map](rust-quantum-migration-design.md): inventory entry points,

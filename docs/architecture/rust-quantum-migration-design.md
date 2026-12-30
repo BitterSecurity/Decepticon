@@ -11,8 +11,10 @@ The OSS installation, CLI/TUI roles, and image boundary are specified in
 
 ## 0. Goal and completion bar
 
-Migrate the Decepticon OSS backend and embedded engines to Rust and make the
-Quantum Agent the single agent runtime on every supported execution path.
+Move backend orchestration and selected engines to Rust, and make the Quantum
+Agent the single agent runtime on every supported execution path. Retain Python
+domain tools behind authorized, versioned sandbox interfaces when porting them
+has no demonstrated product or operational benefit.
 Preserve every feature and flow on both fresh installs and upgrades. OSS users
 still install and run the product with Docker. After the switch, remove the legacy
 runtimes. Record memory, CPU, and disk as a disclosed comparison.
@@ -33,6 +35,12 @@ deletion is a separate approval.
   today's LangGraph container; the same server binary can also be built
   natively. The desktop connects to that backend. The host executable and
   backend image boundary follow the distribution contract.
+- Keep the existing Python packages under `packages/` during the migration.
+  Quantum graphs own orchestration and call retained tools through admitted
+  sandbox interfaces. The sandbox image may contain public-web and scanner
+  tool payloads while their permissions remain separate. A tool bridge does
+  not own a second agent runtime, and must preserve tool results, errors,
+  cancellation and authorization behavior.
 - There is one store: Postgres. Conversations, execution, checkpoints, and
   scheduled runs use the Quantum runtime's default Postgres path. The Work
   domain tables (work items, intake, RoE approvals, sandbox assignments, and an
@@ -83,12 +91,14 @@ binary, image, client path, and persisted state before changing the default.
   [dc-v1-server.md](dc-v1-server.md). Desktop Work execution-record
   event parity with the TUI is recorded in
   [desktop-event-parity.md](desktop-event-parity.md).
-- **A3 Porting units.** Required: graphs, tools, middleware, and the optional
-  Blue autobot. MCP, diagnostics, the existing CLI and TUI, and the
-  skill-knowledge service must still work after the switch. Port backend and
-  embedded-engine units when the execution path, deployment, compatibility,
-  or operating benefit calls for Rust. Client rewrites are not a gate.
-  Do not gate required ports on a measured win.
+- **A3 Porting units.** Required: Quantum graphs, orchestration middleware,
+  admitted contracts for every tool, and the optional Blue autobot. MCP,
+  diagnostics, the existing CLI and TUI, and the skill-knowledge service must
+  still work after the switch. Port a tool or embedded engine when its execution
+  path, deployment, compatibility, or operating benefit calls for Rust;
+  otherwise retain its Python implementation in the admitted sandbox. Client
+  rewrites are not a gate. Do not gate required orchestration ports on a
+  measured win.
   Equivalence is proven by
   byte-identical prompts/schemas across the scenario corpus. Use a
   record / port-per-unit / diff / gate workflow and do not mark a unit done
