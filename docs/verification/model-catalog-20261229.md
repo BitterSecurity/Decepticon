@@ -20,6 +20,11 @@ are not proof that every listed
 provider endpoint has shut down; route removal and replacement need provider
 confirmation and separate tests. OpenAI's own [GPT-5 nano page](https://developers.openai.com/api/docs/models/gpt-5-nano)
 marks its direct API model shut down and recommends GPT-6 Luna.
+The OSS proxy and terminal picker therefore remove the direct `openai/gpt-5-nano`
+route, and the `openai/gpt-5.4` fallback targets the already registered Luna
+route. The old public catalog record remains for source and deprecation review;
+Azure and GitHub deployments with a similar name are separate provider contracts.
+No paid OpenAI completion is claimed for this route change.
 
 Provider-confirmed changes:
 
