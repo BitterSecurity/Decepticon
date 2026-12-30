@@ -190,9 +190,11 @@ ops_path.write_bytes(pickle.dumps(ops, protocol=2))
             run.kwargs["config"]["configurable"]["thread_id"],
             "22222222-2222-4222-8222-222222222222"
         );
-        assert!(run.kwargs["config"]["configurable"]
-            .get("__pregel_node_finished")
-            .is_none());
+        assert!(
+            run.kwargs["config"]["configurable"]
+                .get("__pregel_node_finished")
+                .is_none()
+        );
     });
     runtime.block_on(async {
         let (client, connection) = tokio_postgres::connect(&uri, tokio_postgres::NoTls)
