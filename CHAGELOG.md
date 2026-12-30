@@ -18,6 +18,7 @@ dated version section and add a comparison link.
 ## [Unreleased]
 
 - Proposed host-only trusted authorization state outside the sandbox-writable workspace for the Python runtime, HITL approvals, launcher/CLI provisioning and Compose, with fail-closed workspace-copy verification when configured ([PR #2116](https://github.com/BitterSecurity/Decepticon/pull/2116); [issue #2115](https://github.com/BitterSecurity/Decepticon/issues/2115)).
+- Proposed rebased trusted-state integration with explicit approval of legacy workspace scope, a read-only runtime RoE mount, and a writable approvals mount ([PR #2200](https://github.com/BitterSecurity/Decepticon/pull/2200)).
 - Changelog sync review for the merged release image listing correction ([PR #2195](https://github.com/BitterSecurity/Decepticon/pull/2195)).
 - Merged correction of the release workflow image list to name Quantum Agent instead of LangGraph ([PR #2194](https://github.com/BitterSecurity/Decepticon/pull/2194)).
 - Changelog sync review for the merged v2 journal key precheck ([PR #2192](https://github.com/BitterSecurity/Decepticon/pull/2192)).
