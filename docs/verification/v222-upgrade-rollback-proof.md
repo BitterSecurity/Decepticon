@@ -659,3 +659,25 @@ receipt refusal still failed. The next diagnostic counts shared-field
 differences without logging field names or values and asks v2 to continue
 that copied conversation in the isolated restore. Neither probe is a product
 rollback implementation or changes the failing checks.
+
+Exact head `b76dda60f59e5457e2a68720a4a1b08d0554a6a5` passed
+[full CI](https://github.com/BitterSecurity/Decepticon/actions/runs/52681578638)
+with 38 successful jobs, one intentional skip and zero failures. It reported
+**62 passed, 3 failed** in
+[installed qualification](https://github.com/BitterSecurity/Decepticon/actions/runs/52681578599).
+The isolated v2 copy again accepted and read the candidate state with HTTP
+200. Of the 11 input fields, four were absent from v2 readback; v2 added 17
+fields, and no shared non-message field changed. Message type and content
+matched although complete message objects differed. In that restored copy,
+v2 completed a further chat run with HTTP 200, kept the earlier message
+content, and added a new answer. These results prove an available content
+transfer and continuation path for this completed synthetic chat. They do
+not prove that the four dropped fields were empty or dispensable, nor
+preserve full checkpoint history, terminal runs, pending work or interrupts.
+The original in-place and backup rollback 404s and candidate re-entry
+receipt mismatch remained the three failures; no product rollback path was
+implemented by the diagnostic.
+The next isolated probe counts how many of the four omitted candidate fields
+hold nonempty values, and whether `next` and `tasks` match after the v2
+readback. It reports no field names or values. A zero count would still not
+prove equivalence for checkpoint lineage, run history or other thread shapes.

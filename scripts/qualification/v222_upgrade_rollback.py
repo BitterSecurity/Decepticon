@@ -963,6 +963,12 @@ class Proof:
                     "status": raw_status,
                     "available": bool(self.candidate_state),
                     "value_fields": len(self.candidate_state.get("values", {})),
+                    "next_count": len(raw_state.get("next", []))
+                    if isinstance(raw_state, dict) and isinstance(raw_state.get("next"), list)
+                    else 0,
+                    "task_count": len(raw_state.get("tasks", []))
+                    if isinstance(raw_state, dict) and isinstance(raw_state.get("tasks"), list)
+                    else 0,
                 },
             )
             self.candidate_target_fingerprint = self.target_thread_fingerprint(install, "upgrade")
@@ -1018,6 +1024,14 @@ class Proof:
         shared_fields = (
             values.keys() & read_values.keys() if isinstance(read_values, dict) else set()
         )
+        input_only = (
+            values.keys() - read_values.keys() if isinstance(read_values, dict) else values.keys()
+        )
+        read_only = read_values.keys() - values.keys() if isinstance(read_values, dict) else set()
+
+        def empty_state_value(value: object) -> bool:
+            return value is None or value == [] or value == {} or value == ""
+
         self.diagnostic(
             "rollback-from-backup",
             "v2 accepts candidate current state through its public API",
@@ -1028,15 +1042,21 @@ class Proof:
                 "read_status": read_status,
                 "input_fields": len(values),
                 "read_fields": len(read_values) if isinstance(read_values, dict) else 0,
-                "input_only_fields": len(values.keys() - read_values.keys())
-                if isinstance(read_values, dict)
-                else len(values),
-                "read_only_fields": len(read_values.keys() - values.keys())
-                if isinstance(read_values, dict)
-                else 0,
+                "input_only_fields": len(input_only),
+                "input_only_nonempty_fields": sum(
+                    not empty_state_value(values[key]) for key in input_only
+                ),
+                "read_only_fields": len(read_only),
+                "read_only_nonempty_fields": sum(
+                    not empty_state_value(read_values[key]) for key in read_only
+                ),
                 "changed_shared_nonmessage_fields": sum(
                     values[key] != read_values[key] for key in shared_fields if key != "messages"
                 ),
+                "next_equal": isinstance(state, dict)
+                and state.get("next") == self.candidate_state.get("next"),
+                "tasks_equal": isinstance(state, dict)
+                and state.get("tasks") == self.candidate_state.get("tasks"),
                 "values_equal": read_values == values,
                 "messages_equal": (
                     isinstance(read_values, dict) and output_messages == input_messages
