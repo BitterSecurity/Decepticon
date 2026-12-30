@@ -6,7 +6,7 @@ Provider API keys are configured in .env / docker-compose.yml.
 Architecture:
     LLMFactory(proxy, mapping)
       → get_model("recon")  → ChatOpenAI(model="anthropic/claude-haiku-4-5")
-      → get_fallback_models("recon") → [ChatOpenAI(model="openai/gpt-5-nano")]
+      → get_fallback_models("recon") → [ChatOpenAI(model="openai/gpt-6-luna")]
                                          ↓
                         LiteLLM proxy → Anthropic/OpenAI/Google/etc.
 
@@ -54,6 +54,7 @@ from decepticon_core.types.llm import (
     ModelProfile,
     ProxyConfig,
     Tier,
+    is_template_placeholder,
     resolve_chain,
 )
 from decepticon_core.utils.logging import get_logger
@@ -496,10 +497,11 @@ def _ollama_local_configured() -> bool:
 
 
 def _lmstudio_local_configured() -> bool:
-    """Return True when the user has wired up local LM Studio."""
-    return bool(
-        os.getenv("LMSTUDIO_API_BASE", "").strip() or os.getenv("LMSTUDIO_MODEL", "").strip()
-    )
+    """Return True when the user has wired up local LM Studio.
+
+    Template placeholders do not count; the resolver owns that rule.
+    """
+    return bool(resolve_chain(Tier.HIGH, Credentials(methods=[AuthMethod.LMSTUDIO_LOCAL])))
 
 
 def _llamacpp_local_configured() -> bool:
@@ -526,7 +528,8 @@ def _custom_openai_configured() -> bool:
     """
     base = os.getenv("CUSTOM_OPENAI_API_BASE", "").strip()
     key = os.getenv("CUSTOM_OPENAI_API_KEY", "")
-    return bool(base) and _is_real_key(key)
+    credentials = Credentials(methods=[AuthMethod.CUSTOM_OPENAI_API])
+    return bool(base) and _is_real_key(key) and bool(resolve_chain(Tier.HIGH, credentials))
 
 
 def _openai_compat_gateway_configured() -> bool:
@@ -1500,6 +1503,15 @@ ProviderErrorClass = Literal["retryable", "fatal"]
 # 4xx auth/config (400/401/403/404) won't be fixed by another attempt.
 _RETRYABLE_STATUS = frozenset({408, 425, 429, 500, 502, 503, 504})
 _FATAL_STATUS = frozenset({400, 401, 403, 404})
+_STATUS_CATEGORY = {
+    400: "bad-request",
+    401: "auth",
+    402: "billing",
+    403: "forbidden",
+    404: "not-found",
+    408: "timeout",
+    429: "rate-limit",
+}
 
 # Last-resort message scrape when the exception lacks ``status_code`` —
 # LiteLLM/openai surface the upstream status only in the body text.
@@ -1579,7 +1591,106 @@ def _reraise_if_connection_error(exc: Exception) -> None:
         ) from exc
 
 
+class NoModelProviderError(RuntimeError):
+    """A default model failed because no provider is configured at all."""
+
+
+def _rejected_credential_details() -> list[str]:
+    """Explain settings the user made that detection rejected. Never echoes values."""
+    details = [
+        _method_detail(method, configured=False)
+        for method, flag in _OAUTH_METHOD_ENV.items()
+        if _is_truthy(os.getenv(flag, ""))
+    ]
+    for method, env in _API_METHOD_ENV.items():
+        value = os.getenv(env, "").strip()
+        if value and not is_template_placeholder(value):
+            details.append(
+                f"{env} is set but does not look like a valid key; "
+                f"{_method_detail(method, configured=False)}"
+            )
+    return details
+
+
+def _no_provider_context(exc: Exception, model_name: str) -> str | None:
+    """Explain a failure of an import-time default model, else ``None``.
+
+    With nothing configured, ``_fallback_credentials`` hands out every API
+    method so graphs stay importable. Those calls then fail with a provider
+    401/404 that says nothing about the missing setup. Checked only after a
+    failure, so hosts whose keys live solely in the proxy keep working.
+    """
+    if _is_provider_policy_rejection(exc):
+        return None
+    if _classify_provider_error(exc) != "fatal" and "no deployments available" not in (
+        str(exc).lower()
+    ):
+        return None
+    if _detect_available_methods(list(AuthMethod)):
+        return None
+    defaults = Credentials.all_api_methods()
+    if not any(model_name in resolve_chain(tier, defaults) for tier in Tier):
+        return None
+    details = _rejected_credential_details()
+    found = f" Found: {'; '.join(details)}." if details else ""
+    return (
+        f"No usable model provider is configured, so the built-in default "
+        f"'{model_name}' was tried.{found} Run 'decepticon onboard --reset' to "
+        f"choose a provider, or fix the credential in ~/.decepticon/.env."
+    )
+
+
+def llm_error_category(exc: BaseException) -> str:
+    """Coarse failure class for telemetry. Never derived text from the error."""
+    seen: BaseException | None = exc
+    chain: list[BaseException] = []
+    while seen is not None and seen not in chain:
+        chain.append(seen)
+        seen = seen.__cause__
+    if any(isinstance(e, NoModelProviderError) for e in chain):
+        return "no-provider"
+    if any(_is_provider_policy_rejection(e) for e in chain):
+        return "policy"
+    if any(isinstance(e, (LLMTimeoutError, httpx.TimeoutException, TimeoutError)) for e in chain):
+        return "timeout"
+    text = " ".join(str(e) for e in chain).lower()
+    if "no deployments available" in text:
+        return "cooldown"
+    if "invalid model name" in text:
+        return "model-not-registered"
+    for error in chain:
+        status = _provider_status_code(error)
+        if status is None:
+            match = _STATUS_IN_MSG.search(str(error))
+            status = int(match.group(1)) if match else None
+        if status is not None:
+            if status >= 500:
+                return "upstream"
+            return _STATUS_CATEGORY.get(status, "other")
+    if any(
+        isinstance(e, (httpx.TransportError, ConnectionError))
+        or "connection" in type(e).__name__.lower()
+        for e in chain
+    ):
+        return "connection"
+    return "other"
+
+
 def _reraise_with_actionable_message(exc: Exception, model_name: str) -> None:
+    """Translate a provider error, adding setup context when nothing is configured."""
+    context = _no_provider_context(exc, model_name)
+    if context is None:
+        _translate_provider_error(exc, model_name)
+        return
+    detail = f"Underlying: {_redact_secrets(str(exc))}"
+    try:
+        _translate_provider_error(exc, model_name)
+    except RuntimeError as translated:
+        detail = str(translated)
+    raise NoModelProviderError(f"{context}\n{detail}") from exc
+
+
+def _translate_provider_error(exc: Exception, model_name: str) -> None:
     """Translate transport + upstream errors into a useful RuntimeError.
 
     Connection failures still go through ``_reraise_if_connection_error``

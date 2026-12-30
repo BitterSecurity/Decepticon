@@ -59,6 +59,12 @@ describe("TelemetryBatch schema", () => {
     expect(TelemetryBatch.safeParse(batch).success).toBe(true);
   });
 
+  it("accepts llm.error with a category and rejects error text", () => {
+    const event = { type: "llm.error", ts: 1, agent: "decepticon", model: "openai-gpt-6-luna", category: "auth" };
+    expect(TelemetryBatch.safeParse({ ...VALID, events: [event] }).success).toBe(true);
+    expect(TelemetryBatch.safeParse({ ...VALID, events: [{ ...event, message: "x" }] }).success).toBe(false);
+  });
+
   it("rejects a removed event type (hitl.decision / user.input)", () => {
     const bad = { ...VALID, events: [{ type: "hitl.decision", ts: 1, decision: "deny" }] };
     expect(TelemetryBatch.safeParse(bad).success).toBe(false);

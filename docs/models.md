@@ -24,7 +24,7 @@ For each agent, Decepticon resolves a tier (from the profile) and walks your Aut
 |-----------------------|-------------------------------------------|-----------------------------------------------|-----------------------------------------------|
 | `anthropic_api`       | `anthropic/claude-opus-4-8`               | `anthropic/claude-sonnet-5`                   | `anthropic/claude-haiku-4-5`                  |
 | `anthropic_oauth`     | `auth/claude-opus-4-8`                    | `auth/claude-sonnet-5`                        | `auth/claude-haiku-4-5`                       |
-| `openai_api`          | `openai/gpt-5.5`                          | `openai/gpt-5.4`                              | `openai/gpt-5-nano`                           |
+| `openai_api`          | `openai/gpt-5.5`                          | `openai/gpt-5.4`                              | `openai/gpt-6-luna`                           |
 | `openai_oauth`        | `auth/gpt-5.5`                            | `auth/gpt-5.4`                                | `auth/gpt-5.4-mini`                           |
 | `google_api`          | `gemini/gemini-2.5-pro`                   | `gemini/gemini-2.5-flash`                     | `gemini/gemini-2.5-flash-lite`                |
 | `google_oauth`        | `gemini-sub/gemini-2.5-pro`               | `gemini-sub/gemini-2.5-flash`                 | — *(falls through)*                           |
@@ -154,7 +154,7 @@ OPENAI_API_KEY=sk-...
 |------------------|------------------------|----------|
 | decepticon (HIGH)| `openai/gpt-5.5`      | —        |
 | detector (MID)   | `openai/gpt-5.4`      | —        |
-| recon (LOW)      | `openai/gpt-5-nano` | —        |
+| recon (LOW)      | `openai/gpt-6-luna` | —        |
 
 ### Claude Code OAuth + Anthropic API (subscription primary, paid fallback)
 
@@ -184,7 +184,7 @@ OPENAI_API_KEY=sk-...
 |------------------|-------------------------------|-------------------------|
 | decepticon (HIGH)| `anthropic/claude-opus-4-7`   | `openai/gpt-5.5`        |
 | detector (MID)   | `anthropic/claude-sonnet-4-6` | `openai/gpt-5.4`        |
-| recon (LOW)      | `anthropic/claude-haiku-4-5`  | `openai/gpt-5-nano`   |
+| recon (LOW)      | `anthropic/claude-haiku-4-5`  | `openai/gpt-6-luna`   |
 
 Cross-provider fallback — when Anthropic hits a rate limit or outage, OpenAI takes over seamlessly.
 

@@ -73,7 +73,7 @@ class TestMethodModels:
         m = METHOD_MODELS[AuthMethod.OPENAI_API]
         assert m[Tier.HIGH] == "openai/gpt-5.5"
         assert m[Tier.MID] == "openai/gpt-5.4"
-        assert m[Tier.LOW] == "openai/gpt-5-nano"
+        assert m[Tier.LOW] == "openai/gpt-6-luna"
 
     def test_chatgpt_oauth_uses_only_supported_subscription_models(self) -> None:
         m = METHOD_MODELS[AuthMethod.OPENAI_OAUTH]
@@ -199,14 +199,14 @@ class TestResolveChain:
     def test_oauth_then_openai_low(self):
         creds = Credentials(methods=[AuthMethod.ANTHROPIC_OAUTH, AuthMethod.OPENAI_API])
         chain = resolve_chain(Tier.LOW, creds)
-        assert chain == ["auth/claude-haiku-4-5", "openai/gpt-5-nano"]
+        assert chain == ["auth/claude-haiku-4-5", "openai/gpt-6-luna"]
 
     def test_minimax_low_falls_through(self):
         # MiniMax has no LOW tier; chain should skip and continue with the
         # next method in priority order.
         creds = Credentials(methods=[AuthMethod.MINIMAX_API, AuthMethod.OPENAI_API])
         chain = resolve_chain(Tier.LOW, creds)
-        assert chain == ["openai/gpt-5-nano"]
+        assert chain == ["openai/gpt-6-luna"]
 
     def test_minimax_only_low_returns_empty(self):
         creds = Credentials(methods=[AuthMethod.MINIMAX_API])
@@ -527,7 +527,7 @@ class TestLLMModelMapping:
         recon = m.get_assignment("recon")
         assert recon.primary == "anthropic/claude-haiku-4-5"
         assert recon.fallbacks == [
-            "openai/gpt-5-nano",
+            "openai/gpt-6-luna",
             "gemini/gemini-3.5-flash-lite",
         ]
 
@@ -535,7 +535,7 @@ class TestLLMModelMapping:
         creds = Credentials(methods=[AuthMethod.MINIMAX_API, AuthMethod.OPENAI_API])
         m = LLMModelMapping.from_credentials_and_profile(creds, ModelProfile.ECO)
         recon = m.get_assignment("recon")
-        assert recon.primary == "openai/gpt-5-nano"
+        assert recon.primary == "openai/gpt-6-luna"
         assert recon.fallbacks == []
 
     def test_from_credentials_minimax_only_low_role_dropped(self):

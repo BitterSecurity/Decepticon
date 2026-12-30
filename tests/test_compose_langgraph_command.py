@@ -90,3 +90,39 @@ def test_strict_async_removes_allow_blocking():
     assert "--allow-blocking" not in else_branch, (
         f"--allow-blocking should not appear in the STRICT (else) branch; got else: {else_branch!r}"
     )
+
+
+@pytest.mark.parametrize("strict", ["", "1"])
+@pytest.mark.parametrize("reload", ["", "1"])
+def test_reload_is_off_unless_requested(tmp_path: Path, strict: str, reload: str):
+    """Run the shipped shell snippet with a stub ``langgraph``; needs no Docker."""
+    shell = shutil.which("sh")
+    if shell is None:
+        pytest.skip("POSIX shell not available")
+    services = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))["services"]
+    script = services["langgraph"]["command"][2].replace("$$", "$")
+    stub = 'langgraph() { printf "%s\\n" "$@"; }\n'
+    result = subprocess.run(
+        [shell, "-c", stub + script.replace("exec langgraph", "langgraph")],
+        env={
+            **os.environ,
+            "DECEPTICON_ENABLE_BLUE": "0",
+            "LANGGRAPH_STRICT_ASYNC": strict,
+            "DECEPTICON_LANGGRAPH_RELOAD": reload,
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    argv = result.stdout.split()
+    assert argv[0] == "dev"
+    assert ("--no-reload" in argv) is (reload != "1")
+    assert ("--allow-blocking" in argv) is (strict != "1")
+    assert argv[argv.index("--n-jobs-per-worker") + 1] == "10"
+
+
+def test_image_command_disables_reload():
+    dockerfile = (REPO_ROOT / "containers" / "langgraph.Dockerfile").read_text(encoding="utf-8")
+    [command] = [line for line in dockerfile.splitlines() if line.startswith("CMD")]
+    assert "--no-reload" in command

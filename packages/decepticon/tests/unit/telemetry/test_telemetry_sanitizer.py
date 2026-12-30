@@ -116,3 +116,15 @@ def test_clean_tier_a_passes() -> None:
         "cwe": ["CWE-89"],
     }
     assert scan_tier_c(clean) is None
+
+
+def test_llm_response_keeps_model_and_tokens() -> None:
+    payload = {"model": "openai/gpt-6-luna", "usage": {"total_tokens": 7}, "stop": "stop"}
+    ev = event_to_tier_a({"type": "llm.response", "ts": 1.0, "payload": payload})
+    assert ev == {"type": "llm.response", "ts": 1.0, "model": "openai-gpt-6-luna", "tokens": 7}
+
+
+def test_llm_error_forwards_only_model_and_category() -> None:
+    payload = {"model": "groq/x", "category": "auth", "message": "key sk-ant-SECRET rejected"}
+    ev = event_to_tier_a({"type": "llm.error", "ts": 1.0, "payload": payload})
+    assert ev == {"type": "llm.error", "ts": 1.0, "model": "groq-x", "category": "auth"}
