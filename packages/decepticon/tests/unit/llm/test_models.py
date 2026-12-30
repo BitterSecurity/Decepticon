@@ -75,6 +75,10 @@ class TestMethodModels:
         assert m[Tier.MID] == "openai/gpt-5.4"
         assert m[Tier.LOW] == "openai/gpt-6-luna"
 
+    def test_cerebras_uses_current_shared_model_for_every_tier(self):
+        m = METHOD_MODELS[AuthMethod.CEREBRAS_API]
+        assert {m[tier] for tier in Tier} == {"cerebras/gpt-oss-120b"}
+
     def test_chatgpt_oauth_uses_only_supported_subscription_models(self) -> None:
         m = METHOD_MODELS[AuthMethod.OPENAI_OAUTH]
         assert m[Tier.HIGH] == "auth/gpt-6-astra"

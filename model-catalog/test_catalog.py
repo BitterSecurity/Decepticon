@@ -311,6 +311,34 @@ def test_retired_direct_openai_route_is_not_served_or_offered() -> None:
         assert "openai/gpt-5-nano" not in (ROOT / path).read_text()
 
 
+def test_cerebras_current_shared_model_replaces_retired_default() -> None:
+    catalog = json.loads((ROOT / "model-catalog/catalog.json").read_text())
+    current = next(m for m in catalog["models"] if m["id"] == "cerebras/gpt-oss-120b")
+    assert current["info"]["input_cost_per_token"] == 0.35 / 1_000_000
+    assert current["info"]["output_cost_per_token"] == 0.75 / 1_000_000
+    config = yaml.safe_load((ROOT / "config/litellm.yaml").read_text())
+    active = {row["model_name"]: row for row in config["model_list"]}
+    optional = {
+        row["model_name"]
+        for row in json.loads((ROOT / "config/litellm_prod_catalog.json").read_text())["routes"]
+    }
+    assert "cerebras/llama3.1-8b" not in set(active) | optional
+    assert "cerebras/gpt-oss-120b" in active and "cerebras/gpt-oss-120b" not in optional
+    assert active["cerebras/gpt-oss-120b"]["litellm_params"]["api_key"] == (
+        "os.environ/CEREBRAS_API_KEY"
+    )
+    assert (
+        "cerebras/llama3.1-8b"
+        not in (ROOT / "clients/tui/src/commands/currentProdModels.ts").read_text()
+    )
+    for path in (
+        "clients/launcher/internal/config/role_model_catalog.json",
+        "runtime/quantum-agent/role_model_catalog.json",
+    ):
+        roles = json.loads((ROOT / path).read_text())["methods"]["cerebras_api"]["models"]
+        assert set(roles.values()) == {"cerebras/gpt-oss-120b"}
+
+
 def test_mimo_routes_use_inference_host_and_preserve_model_ids(tmp_path: Path) -> None:
     shutil.copytree(ROOT / "model-catalog", tmp_path / "model-catalog")
     subprocess.run(

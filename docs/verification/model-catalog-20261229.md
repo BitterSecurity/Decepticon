@@ -26,6 +26,15 @@ route. The old public catalog record remains for source and deprecation review;
 Azure and GitHub deployments with a similar name are separate provider contracts.
 No paid OpenAI completion is claimed for this route change.
 
+Cerebras follow-up (2026-12-30): [Cerebras deprecations](https://inference-docs.cerebras.ai/support/deprecation)
+retire `llama3.1-8b` and recommend GPT OSS 120B. Its [Shared model catalog](https://inference-docs.cerebras.ai/models/overview)
+lists `gpt-oss-120b`, and the [tool calling matrix](https://inference-docs.cerebras.ai/capabilities/tool-use)
+supports agent tool calls. [Current provider pricing](https://www.cerebras.ai/pricing)
+confirms the catalog's $0.35 input and $0.75 output per million tokens.
+The OSS proxy and Python/Rust/launcher role mappings use the current model;
+the old route is retained only as a historical catalog record for audit.
+No credentialed Cerebras response or release install is claimed.
+
 Provider-confirmed changes:
 
 | Routes | Source and decision |

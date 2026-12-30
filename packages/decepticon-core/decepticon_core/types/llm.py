@@ -497,11 +497,11 @@ METHOD_MODELS: dict[AuthMethod, dict[Tier, str]] = {
     },
     AuthMethod.CEREBRAS_API: {
         # Cerebras Inference — OpenAI-compatible at
-        # ``https://api.cerebras.ai/v1``. Single production model SKU
-        # documented as of 2026-05-15.
-        Tier.HIGH: "cerebras/llama3.1-8b",
-        Tier.MID: "cerebras/llama3.1-8b",
-        Tier.LOW: "cerebras/llama3.1-8b",
+        # ``https://api.cerebras.ai/v1``. Shared Inference recommends
+        # GPT OSS 120B after retiring llama3.1-8b.
+        Tier.HIGH: "cerebras/gpt-oss-120b",
+        Tier.MID: "cerebras/gpt-oss-120b",
+        Tier.LOW: "cerebras/gpt-oss-120b",
     },
     AuthMethod.XIAOMI_MIMO_API: {
         # Xiaomi MiMo Open Platform — OpenAI-compatible
