@@ -180,7 +180,7 @@ html[data-native-mac="true"] .desktop-toolbar[data-overlay-titlebar=true] {
 /* MS Choi: larger felt skink; tuck/contact still uses Manul desktop-companion-selector rules. */
 .desktop-chat-pane { --felt-portrait-size: 168px; }
 .desktop-chat-pane:has(.welcome-card) {
-  --desktop-chat-header-height: calc(var(--felt-portrait-size) + var(--felt-glass-tuck, 42px) + 24px);
+  --desktop-chat-header-height: calc(var(--felt-portrait-size) * .78 + 12px);
 }
 .desktop-companion-selector[data-glass-contact=decepticon] {
   isolation: isolate;
@@ -332,8 +332,14 @@ html[data-native-mac="true"] .desktop-toolbar[data-overlay-titlebar=true] {
 @media (max-width: 1000px) {
   .detail-panel { position: absolute; inset-block: 0; inset-inline-end: 0; box-shadow: -15px 0 25px #06141655; }
 }
-/* Fade long transcripts before they show through the glass composer. */
+/* Keep scrolling messages clear of the identity pill and glass composer. */
+@media (max-height: 680px) {
+  .desktop-chat-pane { --felt-portrait-size: 104px; }
+}
 .desktop-chat[data-dock=true] .desktop-transcript {
   --dock-edge: calc(100% - var(--desktop-chat-dock-height, 0px));
-  mask-image: linear-gradient(to bottom, black calc(var(--dock-edge) - var(--desktop-chat-dock-gap)), transparent var(--dock-edge));
+  mask-image: linear-gradient(to bottom,
+    transparent calc(var(--desktop-chat-header-height) - 14px), black var(--desktop-chat-header-height),
+    black calc(var(--dock-edge) - var(--desktop-chat-dock-gap)), transparent var(--dock-edge));
 }
+.desktop-rail[data-expanded=false] .engagement-history { display: none; }

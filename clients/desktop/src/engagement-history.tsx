@@ -20,7 +20,7 @@ export function EngagementHistory({ works, current, loading, failed, input, onSe
   const matches = term ? works.filter(work => work.title.normalize().toLocaleLowerCase().includes(term)) : works;
   const empty = loading ? "Loading…" : failed ? "History unavailable" : term ? "No matching titles" : "No engagements yet";
 
-  return <section className="engagement-history" aria-label="Engagements"
+  return <nav className="engagement-history" aria-label="Engagements"
     onKeyDown={event => {
       if (event.nativeEvent.isComposing) return;
       if (event.key === "Escape") {
@@ -56,5 +56,5 @@ export function EngagementHistory({ works, current, loading, failed, input, onSe
         <span>{work.title}</span>
       </button>)}
     </div>
-  </section>;
+  </nav>;
 }

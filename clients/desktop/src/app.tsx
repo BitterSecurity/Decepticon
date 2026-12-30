@@ -1,3 +1,4 @@
+import { ActivityDetails, SampleProgress } from "./review-activity";
 import { EngagementHistory } from "./engagement-history";
 import { DocumentBody } from "./document-body";
 import { Group, Panel, Separator, usePanelRef } from "react-resizable-panels";
@@ -117,6 +118,7 @@ export function App() {
   const dock = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const composer = useRef<HTMLTextAreaElement>(null);
+  const reportTrigger = useRef<HTMLButtonElement | null>(null);
   const panelClose = useRef<HTMLButtonElement>(null);
   const conversation = useRef<HTMLElement>(null);
   const selection = useRef(0);
@@ -163,6 +165,7 @@ export function App() {
     setSelected(entry.selected);
     setPage(entry.page);
     setTool("Browser");
+    reportTrigger.current = null;
     setDocumentId(null);
     setPanel(false);
   }
@@ -179,6 +182,7 @@ export function App() {
     setRefreshAttempt(value => value + 1);
     setPage(next);
     setTool("Browser");
+    reportTrigger.current = null;
     setDocumentId(null);
     setPanel(false);
     remember({ selected, page: next });
@@ -327,8 +331,14 @@ export function App() {
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
   }, [panel]);
-  function closePanel() { setPanel(false); requestAnimationFrame(() => conversation.current?.focus()); }
-  function openDocument(id: string | null) {
+  function closePanel() {
+    setPanel(false);
+    const trigger = reportTrigger.current;
+    reportTrigger.current = null;
+    requestAnimationFrame(() => (trigger?.isConnected ? trigger : conversation.current)?.focus());
+  }
+  function openDocument(id: string | null, trigger: HTMLButtonElement) {
+    reportTrigger.current = trigger;
     setDocumentId(id);
     setTool("Report");
     openPanel();
@@ -428,7 +438,7 @@ export function App() {
           <button type="button" aria-current={page === "settings" ? "page" : undefined} aria-label="Settings" title="Settings" onClick={() => showPage("settings")}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" /></svg><span aria-hidden="true">Settings</span></button>
         </GlassNavigation>
         <div className="rail-rule" />
-        {rail && <EngagementHistory input={searchInput} works={works} current={page === "chat" ? selected : null}
+        <EngagementHistory key={String(rail)} input={searchInput} works={works} current={page === "chat" ? selected : null}
           loading={loading} failed={loadFailed}
           onDismiss={() => { setRail(false); railToggle.current?.focus(); }}
           onSelect={id => {
@@ -436,7 +446,7 @@ export function App() {
             setError("");
             if (window.matchMedia("(max-width: 900px)").matches) setRail(false);
             requestAnimationFrame(() => composer.current?.focus());
-          }} />}
+          }} />
         <div className="desktop-rail-atmosphere">
           <AtmosphereSwitch phase={atmosphere} onChange={chooseAtmosphere} />
         </div>
@@ -475,10 +485,17 @@ export function App() {
                   {!active && <WelcomeMessage />}
                   {first && <div className="bubble-row user"><div className="bubble">{first.content}</div></div>}
                   {turns.map(turn => <Fragment key={turn.id}>{turn.request_id !== first?.request_id && <div className="bubble-row user"><div className="bubble">{turn.user_content}</div></div>}{turn.assistant_content && <div className="bubble-row assistant"><div className="bubble"><DocumentBody text={turn.assistant_content} />
-                    {turn.assistant_content.length > 600 && <ReportCard title="Open in reader" description="Assistant response" onOpen={() => openDocument(turn.id)} />}
+                    {turn.assistant_content.length > 600 && <ReportCard title="Open in reader" description="Assistant response" onOpen={button => openDocument(turn.id, button)} />}
                   </div></div>}</Fragment>)}
-                  {browserPreview && !active && <ReportCard title="Access review" description="Sample report · 2 findings" onOpen={() => openDocument(null)} />}
-                  {execution.map(event => <div key={event.sequence} className="bubble-row assistant"><div className="bubble">{executionText(event)}</div></div>)}
+                  {browserPreview && !active && <div className="sample-attachment"><SampleProgress /><ReportCard title="Access review" description="Sample report · 2 findings" onOpen={button => openDocument(null, button)} /></div>}
+                  {execution.map(event => {
+                    const result = ["tool_result", "bash_result", "subagent_tool_result"].includes(event.content.type);
+                    return <div key={event.sequence} className="bubble-row assistant">
+                      {result ? <ActivityDetails label={event.content.tool_name || "Tool output"} defaultOpen>
+                        <pre>{executionText(event)}</pre>
+                      </ActivityDetails> : <div className="bubble">{executionText(event)}</div>}
+                    </div>;
+                  })}
                   {runStatus && <div className="pending-note">Run {runStatus}</div>}
                   {historyError && <p role="alert" className="error">Could not read saved history. {historyError} <button type="button" onClick={retryObservation}>Retry</button></p>}
                   {executionError && <p role="alert" className="error">Could not refresh execution. {executionError} <button type="button" onClick={retryObservation}>Retry</button></p>}

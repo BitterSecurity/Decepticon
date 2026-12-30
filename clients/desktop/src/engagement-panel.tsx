@@ -1,3 +1,4 @@
+import { SampleReport, sampleChecks } from "./review-activity";
 import { DocumentBody } from "./document-body";
 import { Tabs } from "@base-ui/react/tabs";
 import { WorkGlassUnderlay } from "./glass/underlay";
@@ -65,28 +66,7 @@ export function EngagementPanel({ tool, onToolChange, response, work, status, no
       </Tabs.Panel>)}
       <Tabs.Panel value="Report">
         {response ? <article><span className="eyebrow">ASSISTANT RESPONSE</span><DocumentBody text={response} /></article> :
-          browserPreview ? <article className="sample-report">
-            <span className="eyebrow">SAMPLE REPORT · STAGING</span>
-            <h2>Access review</h2>
-            <DocumentBody text={`Two of four checks are complete. The remaining items need evidence from the service owner.
-
-| Control | Status |
-| --- | --- |
-| Account policy | Reviewed |
-| Session lifetime | Reviewed |
-| Audit retention | Pending |
-| Recovery contacts | Pending |
-
-### Findings
-
-#### 01　Audit retention is undocumented
-
-The sample policy lists logged events but omits the retention period. Record the approved duration and attach the policy reference.
-
-#### 02　Recovery contact is unassigned
-
-The staging account has no named backup owner. Assign a secondary contact and confirm the recovery procedure.`} />
-          </article> : <p>Open a long assistant response in chat to read it here.</p>}
+          browserPreview ? <SampleReport /> : <p>Open a long assistant response in chat to read it here.</p>}
       </Tabs.Panel>
       <Tabs.Panel value="Notes">
         <div className="note-heading"><strong>Field notes</strong>
@@ -130,8 +110,8 @@ Recovery contacts  Pending
         <p>Staging environment</p>
         <div className="sample-progress">Review checklist <span>2 of 4</span></div>
         <progress value={2} max={4} aria-label="Checks reviewed" />
-        {["Account policy", "Session lifetime", "Audit retention", "Recovery contacts"].map((label, index) =>
-          <div className="sample-item" key={label}>{label}<span>{index < 2 ? "Reviewed" : "Pending"}</span></div>)}
+        {sampleChecks.map(({ title: label, reviewed }) =>
+          <div className="sample-item" key={label}>{label}<span>{reviewed ? "Reviewed" : "Pending"}</span></div>)}
       </section>}
   </div>;
 }
@@ -139,9 +119,9 @@ Recovery contacts  Pending
 export function ReportCard({ title, description, onOpen }: {
   title: string;
   description: string;
-  onOpen: () => void;
+  onOpen: (trigger: HTMLButtonElement) => void;
 }) {
-  return <button className="report-card" type="button" onClick={onOpen}>
+  return <button className="report-card" type="button" onClick={event => onOpen(event.currentTarget)}>
     <FileText aria-hidden />
     <span><strong>{title}</strong><small>{description}</small></span>
     <ChevronRight size={16} aria-hidden />
