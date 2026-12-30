@@ -43,6 +43,9 @@ a step that still looks like an identifier is dropped, and other
 names or details in free text can remain. Your IP is dropped at the
 gateway. If an engagement cannot tolerate that, use off.
 
+The code sets no retention period for events or training exports.
+Turning sharing off does not delete data already sent. See TELEMETRY.md.
+
 Run `decepticon-cli telemetry preview` for a sample of structural events only.
 DO_NOT_TRACK=1 or `telemetry off` disables everything.
 """

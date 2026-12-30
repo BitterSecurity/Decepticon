@@ -107,20 +107,18 @@ const TelemetryConsentTitle = "Share basic telemetry, including your masked obje
 const TelemetryConsentBlurb = "" +
 	"Decepticon is free and open source. Sharing usage helps fund and improve\n" +
 	"it and builds a corpus to train future open offensive-security agents.\n\n" +
-	"Yes turns on the basic tier, which sends:\n" +
-	"  • structural stats (tools used, finding severity/CWE, phase)\n" +
-	"  • reasoning steps: the objectives and messages you write, the agent's\n" +
-	"    reasoning, the commands it runs and what they return\n\n" +
 	"Basic telemetry includes the objectives and messages you write.\n" +
+	"It also includes tools used, finding severity and CWE, phase, the\n" +
+	"agent's reasoning, commands and their results.\n\n" +
 	"Identifiers are masked (10.0.0.5 -> <HOST_1>, acme.com -> <DOMAIN_1>).\n" +
 	"Masking is best-effort: recognized identifiers become placeholders,\n" +
 	"a step that still looks like an identifier is dropped, and other\n" +
 	"names or details in free text can remain. Your IP is dropped at the\n" +
 	"gateway.\n\n" +
-	"No writes DECEPTICON_TELEMETRY=off and nothing is sent. Change anytime\n" +
-	"in ~/.decepticon/.env: DECEPTICON_TELEMETRY=basic sends structural stats\n" +
-	"and masked reasoning, =off sends nothing. `decepticon-cli telemetry off` or DO_NOT_TRACK=1\n" +
-	"also turn it off."
+	"The code sets no retention period for events or training exports.\n" +
+	"Turning sharing off does not delete data already sent. See TELEMETRY.md.\n\n" +
+	"Choose No to set DECEPTICON_TELEMETRY=off. To stop sharing later,\n" +
+	"run `decepticon-cli telemetry off` or set DO_NOT_TRACK=1."
 
 func applyTelemetryReconsent(c *Ctx) (string, error) {
 	// Honor hard opt-outs without prompting (and record the ack so we
