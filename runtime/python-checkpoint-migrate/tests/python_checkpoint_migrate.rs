@@ -58,7 +58,7 @@ for name, data in files.items():
 #[cfg(target_os = "linux")]
 #[test]
 #[ignore = "requires a disposable empty PostgreSQL database named pcm_reentry_*"]
-fn reentry_plan_checks_baseline_and_target_without_writes() {
+fn reentry_plan_checks_baseline_and_target_without_import() {
     let uri = std::env::var("DECEPTICON_REENTRY_PG_URI").expect("disposable PostgreSQL URI");
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()

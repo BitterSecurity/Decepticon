@@ -273,6 +273,13 @@ jobs:
         run: |
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE pcm_run_ci'
           cargo +1.100 test --locked --manifest-path ../python-checkpoint-migrate/Cargo.toml --test python_checkpoint_migrate successful_v222_run_migrates_and_verifies_in_postgres -- --ignored
+      - name: Verify rollback re-entry planning in disposable PostgreSQL
+        env:
+          PGPASSWORD: pcm-fixture-password
+          DECEPTICON_REENTRY_PG_URI: postgresql://postgres:pcm-fixture-password@127.0.0.1:5432/pcm_reentry_ci
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE pcm_reentry_ci'
+          cargo +1.100 test --locked --manifest-path ../python-checkpoint-migrate/Cargo.toml --test python_checkpoint_migrate reentry_plan_checks_baseline_and_target_without_import -- --ignored
       - name: Lint migration helper
         run: cargo +1.100 clippy --locked --all-targets --manifest-path ../python-checkpoint-migrate/Cargo.toml -- -D warnings
 
