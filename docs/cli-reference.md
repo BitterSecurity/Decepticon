@@ -100,8 +100,11 @@ preserved. This is not session recovery or runtime migration: it does not
 restore session checkpoints, database snapshots or service volumes, or live
 runtime state. Ownership, ACLs, and extended attributes are not preserved
 either. Files inside the backed-up workspace are copied as bytes, not imported
-into a database or opened by an application. Keep the backup itself private:
-unlike the inspection summary, it contains the workspace files and names.
+into a database or opened by an application. Keep the entire backup
+private, including `manifest.json`. The manifest lists relative paths
+and file hashes even though the inspection summary omits them. Review
+terminal output before sharing it. Completion messages for `backup`,
+`validate`, and `restore` include a local path.
 
 This utility uses its own `workspace/` and `manifest.json` bundle. A plain
 workspace copy from `decepticon remove --preserve-workspace` is not such a
@@ -129,8 +132,12 @@ The first store is the stopped Quantum database, typically
 database. It refuses an existing destination and refuses a live writer when
 `pg_stat_activity` shows another client session.
 
-`inspect` checks the manifest and the stored dump digest. It prints no row
-values. `validate` recomputes a content digest of the stopped source tables
+`inspect` checks the manifest and the stored dump digest. Its summary omits
+row values but includes the database name in `source_database`. Replace
+that name with a synthetic example before sharing the summary. Keep the
+dump and manifest private.
+
+`validate` recomputes a content digest of the stopped source tables
 and compares that digest with the manifest. Two `pg_dump -Fc` files of one
 unchanged database are not byte-equal, so `validate` does not compare dump
 file hashes.
