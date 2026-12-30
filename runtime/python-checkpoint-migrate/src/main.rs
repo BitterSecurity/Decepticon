@@ -23,6 +23,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
+mod target_schema;
+
 // Published Decepticon v2.2.2 image sha256:dfebfd8b01cab108abd66ce83b0ba30c4fbc43d3334b53c3504021f6640811cb,
 // /app/langgraph.json and langgraph_api/graph.py. This is the historical SOURCE roster,
 // not the destination runtime's evolving graph selection.
@@ -959,6 +961,7 @@ fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
     refuse_missing(&store)?;
     refuse_live(&store)?;
     require_public_search_path(&target.uri)?;
+    target_schema::require_meta_schema_current(target)?;
     let intent = read_intent(target)?;
     if intent.as_ref().is_some_and(|intent| !intent.completed) {
         return Err(io::Error::other(
