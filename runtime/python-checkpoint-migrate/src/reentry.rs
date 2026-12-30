@@ -160,7 +160,7 @@ pub(super) fn plan_reentry(baseline: &Path, source: &Path, target: &TargetDb) ->
     }
     require_public_search_path(&target.uri)?;
     require_stopped(&target.uri, "target")?;
-    verify(baseline, target)?;
+    verify_with_report(baseline, target, false)?;
     let added = reentry_delta(&original.decoded, &current.decoded)?;
     for thread in &added.threads {
         if target_has_thread_data(target, &thread.thread_id)? {

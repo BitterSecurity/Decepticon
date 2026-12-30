@@ -164,6 +164,7 @@ path.write_bytes(pickle.dumps(ops, protocol=2))
     );
     assert!(String::from_utf8_lossy(&eligible.stdout).contains("no re-entry writes"));
     assert!(String::from_utf8_lossy(&eligible.stdout).contains("1 terminal run(s)"));
+    assert!(!String::from_utf8_lossy(&eligible.stdout).contains("migration receipt verified"));
     let verified = cli(&["verify", baseline.to_str().unwrap(), &uri]);
     assert!(verified.status.success(), "planner changed target");
 
@@ -184,6 +185,10 @@ path.write_bytes(pickle.dumps(ops, protocol=2))
     });
     let run_collision = cli(&args);
     assert!(!run_collision.status.success());
+    assert!(
+        run_collision.stdout.is_empty(),
+        "failed plan must not print success"
+    );
     assert!(
         String::from_utf8_lossy(&run_collision.stderr)
             .contains("new SOURCE run collides with target data")
@@ -213,6 +218,10 @@ path.write_bytes(pickle.dumps(ops, protocol=2))
     });
     let collision = cli(&args);
     assert!(!collision.status.success());
+    assert!(
+        collision.stdout.is_empty(),
+        "failed plan must not print success"
+    );
     assert!(
         String::from_utf8_lossy(&collision.stderr)
             .contains("new SOURCE thread collides with target data")

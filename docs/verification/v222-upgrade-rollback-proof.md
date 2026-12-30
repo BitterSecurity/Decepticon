@@ -738,3 +738,7 @@ migration versions before that connection. A disposable target with version
 version 40 remained absent afterward. This guards the measured older-schema
 case; it does not change the installed **62 passed, 3 failed** result or
 qualify rollback, merge, or RC publication.
+The planner runs baseline verification without printing its standalone success
+message: the isolated collision cases returned failure with no success line
+on standard output. The standalone `verify` command still reports its own
+successful receipt check.

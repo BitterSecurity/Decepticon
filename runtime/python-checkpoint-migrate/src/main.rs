@@ -975,6 +975,10 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
 }
 
 fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
+    verify_with_report(source, target, true)
+}
+
+fn verify_with_report(source: &Path, target: &TargetDb, report_success: bool) -> io::Result<()> {
     require_assistant_journal_key()?;
     require_store_journal_key()?;
     let store = open_source(source)?;
@@ -1021,7 +1025,9 @@ fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
     if open_source(&store.dir)?.files != recorded.files {
         return Err(io::Error::other("SOURCE changed during verification"));
     }
-    println!("migration receipt verified; live assistant and cron state authenticated");
+    if report_success {
+        println!("migration receipt verified; live assistant and cron state authenticated");
+    }
     Ok(())
 }
 
