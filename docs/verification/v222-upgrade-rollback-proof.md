@@ -874,3 +874,15 @@ counts cover only IDs from the verified baseline. A journal-authenticated
 description edit can pass ordinary verification and still conflict with
 re-entry. Preserve both histories and inspect the changed fields before
 attempting reconciliation. Neither history is overwritten by the comparison.
+
+[Run 52848531944](https://github.com/BitterSecurity/Decepticon/actions/runs/52848531944)
+found changes to 18 of 21 target assistants. Its positional comparison of
+version arrays could report a changed creation time and ordinal when a new
+version at ordinal zero sorted ahead of an imported row. The target diagnostic
+now compares each assistant's versions by (version, ordinal). Added and
+missing counts describe keys. Modified counts describe different payloads
+at retained keys. A changed key therefore appears as one missing and one
+added row. The field list describes the current records and history shape.
+The installed check also compares the first v2 and candidate assistant
+listings before the first candidate chat. These aggregate observations
+cannot identify the writer or authorize a history merge.

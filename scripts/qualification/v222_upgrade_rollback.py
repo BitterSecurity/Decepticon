@@ -112,6 +112,44 @@ class Stub(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
 
+def assistant_inventory(seed: object, candidate: object) -> dict[str, object]:
+    """Compare public API rows before any candidate chat. Return counts only."""
+
+    def index(rows: object) -> dict[str, dict] | None:
+        if not isinstance(rows, list) or not 0 < len(rows) < 100:
+            return None
+        result = {}
+        for row in rows:
+            if not isinstance(row, dict):
+                return None
+            key = row.get("assistant_id")
+            if (
+                not isinstance(key, str)
+                or not key
+                or key in result
+                or type(row.get("version")) is not int
+            ):
+                return None
+            result[key] = row
+        return result
+
+    old, new = index(seed), index(candidate)
+    if old is None or new is None:
+        return {"available": False}
+    common = old.keys() & new.keys()
+    advanced = {k for k in common if new[k]["version"] > old[k]["version"]}
+    descriptions = {k for k in common if new[k].get("description") != old[k].get("description")}
+    return {
+        "available": True,
+        "matched": len(common),
+        "missing": len(old) - len(common),
+        "additional": len(new) - len(common),
+        "advanced": len(advanced),
+        "description_changed": len(descriptions),
+        "both": len(advanced & descriptions),
+    }
+
+
 def chat_input(question: str = QUESTION) -> dict[str, object]:
     """The first turn as the CLI sends it: a message bound to the engagement."""
     return {
@@ -801,6 +839,7 @@ class Proof:
         )
         return {
             "threads": {thread: saved},
+            "seed_assistants": assistants,
             "workspace": tree_contents(install.home / "workspace"),
             "env": install.env,
         }
@@ -928,6 +967,13 @@ class Proof:
             "POST", "/assistants/search", {"limit": 100}, token=token
         )
         self.check("upgrade", "POST /assistants/search lists assistants", status == 200, status)
+        self.diagnostic(
+            "upgrade",
+            "assistant inventory before candidate chat",
+            assistant_inventory(
+                before.get("seed_assistants"), assistants if status == 200 else None
+            ),
+        )
         for thread, saved in before["threads"].items():
             now = self.conversation(install, thread, token)
             self.check(
@@ -1362,7 +1408,8 @@ class Proof:
             )
             target = b"python_checkpoint_migrate: target assistants="
             advice = b"; preserve both histories and review changes before re-entry"
-            if re.fullmatch(target + summary + advice, done.stderr.strip()):
+            history = rb" versions added=[0-9]{1,10} missing=[0-9]{1,10} modified=[0-9]{1,10}"
+            if re.fullmatch(target + summary + history + advice, done.stderr.strip()):
                 return (
                     done.stderr.strip().removeprefix(b"python_checkpoint_migrate: ").decode("ascii")
                 )
@@ -1378,6 +1425,7 @@ class Proof:
                 return "invalid collection diagnostic"
         for reason in (
             "SOURCE changed outside independent threads; re-entry is unsupported",
+            "duplicate target comparison key",
             "cannot read target assistant records",
             "invalid target assistant record",
             "cannot read target assistant versions",

@@ -535,7 +535,7 @@ p.write_bytes(pickle.dumps(ops, protocol=2))
     assert!(!diagnostic.contains("private-target-marker"));
     assert!(
         diagnostic.contains(
-            "target assistants=21/21/1[description,history_length,updated_at,version,versions]"
+            "target assistants=21/21/1[description,history_length,updated_at,version,versions] versions added=1 missing=0 modified=0"
         ),
         "{diagnostic}"
     );

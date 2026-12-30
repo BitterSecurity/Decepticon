@@ -10,6 +10,27 @@ from scripts.qualification.v222_upgrade_rollback import Proof
 
 
 class RollbackReadbackTests(unittest.TestCase):
+    def test_assistant_inventory_is_keyed_and_bounded(self):
+        from scripts.qualification.v222_upgrade_rollback import assistant_inventory
+
+        a = {"assistant_id": "private-id", "version": 1, "description": "secret"}
+        b = {"assistant_id": "other", "version": 1}
+        current = dict(a, version=2, description="changed")
+        self.assertEqual(
+            assistant_inventory([a, b], [b, current]),
+            {
+                "available": True,
+                "matched": 2,
+                "missing": 0,
+                "additional": 0,
+                "advanced": 1,
+                "description_changed": 1,
+                "both": 1,
+            },
+        )
+        for bad in (None, [], [a, a], [dict(a, version=True)], [a] * 100):
+            self.assertEqual(assistant_inventory([a], bad), {"available": False})
+
     def test_rollback_requires_the_original_ordered_conversation(self):
         expected = [["human", "candidate question"], ["ai", "answer"]]
         for messages, passed in (
@@ -90,10 +111,16 @@ class RollbackReadbackTests(unittest.TestCase):
         collision = "new SOURCE thread collides with target data"
         prefix = b"python_checkpoint_migrate: SOURCE changed outside independent threads: "
         summary = b"assistants=2/2/1[updated_at,versions] items=0/0/0[] crons=0/0/0[]"
-        target = b"target assistants=21/21/1[history_length,recursion_limit,updated_at,version,versions]; preserve both histories and review changes before re-entry"
+        target = b"target assistants=21/21/1[history_length,recursion_limit,updated_at,version,versions] versions added=1 missing=0 modified=0; preserve both histories and review changes before re-entry"
         helper = b"python_checkpoint_migrate: "
         for code, output, error, verdict in (
             (1, b"", helper + target, target.decode()),
+            (
+                1,
+                b"",
+                helper + target.replace(b"added=1", b"added=12345678901"),
+                "invalid target diagnostic",
+            ),
             (
                 1,
                 b"",

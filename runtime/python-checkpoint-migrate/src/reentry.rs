@@ -181,6 +181,84 @@ fn version_matches_current(row: &DecodedAssistant, version: &DecodedAssistantVer
     version.version == 1 && version.record == Value::Object(record)
 }
 
+// Quantum starts a fresh ordinal sequence for each version number. A new
+// version at ordinal zero may sort before the imported v1 row. Never pair
+// target rows with source rows by their position in that result.
+fn target_history_summary(
+    original: &[DecodedAssistant],
+    actual: &[DecodedAssistant],
+) -> io::Result<String> {
+    fn index(rows: &[DecodedAssistant]) -> io::Result<BTreeMap<&str, &DecodedAssistant>> {
+        let mut result = BTreeMap::new();
+        for row in rows {
+            if result.insert(row.id.as_str(), row).is_some() {
+                return Err(io::Error::other("duplicate target comparison key"));
+            }
+        }
+        Ok(result)
+    }
+    let before = index(original)?;
+    let after = index(actual)?;
+    let mut fields = BTreeSet::new();
+    let (mut changed, mut added, mut missing, mut modified) = (0usize, 0usize, 0usize, 0usize);
+    for (id, seed) in before {
+        let Some(current) = after.get(id) else {
+            fields.insert("membership");
+            missing += seed.versions.len();
+            continue;
+        };
+        let old = indexed_versions(&seed.versions)?;
+        let new = indexed_versions(&current.versions)?;
+        let key = |v: &DecodedAssistantVersion| (v.version, v.source_ordinal);
+        let reordered = old == new
+            && seed
+                .versions
+                .iter()
+                .map(key)
+                .ne(current.versions.iter().map(key));
+        if reordered {
+            fields.insert("order");
+        }
+        if seed.record != current.record || old != new || reordered {
+            changed += 1;
+            changed_fields(&seed.record, &current.record, &mut fields);
+        }
+        if old != new {
+            fields.insert("versions");
+            if old.len() != new.len() {
+                fields.insert("history_length");
+            }
+            for (key, record) in &old {
+                match new.get(key) {
+                    None => missing += 1,
+                    Some(value) if value != record => modified += 1,
+                    _ => {}
+                }
+            }
+            added += new.keys().filter(|key| !old.contains_key(key)).count();
+        }
+    }
+    let labels = fields.into_iter().collect::<Vec<_>>().join(",");
+    Ok(format!(
+        "{}/{}/{changed}[{labels}] versions added={added} missing={missing} modified={modified}",
+        original.len(),
+        actual.len()
+    ))
+}
+
+fn indexed_versions(rows: &[DecodedAssistantVersion]) -> io::Result<BTreeMap<(i32, i64), &Value>> {
+    let mut result = BTreeMap::new();
+    for row in rows {
+        if result
+            .insert((row.version, row.source_ordinal), &row.record)
+            .is_some()
+        {
+            return Err(io::Error::other("duplicate target comparison key"));
+        }
+    }
+    Ok(result)
+}
+
 /// Read only the original roster. Other assistants may have been added on
 /// the target. Never interpolate target values or server errors into reports.
 async fn compare_target_roster(
@@ -222,7 +300,7 @@ async fn compare_target_roster(
         });
     }
     if !same_decoded(&original, &actual.as_slice())? {
-        let summary = collection_change(original, &actual, |a| &a.id)?;
+        let summary = target_history_summary(original, &actual)?;
         return Err(io::Error::other(format!(
             "target assistants={summary}; preserve both histories and review changes before re-entry"
         )));
@@ -656,6 +734,44 @@ mod reentry_tests {
 #[cfg(test)]
 mod diagnostic_tests {
     use super::*;
+
+    #[test]
+    fn target_history_uses_version_and_ordinal_within_each_assistant() {
+        let version = |version, source_ordinal, marker: &str| DecodedAssistantVersion {
+            version,
+            source_ordinal,
+            record: json!({"created_at":marker}),
+        };
+        let row = |id: &str, versions| DecodedAssistant {
+            id: id.to_owned(),
+            record: json!({}),
+            versions,
+        };
+        let old = [
+            row("a", vec![version(1, 7, "old")]),
+            row("b", vec![version(1, 7, "other")]),
+        ];
+        let mut new = [
+            row("a", vec![version(2, 0, "secret"), version(1, 7, "old")]),
+            row("b", vec![version(1, 7, "other")]),
+        ];
+        assert_eq!(
+            target_history_summary(&old, &new).unwrap(),
+            "2/2/1[history_length,versions] versions added=1 missing=0 modified=0"
+        );
+        new[1].versions[0].record = json!({"private":"secret"});
+        new[0].versions[1].source_ordinal = 8;
+        assert_eq!(
+            target_history_summary(&old, &new).unwrap(),
+            "2/2/2[history_length,versions] versions added=2 missing=1 modified=1"
+        );
+        new[0].versions.push(version(1, 8, "duplicate"));
+        assert!(target_history_summary(&old, &new).is_err());
+        assert_eq!(
+            target_history_summary(&old, &new[1..]).unwrap(),
+            "2/1/1[membership,versions] versions added=0 missing=1 modified=1"
+        );
+    }
 
     #[test]
     fn aggregates_changes_without_source_fields_or_values() {
