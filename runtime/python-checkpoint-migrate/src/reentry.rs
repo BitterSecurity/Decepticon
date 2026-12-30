@@ -12,39 +12,6 @@ struct ReentryDelta<'a> {
     runs: Vec<&'a Run>,
 }
 
-// QuantumAgent 5df85b17 has 41 PgMeta migrations, numbered 0 through 40.
-// PgMeta::connect applies pending migrations even on verification reads. Refuse
-// an older target before calling it, so planning cannot upgrade the schema.
-const PINNED_META_MIGRATION_COUNT: i32 = 41;
-
-fn require_meta_schema_current(target: &TargetDb) -> io::Result<()> {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()?;
-    runtime.block_on(async {
-        let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
-            .await
-            .map_err(io::Error::other)?;
-        tokio::spawn(async move {
-            let _ = connection.await;
-        });
-        let version_count: i64 = client
-            .query_one(
-                "SELECT count(*) FROM public.lgs_migrations WHERE v >= 0 AND v < $1",
-                &[&PINNED_META_MIGRATION_COUNT],
-            )
-            .await
-            .map_err(io::Error::other)?
-            .get(0);
-        if version_count != i64::from(PINNED_META_MIGRATION_COUNT) {
-            return Err(io::Error::other(
-                "target schema is older than the pinned verifier; planning cannot upgrade it",
-            ));
-        }
-        Ok(())
-    })
-}
-
 /// Only independent, newly created v2 threads and their terminal runs are
 /// candidates for a future re-entry import. This planner never treats changed
 /// existing data as an append: both source generations must remain available.
@@ -193,7 +160,6 @@ pub(super) fn plan_reentry(baseline: &Path, source: &Path, target: &TargetDb) ->
     }
     require_public_search_path(&target.uri)?;
     require_stopped(&target.uri, "target")?;
-    require_meta_schema_current(target)?;
     verify(baseline, target)?;
     let added = reentry_delta(&original.decoded, &current.decoded)?;
     for thread in &added.threads {

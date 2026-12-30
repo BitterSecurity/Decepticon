@@ -233,9 +233,33 @@ path.write_bytes(pickle.dumps(ops, protocol=2))
         drop(client);
         connection.await.unwrap();
     });
+    let older_verify = cli(&["verify", baseline.to_str().unwrap(), &uri]);
+    assert!(!older_verify.status.success());
+    assert!(
+        String::from_utf8_lossy(&older_verify.stderr).contains("verification cannot upgrade it")
+    );
     let older_schema = cli(&args);
     assert!(!older_schema.status.success());
-    assert!(String::from_utf8_lossy(&older_schema.stderr).contains("planning cannot upgrade it"));
+    assert!(
+        String::from_utf8_lossy(&older_schema.stderr).contains("verification cannot upgrade it")
+    );
+    runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(&uri, tokio_postgres::NoTls)
+            .await
+            .unwrap();
+        let connection = tokio::spawn(async move { connection.await.unwrap() });
+        let count: i64 = client
+            .query_one("SELECT count(*) FROM lgs_migrations WHERE v=40", &[])
+            .await
+            .unwrap()
+            .get(0);
+        assert_eq!(
+            count, 0,
+            "verification must not apply the missing migration"
+        );
+        drop(client);
+        connection.await.unwrap();
+    });
 }
 
 #[cfg(target_os = "linux")]

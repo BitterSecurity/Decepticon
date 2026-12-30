@@ -718,7 +718,9 @@ thread and a colliding run ID. The helper's 35 non-ignored unit tests and 15
 non-ignored CLI integration tests also passed locally. This is eligibility
 only: it neither imports new rows nor updates a generation-linked receipt.
 The pinned QuantumAgent verifier opens `PgMeta`, whose connection path can
-apply schema migrations; the planner first requires all 41 pinned migration
-versions so an older target is refused before that connection. This does not
-change the installed **62 passed, 3 failed** result or qualify rollback,
-merge, or RC publication.
+apply schema migrations. The common `verify` path now requires all 41 pinned
+migration versions before that connection. A disposable target with version
+40 deliberately removed was refused by both `verify` and `plan-reentry`, and
+version 40 remained absent afterward. This guards the measured older-schema
+case; it does not change the installed **62 passed, 3 failed** result or
+qualify rollback, merge, or RC publication.

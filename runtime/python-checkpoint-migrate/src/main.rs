@@ -26,6 +26,7 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
 mod reentry;
+mod target_schema;
 
 // Published Decepticon v2.2.2 image sha256:dfebfd8b01cab108abd66ce83b0ba30c4fbc43d3334b53c3504021f6640811cb,
 // /app/langgraph.json and langgraph_api/graph.py. This is the historical SOURCE roster,
@@ -1012,6 +1013,7 @@ fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
             "imported assistant baseline differs from SOURCE; preserve SOURCE and target, then inspect the receipt digests",
         ));
     }
+    target_schema::require_meta_schema_current(target)?;
     verify_assistant_import_anchor(target, &source_manifest_sha256(&store.files)?)?;
     verify_cron_auth(target, &source_manifest_sha256(&store.files)?)?;
     verify_target(target, &decoded, false)?;
