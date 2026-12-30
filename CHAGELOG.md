@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed macOS desktop packaging that uses `npm` from `PATH` and finds the app bundle under `CARGO_TARGET_DIR`, plus temp-path test setup that passes under a symlinked `TMPDIR` ([PR #2217](https://github.com/BitterSecurity/Decepticon/pull/2217); [issue #2137](https://github.com/BitterSecurity/Decepticon/issues/2137)).
 - Proposed recording the launcher `version` command in the A1 system map, running its source inventory check in every CI changes job, and checking desktop question rendering at its new component boundary ([PR #2227](https://github.com/BitterSecurity/Decepticon/pull/2227); [PR #2224](https://github.com/BitterSecurity/Decepticon/pull/2224); [PR #2226](https://github.com/BitterSecurity/Decepticon/pull/2226)).
 - Proposed a resizable desktop chat workspace with findings, temporary notes and offline approval previews ([PR #2226](https://github.com/BitterSecurity/Decepticon/pull/2226)).
 - Proposed requiring every distinct pinned Quantum migration version during read-only checkpoint verification, so duplicate history cannot hide a missing version ([PR #2225](https://github.com/BitterSecurity/Decepticon/pull/2225); [issue #1254](https://github.com/BitterSecurity/Decepticon/issues/1254)).
