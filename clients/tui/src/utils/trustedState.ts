@@ -1,13 +1,42 @@
 import { randomUUID } from "node:crypto";
-import { link, lstat, mkdir, open, readFile, unlink } from "node:fs/promises";
+import { lchown, link, lstat, mkdir, open, readFile, unlink } from "node:fs/promises";
 import path from "node:path";
 
 const ENGAGEMENT_LABEL = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
+function configuredLocation(name: "DECEPTICON_TRUSTED_STATE_DIR" | "DECEPTICON_TRUSTED_STATE_ROOT"): string | null {
+  const value = process.env[name];
+  if (value === undefined) return null;
+  const location = value.trim();
+  if (!location || !path.isAbsolute(location)) {
+    throw new Error(`${name} must be a nonempty absolute path.`);
+  }
+  return location;
+}
+
+// The installed TUI runs as root for its Docker control commands, while the
+// agent runs as the host owner. Keep files it publishes on host binds readable
+// by that non-root agent and by the host launcher on its next start.
+export async function setTrustedHostOwner(location: string): Promise<void> {
+  if (!("DECEPTICON_TRUSTED_STATE_ROOT" in process.env) && !("DECEPTICON_TRUSTED_STATE_DIR" in process.env)) return;
+  if (process.getuid?.() !== 0) return;
+  const user = process.env.DECEPTICON_RUNTIME_USER;
+  if (!user || !/^[1-9][0-9]*:[1-9][0-9]*$/.test(user)) {
+    throw new Error("Root TUI scope import requires a non-root DECEPTICON_RUNTIME_USER UID:GID.");
+  }
+  const [uid, gid] = user.split(":").map(Number);
+  if (!Number.isSafeInteger(uid) || !Number.isSafeInteger(gid)) {
+    throw new Error("DECEPTICON_RUNTIME_USER UID:GID is outside the safe numeric range.");
+  }
+  const info = await lstat(location);
+  if (info.isSymbolicLink()) throw new Error("Refusing to assign ownership through a symlink.");
+  await lchown(location, uid, gid);
+}
+
 export function trustedStateDir(workspacePath: string): string | null {
-  const explicit = process.env.DECEPTICON_TRUSTED_STATE_DIR?.trim();
+  const explicit = configuredLocation("DECEPTICON_TRUSTED_STATE_DIR");
+  const root = configuredLocation("DECEPTICON_TRUSTED_STATE_ROOT");
   if (explicit) return explicit;
-  const root = process.env.DECEPTICON_TRUSTED_STATE_ROOT?.trim();
   if (!root) return null;
   const bound = process.env.DECEPTICON_RUNTIME_ENGAGEMENT?.trim();
   if (bound) {
@@ -37,12 +66,14 @@ export async function publishTrustedRoe(workspacePath: string, raw: Buffer): Pro
   if (!directory) return;
   const destination = path.join(directory, "roe.json");
   await mkdir(directory, { recursive: true, mode: 0o700 });
+  await setTrustedHostOwner(directory);
   try {
     const info = await lstat(destination);
     if (info.isSymbolicLink() || !info.isFile()) {
       throw new Error("Trusted RoE path is not a regular file.");
     }
     await readMatchingTrusted(destination, raw);
+    await setTrustedHostOwner(destination);
     return;
   } catch (error) {
     if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
@@ -57,9 +88,11 @@ export async function publishTrustedRoe(workspacePath: string, raw: Buffer): Pro
   }
   try {
     await link(temporary, destination);
+    await setTrustedHostOwner(destination);
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "EEXIST") {
       await readMatchingTrusted(destination, raw);
+      await setTrustedHostOwner(destination);
     } else {
       throw error;
     }

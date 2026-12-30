@@ -79,6 +79,8 @@ the runtime rejects an unbound ``/workspace`` authorization lookup.
 The launcher creates the approvals bind source as the host user before Compose
 starts. On Linux, launcher-managed Compose runs the agent as that same
 non-root UID:GID so it can read the private trusted RoE and write approvals.
+The root-running TUI uses that UID:GID when it publishes a new scope into
+the host bind, including both the workspace copy and trusted copy.
 Direct Compose operators must create the bind source and set
 ``DECEPTICON_RUNTIME_USER`` to the owner UID:GID of the trusted files; Compose
 refuses to create a missing bind source as root. Direct Compose also requires a

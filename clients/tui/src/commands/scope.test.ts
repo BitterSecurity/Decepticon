@@ -109,4 +109,11 @@ describe("operator scope trusted state", () => {
     await expect(stat(path.join(root, "plan", "roe.json"))).rejects.toMatchObject({ code: "ENOENT" });
     expect(messages.at(-1)).toMatch(/already exists with different bytes/);
   });
+
+  it.each(["", "relative/trusted"])("refuses an explicitly invalid trusted root %j", async (location) => {
+    vi.stubEnv("DECEPTICON_TRUSTED_STATE_ROOT", location);
+    await scope.execute("import candidate.json --confirm", ctx);
+    await expect(stat(path.join(root, "plan", "roe.json"))).rejects.toMatchObject({ code: "ENOENT" });
+    expect(messages.at(-1)).toMatch(/must be a nonempty absolute path/);
+  });
 });

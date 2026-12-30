@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { link, lstat, mkdir, open, unlink } from "node:fs/promises";
 import path from "node:path";
-import { publishTrustedRoe } from "../utils/trustedState.js";
+import { publishTrustedRoe, setTrustedHostOwner } from "../utils/trustedState.js";
 import { MAX_ROE_BYTES, validateRoe } from "./roeValidation.js";
 import type { Command } from "./types.js";
 
@@ -49,6 +49,7 @@ export const scope: Command = {
         await mkdir(plan, { recursive: true });
         const directory = await lstat(plan);
         if (directory.isSymbolicLink() || !directory.isDirectory()) throw new Error("Refusing a symlink or non-directory plan path.");
+        await setTrustedHostOwner(plan);
         const destination = path.join(plan, "roe.json");
         await missing(destination);
         const temporary = path.join(plan, `.roe-import-${randomUUID()}`);
@@ -58,6 +59,7 @@ export const scope: Command = {
           await output.sync();
           await link(temporary, destination);
           try {
+            await setTrustedHostOwner(destination);
             await publishTrustedRoe(root, raw);
           } catch (error) {
             await unlink(destination).catch(() => undefined);
