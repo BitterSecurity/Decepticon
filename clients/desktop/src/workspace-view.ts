@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 type WorkKey = string | null;
 const initialView = {
   open: false,
+  example: false,
   tool: "Browser",
   documentId: null as string | null,
   reading: false,

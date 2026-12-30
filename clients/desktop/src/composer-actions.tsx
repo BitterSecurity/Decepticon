@@ -23,18 +23,33 @@ const templates = [
   },
 ];
 
-export function ComposerActions({ input, draft, onChange }: {
+type DraftProps = {
   input: RefObject<HTMLTextAreaElement | null>;
   draft: string;
   onChange: (text: string) => void;
-}) {
-  function append({ text, firstField }: typeof templates[number]) {
-    const next = draft ? draft + "\n\n" + text : text;
-    const cursor = firstField ? next.lastIndexOf(firstField) + firstField.length : next.length;
-    onChange(next);
-    requestAnimationFrame(() => input.current?.setSelectionRange(cursor, cursor));
-  }
+};
 
+function append({ input, draft, onChange }: DraftProps, { text, firstField }: typeof templates[number]) {
+  const next = draft ? draft + "\n\n" + text : text;
+  const cursor = firstField ? next.lastIndexOf(firstField) + firstField.length : next.length;
+  onChange(next);
+  requestAnimationFrame(() => {
+    input.current?.focus();
+    input.current?.setSelectionRange(cursor, cursor);
+  });
+}
+
+export function DraftSuggestions(props: DraftProps) {
+  return <div className="draft-suggestions" role="group" aria-label="Append to draft">
+    {templates.map(template => <button key={template.label} type="button"
+      title="Append to draft" onClick={() => append(props, template)}>
+      <template.Icon size={15} aria-hidden />{template.label}
+    </button>)}
+  </div>;
+}
+
+export function ComposerActions(props: DraftProps) {
+  const { input } = props;
   return <Menu.Root>
     <Menu.Trigger className="desktop-composer-icon" aria-label="Draft templates" title="Draft templates">
       <IconPlus />
@@ -45,7 +60,7 @@ export function ComposerActions({ input, draft, onChange }: {
           <Menu.Group>
             <Menu.GroupLabel>Append to draft</Menu.GroupLabel>
             {templates.map(template =>
-              <Menu.Item key={template.label} onClick={() => append(template)}>
+              <Menu.Item key={template.label} onClick={() => append(props, template)}>
                 <template.Icon size={16} aria-hidden />{template.label}
               </Menu.Item>)}
           </Menu.Group>

@@ -47,3 +47,39 @@
   .draft-menu:is([data-starting-style],[data-ending-style]) { transform: scale(.97); opacity: 0; }
   .desktop-composer-bar .desktop-composer-icon svg { transition: transform var(--ds-motion-panel) var(--ds-motion-ease); }
 }
+
+.draft-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.draft-suggestions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: var(--ds-text-label);
+  color: var(--scene-ink);
+  background: var(--scene-control);
+  border: 1px solid var(--shell-edge);
+  border-radius: var(--ds-radius-pill);
+}
+.draft-suggestions button:hover { background: var(--scene-control-hover); }
+.draft-suggestions button:focus-visible { outline: 2px solid var(--ring); }
+.example-heading {
+  width: fit-content;
+  margin-inline: auto;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(18px);
+  border: 1px solid var(--shell-edge);
+  font-size: var(--ds-text-caption);
+  color: var(--scene-ink);
+  padding: 5px 6px 5px 14px;
+  background: var(--scene-control);
+  border-radius: var(--ds-radius-pill);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .draft-suggestions button { transition: background-color var(--ds-motion-quick); }
+}

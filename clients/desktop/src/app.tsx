@@ -1,5 +1,5 @@
 import { useWorkspaceView } from "./workspace-view";
-import { ComposerActions } from "./composer-actions";
+import { ComposerActions, DraftSuggestions } from "./composer-actions";
 import { ChatError, ExecutionMessage, IntakeNotice } from "./chat-status";
 import { SampleProgress } from "./review-activity";
 import { EngagementHistory } from "./engagement-history";
@@ -118,6 +118,8 @@ export function App() {
   const active = works.find(work => work.id === selected) ?? null;
   const draftKey = selected ?? "new";
   const draft = drafts[draftKey] ?? { text: "" };
+  const draftProps = { input: composer, draft: draft.text, onChange: (text: string) => updateDraft({ text }) };
+  const showingExample = browserPreview && !active && panel && view.example;
   const canGoBack = history.index > 0;
   const canGoForward = history.index + 1 < history.entries.length;
   useEffect(() => {
@@ -309,7 +311,7 @@ export function App() {
     });
     observer.observe(input);
     return () => { cancelAnimationFrame(frame); observer.disconnect(); };
-  }, [draft.text, selected, page]);
+  }, [draft.text, selected, page, showingExample]);
 
   useEffect(() => {
     if (!panel) return;
@@ -318,14 +320,14 @@ export function App() {
     return () => window.removeEventListener("keydown", escape);
   }, [panel, selected]);
   function closePanel() {
-    updateView({ open: false });
+    updateView({ open: false, example: false });
     const trigger = reportTrigger.current;
     reportTrigger.current = null;
     requestAnimationFrame(() => (trigger?.isConnected ? trigger : conversation.current)?.focus());
   }
   function openDocument(id: string | null, trigger: HTMLButtonElement) {
     reportTrigger.current = trigger;
-    updateView({ open: true, documentId: id, tool: "Report" });
+    updateView({ open: true, documentId: id, tool: "Report", example: id === null, reportSection: "Findings" });
     requestAnimationFrame(() => panelClose.current?.focus());
   }
   function openPanel() { updateView({ open: true }); requestAnimationFrame(() => panelClose.current?.focus()); }
@@ -469,12 +471,28 @@ export function App() {
               <div className="desktop-chat" data-dock="true">
               <div ref={transcript} className="desktop-transcript" role="log" tabIndex={0} aria-live="polite" onScroll={event => { const node = event.currentTarget; pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 8; }}>
                 <div ref={content} className="transcript-content">
-                  {!active && <WelcomeMessage />}
+                  {!active && !showingExample && <>
+                    <WelcomeMessage />
+                    <DraftSuggestions {...draftProps} />
+                  </>}
+                  {showingExample && <>
+                    <div className="bubble-row user"><div className="bubble">Review staging access. Which controls still need evidence?</div></div>
+                    <div className="sample-attachment"><SampleProgress /></div>
+                    <div className="bubble-row assistant"><div className="bubble">
+                      Two checks are still open. The audit policy omits the retention period, and the account directory lists no recovery contact.
+                    </div></div>
+                  </>}
                   {first && <div className="bubble-row user"><div className="bubble">{first.content}</div></div>}
                   {turns.map(turn => <Fragment key={turn.id}>{turn.request_id !== first?.request_id && <div className="bubble-row user"><div className="bubble">{turn.user_content}</div></div>}{turn.assistant_content && <div className="bubble-row assistant"><div className="bubble"><DocumentBody text={turn.assistant_content} />
                     {turn.assistant_content.length > 600 && <ReportCard title="Open in reader" description="Assistant response" onOpen={button => openDocument(turn.id, button)} />}
                   </div></div>}</Fragment>)}
-                  {browserPreview && !active && <div className="sample-attachment"><SampleProgress /><ReportCard title="Access review" description="Sample report · 2 findings" onOpen={button => openDocument(null, button)} /></div>}
+                  {browserPreview && !active && !loading && !loadFailed && <div className="sample-attachment">
+                    <ReportCard title="Access review" description="Sample report · 2 findings" onOpen={button => openDocument(null, button)} />
+                    {showingExample && <div className="draft-suggestions" role="group" aria-label="Sample sources">
+                      <button type="button" onClick={() => updateView({ tool: "Report", reportSection: "Evidence" })}>View evidence</button>
+                      <button type="button" onClick={() => updateView({ tool: "Browser" })}>Open sample browser</button>
+                    </div>}
+                  </div>}
                   {execution.map(event => <div key={event.sequence} className="bubble-row assistant">
                     <ExecutionMessage event={event} />
                   </div>)}
@@ -487,10 +505,18 @@ export function App() {
                 </div>
               </div>
               <div ref={dock} className="desktop-chat-dock">
-                <ChatComposer desktop onSend={() => void send()} input={
+                {showingExample ? (
+                  <div className="example-heading draft-suggestions">
+                    <span>Offline sample</span>
+                    <button type="button" onClick={() => {
+                      closePanel();
+                      requestAnimationFrame(() => composer.current?.focus());
+                    }}>Back to draft</button>
+                  </div>
+                ) : <ChatComposer desktop onSend={() => void send()} input={
                   <textarea ref={composer} data-slot="input-group-control" aria-label="Message Decepticon" aria-describedby="draft-shortcuts" placeholder="Message Decepticon…" rows={1} value={draft.text} onChange={event => updateDraft({ text: event.target.value })} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
                 }>
-                  <ComposerActions input={composer} draft={draft.text} onChange={text => updateDraft({ text })} />
+                  <ComposerActions {...draftProps} />
                   <ComposerExecutionMode />
                   <ComposerModelPicker
                     disabled={busy || loading || loadFailed}
@@ -500,7 +526,7 @@ export function App() {
                   <span className="sr-only" id="draft-shortcuts">Shift + Enter adds a line. Enter sends the message.</span>
                   <span className="desktop-composer-space" aria-hidden="true" />
                   <button type="submit" className="desktop-composer-action" data-action="send" aria-label="Send message" disabled={!draft.text.trim() || busy || loading || loadFailed}><IconArrowUp /></button>
-                </ChatComposer>
+                </ChatComposer>}
                 {error && <p role="alert" className="error">{error}{loadFailed && <button type="button" onClick={() => { setLoading(true); setError(""); setLoadAttempt(value => value + 1); }}>Retry loading works</button>}</p>}
               </div>
               </div>
