@@ -194,6 +194,11 @@ def test_fixed_temperature_models_get_no_temperature(model) -> None:
     assert _model_drops_temperature(model)
 
 
+def test_retired_cerebras_model_is_not_a_default() -> None:
+    # The old route still resolves, so the route check above cannot catch it.
+    assert set(METHOD_MODELS[AuthMethod.CEREBRAS_API].values()) == {"cerebras/gpt-oss-120b"}
+
+
 def test_kimi_tool_turns_carry_their_own_reasoning() -> None:
     def turn(n: int, reasoning: str | None) -> list[BaseMessage]:
         kwargs = {"reasoning_content": reasoning} if reasoning else {}
