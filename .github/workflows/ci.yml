@@ -28,7 +28,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, "release/**"]
   # Merge-queue ready: when the repo enables a merge queue, the same
   # required checks run on the queued merge commit. No-op until then.
   merge_group:
