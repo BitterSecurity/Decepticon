@@ -146,10 +146,13 @@ def _model_max_output_tokens(model: str) -> int:
         return min(route_limit, publisher_limit) if publisher_limit is not None else route_limit
     if publisher_limit is not None:
         return min(DEFAULT_LLM_MAX_TOKENS, publisher_limit)
-    # AWS's Sonnet 4.6 contract is 64K; Anthropic/OpenRouter allow 128K.
+    # AWS and Vertex cap Sonnet 4.6 at 64K; Anthropic/OpenRouter allow 128K.
     # Normalize regional inference profiles and pinned IDs only after checking
-    # the provider, so the lower AWS limit never leaks into another gateway.
-    if route.startswith("bedrock/") and _claude_model_base(model) == "claude-sonnet-4-6":
+    # the provider, so the lower cloud limit never leaks into another gateway.
+    if (
+        route.startswith(("bedrock/", "vertex_ai/"))
+        and _claude_model_base(model) == "claude-sonnet-4-6"
+    ):
         return 64000
     if _claude_model_base(model) in _CLAUDE_128K_MODELS or _model_uses_responses_api(model):
         return 128000
@@ -299,7 +302,6 @@ _DEFAULT_AUTH_PRIORITY: tuple[AuthMethod, ...] = (
     AuthMethod.KIMI_API,
     AuthMethod.ZAI_API,
     AuthMethod.DASHSCOPE_API,
-    AuthMethod.GITHUB_MODELS_API,
     AuthMethod.BEDROCK_API,
     AuthMethod.VERTEX_API,
     AuthMethod.AZURE_API,
@@ -354,7 +356,6 @@ _API_METHOD_ENV: dict[AuthMethod, str] = {
     AuthMethod.KIMI_API: "KIMI_API_KEY",
     AuthMethod.ZAI_API: "ZAI_API_KEY",
     AuthMethod.DASHSCOPE_API: "DASHSCOPE_API_KEY",
-    AuthMethod.GITHUB_MODELS_API: "GITHUB_TOKEN",
     AuthMethod.BEDROCK_API: "AWS_ACCESS_KEY_ID",
     # Vertex uses a service-account JSON path; treat the path env var as
     # the credential signal so onboard's "real key" check works on it.
@@ -401,7 +402,6 @@ _KEY_PREFIX_HINTS: dict[AuthMethod, tuple[str, ...]] = {
     AuthMethod.OPENROUTER_API: ("sk-or-",),
     AuthMethod.NVIDIA_API: ("nvapi-",),
     AuthMethod.DEEPSEEK_API: ("sk-",),
-    AuthMethod.GITHUB_MODELS_API: ("ghp_", "github_pat_", "gho_", "ghs_"),
     # Kimi for Coding keys ship as sk-kimi-...; accept plain sk- too.
     AuthMethod.KIMI_API: ("sk-kimi-", "sk-"),
     # Cheaper Inference keys ship as ci_live_...
@@ -426,6 +426,15 @@ _PLACEHOLDER_TOKENS: tuple[str, ...] = (
 # for vendors with shorter formats (Mistral, etc.) without admitting
 # obviously-junk values.
 _KEY_MIN_LENGTH = 24
+
+_AWS_ACCESS_KEY_ID = re.compile(r"(?:AKIA|ASIA)[A-Z0-9]{16}")
+
+# Settings a cloud platform needs besides the one named in _API_METHOD_ENV.
+_CLOUD_PLATFORM_SETTINGS: dict[AuthMethod, str] = {
+    AuthMethod.BEDROCK_API: "AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY",
+    AuthMethod.VERTEX_API: "GOOGLE_APPLICATION_CREDENTIALS and VERTEXAI_PROJECT",
+    AuthMethod.AZURE_API: "AZURE_API_KEY and AZURE_API_BASE",
+}
 
 # OAuth methods carry a host-side credentials file. Booleans like
 # ``DECEPTICON_AUTH_CLAUDE_CODE=true`` are intent (the user enabled the
@@ -595,6 +604,32 @@ def _is_real_key(value: str, method: AuthMethod | None = None) -> bool:
     return True
 
 
+def _setting_present(name: str) -> bool:
+    value = os.getenv(name, "").strip()
+    return bool(value) and not is_template_placeholder(value)
+
+
+def _cloud_platform_configured(method: AuthMethod) -> bool | None:
+    """Detect providers whose credential is not a single bearer key.
+
+    ``_is_real_key`` cannot judge these: AWS access key ids are exactly 20
+    characters, under its length floor, and Vertex holds a file path. Each also
+    needs a second setting before any call can be routed. ``None`` = not one.
+    """
+    if method == AuthMethod.BEDROCK_API:
+        access_key = os.getenv("AWS_ACCESS_KEY_ID", "").strip()
+        return bool(_AWS_ACCESS_KEY_ID.fullmatch(access_key)) and _is_real_key(
+            os.getenv("AWS_SECRET_ACCESS_KEY", "")
+        )
+    if method == AuthMethod.VERTEX_API:
+        return _setting_present("GOOGLE_APPLICATION_CREDENTIALS") and _setting_present(
+            "VERTEXAI_PROJECT"
+        )
+    if method == AuthMethod.AZURE_API:
+        return _is_real_key(os.getenv("AZURE_API_KEY", "")) and _setting_present("AZURE_API_BASE")
+    return None
+
+
 def _oauth_credentials_present(method: AuthMethod) -> bool:
     """Return True if the host-side credential file for ``method`` exists.
 
@@ -682,6 +717,9 @@ def _method_is_configured(method: AuthMethod) -> bool:
     builds the runtime fallback chain) and ``auth_inventory`` (which reports
     per-method status to the CLI / SDK / dashboard).
     """
+    cloud = _cloud_platform_configured(method)
+    if cloud is not None:
+        return cloud
     if method in _API_METHOD_ENV:
         return _is_real_key(os.getenv(_API_METHOD_ENV[method], ""), method)
     if method in _OAUTH_METHOD_ENV:
@@ -854,7 +892,7 @@ _METHOD_LABEL: dict[AuthMethod, str] = {
     AuthMethod.KIMI_API: "Kimi for Coding (K3/K2.7) — API key",
     AuthMethod.ZAI_API: "Z.ai (GLM) — API key",
     AuthMethod.DASHSCOPE_API: "Alibaba DashScope (Qwen) — API key",
-    AuthMethod.GITHUB_MODELS_API: "GitHub Models — PAT",
+    AuthMethod.GITHUB_MODELS_API: "GitHub Models — retired",
     AuthMethod.BEDROCK_API: "AWS Bedrock — AWS credentials",
     AuthMethod.VERTEX_API: "GCP Vertex AI — service account",
     AuthMethod.AZURE_API: "Azure OpenAI — API key",
@@ -917,8 +955,12 @@ def _method_detail(method: AuthMethod, *, configured: bool) -> str:
         return f"{flag}=true but no credential ({sources})"
     if method in _LOCAL_METHODS or method == AuthMethod.OLLAMA_CLOUD:
         return f"{env} set" if configured else f"set {env} (and the matching *_MODEL)"
+    if method == AuthMethod.GITHUB_MODELS_API:
+        return "GitHub retired GitHub Models on 2026-07-30; choose another provider"
     if configured:
         return f"{env} set"
+    if method in _CLOUD_PLATFORM_SETTINGS:
+        return f"set {_CLOUD_PLATFORM_SETTINGS[method]}"
     prefixes = _KEY_PREFIX_HINTS.get(method)
     hint = f" (starts with {prefixes[0]!r})" if prefixes else ""
     return f"set {env}{hint}"
@@ -1154,6 +1196,9 @@ def _model_drops_temperature(model: str) -> bool:
             )
         )
         or _model_is_kimi_coding(model)
+        # Kimi K2.6+ accepts only its fixed temperature on every host, and
+        # LiteLLM rejects a non-default one for gpt-5-nano before sending.
+        or slug.startswith(("kimi-k2.6", "kimi-k2.7", "kimi-k3", "gpt-5-nano"))
         or model.endswith("/gemini-3.8-flash")
         or model.startswith("openai/gpt-5.6-")
         or _model_uses_responses_api(model)
@@ -1180,6 +1225,15 @@ def _model_is_kimi_coding(model: str) -> bool:
     """
     slug = model.rsplit("/", 1)[-1].lower()
     return slug.startswith("kimi-for-coding") or slug in ("k3", "k3-256k")
+
+
+def _model_is_kimi_thinking(model: str) -> bool:
+    """Kimi's own endpoints reject a tool turn without the earlier reasoning."""
+    slug = model.rsplit("/", 1)[-1].lower()
+    return model.lower().startswith("kimi/") or (
+        model.lower().startswith("moonshot/")
+        and slug.startswith(("kimi-k2.6", "kimi-k2.7", "kimi-k3"))
+    )
 
 
 def _model_is_deepseek_thinking(model: str) -> bool:
@@ -1373,6 +1427,32 @@ class _DeepSeekThinkingChatOpenAI(_ProxiedChatOpenAI):
                 msg.additional_kwargs["reasoning_content"] = rc
 
         return result
+
+
+class _KimiThinkingChatOpenAI(_DeepSeekThinkingChatOpenAI):
+    """Return Kimi's ``reasoning_content`` with every assistant message.
+
+    Capture is inherited. The request side differs: Kimi takes no DeepSeek
+    thinking params, and a tool call that has no recorded reasoning (another
+    model produced it before a fallback) needs a placeholder to be accepted.
+    https://platform.kimi.ai/docs/guide/use-thinking-models
+    """
+
+    def _get_request_payload(
+        self,
+        input_: Any,
+        *,
+        stop: list[str] | None = None,
+        **kwargs: Any,
+    ) -> dict:
+        payload = _ProxiedChatOpenAI._get_request_payload(self, input_, stop=stop, **kwargs)
+        sources = [m for m in self._convert_input(input_).to_messages() if isinstance(m, AIMessage)]
+        outbound = [m for m in payload.get("messages", []) if m.get("role") == "assistant"]
+        for source, message in zip(sources, outbound, strict=True):
+            reasoning = source.additional_kwargs.get("reasoning_content")
+            if reasoning or message.get("tool_calls"):
+                message["reasoning_content"] = reasoning or " "
+        return payload
 
 
 class _NvidiaNIMChatOpenAI(_ProxiedChatOpenAI):
@@ -1605,10 +1685,13 @@ def _rejected_credential_details() -> list[str]:
     for method, env in _API_METHOD_ENV.items():
         value = os.getenv(env, "").strip()
         if value and not is_template_placeholder(value):
-            details.append(
-                f"{env} is set but does not look like a valid key; "
-                f"{_method_detail(method, configured=False)}"
-            )
+            if method in _CLOUD_PLATFORM_SETTINGS:
+                problem = "is set but the provider is incomplete"
+            else:
+                problem = "is set but does not look like a valid key"
+            details.append(f"{env} {problem}; {_method_detail(method, configured=False)}")
+    if AuthMethod.GITHUB_MODELS_API in _parse_auth_priority()[0]:
+        details.append(_method_detail(AuthMethod.GITHUB_MODELS_API, configured=False))
     return details
 
 
@@ -2149,6 +2232,8 @@ class LLMFactory:
             kwargs["temperature"] = temperature
         if _model_is_deepseek_thinking(model):
             return _DeepSeekThinkingChatOpenAI(**kwargs)
+        if _model_is_kimi_thinking(model):
+            return _KimiThinkingChatOpenAI(**kwargs)
         if _model_is_claude_adaptive(model):
             kwargs["disable_streaming"] = "tool_calling"
             return _ClaudeThinkingChatOpenAI(**kwargs)

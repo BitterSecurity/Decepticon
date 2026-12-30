@@ -8,19 +8,36 @@ from pathlib import Path
 
 import httpx
 import pytest
+import yaml
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 
 from decepticon.llm.factory import (
+    _API_METHOD_ENV,
+    _KEY_PREFIX_HINTS,
+    _OAUTH_CREDENTIAL_PATHS,
+    _OAUTH_METHOD_ENV,
+    LLMFactory,
     LLMTimeoutError,
     NoModelProviderError,
+    _KimiThinkingChatOpenAI,
+    _model_drops_temperature,
     _reraise_with_actionable_message,
     _resolve_credentials,
+    _resolve_max_tokens,
     llm_error_category,
 )
-from decepticon_core.types.llm import AuthMethod, Credentials, Tier, resolve_chain
+from decepticon_core.types.llm import (
+    METHOD_MODELS,
+    AuthMethod,
+    Credentials,
+    Tier,
+    resolve_chain,
+)
 
+CONFIG_DIR = Path(__file__).resolve().parents[5] / "config"
 _spec = importlib.util.spec_from_file_location(
     "first_run_dynamic_config",
-    Path(__file__).resolve().parents[5] / "config" / "litellm_dynamic_config.py",
+    CONFIG_DIR / "litellm_dynamic_config.py",
 )
 assert _spec is not None and _spec.loader is not None
 dynamic = importlib.util.module_from_spec(_spec)
@@ -41,7 +58,16 @@ REAL_KEY = "k9" * 20
 
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    markers = ("API_KEY", "API_BASE", "_MODEL", "DECEPTICON_AUTH", "_TOKEN", "AWS_", "GOOGLE_")
+    markers = (
+        "API_KEY",
+        "API_BASE",
+        "_MODEL",
+        "DECEPTICON_AUTH",
+        "_TOKEN",
+        "AWS_",
+        "GOOGLE_",
+        "VERTEX",
+    )
     for name in list(os.environ):
         if any(marker in name for marker in markers):
             monkeypatch.delenv(name)
@@ -113,6 +139,117 @@ def test_requested_model_has_a_proxy_route(monkeypatch, method, env) -> None:
     routes = {r["model_name"] for r in dynamic.merge_dynamic_models({}, env)["model_list"]}
     assert len(chain) == 1
     assert set(chain) <= routes
+
+
+_PLATFORM_ENV = {
+    AuthMethod.BEDROCK_API: {
+        "AWS_ACCESS_KEY_ID": "AKIAABCDEFGHIJKLMNOP",
+        "AWS_SECRET_ACCESS_KEY": REAL_KEY + REAL_KEY,
+    },
+    AuthMethod.VERTEX_API: {
+        "GOOGLE_APPLICATION_CREDENTIALS": "/k/sa.json",
+        "VERTEXAI_PROJECT": "my-project",
+    },
+    AuthMethod.AZURE_API: {
+        "AZURE_API_KEY": REAL_KEY,
+        "AZURE_API_BASE": "https://r.openai.azure.com",
+    },
+}
+
+
+def _hosted_env(method: AuthMethod) -> dict[str, str]:
+    if method in _PLATFORM_ENV:
+        return _PLATFORM_ENV[method]
+    if method in _OAUTH_METHOD_ENV:
+        return {_OAUTH_METHOD_ENV[method]: "true"}
+    return {_API_METHOD_ENV[method]: _KEY_PREFIX_HINTS.get(method, ("",))[0] + REAL_KEY}
+
+
+@pytest.mark.parametrize(
+    "method", [*_API_METHOD_ENV, *_OAUTH_METHOD_ENV], ids=lambda method: method.value
+)
+def test_every_default_model_has_a_proxy_route(monkeypatch, method) -> None:
+    """Choosing any provider in onboarding must give it models the proxy knows."""
+    env = _hosted_env(method)
+    _set(monkeypatch, env)
+    if method in _API_METHOD_ENV:
+        assert _resolve_credentials().methods == [method]
+    base = yaml.safe_load((CONFIG_DIR / "litellm.yaml").read_text(encoding="utf-8"))
+    routes = {r["model_name"] for r in dynamic.merge_dynamic_models(base, env)["model_list"]}
+    assert set(METHOD_MODELS[method].values()) <= routes
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        "moonshot/kimi-k3",
+        "moonshot/kimi-k2.7-code",
+        "moonshot/kimi-k2.6",
+        "vercel/moonshotai/kimi-k3",
+        "azure/gpt-5-nano",
+        "vertex_ai/claude-opus-4-7",
+    ],
+)
+def test_fixed_temperature_models_get_no_temperature(model) -> None:
+    assert _model_drops_temperature(model)
+
+
+def test_kimi_tool_turns_carry_their_own_reasoning() -> None:
+    def turn(n: int, reasoning: str | None) -> list[BaseMessage]:
+        kwargs = {"reasoning_content": reasoning} if reasoning else {}
+        call = {"name": "add", "args": {}, "id": f"c{n}"}
+        return [
+            AIMessage("", tool_calls=[call], additional_kwargs=kwargs),
+            ToolMessage("ok", tool_call_id=f"c{n}"),
+        ]
+
+    model = LLMFactory()._create_chat_model("moonshot/kimi-k3", 0.3)
+    assert isinstance(model, _KimiThinkingChatOpenAI)
+    history = [HumanMessage("hi"), *turn(1, "first"), *turn(2, "second"), *turn(3, None)]
+    payload = model._get_request_payload(history)
+    sent = [m["reasoning_content"] for m in payload["messages"] if m["role"] == "assistant"]
+    assert sent == ["first", "second", " "]
+    assert "temperature" not in payload
+    assert "extra_body" not in payload and "reasoning_effort" not in payload
+
+
+@pytest.mark.parametrize("service", ["litellm", "langgraph"])
+def test_every_subscription_file_is_mounted(service: str) -> None:
+    compose = yaml.safe_load((CONFIG_DIR.parent / "docker-compose.yml").read_text(encoding="utf-8"))
+    volumes = compose["services"][service]["volumes"]
+    # The first entry with an override env var is the current path; others are legacy.
+    for method, paths in _OAUTH_CREDENTIAL_PATHS.items():
+        target = next(default for env, default in paths if env).replace("~", "/root")
+        assert any(f":-/dev/null}}:{target}" in volume for volume in volumes), (method, target)
+
+
+def test_vertex_sonnet_stays_within_its_output_limit(monkeypatch) -> None:
+    monkeypatch.delenv("DECEPTICON_LLM_MAX_TOKENS", raising=False)
+    assert _resolve_max_tokens("vertex_ai/claude-sonnet-4-6") == 64000
+    assert _resolve_max_tokens("anthropic/claude-sonnet-4-6") == 128000
+
+
+@pytest.mark.parametrize(
+    ("method", "missing"),
+    [
+        (AuthMethod.BEDROCK_API, "AWS_SECRET_ACCESS_KEY"),
+        (AuthMethod.VERTEX_API, "VERTEXAI_PROJECT"),
+        (AuthMethod.AZURE_API, "AZURE_API_BASE"),
+    ],
+)
+def test_cloud_platform_needs_all_its_settings(monkeypatch, method, missing) -> None:
+    _set(monkeypatch, _PLATFORM_ENV[method] | {missing: "your-value-here"})
+    assert method not in _resolve_credentials().methods
+    with pytest.raises(NoModelProviderError, match=missing):
+        _reraise_with_actionable_message(_http_error(401), _default_model())
+
+
+def test_retired_github_models_is_ignored_and_explained(monkeypatch) -> None:
+    env = {"GITHUB_TOKEN": "ghp_" + REAL_KEY, "DECEPTICON_AUTH_PRIORITY": "github_models_api"}
+    _set(monkeypatch, env)
+    assert AuthMethod.GITHUB_MODELS_API not in _resolve_credentials().methods
+    with pytest.raises(NoModelProviderError, match="retired GitHub Models"):
+        _reraise_with_actionable_message(_http_error(401), _default_model())
 
 
 def test_lmstudio_route_pins_defaults_for_unset_env() -> None:
