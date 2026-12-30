@@ -85,7 +85,9 @@ Direct Compose operators must create the bind source and set
 ``DECEPTICON_RUNTIME_USER`` to the owner UID:GID of the trusted files; Compose
 refuses to create a missing bind source as root. Direct Compose also requires a
 reviewed trusted ``roe.json`` that matches the workspace copy for a scoped
-engagement.
+engagement. An unbound direct Compose start must create
+``${DECEPTICON_HOME}/trusted/unbound/approvals`` before ``docker compose up``;
+no authorization is granted by that empty directory.
 Operator provisioning paths (launcher scope creation/draft edit, ``/scope import``,
 ``decepticon provision-roe``, and engagement materialization) write the trusted
 copy. An existing workspace-only scope is never silently promoted on upgrade:

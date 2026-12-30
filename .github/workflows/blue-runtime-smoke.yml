@@ -92,8 +92,11 @@ jobs:
       - name: Start default Compose with Blue enabled
         run: |
           smoke_home="$PWD/.blue-runtime-smoke-home"
-          mkdir -p "$smoke_home/workspace"
-          sudo chown -R 10001:10001 "$smoke_home/workspace"
+          # Direct Compose has no launcher to prepare the unbound approvals
+          # bind source. Keep create_host_path=false so Docker cannot silently
+          # manufacture a root-owned source on a scoped user installation.
+          mkdir -p "$smoke_home/workspace" "$smoke_home/trusted/unbound/approvals"
+          sudo chown -R 10001:10001 "$smoke_home/workspace" "$smoke_home/trusted"
           export DECEPTICON_HOME="$smoke_home"
           export DECEPTICON_ENGAGEMENT_WORKSPACE="$smoke_home/workspace"
           docker compose up -d --build --wait --wait-timeout 720
