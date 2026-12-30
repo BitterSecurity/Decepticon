@@ -2136,7 +2136,8 @@ fn decode_runs(
             .ok_or_else(|| decode_error("terminal run has no saved claim counter"))?;
         let metadata = dict_get(row, "metadata").expect("checked field roster");
         let kwargs = dict_get(row, "kwargs").expect("checked field roster");
-        if !plain_json_pickle(metadata) || !plain_json_pickle(kwargs) {
+        let kwargs = terminal_run_kwargs(kwargs)?;
+        if !plain_json_pickle(metadata) || !plain_json_pickle(&kwargs) {
             return Err(decode_error(
                 "terminal run metadata or kwargs is not plain JSON",
             ));
@@ -2144,7 +2145,7 @@ fn decode_runs(
         let Value::Object(metadata) = jsonable(metadata)? else {
             return Err(decode_error("terminal run metadata is not an object"));
         };
-        let kwargs = jsonable(kwargs)?;
+        let kwargs = jsonable(&kwargs)?;
         if !kwargs.is_object()
             || !jsonb_strings_compatible(&Value::Object(metadata.clone()))
             || !jsonb_strings_compatible(&kwargs)
@@ -2700,6 +2701,34 @@ fn plain_json_pickle(value: &PickleValue) -> bool {
         }),
         _ => false,
     }
+}
+
+// langgraph_api 0.10.0 stream.py attaches this process-local callback to the
+// run's mutable config when executing a local graph. In the 0.30.0 in-memory
+// store the same kwargs object is retained after the run succeeds. A completed
+// run cannot call it again, and a function pointer has no JSON representation.
+// Drop only the exact framework hook at its exact framework path; all other
+// non-JSON values still fail the terminal-run preflight.
+fn terminal_run_kwargs(value: &PickleValue) -> io::Result<PickleValue> {
+    let mut kwargs = value.clone();
+    let PickleValue::Dict(kwargs_map) = &mut kwargs else {
+        return Err(decode_error("terminal run kwargs is not an object"));
+    };
+    if let Some(PickleValue::Dict(config_map)) =
+        kwargs_map.get_mut(&HashableValue::String("config".into()))
+        && let Some(PickleValue::Dict(configurable_map)) =
+            config_map.get_mut(&HashableValue::String("configurable".into()))
+    {
+        let hook = HashableValue::String("__pregel_node_finished".into());
+        if matches!(
+            configurable_map.get(&hook),
+            Some(PickleValue::Global(module, name))
+                if module == "langgraph_api.metadata" && name == "incr_nodes"
+        ) {
+            configurable_map.remove(&hook);
+        }
+    }
+    Ok(kwargs)
 }
 
 // Report only schema paths and pickle kinds. Source keys outside the pinned
@@ -5111,6 +5140,91 @@ mod tests {
         assert_eq!(runs[0].drains, 0);
         assert!(!runs[0].resume);
         assert_eq!(runs[0].kwargs["input"], "synthetic-input");
+    }
+
+    #[test]
+    fn completed_run_drops_only_the_pinned_langgraph_node_counter_hook() {
+        let field = |name: &str| HashableValue::String(name.to_owned());
+        let hook = PickleValue::Global("langgraph_api.metadata".into(), "incr_nodes".into());
+        let (mut row, run_id, thread_id) = run_fixture("success");
+        let PickleValue::Dict(ref mut row_map) = row else {
+            unreachable!()
+        };
+        row_map.insert(
+            field("kwargs"),
+            PickleValue::Dict(BTreeMap::from([
+                (
+                    field("input"),
+                    PickleValue::String("synthetic-input".into()),
+                ),
+                (
+                    field("config"),
+                    PickleValue::Dict(BTreeMap::from([(
+                        field("configurable"),
+                        PickleValue::Dict(BTreeMap::from([
+                            (field("__pregel_node_finished"), hook.clone()),
+                            (
+                                field("thread_id"),
+                                PickleValue::String(thread_id.to_string()),
+                            ),
+                        ])),
+                    )])),
+                ),
+            ])),
+        );
+        let decode = |row| {
+            let ops = BTreeMap::from([(field("runs"), PickleValue::List(vec![row]))]);
+            decode_runs(
+                &ops,
+                &BTreeSet::from([thread_id.to_string()]),
+                &[],
+                &BTreeMap::from([(run_id, 1)]),
+            )
+        };
+        let runs = decode(row.clone()).unwrap();
+        assert!(
+            runs[0].kwargs["config"]["configurable"]
+                .get("__pregel_node_finished")
+                .is_none()
+        );
+        assert_eq!(
+            runs[0].kwargs["config"]["configurable"]["thread_id"],
+            thread_id.to_string()
+        );
+
+        let with_configurable = |key: &str, value: PickleValue| {
+            let mut altered = row.clone();
+            let PickleValue::Dict(ref mut row_map) = altered else {
+                unreachable!()
+            };
+            let PickleValue::Dict(kwargs) = row_map.get_mut(&field("kwargs")).unwrap() else {
+                unreachable!()
+            };
+            let PickleValue::Dict(config) = kwargs.get_mut(&field("config")).unwrap() else {
+                unreachable!()
+            };
+            let PickleValue::Dict(configurable) = config.get_mut(&field("configurable")).unwrap()
+            else {
+                unreachable!()
+            };
+            configurable.insert(field(key), value);
+            altered
+        };
+        assert!(
+            decode(with_configurable(
+                "__pregel_node_finished",
+                PickleValue::Global("untrusted.module".into(), "incr_nodes".into()),
+            ))
+            .is_err()
+        );
+        assert!(decode(with_configurable("other", hook.clone())).is_err());
+        assert!(
+            decode(with_configurable(
+                "__pregel_node_finished",
+                PickleValue::Instance("langgraph_api.metadata".into(), "incr_nodes".into(), 1),
+            ))
+            .is_err()
+        );
     }
 
     #[test]

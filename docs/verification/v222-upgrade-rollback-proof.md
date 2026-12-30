@@ -471,5 +471,34 @@ successful installed migration.
 
 The follow-up diagnostic recognizes only pinned framework configuration keys
 and public dependency class names. It still hides arbitrary keys, classes,
-values, and identifiers; it does not relax the run decoder. A subsequent
-installed result is required before defining a conversion.
+values, and identifiers; it does not relax the run decoder. Its exact head
+`8e966767c8c326b1c1c49a5406615fe1b4ec5430` passed
+[full CI](https://github.com/BitterSecurity/Decepticon/actions/runs/52639302456)
+with 38 successful jobs, one intentional skip and zero failures. The separate
+[installed run](https://github.com/BitterSecurity/Decepticon/actions/runs/52639302308)
+reported **63 passed, 6 failed**. Its one successful run and matching retry
+counter contained `kwargs.config.configurable.<key>: global
+langgraph_api.metadata.incr_nodes`; the selected helper still refused it.
+The six failures were the helper preflight, upgrade migration, original
+conversation readback, two candidate-only rollback reads, and rollback-era
+conversation readback on candidate re-entry. The seven SOURCE hashes remained
+stable at the measured points. This is a failed installed migration.
+
+The pinned `langgraph_api` 0.10.0 `stream.py:254-256` adds
+`configurable["__pregel_node_finished"] = incr_nodes` while executing a local
+graph. The pinned `langgraph_runtime_inmem` 0.30.0 store retains the same run
+kwargs object. A completed run's node-count callback is process-local and
+cannot be represented in JSON or invoked after migration. The next candidate
+removes only this exact function reference at that exact framework path from
+successful terminal-run kwargs. Other non-JSON values still fail closed.
+The pickle reader also now distinguishes a global function/class reference
+from a `NEWOBJ` instance, so a similarly named instance cannot pass as the
+callback. A new unit test covers the accepted callback and rejects another
+module, another path, and an instance. A Python protocol-2 fixture with the
+same global callback passed `preflight`, `migrate`, `verify`, and Quantum API
+readback on a fresh disposable PostgreSQL 16 database named
+`pcm_run_global_hook_proof`. The target run retained its other config fields
+and omitted only the callback. The regular helper suite passed 30 unit and
+15 CLI tests; 7 unit, 1 CLI, and 3 separate PostgreSQL tests were intentionally
+ignored. Clippy and formatting passed. These local tests do not qualify the
+published v2 installation; a new exact-head installed result is required.

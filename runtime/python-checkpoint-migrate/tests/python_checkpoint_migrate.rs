@@ -102,8 +102,15 @@ fn successful_v222_run_migrates_and_verifies_in_postgres() {
 import pickle, sys
 from datetime import datetime, timezone
 from pathlib import Path
+from types import ModuleType
 from uuid import UUID, uuid5
 root = Path(sys.argv[1])
+package = ModuleType('langgraph_api'); package.__path__ = []
+metadata = ModuleType('langgraph_api.metadata')
+exec('def incr_nodes(_, *, incr=1): pass', metadata.__dict__)
+package.metadata = metadata
+sys.modules['langgraph_api'] = package
+sys.modules['langgraph_api.metadata'] = metadata
 run_id = UUID('11111111-1111-4111-8111-111111111111')
 thread_id = UUID('22222222-2222-4222-8222-222222222222')
 assistant_id = uuid5(UUID('6ba7b821-9dad-11d1-80b4-00c04fd430c8'), 'decepticon')
@@ -117,7 +124,10 @@ ops['threads'] = [{'thread_id': str(thread_id), 'status': 'idle',
 ops['runs'] = [{'run_id': run_id, 'thread_id': thread_id,
                 'assistant_id': assistant_id, 'created_at': now,
                 'updated_at': now, 'status': 'success', 'metadata': {},
-                'kwargs': {'input': 'fixture'}, 'multitask_strategy': 'reject'}]
+                'kwargs': {'input': 'fixture', 'config': {'configurable': {
+                    '__pregel_node_finished': metadata.incr_nodes,
+                    'thread_id': str(thread_id)}}},
+                'multitask_strategy': 'reject'}]
 ops_path.write_bytes(pickle.dumps(ops, protocol=2))
 (root / '.langgraph_retry_counter.pckl').write_bytes(
     pickle.dumps({run_id: 2}, protocol=2))
@@ -176,6 +186,13 @@ ops_path.write_bytes(pickle.dumps(ops, protocol=2))
         assert_eq!(run.status.as_str(), "success");
         assert_eq!(run.attempt, 2);
         assert_eq!(run.kwargs["input"], "fixture");
+        assert_eq!(
+            run.kwargs["config"]["configurable"]["thread_id"],
+            "22222222-2222-4222-8222-222222222222"
+        );
+        assert!(run.kwargs["config"]["configurable"]
+            .get("__pregel_node_finished")
+            .is_none());
     });
     runtime.block_on(async {
         let (client, connection) = tokio_postgres::connect(&uri, tokio_postgres::NoTls)
