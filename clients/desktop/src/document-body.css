@@ -1,0 +1,47 @@
+.document-plain { white-space: pre-wrap; overflow-wrap: anywhere; }
+.document-body {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  text-align: start;
+}
+.document-body :is(p, ul, ol, blockquote, pre, .document-table) { margin-block: .85em; }
+.document-body :is(h1,h2,h3,h4,h5,h6) {
+  margin-block: 1.25em .45em;
+  line-height: 1.3;
+  letter-spacing: -.02em;
+  font-weight: 650;
+}
+.document-body h1 { font-size: 1.45em; }
+.document-body h2 { font-size: 1.26em; }
+.document-body h3 { font-size: 1.12em; }
+.document-body p { color: inherit; }
+.document-body :is(ul,ol) { padding-inline-start: 1.5em; }
+.document-body blockquote {
+  margin-inline: 0;
+  padding-inline-start: 1em;
+  border-inline-start: 3px solid var(--primary);
+}
+.document-body code {
+  font: .92em/1.6 ui-monospace, monospace;
+  background: var(--muted);
+  color: var(--foreground);
+  padding: .15em .35em;
+  border-radius: 5px;
+}
+.document-body pre, .document-body .document-table {
+  max-width: 100%;
+  overflow: auto;
+  border-radius: var(--ds-radius-field);
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+}
+.document-body pre { background: var(--muted); padding: 14px; white-space: pre; }
+.document-body pre code { padding: 0; }
+.document-body table { width: 100%; border-collapse: collapse; font-size: var(--ds-text-label); }
+.document-body :is(th,td) { padding: 9px 12px; min-width: 7em; vertical-align: top; }
+.document-body th { text-align: start; background: var(--muted); font-weight: 600; }
+.document-body td { border-top: 1px solid var(--border); }
+.document-body > :first-child, .document-body > div > :first-child { margin-top: 0; }
+.document-body > :last-child, .document-body > div > :last-child { margin-bottom: 0; }

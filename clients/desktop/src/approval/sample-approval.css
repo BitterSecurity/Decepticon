@@ -1,0 +1,30 @@
+.sample-approval {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--ds-radius-message);
+  background: var(--scene-control);
+  color: var(--scene-ink);
+  box-shadow: inset 0 1px 1px #ffffff45, 0 4px 14px #1029380a;
+  font: var(--ds-text-label)/1.5 var(--ds-font-sans);
+}
+.sample-approval :is(strong, .approval-actions, [role=status]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sample-approval strong { font-size: 14px; }
+.sample-approval :is(.approval-actions, [role=status]) { justify-content: end; min-height: 34px; flex-wrap: wrap; }
+.approval-actions button {
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--scene-control);
+  color: inherit;
+  padding: 7px 15px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 500;
+}
+.approval-actions button:last-child { background: var(--foreground); color: var(--background); }
+.approval-actions button:hover { box-shadow: 0 2px 8px #10293830; }
+.sample-approval :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
