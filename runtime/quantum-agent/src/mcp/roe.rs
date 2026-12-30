@@ -70,6 +70,9 @@ async fn materialize_engagement_roe_at(
         })?;
         let document: Value = serde_json::from_slice(&approved)
             .map_err(|_| "host-approved RoE is not valid JSON".to_string())?;
+        if document.get("engagement_name").and_then(Value::as_str) != Some(engagement_name) {
+            return Err("host-approved RoE belongs to a different engagement".into());
+        }
         let targets_in = scope_targets(&document, "in_scope")
             .ok_or("host-approved RoE is missing in_scope targets")?;
         let targets_out = scope_targets(&document, "out_of_scope")
@@ -331,7 +334,7 @@ mod tests {
 
         std::fs::create_dir_all(workspace.join("plan")).unwrap();
         std::fs::create_dir_all(&trusted).unwrap();
-        let approved = br#"{"machine_enforcement":{"in_scope":["192.0.2.10"],"out_of_scope":[]}}"#;
+        let approved = br#"{"engagement_name":"eng-a","machine_enforcement":{"in_scope":["192.0.2.10"],"out_of_scope":[]}}"#;
         std::fs::write(workspace.join("plan/roe.json"), approved).unwrap();
         std::fs::write(trusted.join("roe.json"), approved).unwrap();
         materialize_engagement_roe_at("eng-a", &targets, &[], path, Some(&trusted))
@@ -343,6 +346,14 @@ mod tests {
             .await
             .unwrap_err();
         assert!(error.contains("requested targets differ"));
+
+        let wrong_name = br#"{"engagement_name":"eng-b","machine_enforcement":{"in_scope":["192.0.2.10"],"out_of_scope":[]}}"#;
+        std::fs::write(workspace.join("plan/roe.json"), wrong_name).unwrap();
+        std::fs::write(trusted.join("roe.json"), wrong_name).unwrap();
+        let error = materialize_engagement_roe_at("eng-a", &targets, &[], path, Some(&trusted))
+            .await
+            .unwrap_err();
+        assert!(error.contains("different engagement"));
 
         std::fs::write(workspace.join("plan/roe.json"), b"changed by sandbox").unwrap();
         assert!(
