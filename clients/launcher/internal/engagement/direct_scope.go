@@ -102,7 +102,10 @@ func createDirectEngagement(home, slug string, lists scopeLists, opts scopeOptio
 	if err := os.Mkdir(filepath.Join(root, "plan"), 0o700); err != nil {
 		return Choice{}, fmt.Errorf("create scope directory: %w", err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "plan", "roe.json"), raw, 0o600); err != nil {
+	if err := writeTrustedRoe(home, slug, raw, false); err != nil {
+		return Choice{}, fmt.Errorf("write trusted scope: %w", err)
+	}
+	if err := writeWorkspaceRoe(root, raw); err != nil {
 		return Choice{}, fmt.Errorf("write direct scope: %w", err)
 	}
 	return choiceForEngagement(home, slug), nil
@@ -120,7 +123,7 @@ func writeDraftScope(home, slug string, lists scopeLists, opts scopeOptions, now
 		return fmt.Errorf("engagement scope requires at least one in-scope target")
 	}
 	root := filepath.Join(home, "workspace", slug)
-	if IsStarted(root) {
+	if IsStarted(root) || TrustedStarted(home, slug) {
 		return fmt.Errorf("engagement %q has started; its scope is locked — create a new engagement for a different scope", slug)
 	}
 	raw, err := buildRoeDocument(slug, lists, opts, now)
@@ -130,7 +133,10 @@ func writeDraftScope(home, slug string, lists scopeLists, opts scopeOptions, now
 	if err := os.MkdirAll(filepath.Join(root, "plan"), 0o700); err != nil {
 		return fmt.Errorf("ensure scope directory: %w", err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "plan", "roe.json"), raw, 0o600); err != nil {
+	if err := writeTrustedRoe(home, slug, raw, true); err != nil {
+		return fmt.Errorf("write trusted draft scope: %w", err)
+	}
+	if err := writeWorkspaceRoe(root, raw); err != nil {
 		return fmt.Errorf("write draft scope: %w", err)
 	}
 	return nil

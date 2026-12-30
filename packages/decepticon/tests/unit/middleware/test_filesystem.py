@@ -1045,3 +1045,18 @@ def test_get_backend_reresolves_sandbox_transport_per_run(monkeypatch) -> None:
     assert isinstance(result._backend, CompositeBackend)
     assert result._backend.default is per_run  # routed to THIS run's sandbox
     assert result._root == "/workspace/eng"
+
+
+def test_approval_records_are_locked_for_agent_file_tools() -> None:
+    backend = RecordingBackend()
+    scoped = EngagementFilesystemBackend(backend, "/workspace/test")
+    blocked_write = scoped.write(
+        "/workspace/approvals/decisions.jsonl",
+        '{"kind":"approval_decision","request_id":"x","action":"allow"}',
+    )
+    blocked_edit = scoped.edit("/workspace/approvals/decisions.jsonl", "deny", "allow")
+    assert "operator-controlled" in (blocked_write.error or "")
+    assert "operator-controlled" in (blocked_edit.error or "")
+    assert not any(
+        call[0] in {"write", "edit"} and "approvals" in str(call[1]) for call in backend.calls
+    )

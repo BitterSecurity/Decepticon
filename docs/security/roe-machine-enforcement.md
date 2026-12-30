@@ -63,6 +63,57 @@ Omitted window fields and empty lists impose no time restriction on an
 otherwise configured RoE. A timezone-naive evaluation clock is refused, not
 interpreted in the host's local timezone.
 
+## Trusted authorization state
+
+``plan/roe.json`` and ``approvals/`` live in the engagement workspace that a
+shared-workspace sandbox can write. The launcher and Compose configure a
+host-only trusted state root (``DECEPTICON_TRUSTED_STATE_ROOT``, mounted at
+``/run/decepticon/trusted`` in runtime services and never into the sandbox).
+The Python package path reads the approved RoE bytes from that trusted copy
+and requires the agent-writable workspace copy to match byte-for-byte; a
+missing or changed copy is ``ROE_CONFIG_MISSING`` (fail-closed).
+The runtime mounts the trusted root read-only and mounts only the bound
+engagement's ``approvals/`` directory read-write. The ``unbound`` mount used
+when Compose starts without an engagement does not grant approval access:
+the runtime rejects an unbound ``/workspace`` authorization lookup.
+The launcher creates the approvals bind source as the host user before Compose
+starts. On Linux, launcher-managed Compose runs the agent as that same
+non-root UID:GID so it can read the private trusted RoE and write approvals.
+The root-running TUI uses that UID:GID when it publishes a new scope into
+the host bind, including both the workspace copy and trusted copy.
+On Linux, start the launcher as a regular host user with a non-root primary
+group. A root launcher without an explicit runtime owner is rejected before
+Compose starts, since its private RoE would otherwise be unreadable by the
+non-root agent. An explicit ``DECEPTICON_RUNTIME_USER`` under a root launcher
+is for a pre-provisioned scope whose trusted and workspace files already have
+matching runtime ownership. A newly generated root-owned private scope is not
+readable by that non-root runtime.
+Direct Compose operators must create the bind source and set
+``DECEPTICON_RUNTIME_USER`` to the owner UID:GID of the trusted files; Compose
+refuses to create a missing bind source as root. Direct Compose also requires a
+reviewed trusted ``roe.json`` that matches the workspace copy for a scoped
+engagement. An unbound direct Compose start must create
+``${DECEPTICON_HOME}/trusted/unbound/approvals`` before ``docker compose up``;
+no authorization is granted by that empty directory.
+Operator provisioning paths (launcher scope creation/draft edit, ``/scope import``,
+``decepticon provision-roe``, and engagement materialization) write the trusted
+copy. New TUI and Python materialization writes publish trusted bytes before
+exclusively creating the workspace copy; launcher direct creation and draft
+edits also publish trusted bytes first. A rejected trusted write leaves no
+new workspace-only scope, and an interrupted workspace write can retry. An existing
+workspace-only scope is never silently promoted on upgrade:
+``decepticon start`` requires the operator to review its file and confirm its
+SHA-256 before creating the trusted copy. A noninteractive start refuses that
+one-time transition; the operator must run an interactive start first.
+Host-only library deployments outside Compose must configure
+``DECEPTICON_TRUSTED_STATE_ROOT`` (or the per-engagement
+``DECEPTICON_TRUSTED_STATE_DIR``) to enable the same binding.
+An explicitly empty or relative trusted-state path is rejected; only an
+unset setting selects legacy workspace-only reads. RoE reads require a
+regular file and reject symlinks and FIFOs before reading. The launcher,
+Python trusted-state reader, and TUI limit RoE input to 1 MiB;
+oversized files are refused rather than loaded into memory.
+
 ## Network scope
 
 OpenShell is the only network-boundary authority. The trusted admission

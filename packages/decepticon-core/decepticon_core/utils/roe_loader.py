@@ -19,6 +19,7 @@ import logging
 from pathlib import Path
 
 from decepticon_core.types.roe import MachineEnforcement
+from decepticon_core.utils.trusted_state import TrustedStateError, read_roe_bytes
 
 log = logging.getLogger(__name__)
 
@@ -38,10 +39,21 @@ def load_machine_enforcement_file(roe_path: Path) -> MachineEnforcement:
 
 
 def load_machine_enforcement(workspace_path: str | Path | None) -> MachineEnforcement:
-    """Read ``<workspace>/plan/roe.json:machine_enforcement``.
+    """Read the engagement's machine RoE block.
 
-    A missing workspace is unconfigured, not permissive.
+    With trusted state configured, the approved bytes come from the host-only
+    trusted directory and the agent-writable workspace copy must match them
+    exactly. Any mismatch or read failure is unconfigured (fail-closed).
+    Without trusted state this preserves the workspace read.
     """
     if not workspace_path:
         return MachineEnforcement()
-    return load_machine_enforcement_file(Path(workspace_path) / "plan" / "roe.json")
+    try:
+        raw = read_roe_bytes(str(workspace_path))
+        data = json.loads(raw.decode("utf-8"))
+        return MachineEnforcement.from_document(data)
+    except (OSError, ValueError, UnicodeDecodeError, TrustedStateError) as exc:
+        log.warning(
+            "roe: failed to read %s: %s; refusing egress (fail-closed)", workspace_path, exc
+        )
+        return MachineEnforcement()
