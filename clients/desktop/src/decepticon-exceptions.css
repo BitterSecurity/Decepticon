@@ -109,17 +109,73 @@ html[data-native-mac="true"] .desktop-toolbar[data-overlay-titlebar=true] {
 .desktop-rail[data-expanded=true] .desktop-brand-reveal { opacity: 1; }
 .desktop-rail[data-expanded=true] .desktop-rail-home-icon { opacity: 0; }
 .rail-rule { height: 1px; margin: 4px 8px; background: var(--border); }
-.rail-heading {
-  margin: 0 10px; color: var(--muted-foreground); font-size: 10px; font-weight: 700;
-  letter-spacing: .1em; text-transform: uppercase;
+.engagement-history {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 10px;
 }
-.rail-works { display: flex; flex: 1; flex-direction: column; gap: 3px; min-height: 0; overflow: auto; }
-.rail-work { border-radius: 11px; }
-.rail-dot { justify-self: center; width: 8px; height: 8px; border-radius: 50%; background: #7e9895; }
-.rail-work[data-state=needs_attention] .rail-dot { background: var(--primary); }
-.rail-work[data-state=interviewing] .rail-dot { background: #6eaa9b; }
-.desktop-rail[data-expanded=false] .rail-works,
-.desktop-rail[data-expanded=false] .rail-heading { display: none; }
+.history-filter, .rail-work {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border-radius: 11px;
+  padding-inline: 11px;
+  min-height: 37px;
+  font-size: var(--ds-text-label);
+  color: inherit;
+}
+.history-filter {
+  border: 1px solid var(--shell-edge);
+  background: var(--scene-control);
+}
+.history-filter input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  outline: none;
+}
+.history-filter input::placeholder { color: inherit; opacity: .76; }
+.history-filter:focus-within, .rail-work:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.rail-heading {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 10px 0;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.rail-works { display: flex; flex: 1; flex-direction: column; gap: 3px; min-height: 0; overflow: auto; scrollbar-width: thin; }
+.rail-work { flex: none; text-align: start; border: 0; background: transparent; }
+.rail-work svg, .history-filter svg { flex: none; }
+.rail-work span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rail-work:hover { background: color-mix(in srgb, var(--card) 42%, transparent); }
+.rail-work[aria-current] { background: color-mix(in srgb, var(--foreground) 10%, var(--card)); font-weight: 600; }
+.rail-work[aria-current] svg { color: var(--primary); }
+.history-empty { padding: 8px 10px; font-size: var(--ds-text-label); }
+.desktop-rail[data-expanded=true] {
+  background: color-mix(in srgb, var(--card) 62%, transparent);
+  border-radius: 0 var(--ds-radius-panel) var(--ds-radius-panel) 0;
+  backdrop-filter: blur(18px);
+  margin-inline-end: 8px;
+}
+@media (max-width: 900px) {
+  .desktop-layout:has(.desktop-workspace[data-panel=true]) .desktop-rail[data-expanded=true] {
+    z-index: 5;
+    margin-inline-end: calc(var(--ds-rail-compact) - var(--ds-rail-expanded));
+    background: var(--card);
+    box-shadow: var(--shadow-overlay);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desktop-rail { transition: none; }
+}
 
 /* MS Choi: larger felt skink; tuck/contact still uses Manul desktop-companion-selector rules. */
 .desktop-chat-pane { --felt-portrait-size: 168px; }

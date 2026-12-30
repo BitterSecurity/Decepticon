@@ -1,3 +1,4 @@
+import { EngagementHistory } from "./engagement-history";
 import { DocumentBody } from "./document-body";
 import { Group, Panel, Separator, usePanelRef } from "react-resizable-panels";
 import { ReportCard, EngagementPanel } from "./engagement-panel";
@@ -90,6 +91,19 @@ export function App() {
   const [documentId, setDocumentId] = useState<string | null>(null);
   const [panel, setPanel] = useState(false);
   const [rail, setRail] = useState(false);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const railToggle = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    function searchShortcut(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey ||
+          !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k") return;
+      event.preventDefault();
+      setRail(true);
+      requestAnimationFrame(() => searchInput.current?.select());
+    }
+    window.addEventListener("keydown", searchShortcut);
+    return () => window.removeEventListener("keydown", searchShortcut);
+  }, []);
   const [notificationHost, setNotificationHost] = useState<HTMLDivElement | null>(null);
   const [habitat, setHabitat] = useState<HabitatAtmosphere>(loadHabitatAtmosphere);
   const atmosphere = useHabitatPhase(habitat);
@@ -375,7 +389,7 @@ export function App() {
         <WorkGlassUnderlay radius={17} surface="control" />
         <button type="button" aria-label="Go back" disabled={!canGoBack} onClick={() => navigateHistory(-1)}><ArrowLeft /></button>
         <button type="button" aria-label="Go forward" disabled={!canGoForward} onClick={() => navigateHistory(1)}><ArrowRight /></button>
-        <button type="button" className="sidebar-toggle" aria-label={rail ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={rail} aria-controls="desktop-navigation" onClick={() => setRail(!rail)}>
+        <button type="button" ref={railToggle} className="sidebar-toggle" title="Search engagements (Ctrl/⌘ K)" aria-label={rail ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={rail} aria-controls="engagement-navigation" onClick={() => setRail(!rail)}>
           <PanelLeft />
         </button>
         {page === "chat" && <button type="button" aria-label="Engagement tools" title="Engagement tools"
@@ -399,7 +413,7 @@ export function App() {
       </> : <div className="desktop-toolbar-glass desktop-titlebar-notifications" ref={setNotificationHost} />}
     </header>
     <div className="desktop-layout">
-      <nav className="desktop-rail" data-expanded={rail} aria-label="Engagement navigation">
+      <nav id="engagement-navigation" className="desktop-rail" data-expanded={rail} aria-label="Engagement navigation">
         <div className="desktop-brand-row">
           <button type="button" className="desktop-rail-home-button" aria-label="Open Decepticon chat"
             aria-current={page === "chat" ? "page" : undefined} onClick={() => { showPage("chat"); setError(""); conversation.current?.focus(); }}>
@@ -414,8 +428,15 @@ export function App() {
           <button type="button" aria-current={page === "settings" ? "page" : undefined} aria-label="Settings" title="Settings" onClick={() => showPage("settings")}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" /></svg><span aria-hidden="true">Settings</span></button>
         </GlassNavigation>
         <div className="rail-rule" />
-        {rail && <span className="rail-heading">Engagements</span>}
-        <nav className="rail-works" aria-label="Engagements">{works.map(work => <button key={work.id} type="button" className="rail-work" data-state={work.state} aria-current={page === "chat" && selected === work.id ? "page" : undefined} title={work.title} onClick={() => { selectWork(work.id); setError(""); }}><span className="rail-dot" /><span>{work.title}</span></button>)}</nav>
+        {rail && <EngagementHistory input={searchInput} works={works} current={page === "chat" ? selected : null}
+          loading={loading} failed={loadFailed}
+          onDismiss={() => { setRail(false); railToggle.current?.focus(); }}
+          onSelect={id => {
+            selectWork(id);
+            setError("");
+            if (window.matchMedia("(max-width: 900px)").matches) setRail(false);
+            requestAnimationFrame(() => composer.current?.focus());
+          }} />}
         <div className="desktop-rail-atmosphere">
           <AtmosphereSwitch phase={atmosphere} onChange={chooseAtmosphere} />
         </div>
