@@ -127,3 +127,31 @@ Baseline `5465f1ce`. The [ChatGPT search guide](https://help.openai.com/en/artic
 Chromium at 1330 × 860 and 790 × 705. A synthetic set of eight titles returned five for review access and three with Needs attention only pressed. Tested reverse order, Korean words, a literal [EU], the no-match state, single-result selection, arrow keys and Enter. Rapid Ctrl+K and Escape after selection originally left the old query in place. Focus now moves on expansion or immediately on an open sidebar. Escape clears the query, then the filter, then closes the rail without closing the workspace. Checked compact and expanded sidebar behavior with reduced motion. Session captures include history-before.png, search-day.png, search-filter.png, compare-search.png and search-night.png. Typecheck, web build, shell checks and the unchanged synthetic intake regression passed. Existing lake path warnings remain. No native or backend validation.
 
 The two-work browser fixture restored the 210 px reader offset, the correct notes mode and independent drafts after switching.
+
+## Approval preview and shared glass
+
+Open the sample report from a fresh Vite session. The approval group describes
+the requested export, scope, format and simulation boundary. Tab to Deny or
+Allow once and press Enter. Focus moves to the receipt. Escape and reopen
+to start a new sample. There is no execution callback, file write, persistent
+grant or approval for a real work item.
+
+Adapted [assistant-ui ApprovalCard and receipt-focus](https://github.com/assistant-ui/assistant-ui/tree/c6c05dc5812fbda4c0acb6af3a122e4fc6f50ac8/packages/ui/src/components/react/assistant-ui/elements)
+(MIT, notice in clients/desktop/src/approval/LICENSE). The renderer uses React's
+layout effect and existing Base UI buttons. The upstream focus hook checks for
+a removed control before focusing the receipt. Omitted the permanent grant and
+execution states. Also evaluated [AI Elements Confirmation](https://github.com/vercel/ai-elements/blob/3f8282d135ca36a51120a3400c9ff5e12bc1dc51/packages/elements/src/confirmation.tsx)
+(Apache-2.0). Its AI SDK tool states and shadcn primitives add unnecessary
+coupling to this offline example.
+
+The split shares the existing glass underlay, with a fading header and a
+transparent panel edge. Retain the resize handle and solid reading surface.
+
+Linux Chromium before/after, Day 1330 × 890, Dusk 1100 × 760 and Night
+760 × 660 with reduced motion. Initial narrow layout pushed decisions below
+the dock. After scrolling the sample on split layout, card widths measured
+350, 350 and 268 CSS pixels respectively with both buttons above the dock.
+Enter on Allow once (Day/Dusk) and Deny (Night) focused the receipt and
+triggered zero browser requests. Closing and reopening reset the sample.
+Typecheck, build, shell markers and synthetic intake regression passed.
+The two existing lake asset URL warnings remain. No native validation.

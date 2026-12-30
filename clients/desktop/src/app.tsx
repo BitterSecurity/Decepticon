@@ -1,3 +1,4 @@
+import { SampleApproval } from "./approval/sample-approval";
 import { useWorkspaceView } from "./workspace-view";
 import { ComposerActions, DraftSuggestions } from "./composer-actions";
 import { ChatError, ExecutionLog, IntakeNotice } from "./chat-status";
@@ -337,7 +338,12 @@ export function App() {
   function openDocument(id: string | null, trigger: HTMLButtonElement) {
     reportTrigger.current = trigger;
     updateView({ open: true, documentId: id, tool: "Report", example: id === null, reportSection: "Findings" });
-    requestAnimationFrame(() => panelClose.current?.focus());
+    requestAnimationFrame(() => {
+      panelClose.current?.focus();
+      // The split changes the line wraps after the first layout.
+      const log = transcript.current;
+      if (id === null && log) log.scrollTop = log.scrollHeight;
+    });
   }
   function openPanel() { updateView({ open: true }); requestAnimationFrame(() => panelClose.current?.focus()); }
 
@@ -509,6 +515,7 @@ export function App() {
                       <button type="button" onClick={() => updateView({ tool: "Browser" })}>Open sample browser</button>
                     </div>
                   </div>}
+                  {showingExample && <SampleApproval />}
                   <ExecutionLog key={selected} events={execution} />
                   {runStatus && !pauseShown && <div className="pending-note">Run {runStatus}</div>}
                   {historyError && <ChatError message={"Could not read saved history. " + historyError} retry={retryObservation} />}

@@ -46,7 +46,7 @@
   transform: translateX(var(--active-tab-left));
   background: var(--card);
   border-radius: var(--ds-radius-control);
-  box-shadow: var(--shadow-overlay);
+  box-shadow: inset 0 1px 1px #ffffff50, var(--shadow-overlay);
 }
 @media (prefers-reduced-motion: no-preference) {
   .tool-indicator { transition: transform var(--ds-motion-panel) var(--ds-motion-ease); }
@@ -105,7 +105,8 @@
   position: absolute;
   inset: calc(50% - 22px) 1px;
   border-radius: 4px;
-  background: var(--muted-foreground);
+  background: color-mix(in srgb, var(--scene-ink) 38%, transparent);
+  box-shadow: 0 1px 1px #ffffff50;
 }
 .tool-divider:is(:hover,:focus-visible)::after { background: var(--ring); }
 .engagement-split .engagement-tools {
@@ -113,7 +114,9 @@
   height: 100%;
   position: relative;
   box-shadow: none;
-  background: color-mix(in srgb, var(--card) 34%, transparent);
+  border-left: 0;
+  backdrop-filter: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--card) 24%, transparent) 42%);
   container-type: inline-size;
 }
 .tool-stage {
@@ -131,7 +134,7 @@
   overflow: auto;
   background: var(--card);
   border-radius: 16px;
-  box-shadow: var(--shadow-overlay);
+  box-shadow: inset 0 1px 1px #ffffff50, var(--shadow-overlay);
   padding: clamp(16px, 6cqw, 48px);
   font-size: 14px;
 }
@@ -259,3 +262,9 @@
   box-shadow: 0 -24px 0 24px var(--card), 0 6px 0 var(--card);
 }
 .engagement-tools .document-body [tabindex] { scroll-margin-top: 76px; }
+
+/* Feather the chat header into the shared glass without masking its controls. */
+.desktop-workspace[data-panel=true] .desktop-bar::before {
+  mask-image: linear-gradient(black 12%, transparent), linear-gradient(to right, black 58%, transparent);
+  mask-composite: intersect;
+}
