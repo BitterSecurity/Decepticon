@@ -549,8 +549,11 @@ impl Middleware for EventLogMiddleware {
             }
             self.append(&state, "llm.call", Value::Object(call)).await;
             let result = next.run(request).await?;
-            self.append(&state, "llm.response", response_payload(&result))
-                .await;
+            let mut response = response_payload(&result);
+            if let Some(model) = model.as_deref() {
+                response["model"] = json!(model);
+            }
+            self.append(&state, "llm.response", response).await;
             self.emit_trajectory_model(&state, &messages, &result, model.as_deref());
             Ok(result)
         })
@@ -1200,6 +1203,7 @@ mod tests {
             events[0]["payload"],
             json!({"messages": 1, "model": "mock"})
         );
+        assert_eq!(events[1]["payload"]["model"], "mock");
         assert_eq!(events[2]["payload"]["args"]["command"], "<str:14>");
         assert_eq!(events[3]["payload"]["status"], "success");
         assert!(!contents.contains("secret-command"));
@@ -1296,6 +1300,13 @@ mod tests {
             .flat_map(|envelope| envelope["events"].as_array().unwrap())
             .filter(|event| event["type"] == "tool.result")
             .collect();
+        let response_models: Vec<_> = envelopes
+            .iter()
+            .flat_map(|envelope| envelope["events"].as_array().unwrap())
+            .filter(|event| event["type"] == "llm.response")
+            .map(|event| event["model"].clone())
+            .collect();
+        assert_eq!(response_models, ["mock", "mock"]);
         assert_eq!(tool_results.len(), 1);
         assert_eq!(tool_results[0]["tool"], "ping");
         assert_eq!(tool_results[0]["status"], "ok");

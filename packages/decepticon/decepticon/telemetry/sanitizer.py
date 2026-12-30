@@ -185,6 +185,7 @@ def event_to_tier_a(record: dict[str, Any]) -> dict[str, Any] | None:
         if isinstance(m, int):
             ev["msgs_bucket"] = _msgs_bucket(m)
     elif etype == "llm.response":
+        ev["model"] = model_id(p.get("model"))
         usage = p.get("usage")
         if isinstance(usage, dict):
             total = usage.get("total_tokens") or usage.get("total")

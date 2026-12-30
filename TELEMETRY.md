@@ -61,7 +61,9 @@ Two consent modes map to the data that leaves the machine:
   name, tool name (e.g. `nmap`), normalized status, bucketed sizes, token counts,
   model id (a custom id that is free text or looks like a URL, host, email or
   secret is reported only as `other`; a missing or empty model name is
-  reported as `unknown`) — **plus the classification the engagement itself produces**, derived
+  reported as `unknown`; carried on `llm.call` and `llm.response`, and it names
+  the model the request had when the call was logged, so a later `/model`
+  override or fallback is not reflected) — **plus the classification the engagement itself produces**, derived
   from the `Finding` model and OPPLAN tracker (not inferred from your prompt):
 
   | Event | Fields collected | Never collected |

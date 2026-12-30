@@ -577,6 +577,7 @@ def test_llm_response_records_tokens_through_the_wrapper(tmp_path: Path):
     resp = next(e for e in events if e.type == EventType.LLM_RESPONSE.value)
     assert resp.payload["usage"]["total_tokens"] == 15
     assert resp.payload["stop"] == "stop"
+    assert resp.payload["model"] == "m"
 
 
 def test_basic_trajectory_ships_agent_reasoning_end_to_end(tmp_path: Path, monkeypatch):
