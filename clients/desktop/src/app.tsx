@@ -534,7 +534,7 @@ export function App() {
           </div>
           </Panel>
           {panel && <Separator className="tool-divider" aria-label="Resize workspace" />}
-          {panel && <Panel id="workspace" defaultSize="50%" minSize="300px" panelRef={toolPane}>
+          {panel && <Panel id="workspace" defaultSize="58%" minSize="300px" panelRef={toolPane}>
             <EngagementPanel key={active?.id} work={active} status={active && stateLabel(active)}
               view={view} updateView={updateView} positions={positions}
               loadingDocument={!!selected && !first && !historyError}
@@ -542,7 +542,12 @@ export function App() {
               notes={notes} closeRef={panelClose} onClose={closePanel}
               onResize={() => {
                 const pane = toolPane.current;
-                if (pane) pane.resize(pane.getSize().asPercentage > 51 ? "50%" : "72%");
+                if (!pane) return;
+                const { asPercentage, inPixels } = pane.getSize();
+                // A narrow split may already be at the conversation's minimum.
+                const max = Math.min(72, 100 - 340 * asPercentage / inPixels);
+                const compact = Math.min(58, max - 10);
+                pane.resize(asPercentage >= max - 1 ? compact + "%" : max + "%");
               }} />
           </Panel>}
           </Group>

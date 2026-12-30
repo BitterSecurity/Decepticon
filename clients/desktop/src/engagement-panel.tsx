@@ -5,7 +5,8 @@ import { Tabs } from "@base-ui/react/tabs";
 import { WorkGlassUnderlay } from "./glass/underlay";
 import { browserPreview } from "./work-api";
 import { Columns2, BookOpen, Pencil, ChevronRight, FileText, Globe, LockKeyhole, ShieldCheck, SquareTerminal, X } from "lucide-react";
-import { useCallback, useState, type Ref } from "react";
+import { animate } from "motion/mini";
+import { useCallback, useLayoutEffect, useRef, useState, type Ref } from "react";
 import type { Work } from "./work-api";
 import "./engagement-panel.css";
 
@@ -39,8 +40,33 @@ export function EngagementPanel({ view, updateView, response, work, status, note
   const notesPosition = useReadingPosition(positions,
     reading && workId ? JSON.stringify(["notes", workId]) : null);
   const [text, setText] = useState(() => work ? notes.get(work.id) ?? "" : "");
+  const stage = useRef<HTMLDivElement>(null);
+  const pendingFinding = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    // Base UI can leave the previous panel mounted and inert during a switch.
+    let cancel: (() => void) | undefined;
+    const frame = requestAnimationFrame(() => {
+      const panel = stage.current?.querySelector<HTMLElement>(":scope > [role=tabpanel]:not([hidden],[inert])");
+      if (!panel) return;
+      if (tool === "Report" && pendingFinding.current !== null) {
+        panel.querySelector<HTMLElement>(`[data-finding="${pendingFinding.current}"]`)?.focus();
+      }
+      pendingFinding.current = null;
+      if (!panel.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const animation = animate(panel, {
+        opacity: [0.72, 1], transform: ["translateY(5px)", "translateY(0px)"],
+      }, { duration: 0.22, ease: [0.2, 0.7, 0.2, 1] });
+      cancel = () => animation.cancel();
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      cancel?.();
+    };
+  }, [tool]);
+
   return <aside className="detail-panel engagement-tools" aria-label="Engagement details">
-    <Tabs.Root className="tool-stage" value={tool} onValueChange={value => updateView({ tool: value })}>
+    <Tabs.Root ref={stage} className="tool-stage" value={tool} onValueChange={value => updateView({ tool: value })}>
       <div className="detail-header">
         <strong title={work?.title}>{work?.title || "Workspace"}</strong>
         <span>{browserPreview ? "Sample · Offline" : "Offline"}</span>
@@ -65,7 +91,12 @@ export function EngagementPanel({ view, updateView, response, work, status, note
         <p>Runs and findings require approved scope and an isolated sandbox.</p>
       </Tabs.Panel>
       {["Browser", "Terminal"].map(name => <Tabs.Panel key={name} value={name}>
-        {browserPreview ? <SampleWindow terminal={name === "Terminal"} /> : <>
+        {browserPreview ? <div className="sample-desktop">
+          <SampleWindow terminal={name === "Terminal"} onFinding={work ? undefined : index => {
+            pendingFinding.current = index;
+            updateView({ tool: "Report", reportSection: "Findings" });
+          }} />
+        </div> : <>
         <span className="eyebrow">NO SESSION</span>
         <h2>{name} disconnected</h2>
         <p>{name === "Browser" ? "No browser capture is available for review." : "No terminal output is available for review."}</p>
@@ -111,9 +142,10 @@ function useReadingPosition(positions: Map<string, number>, key: string | null) 
   }, [key, positions]);
 }
 
-function SampleWindow({ terminal }: { terminal: boolean }) {
+function SampleWindow({ terminal, onFinding }: { terminal: boolean; onFinding?: (index: number) => void }) {
   return <div className="sample-window">
     <div className="sample-bar">
+      <span className="window-grip" aria-hidden="true" />
       {terminal ? <SquareTerminal size={15} /> : <LockKeyhole size={14} />}
       {terminal ? "Terminal · Recorded example" : "access.example / reviews"}
     </div>
@@ -134,8 +166,13 @@ Recovery contacts  Pending
         <p>Staging environment</p>
         <div className="sample-progress">Review checklist <span>2 of 4</span></div>
         <progress value={2} max={4} aria-label="Checks reviewed" />
-        {sampleChecks.map(({ title: label, reviewed }) =>
-          <div className="sample-item" key={label}>{label}<span>{reviewed ? "Reviewed" : "Pending"}</span></div>)}
+        {sampleChecks.map(({ title, reviewed, finding }) =>
+          finding !== undefined && onFinding ?
+            <button className="sample-item" type="button" key={title} onClick={() => onFinding(finding)}>
+              {title}<span>View finding <ChevronRight size={14} aria-hidden /></span>
+            </button> :
+            <div className="sample-item" key={title}>{title}<span>{reviewed ? "Reviewed" : "Pending"}</span></div>)}
+
       </section>}
   </div>;
 }

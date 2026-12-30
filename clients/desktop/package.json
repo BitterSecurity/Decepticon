@@ -16,6 +16,7 @@
     "@tauri-apps/api": "2.12.5",
     "lucide-react": "^1.96.0",
     "markdown-to-jsx": "9.12.2",
+    "motion": "15.0.4",
     "open-bot-avatar": "0.5.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

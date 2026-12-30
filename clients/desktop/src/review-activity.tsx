@@ -25,8 +25,8 @@ export function ActivityDetails({ label, children, defaultOpen = false }: {
 export const sampleChecks = [
   { title: "Account policy", reviewed: true },
   { title: "Session lifetime", reviewed: true },
-  { title: "Audit retention", reviewed: false },
-  { title: "Recovery contacts", reviewed: false },
+  { title: "Audit retention", reviewed: false, finding: 0 },
+  { title: "Recovery contacts", reviewed: false, finding: 1 },
 ];
 
 const findings = [
@@ -88,7 +88,7 @@ export function SampleReport({ section, onSectionChange }: {
       <Tabs.Panel value="Findings">
         <h3 className="sr-only">Findings</h3>
         {findings.map((finding, index) => <section key={finding.name}>
-          <h4><span>0{index + 1}</span>{finding.name}</h4>
+          <h4 data-finding={index} tabIndex={-1}><span>0{index + 1}</span>{finding.name}</h4>
           <p>{finding.description} {finding.action}</p>
           <button type="button" ref={index === source ? returnTo : undefined} onClick={() => jump(index, true)}>
             <FileText size={15} aria-hidden />{finding.source}

@@ -267,7 +267,7 @@ html[data-native-mac="true"] .desktop-toolbar[data-overlay-titlebar=true] {
   font-size: 14px; line-height: 1.7; white-space: pre-wrap;
   overflow-wrap: break-word; word-break: normal; text-align: start;
 }
-.bubble-row.user .bubble { background: var(--secondary); }
+.bubble-row.user .bubble { background: var(--primary); color: var(--primary-foreground); border-end-end-radius: 6px; }
 .preview-notice {
   align-self: center; max-width: calc(100% - 40px); margin: 4px 0 0; padding: 5px 9px;
   border: 1px solid var(--border); border-radius: 6px; color: var(--muted-foreground); font-size: 10px;

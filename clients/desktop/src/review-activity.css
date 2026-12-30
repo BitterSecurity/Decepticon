@@ -30,7 +30,10 @@
 .review-checks li { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
 .review-checks .lucide-circle-check { color: var(--success); }
 .report-sections {
-  position: relative;
+  position: sticky;
+  top: 8px;
+  z-index: 1;
+  box-shadow: 0 0 0 9px var(--card);
   isolation: isolate;
   display: grid;
   grid-template-columns: repeat(3, minmax(0,1fr));
@@ -65,3 +68,9 @@
   .review-detail { transition: height var(--ds-motion-panel) var(--ds-motion-ease); }
   .review-activity > button svg:last-child { transition: transform var(--ds-motion-panel) var(--ds-motion-ease); }
 }
+.sample-report section:has(h4[data-finding]:focus) {
+  background: var(--info-surface);
+  box-shadow: 0 0 0 10px var(--info-surface);
+  border-radius: var(--ds-radius-control);
+}
+.sample-report :is(h4, button) { scroll-margin-top: 68px; }
