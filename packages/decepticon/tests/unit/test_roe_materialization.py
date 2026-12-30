@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from decepticon.roe_materialization import materialize_engagement_roe, provision_engagement
-from decepticon_core.utils import engagement_workspace
+from decepticon_core.utils import engagement_workspace, trusted_state
+from decepticon_core.utils.trusted_state import TrustedStateError
 
 
 @pytest.fixture()
@@ -72,6 +74,76 @@ def test_never_overwrites_existing_roe(workspace: Path) -> None:
         "eng3", ["elice.io"], workspace_path=str(workspace), fetch=_no_discovery
     )
     assert destination.read_text() == '{"reviewed": true}'
+
+
+def test_existing_workspace_scope_is_not_silently_trusted(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    destination = _roe_path(workspace)
+    destination.parent.mkdir(parents=True)
+    destination.write_text('{"reviewed": true}')
+    trusted = workspace.parent / "trusted"
+    monkeypatch.setenv("DECEPTICON_TRUSTED_STATE_DIR", str(trusted))
+    with pytest.raises(TrustedStateError, match="missing or unreadable"):
+        materialize_engagement_roe(
+            "eng3", ["elice.io"], workspace_path=str(workspace), fetch=_no_discovery
+        )
+    assert not (trusted / "roe.json").exists()
+
+
+def test_trusted_publication_failure_leaves_no_workspace_scope(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DECEPTICON_TRUSTED_STATE_DIR", str(workspace.parent / "trusted"))
+
+    def refuse(_workspace: str, _payload: bytes) -> None:
+        raise TrustedStateError("trusted mount is read-only")
+
+    monkeypatch.setattr(trusted_state, "publish_trusted_roe", refuse)
+    with pytest.raises(TrustedStateError, match="read-only"):
+        materialize_engagement_roe(
+            "eng-new", ["elice.io"], workspace_path=str(workspace), fetch=_no_discovery
+        )
+    assert not _roe_path(workspace).exists()
+
+
+def test_workspace_write_retry_uses_identical_trusted_scope(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    trusted = workspace.parent / "trusted"
+    monkeypatch.setenv("DECEPTICON_TRUSTED_STATE_DIR", str(trusted))
+    real_link = os.link
+    interrupted = False
+
+    def fail_once(source: str | Path, destination: str | Path) -> None:
+        nonlocal interrupted
+        if Path(destination) == _roe_path(workspace) and not interrupted:
+            interrupted = True
+            raise OSError("workspace write interrupted")
+        real_link(source, destination)
+
+    monkeypatch.setattr(os, "link", fail_once)
+    with pytest.raises(OSError, match="interrupted"):
+        materialize_engagement_roe(
+            "eng-new", ["elice.io"], workspace_path=str(workspace), fetch=_no_discovery
+        )
+    assert not _roe_path(workspace).exists()
+    assert (trusted / "roe.json").is_file()
+    materialize_engagement_roe(
+        "eng-new", ["elice.io"], workspace_path=str(workspace), fetch=_no_discovery
+    )
+    assert _roe_path(workspace).read_bytes() == (trusted / "roe.json").read_bytes()
+
+
+def test_symlinked_plan_directory_is_refused(workspace: Path) -> None:
+    outside = workspace.parent / "outside"
+    outside.mkdir()
+    (workspace / "plan").symlink_to(outside, target_is_directory=True)
+    with pytest.raises(ValueError, match="real directory"):
+        materialize_engagement_roe(
+            "eng-new", ["elice.io"], workspace_path=str(workspace), fetch=_no_discovery
+        )
+    assert not (outside / "roe.json").exists()
 
 
 def test_passive_discovery_enriches_in_scope(workspace: Path) -> None:
