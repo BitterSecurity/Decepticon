@@ -98,7 +98,106 @@ fn collection_change<'a, T: Serialize, K: Ord>(
     ))
 }
 
+/// Recognize just the first restart of the complete, single-version v2.2.2
+/// roster. The in-memory backend removes system rows while iterating, then
+/// appends replacements and extra version-1 rows. These are real history.
+fn restarted_system_versions(
+    old: &[DecodedAssistant],
+    new: &[DecodedAssistant],
+) -> io::Result<Option<usize>> {
+    let n = V2_2_2_DEFAULT_GRAPH_IDS.len();
+    if old.len() != n || new.len() != n {
+        return Ok(None);
+    }
+    let mut defaults = V2_2_2_DEFAULT_GRAPH_IDS
+        .iter()
+        .map(|graph| v2_2_2_default_assistant_id(graph))
+        .collect::<BTreeSet<_>>();
+    for (i, seed) in old.iter().enumerate() {
+        if !defaults.remove(&seed.id)
+            || seed.record["metadata"] != json!({"created_by":"system"})
+            || seed.record["version"] != 1
+            || seed.record["created_at"] != seed.record["updated_at"]
+            || seed.versions.len() != 1
+            || seed.versions[0].source_ordinal != i as i64
+            || !version_matches_current(seed, &seed.versions[0])
+        {
+            return Ok(None);
+        }
+    }
+    let (kept, appended) = new.split_at(n / 2);
+    for (seed, current) in old.iter().skip(1).step_by(2).zip(kept) {
+        if !same_decoded(seed, current)? {
+            return Ok(None);
+        }
+    }
+    let mut removed = old
+        .iter()
+        .step_by(2)
+        .map(|row| (&row.id, row))
+        .collect::<BTreeMap<_, _>>();
+    for (offset, current) in appended.iter().enumerate() {
+        let Some(seed) = removed.remove(&current.id) else {
+            return Ok(None);
+        };
+        let [first, last] = current.versions.as_slice() else {
+            return Ok(None);
+        };
+        let created = |row: &DecodedAssistant| {
+            row.record["created_at"]
+                .as_str()
+                .and_then(quantum_agent_api::crons::parse_iso)
+        };
+        if !same_decoded(&seed.versions[0], first)?
+            || last.source_ordinal != (n + offset) as i64
+            || !version_matches_current(current, last)
+            || !matches!((created(current), created(seed)), (Some(a), Some(b)) if a > b)
+        {
+            return Ok(None);
+        }
+        let mut expected = seed.record.clone();
+        expected["created_at"] = current.record["created_at"].clone();
+        expected["updated_at"] = current.record["created_at"].clone();
+        if expected != current.record {
+            return Ok(None);
+        }
+    }
+    Ok(Some(appended.len()))
+}
+
+fn version_matches_current(row: &DecodedAssistant, version: &DecodedAssistantVersion) -> bool {
+    let Some(mut record) = row.record.as_object().cloned() else {
+        return false;
+    };
+    record.remove("assistant_id");
+    record.remove("updated_at");
+    version.version == 1 && version.record == Value::Object(record)
+}
+
+fn require_unchanged_target_assistants(
+    target: &TargetDb,
+    original: &[DecodedAssistant],
+) -> io::Result<()> {
+    const CONFLICT: &str =
+        "target assistants must match the verified baseline before planning registration history";
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
+            .await
+            .map_err(io::Error::other)?;
+        tokio::spawn(async move {
+            let _ = connection.await;
+        });
+        verify_assistants(&client, original, true)
+            .await
+            .map_err(|_| io::Error::other(CONFLICT))
+    })
+}
+
 struct ReentryDelta<'a> {
+    registered_versions: usize,
     threads: Vec<&'a DecodedThread>,
     runs: Vec<&'a Run>,
 }
@@ -110,7 +209,12 @@ fn reentry_delta<'a>(
     baseline: &DecodedStore,
     current: &'a DecodedStore,
 ) -> io::Result<ReentryDelta<'a>> {
-    if !same_decoded(&baseline.assistants, &current.assistants)?
+    let registrations = if same_decoded(&baseline.assistants, &current.assistants)? {
+        Some(0)
+    } else {
+        restarted_system_versions(&baseline.assistants, &current.assistants)?
+    };
+    if registrations.is_none()
         || !same_decoded(&baseline.items, &current.items)?
         || !same_decoded(&baseline.crons, &current.crons)?
     {
@@ -191,6 +295,7 @@ fn reentry_delta<'a>(
         runs.push(run);
     }
     Ok(ReentryDelta {
+        registered_versions: registrations.expect("validated registration history"),
         threads: added,
         runs,
     })
@@ -307,6 +412,9 @@ pub(super) fn plan_reentry(baseline: &Path, source: &Path, target: &TargetDb) ->
         return Err(io::Error::other("SOURCE has not changed since migration"));
     }
     let added = reentry_delta(&original.decoded, &current.decoded)?;
+    if added.registered_versions > 0 {
+        require_unchanged_target_assistants(target, &original.decoded.assistants)?;
+    }
     for thread in &added.threads {
         if target_has_thread_data(target, &thread.thread_id)? {
             return Err(io::Error::other(
@@ -325,6 +433,12 @@ pub(super) fn plan_reentry(baseline: &Path, source: &Path, target: &TargetDb) ->
         return Err(io::Error::other("SOURCE changed during re-entry planning"));
     }
     require_stopped(&target.uri, "target")?;
+    if added.registered_versions > 0 {
+        println!(
+            "preserve {} re-registered system version(s) separately",
+            added.registered_versions
+        );
+    }
     println!(
         "re-entry plan: {} independent new thread(s), {} terminal run(s); no re-entry writes",
         added.threads.len(),

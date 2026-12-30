@@ -86,6 +86,7 @@ class RollbackReadbackTests(unittest.TestCase):
         expected = (
             b"re-entry plan: 1 independent new thread(s), 0 terminal run(s); no re-entry writes"
         )
+        complete = b"preserve 11 re-registered system version(s) separately\n" + expected
         collision = "new SOURCE thread collides with target data"
         prefix = b"python_checkpoint_migrate: SOURCE changed outside independent threads: "
         summary = b"assistants=2/2/1[updated_at,versions] items=0/0/0[] crons=0/0/0[]"
@@ -97,8 +98,10 @@ class RollbackReadbackTests(unittest.TestCase):
                 prefix + summary.replace(b"versions", b"secret"),
                 "invalid collection diagnostic",
             ),
-            (0, expected, b"", "eligible"),
-            (0, expected.replace(b"1 independent", b"2 independent"), b"", "unexpected plan"),
+            (0, complete, b"", "registration history identified"),
+            (0, complete.replace(b"11 re-", b"10 re-"), b"", "unexpected plan"),
+            (0, expected, b"", "unexpected plan"),
+            (0, complete.replace(b"1 independent", b"2 independent"), b"", "unexpected plan"),
             (0, b"", b"", "unexpected plan"),
             (1, expected, b"synthetic-private-value", "unclassified planner failure (exit 1)"),
             (1, b"", f"python_checkpoint_migrate: {collision}".encode(), collision),

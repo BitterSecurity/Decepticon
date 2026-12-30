@@ -835,3 +835,27 @@ rows, followed by fixed field categories. For example, `items=2/2/0[order]`
 means the same two Store entries appeared in a different order. The helper
 compares assistant IDs, Store namespace/key pairs and cron IDs internally.
 No source identifiers, arbitrary field names or payloads are printed here.
+
+### Repeated system registration on the first v2 restart
+
+[Run 52833952160](https://github.com/BitterSecurity/Decepticon/actions/runs/52833952160)
+reported the same difference in both installations. Of 21 assistants, 11
+changed timestamps and version history. Ordering changed too. Neither fixture
+had Store items or cron rows. This does not test nonempty Store or cron data.
+
+The v2.2.2 lockfile pins langgraph-runtime-inmem 0.30.0 and langgraph-api
+0.10.0. In the former, `database.start_pool` removes system entries from
+the list it iterates. With the initial all-system roster this leaves every
+second row. The latter registers graphs again with `if_exists="do_nothing"`.
+For absent IDs, `Assistants.put` appends a current row and a new version 1.
+Existing history remains in the versions list.
+
+The read-only planner recognizes a single restart only when all original
+IDs, versions, source ordinals and settings are accounted for. It verifies
+the retained rows in order and checks every new timestamp against the prior
+record and the appended version. The corresponding target assistants must
+still exactly match the authenticated baseline. New version rows require
+separate preservation. The installed fixture expects 11 such rows, one new
+independent thread and no new runs. Missing records, configuration changes,
+or edited history fail the comparison. This path never writes versions,
+marks a receipt complete, or grants startup permission.

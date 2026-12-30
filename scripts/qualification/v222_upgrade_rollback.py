@@ -1265,8 +1265,8 @@ class Proof:
             result = self.run_reentry_plan()
             self.check(
                 phase,
-                "one independent rollback thread and no new runs",
-                result == "eligible",
+                "one independent rollback thread, no new runs and 11 system versions to preserve",
+                result == "registration history identified",
                 result,
             )
             if self.candidate_target_fingerprint:
@@ -1346,7 +1346,10 @@ class Proof:
             b"re-entry plan: 1 independent new thread(s), 0 terminal run(s); no re-entry writes"
         )
         if done.returncode == 0:
-            return "eligible" if done.stdout.strip() == expected else "unexpected plan"
+            registration = b"preserve 11 re-registered system version(s) separately"
+            if done.stdout.strip() == registration + b"\n" + expected:
+                return "registration history identified"
+            return "unexpected plan"
         # Only expose bounded aggregate counts and schema-defined labels.
         if len(done.stderr) <= 1024:
             label = rb"(?:created_at|updated_at|versions|history_length|ordinal|version|config|context|metadata|description|value|schedule|other|order|membership|duplicates)"
@@ -1367,6 +1370,7 @@ class Proof:
                 return "invalid collection diagnostic"
         for reason in (
             "SOURCE changed outside independent threads; re-entry is unsupported",
+            "target assistants must match the verified baseline before planning registration history",
             "baseline thread changed during rollback",
             "baseline run changed during rollback",
             "new SOURCE thread collides with target data",

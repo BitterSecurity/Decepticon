@@ -372,6 +372,67 @@ p.write_bytes(pickle.dumps(ops, protocol=2))
     assert!(String::from_utf8_lossy(&changed.stderr).contains("baseline run changed"));
     assert!(changed.stdout.is_empty());
     fs::write(&path, &original_bytes).unwrap();
+    // Reproduce one restart of v2.2.2's in-memory store. Its start_pool
+    // removes system rows during iteration, leaving every second seed.
+    // Registration appends a fresh version 1 for each absent assistant.
+    edit(
+        r#"
+import pickle, sys
+from datetime import timedelta
+from pathlib import Path
+p = Path(sys.argv[1]) / '.langgraph_ops.pckl'
+ops = pickle.loads(p.read_bytes())
+rows = ops['assistants']
+recreated = rows[::2]
+rows[:] = rows[1::2]
+for old in recreated:
+    when = old['created_at'] + timedelta(days=1)
+    new = dict(old, created_at=when, updated_at=when)
+    rows.append(new)
+    ops['assistant_versions'].append({k:v for k,v in new.items() if k != 'updated_at'})
+p.write_bytes(pickle.dumps(ops, protocol=2))
+"#,
+    );
+    let regenerated = fs::read(&path).unwrap();
+    let restarted = cli(&args);
+    assert!(
+        restarted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&restarted.stderr)
+    );
+    assert!(
+        String::from_utf8_lossy(&restarted.stdout)
+            .contains("preserve 11 re-registered system version(s) separately")
+    );
+    assert_eq!(fs::read(&path).unwrap(), regenerated);
+    for mutation in [
+        "rows[-1]['config'] = {'secret': True}; versions[-1]['config'] = {'secret': True}",
+        "versions[0]['name'] = 'private'",
+        "versions[-1]['description'] = 'private'",
+        "versions.reverse()",
+        "rows[0], rows[1] = rows[1], rows[0]",
+        "rows[-1]['updated_at'] = rows[0]['created_at']",
+    ] {
+        fs::write(&path, &regenerated).unwrap();
+        edit(&format!(
+            r#"
+import pickle, sys
+from pathlib import Path
+p = Path(sys.argv[1]) / '.langgraph_ops.pckl'
+ops = pickle.loads(p.read_bytes())
+rows, versions = ops['assistants'], ops['assistant_versions']
+{mutation}
+p.write_bytes(pickle.dumps(ops, protocol=2))
+"#
+        ));
+        let invalid = cli(&args);
+        assert!(!invalid.status.success());
+        assert!(invalid.stdout.is_empty());
+        let error = String::from_utf8_lossy(&invalid.stderr);
+        assert!(error.contains("outside independent threads"), "{error}");
+        assert!(!error.contains("secret") && !error.contains("private"));
+    }
+    fs::write(&path, &original_bytes).unwrap();
     let eligible = cli(&args);
     assert!(
         eligible.status.success(),
