@@ -78,3 +78,16 @@
   .budget-track > div { transition: width var(--ds-motion-panel) var(--ds-motion-ease); }
 }
 @keyframes intake-spin { to { transform: rotate(1turn); } }
+
+.recorded-output + .recorded-output {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--shell-edge);
+}
+.recorded-output strong {
+  display: block;
+  margin-bottom: 3px;
+  font-size: var(--ds-text-caption);
+}
+.recorded-output pre { color: var(--scene-muted); font-size: var(--ds-text-caption); }
+.recorded-output small { color: var(--warning); }

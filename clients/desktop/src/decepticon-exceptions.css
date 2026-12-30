@@ -347,5 +347,47 @@ html[data-native-mac="true"] .desktop-toolbar[data-overlay-titlebar=true] {
   font-weight: 600;
   letter-spacing: -.02em;
 }
-.transcript-content:has(.example-heading) { gap: 11px; }
-.desktop-chat-pane:has(.example-heading) { --desktop-chat-header-height: calc(var(--felt-portrait-size) + 54px); }
+/* Keep keyboard targets above the floating control without resizing the log. */
+.desktop-chat[data-dock=true]:has(.jump-latest) .desktop-transcript {
+  --dock-edge: calc(100% - var(--desktop-chat-dock-height, 0px) - 50px);
+  scroll-padding-block-end: calc(var(--desktop-chat-dock-height, 0px) + 62px);
+}
+
+.desktop-chat-pane:not(:has(.welcome-card)) {
+  --felt-portrait-size: 114px;
+  --desktop-chat-header-height: calc(var(--felt-portrait-size) + 43px);
+}
+.desktop-chat-pane:not(:has(.welcome-card)) .desktop-bar .desktop-identity { top: 8px; }
+.desktop-bar .desktop-presence:not(.sr-only) {
+  position: relative;
+  z-index: 1;
+  font-size: var(--ds-text-caption);
+  line-height: 1.35;
+}
+@media (max-height: 720px) {
+  .desktop-chat-pane:not(:has(.welcome-card)) { --felt-portrait-size: 82px; }
+}
+.jump-latest {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  margin-left: -20px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  border: 1px solid var(--shell-edge);
+  border-radius: 50%;
+  color: var(--scene-ink);
+  background: var(--scene-control);
+  box-shadow: inset 0 1px var(--shell-glint), var(--shadow-overlay);
+  cursor: pointer;
+}
+.jump-latest svg { position: relative; z-index: 1; }
+.jump-latest:hover { background: var(--scene-control-hover); }
+.jump-latest:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .jump-latest { transition: transform var(--ds-motion-quick), background-color var(--ds-motion-quick); }
+  .jump-latest:active { transform: scale(.94); }
+}

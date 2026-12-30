@@ -1,6 +1,6 @@
 import { useWorkspaceView } from "./workspace-view";
 import { ComposerActions, DraftSuggestions } from "./composer-actions";
-import { ChatError, ExecutionMessage, IntakeNotice } from "./chat-status";
+import { ChatError, ExecutionLog, IntakeNotice } from "./chat-status";
 import { SampleProgress } from "./review-activity";
 import { EngagementHistory } from "./engagement-history";
 import { DocumentBody } from "./document-body";
@@ -20,7 +20,7 @@ import { GlassNavigation } from "./glass-navigation";
 import { WorkGlassUnderlay } from "./glass/underlay";
 import { nativeMac, nativeWindows, WindowCaption } from "./window-caption";
 import { WorkspaceSurface } from "./workspace-surface";
-import { ChatComposer, useChatDock } from "./chat-workspace";
+import { ChatComposer, JumpToLatest, useChatDock } from "./chat-workspace";
 import { ArrowLeft, ArrowRight, PanelLeft, PanelRight } from "lucide-react";
 import { IconArrowUp } from "./toolbar-icons";
 import { browserPreview, createWork, executionRecord, firstMessage, intakeStatus, intakeTurn, listWorks, provisionWork, sendTurn, timeline, type ExecutionEvent, type FirstMessage, type IntakeStatus, type IntakeTurn, type Work } from "./work-api";
@@ -108,7 +108,6 @@ export function App() {
   const transcript = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
-  const pinned = useRef(true);
   const composer = useRef<HTMLTextAreaElement>(null);
   const reportTrigger = useRef<HTMLButtonElement | null>(null);
   const panelClose = useRef<HTMLButtonElement>(null);
@@ -217,10 +216,6 @@ export function App() {
   }, [selected, loading]);
 
   useEffect(() => {
-    pinned.current = true;
-  }, [selected, page]);
-
-  useEffect(() => {
     const generation = selection.current;
     let cancelled = false;
     const current = () => !cancelled && selection.current === generation;
@@ -290,7 +285,7 @@ export function App() {
     return () => { cancelled = true; clearTimeout(timer); };
   }, [selected, page, refreshAttempt]);
 
-  useChatDock(page === "chat", transcript, content, dock, pinned);
+  const detached = useChatDock(page === "chat", transcript, content, dock, selected, showingExample);
 
   useLayoutEffect(() => {
     const input = composer.current;
@@ -374,7 +369,14 @@ export function App() {
 
   const lastEvent = execution.at(-1)?.content;
   const pauseShown = runStatus === "paused" && lastEvent?.type === "status" && lastEvent.status === "paused";
-  const presence = !active ? "Waiting for you" : browserPreview ? "Saved in this tab" : observationError || historyError || executionError ? "Needs attention" : status?.configured === false ? "Intake unavailable" : turns.some(turn => turn.state === "pending" || turn.state === "running") ? "Preparing a reply" : stateLabel(active);
+  const presence = showingExample ? "Sample review"
+    : !active ? "Waiting for you"
+    : observationError || historyError || executionError ? "Needs attention"
+    : browserPreview ? "Saved in this tab"
+    : runStatus === "paused" ? "Paused"
+    : status?.configured === false ? "Intake unavailable"
+    : turns.some(turn => turn.state === "pending" || turn.state === "running") ? "Preparing a reply"
+    : stateLabel(active);
   const chatCurrent = page === "chat" && selected === null ? "page" : undefined;
 
   return <div className="desktop-companion" data-shell-release="manul-parity" data-atmosphere={atmosphere} data-habitat-phase={atmosphere} data-backdrop="habitat">
@@ -462,14 +464,14 @@ export function App() {
                 <div className="desktop-identity-labels" data-paw-rest>
                   <WorkGlassUnderlay radius={22} surface="control" />
                   <span className="desktop-identity-name">Decepticon</span>
-                  <span className="desktop-presence sr-only" role="status">{presence}</span>
+                  <span className={active || showingExample ? "desktop-presence" : "desktop-presence sr-only"} role="status">{presence}</span>
                 </div>
               </div>
             </header>
             <section ref={conversation} className="desktop-conversation" data-workspace-page="chat" tabIndex={-1} aria-label="Decepticon engagement conversation">
               <h1 className="sr-only">{active?.title ?? "New engagement"}</h1>
               <div className="desktop-chat" data-dock="true">
-              <div ref={transcript} className="desktop-transcript" role="log" tabIndex={0} aria-live="polite" onScroll={event => { const node = event.currentTarget; pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 8; }}>
+              <div ref={transcript} className="desktop-transcript" role="log" tabIndex={0} aria-live="polite">
                 <div ref={content} className="transcript-content">
                   {!active && !showingExample && <>
                     <WelcomeMessage />
@@ -493,9 +495,7 @@ export function App() {
                       <button type="button" onClick={() => updateView({ tool: "Browser" })}>Open sample browser</button>
                     </div>}
                   </div>}
-                  {execution.map(event => <div key={event.sequence} className="bubble-row assistant">
-                    <ExecutionMessage event={event} />
-                  </div>)}
+                  <ExecutionLog key={selected} events={execution} />
                   {runStatus && !pauseShown && <div className="pending-note">Run {runStatus}</div>}
                   {historyError && <ChatError message={"Could not read saved history. " + historyError} retry={retryObservation} />}
                   {executionError && <ChatError message={"Could not refresh execution. " + executionError} retry={retryObservation} />}
@@ -505,6 +505,7 @@ export function App() {
                 </div>
               </div>
               <div ref={dock} className="desktop-chat-dock">
+                {detached && <JumpToLatest transcript={transcript} />}
                 {showingExample ? (
                   <div className="example-heading draft-suggestions">
                     <span>Offline sample</span>

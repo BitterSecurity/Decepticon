@@ -39,7 +39,41 @@ function Budget({ content }: { content: ExecutionContent }) {
   </div>;
 }
 
-export function ExecutionMessage({ event }: { event: ExecutionEvent }) {
+function isToolResult(event: ExecutionEvent) {
+  return ["tool_result", "bash_result", "subagent_tool_result"].includes(event.content.type);
+}
+
+function ToolResults({ events }: { events: ExecutionEvent[] }) {
+  const multiple = events.length > 1;
+  const title = multiple ? `${events.length} tool results` : events[0].content.tool_name || "Tool output";
+  return <ActivityDetails label={title} defaultOpen>
+    {events.map(({ sequence, content }) => {
+      const output = content.type === "subagent_tool_result"
+        ? [content.agent, content.tool_args, content.status, content.content]
+        : [content.phase, content.content];
+      return <div className="recorded-output" key={sequence}>
+        {multiple && <strong>{content.tool_name || "Tool output"}</strong>}
+        <pre>{output.filter(Boolean).join(" ")}</pre>
+        {content.truncated && <small>Output truncated</small>}
+      </div>;
+    })}
+  </ActivityDetails>;
+}
+
+export function ExecutionLog({ events }: { events: ExecutionEvent[] }) {
+  const rows: (ExecutionEvent | ExecutionEvent[])[] = [];
+  for (const event of events) {
+    const previous = rows.at(-1);
+    if (!isToolResult(event)) rows.push(event);
+    else if (Array.isArray(previous)) previous.push(event);
+    else rows.push([event]);
+  }
+  return rows.map(row => <div key={Array.isArray(row) ? row[0].sequence : row.sequence} className="bubble-row assistant">
+    {Array.isArray(row) ? <ToolResults events={row} /> : <ExecutionMessage event={row} />}
+  </div>);
+}
+
+function ExecutionMessage({ event }: { event: ExecutionEvent }) {
   const { content } = event;
   const { type, tool_name, status, phase, code, detail } = content;
   if (type === "ask_user_question") return <ReviewQuestions questions={content.questions} />;
@@ -50,15 +84,6 @@ export function ExecutionMessage({ event }: { event: ExecutionEvent }) {
       {detail && <p>{detail}</p>}
       {code && <code>{code}</code>}
     </div>;
-  }
-  const result = ["tool_result", "bash_result", "subagent_tool_result"].includes(type);
-  if (result) {
-    const output = type === "subagent_tool_result" ?
-      [content.agent, content.tool_args, status, content.content] : [phase, content.content];
-    return <ActivityDetails label={tool_name || "Tool output"} defaultOpen>
-      <pre>{output.filter(Boolean).join(" ")}</pre>
-      {content.truncated && <small>Output truncated</small>}
-    </ActivityDetails>;
   }
   if (type === "ai_message") {
     return <div className="bubble">{[tool_name, phase, content.content].filter(Boolean).join(" ")}</div>;
