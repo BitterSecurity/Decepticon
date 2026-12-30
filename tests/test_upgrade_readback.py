@@ -106,3 +106,17 @@ class RollbackReadbackTests(unittest.TestCase):
                     "type=volume,src=dcrollback123456_langgraph_data,dst=/source,readonly", args
                 )
                 self.assertIn("default_transaction_read_only%3Don", args[-1])
+
+    def test_planner_diagnostics_never_repeat_input(self):
+        prefix = b"python_checkpoint_migrate: "
+        for message, category in (
+            (
+                b"decode failed: /tmp/secret: unsupported pickle reduce secret",
+                "unsupported pickle reduce",
+            ),
+            (b"1 unsupported thread(s) (secret: unsupported key secret)", "unsupported key"),
+            (b"secret", "unmapped helper error"),
+        ):
+            self.assertEqual(
+                Proof.planner_failure(prefix + message, 1), f"planner refused: {category}"
+            )

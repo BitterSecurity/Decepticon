@@ -1282,7 +1282,10 @@ class Proof:
                     == self.candidate_target_fingerprint,
                 )
         finally:
-            code, _ = install.run("plan-stop", [*compose, "stop", "postgres"])
+            # Match v2 stop (compose down). A stopped v2 container still carries
+            # the old service configuration hash into the candidate startup.
+            # Only remove this probe's service, never its named data volume.
+            code, _ = install.run("plan-stop", [*compose, "down", "postgres"])
             self.require(phase, "planner database stops", code == 0, code)
         for project, expected in (
             (self.project, current),
@@ -1361,7 +1364,46 @@ class Proof:
         ):
             if done.stderr.strip() == f"python_checkpoint_migrate: {reason}".encode():
                 return reason
-        return f"unclassified planner failure (exit {done.returncode})"
+        return self.planner_failure(done.stderr, done.returncode)
+
+    @staticmethod
+    def planner_failure(stderr: bytes, code: int) -> str:
+        """Report fixed categories only. Decoder errors may embed paths, IDs or payloads."""
+        prefix = b"python_checkpoint_migrate: "
+        if stderr.startswith(prefix):
+            for marker in (
+                "unsupported pickle opcode",
+                "unsupported pickle reduce",
+                "unknown or missing source file",
+                "unsupported key",
+                "unverified writes on a leaf checkpoint",
+                "unsupported thread(s)",
+                "checkpoint storage has an unmatched thread",
+                "checkpoint blob has no matching version",
+                "typed checkpoint msgpack did not decode",
+                "checkpoint version has no blob",
+                "checkpoint write task ID differs from key",
+                "SOURCE checkpoint is newer than the target checkpoint clock",
+                "decode failed",
+                "checkpoint",
+                "terminal run",
+                "retry counter",
+                "assistant",
+                "cron",
+                "SOURCE is live",
+                "SOURCE has not changed since migration",
+                "target schema",
+                "migration intent",
+                "migration receipt",
+                "read-only transaction",
+                "cannot connect",
+                "error connecting",
+                "permission denied",
+            ):
+                if marker.encode() in stderr[len(prefix) :]:
+                    return f"planner refused: {marker}"
+            return "planner refused: unmapped helper error"
+        return f"unclassified planner failure (exit {code})"
 
     def rollback_from_backup(self, before: dict[str, object]) -> None:
         code, output = self.install.run(
@@ -1410,7 +1452,23 @@ class Proof:
             "candidate-return",
             "candidate starts again on the original project",
             code == 0,
-            {"exit": code, "source_changed": "SOURCE differs from migration receipt" in output},
+            {
+                "exit": code,
+                "reason": next(
+                    (
+                        reason
+                        for reason in (
+                            "SOURCE differs from migration receipt",
+                            "postgres Compose configuration changed",
+                            "cannot verify migrated Quantum checkpoints",
+                            "migrated Quantum checkpoint verification failed",
+                            "existing workspace scope needs explicit operator approval",
+                        )
+                        if reason in output
+                    ),
+                    "unclassified" if code else "started",
+                ),
+            },
         ):
             return
         token = self.install.env.get("DECEPTICON_QUANTUM_API_TOKEN")
