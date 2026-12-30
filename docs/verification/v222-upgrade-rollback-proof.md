@@ -614,9 +614,10 @@ The next harness revision fingerprints the candidate thread's `lgs_thread`,
 `checkpoints`, `checkpoint_blobs`, and `checkpoint_writes` rows inside the
 installed PostgreSQL service after the new chat, then compares those counts
 and SHA-256 digests while v2.2.2 runs in the original project. The SQL hashes
-complete rows in a stable key order and returns only counts and digests; the
-harness keeps the digests in memory and reports only pass/fail. This distinguishes
-v2's 404 from physical deletion or mutation of the candidate's Quantum rows.
+canonical JSON representations of complete rows in a stable key order and
+returns only counts and digests. The harness keeps the digests in memory and
+reports only pass/fail. This distinguishes v2's 404 from deletion or a change
+in the candidate's stored logical row content.
 A read-only check on an existing disposable PostgreSQL 16 Quantum database
 returned stable fingerprints for its thread and historical checkpoints. The
 new installed check has not run yet. It does not turn a v2 404 into a passing

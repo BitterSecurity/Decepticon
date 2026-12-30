@@ -964,7 +964,7 @@ class Proof:
                 retained = self.target_thread_fingerprint(install, phase)
                 self.check(
                     phase,
-                    "candidate PostgreSQL rows remain byte-identical during v2 rollback",
+                    "candidate PostgreSQL row fingerprints remain stable during v2 rollback",
                     retained == self.candidate_target_fingerprint
                     and retained["thread"]["rows"] == 1
                     and retained["checkpoints"]["rows"] > 0,
