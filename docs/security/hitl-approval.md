@@ -39,8 +39,13 @@ request's `engagement_name` state also takes precedence over the build-time
 `DECEPTICON_ENGAGEMENT_ID` fallback. Source Quantum `hitl.rs` writes the
 build-time `DECEPTICON_ENGAGEMENT_ID` value only. The resolved transport is
 a [`FileBackedApprovalTransport`](#transports) writing
-`<workspace>/approvals/requests.jsonl` and
-`<workspace>/approvals/decisions.jsonl`. The OSS installer does not ship a
+`<approvals-dir>/requests.jsonl` and `<approvals-dir>/decisions.jsonl`.
+When trusted state is configured (`DECEPTICON_TRUSTED_STATE_ROOT` or
+`DECEPTICON_TRUSTED_STATE_DIR`, as the launcher and Compose wire by default),
+`<approvals-dir>` is the host-only `approvals/` directory inside the
+engagement's trusted state (not the sandbox-writable workspace) so the model
+and sandbox cannot self-approve; without trusted state the legacy
+`<workspace>/approvals` path is used. The OSS installer does not ship a
 web dashboard. Per-request resolution matters because the standard graphs are
 built once at import, but a long-lived server serves many engagements.
 
