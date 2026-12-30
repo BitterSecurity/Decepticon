@@ -102,6 +102,23 @@ describe("operator scope trusted state", () => {
     expect(await readFile(path.join(trusted, "direct", "roe.json"))).toEqual(validRoe);
   });
 
+  it.skipIf(process.platform !== "linux")("assigns root-published scope files to the host runtime owner", async () => {
+    const hostUid = process.getuid();
+    const hostGid = process.getgid();
+    if (hostUid === 0 || hostGid === 0) return;
+    vi.stubEnv("DECEPTICON_RUNTIME_USER", `${hostUid}:${hostGid}`);
+    const uidSpy = vi.spyOn(process, "getuid").mockReturnValue(0);
+    try {
+      await scope.execute("import candidate.json --confirm", ctx);
+    } finally {
+      uidSpy.mockRestore();
+    }
+    for (const location of [path.join(root, "plan"), path.join(root, "plan", "roe.json"), path.join(trusted, "direct"), path.join(trusted, "direct", "roe.json")]) {
+      const info = await stat(location);
+      expect([info.uid, info.gid]).toEqual([hostUid, hostGid]);
+    }
+  });
+
   it("rolls back the workspace scope when trusted state already has different bytes", async () => {
     await mkdir(path.join(trusted, "direct"), { recursive: true });
     await writeFile(path.join(trusted, "direct", "roe.json"), "different");
