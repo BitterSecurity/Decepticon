@@ -81,6 +81,13 @@ starts. On Linux, launcher-managed Compose runs the agent as that same
 non-root UID:GID so it can read the private trusted RoE and write approvals.
 The root-running TUI uses that UID:GID when it publishes a new scope into
 the host bind, including both the workspace copy and trusted copy.
+On Linux, start the launcher as a regular host user with a non-root primary
+group. A root launcher without an explicit runtime owner is rejected before
+Compose starts, since its private RoE would otherwise be unreadable by the
+non-root agent. An explicit ``DECEPTICON_RUNTIME_USER`` under a root launcher
+is for a pre-provisioned scope whose trusted and workspace files already have
+matching runtime ownership. A newly generated root-owned private scope is not
+readable by that non-root runtime.
 Direct Compose operators must create the bind source and set
 ``DECEPTICON_RUNTIME_USER`` to the owner UID:GID of the trusted files; Compose
 refuses to create a missing bind source as root. Direct Compose also requires a

@@ -407,6 +407,15 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	// account files explicitly translated for a WSL launcher. Other accounts
 	// stay unmounted. Ordinary CLI startup keeps its existing discovery.
 	applyDesktopAccountFile(desktopRuntime, credentialFallback)
+	// Reject an unreadable private-scope owner before the picker can create
+	// host-owned RoE bytes or the gateway can start any services.
+	runtimeOwner := os.Getenv("DECEPTICON_RUNTIME_USER")
+	if configured, found := env["DECEPTICON_RUNTIME_USER"]; found {
+		runtimeOwner = configured
+	}
+	if _, err := opsinternal.AgentRuntimeUserFor(runtime.GOOS, os.Getuid(), os.Getgid(), runtimeOwner); err != nil {
+		return fmt.Errorf("prepare trusted runtime owner: %w", err)
+	}
 
 	// 2.6. One-time GitHub star ask. Idempotent across launches — the
 	// ack file at $DECEPTICON_HOME/.starred suppresses the prompt

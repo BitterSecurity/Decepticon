@@ -189,6 +189,9 @@ func LiteLLMRuntimeUserFor(goos string, uid, gid int, requested string) (string,
 // AgentRuntimeUserFor selects the owner of the host-only trusted state on
 // Linux. Other hosts keep the image's non-root UID unless explicitly set.
 func AgentRuntimeUserFor(goos string, uid, gid int, requested string) (string, error) {
+	if goos == "linux" && (uid <= 0 || gid <= 0) && requested == "" {
+		return "", fmt.Errorf("Linux launcher requires a non-root host UID:GID for private trusted state; run as a regular user or explicitly configure DECEPTICON_RUNTIME_USER and its file ownership")
+	}
 	if goos == "linux" && uid > 0 && gid > 0 && requested != "" {
 		owner := fmt.Sprintf("%d:%d", uid, gid)
 		if requested != owner {

@@ -177,6 +177,12 @@ func TestAgentRuntimeUserForRequiresNonRootAndDefaultsToHostOwner(t *testing.T) 
 	if _, err := AgentRuntimeUserFor("linux", 1234, 2345, "10001:10001"); err == nil {
 		t.Fatal("runtime user differing from trusted state owner accepted")
 	}
+	if _, err := AgentRuntimeUserFor("linux", 0, 0, ""); err == nil {
+		t.Fatal("root launcher silently selected an unreadable private scope owner")
+	}
+	if _, err := AgentRuntimeUserFor("linux", 1234, 0, ""); err == nil {
+		t.Fatal("root primary group silently selected an unreadable private scope owner")
+	}
 }
 
 func TestStackName_SanitizesEnv(t *testing.T) {
