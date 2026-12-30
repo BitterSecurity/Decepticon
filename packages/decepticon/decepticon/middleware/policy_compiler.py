@@ -87,8 +87,9 @@ class CompiledRoePolicy:
 
 def roe_ports() -> tuple[int, ...]:
     """Ports pinned on every compiled host/CIDR endpoint (sorted, deduped)."""
-    raw = os.environ.get("DECEPTICON_OPENSHELL_ROE_PORTS")
-    tokens = raw.split(",") if raw is not None else _DEFAULT_ROE_PORTS
+    # Compose passes ``${VAR:-}``: blank means unconfigured, not "allow nothing".
+    raw = os.environ.get("DECEPTICON_OPENSHELL_ROE_PORTS", "").strip()
+    tokens = raw.split(",") if raw else _DEFAULT_ROE_PORTS
     ports: set[int] = set()
     for token in tokens:
         token = token.strip()
@@ -119,8 +120,8 @@ def roe_binaries() -> tuple[str, ...]:
     comma-separated list of absolute paths (globs allowed) to adopt the
     kernel's binary×host scoping.
     """
-    raw = os.environ.get("DECEPTICON_OPENSHELL_ROE_BINARIES")
-    if raw is None:
+    raw = os.environ.get("DECEPTICON_OPENSHELL_ROE_BINARIES", "").strip()
+    if not raw:
         return (ANY_BINARY_GLOB,)
     return tuple(sorted({p.strip() for p in raw.split(",") if p.strip()}))
 

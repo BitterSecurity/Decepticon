@@ -787,22 +787,6 @@
       }
     },
     {
-      "model_name": "cerebras/gpt-oss-120b",
-      "litellm_params": {
-        "model": "openai/gpt-oss-120b",
-        "api_base": "https://api.cerebras.ai/v1",
-        "api_key": "os.environ/CEREBRAS_API_KEY"
-      },
-      "model_info": {
-        "input_cost_per_token": 3.5e-07,
-        "output_cost_per_token": 7.5e-07,
-        "pricing_source": "https://www.cerebras.ai/blog/openai-gpt-oss-120b-runs-fastest-on-cerebras",
-        "pricing_checked_at": "2026-10-18",
-        "mode": "chat",
-        "supports_function_calling": true
-      }
-    },
-    {
       "model_name": "together_ai/MiniMaxAI/MiniMax-M3",
       "litellm_params": {
         "model": "openai/MiniMaxAI/MiniMax-M3",

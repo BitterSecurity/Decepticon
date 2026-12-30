@@ -817,7 +817,7 @@ decepticon stop             # Stop all services, keep data
 decepticon status           # Show running services
 decepticon logs [service]   # Follow service logs
 decepticon update           # Explicitly refresh config/images and upgrade when available
-decepticon remove           # Uninstall Decepticon completely
+decepticon remove           # Uninstall Decepticon. Workspace files may remain.
 decepticon --version        # Show installed version
 ```
 
@@ -1036,6 +1036,10 @@ decepticon logs              # LangGraph (default)
 decepticon logs litellm      # LLM proxy
 decepticon logs neo4j        # Knowledge graph
 ```
+
+Keep raw logs and screenshots of them private. For a public issue, use a
+synthetic example. If your version offers a [support preview](cli-reference.md#read-only-diagnosis-and-export),
+review it locally and share only the relevant fields.
 
 ---
 

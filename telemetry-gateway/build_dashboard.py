@@ -40,12 +40,8 @@ def api(method: str, path: str, body: dict | None = None) -> dict:
         return json.loads(raw) if raw else {}
 
 
-# Throwaway events from gateway/deploy verification. They are only a handful of
-# rows, but they are indistinguishable from real usage in every chart, and
-# PostHog cannot delete them: the gateway sets ``$process_person_profile: false``
-# so no person profile exists, and person deletion is the only supported path
-# for removing events. So they are excluded at query time instead — permanently,
-# in one place, rather than remembered per-query.
+# Exclude deployment checks from usage charts. Filtering at query time leaves
+# the underlying events in PostHog. See TELEMETRY.md for deletion requests.
 TEST_VERSIONS = ("deploy-verify", "live-verify")
 TEST_INSTALLS = (
     "00000000-0000-4000-8000-000000000001",

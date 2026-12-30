@@ -29,7 +29,7 @@ class TestModelRouter:
         chain = self.router.resolve_with_fallback("recon")
         assert chain == [
             "anthropic/claude-haiku-4-5",
-            "openai/gpt-5-nano",
+            "openai/gpt-6-luna",
             "gemini/gemini-3.5-flash-lite",
             "minimax/MiniMax-M2.7-highspeed",
             "deepseek/deepseek-v4-flash",

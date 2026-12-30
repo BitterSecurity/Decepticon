@@ -19,8 +19,14 @@
 | `decepticon kg-health` | Diagnose the Neo4j knowledge graph |
 | `decepticon update` | Explicitly refresh config files, Docker images, and the launcher binary when a release is available |
 | `decepticon remove` | Confirm removal and choose whether to preserve workspace data |
-| `decepticon remove --preserve-workspace` | Back up engagement data before removing the installation |
+| `decepticon remove --preserve-workspace` | Keep workspace files. Removal still deletes database volumes. |
 | `decepticon --version` | Show installed version |
+| `decepticon version` | Show installed version (same output as `--version`) |
+
+The interactive prompt defaults to keeping the workspace. If you keep
+an existing workspace, its files remain in `~/decepticon-workspace-backup`
+after removal. Keep this directory private. Uninstalling cannot retract
+telemetry already sent. See [retention and deletion requests](../TELEMETRY.md#where-it-goes-and-for-how-long).
 
 ### Scope and workflow selection
 
@@ -68,6 +74,12 @@ decepticon logs neo4j       # Neo4j graph database
 decepticon logs sandbox     # Kali Linux sandbox
 ```
 
+Keep service logs and conversation transcripts private. With
+`logs --engagement`, even a one-message excerpt includes the engagement
+name and thread ID. `--limit` changes the message count without redacting
+message text. Use synthetic examples in public bug reports. Share only
+relevant fields you have reviewed in the [support preview](#read-only-diagnosis-and-export).
+
 ### Offline workspace file recovery
 
 From a source checkout, use `scripts/workspace_backup.py` with Python 3.11+
@@ -100,8 +112,11 @@ preserved. This is not session recovery or runtime migration: it does not
 restore session checkpoints, database snapshots or service volumes, or live
 runtime state. Ownership, ACLs, and extended attributes are not preserved
 either. Files inside the backed-up workspace are copied as bytes, not imported
-into a database or opened by an application. Keep the backup itself private:
-unlike the inspection summary, it contains the workspace files and names.
+into a database or opened by an application. Keep the entire backup
+private, including `manifest.json`. The manifest lists relative paths
+and file hashes even though the inspection summary omits them. Review
+terminal output before sharing it. Completion messages for `backup`,
+`validate`, and `restore` include a local path.
 
 This utility uses its own `workspace/` and `manifest.json` bundle. A plain
 workspace copy from `decepticon remove --preserve-workspace` is not such a
@@ -129,8 +144,12 @@ The first store is the stopped Quantum database, typically
 database. It refuses an existing destination and refuses a live writer when
 `pg_stat_activity` shows another client session.
 
-`inspect` checks the manifest and the stored dump digest. It prints no row
-values. `validate` recomputes a content digest of the stopped source tables
+`inspect` checks the manifest and the stored dump digest. Its summary omits
+row values but includes the database name in `source_database`. Replace
+that name with a synthetic example before sharing the summary. Keep the
+dump and manifest private.
+
+`validate` recomputes a content digest of the stopped source tables
 and compares that digest with the manifest. Two `pg_dump -Fc` files of one
 unchanged database are not byte-equal, so `validate` does not compare dump
 file hashes.
@@ -348,8 +367,10 @@ service, rotate credentials, or print secret values. Authentication presence doe
 not establish that a remote provider login remains valid. A failed required check
 returns a nonzero exit status; optional unavailable components do not.
 
-Run `decepticon doctor --share` to preview a support report, or add `--json`
-for its structured form. Neither saves nor uploads the report. Both omit
+`doctor --json` alone prints the regular diagnostic report in JSON.
+To preview the support report, use `decepticon doctor --share` or
+`decepticon doctor --share --json`.
+Neither preview saves nor uploads the report. Both omit
 probe messages, recovery commands, paths, endpoints, credentials, and
 engagement or session data. The report lists check outcomes and observable
 core container states, image identifiers, architecture, OOM exits, and configured

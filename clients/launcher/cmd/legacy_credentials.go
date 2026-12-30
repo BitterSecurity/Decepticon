@@ -203,7 +203,7 @@ func bhceCredentialUpdates(env map[string]string, secrets config.InstallationSec
 // diagnose a broken .env, and the start path re-runs the ensure strictly
 // (announced) so real failures still surface there.
 func ensureBHCEForCommand(cmd *cobra.Command) {
-	if cmd == onboardCmd || !config.EnvExists() {
+	if cmd == onboardCmd || cmd == versionCmd || !config.EnvExists() {
 		return
 	}
 	env, err := config.LoadEnv(config.EnvPath())
