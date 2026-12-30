@@ -232,6 +232,46 @@ path.write_bytes(pickle.dumps(ops, protocol=2))
             .await
             .unwrap();
         let connection = tokio::spawn(async move { connection.await.unwrap() });
+        client
+            .execute("INSERT INTO lgs_migrations (v) VALUES (41)", &[])
+            .await
+            .unwrap();
+        drop(client);
+        connection.await.unwrap();
+    });
+    for command in [
+        vec!["verify", baseline.to_str().unwrap(), &uri],
+        args.to_vec(),
+    ] {
+        let newer_schema = cli(&command);
+        assert!(!newer_schema.status.success());
+        assert!(newer_schema.stdout.is_empty(), "failed check must not print success");
+        assert!(
+            String::from_utf8_lossy(&newer_schema.stderr)
+                .contains("target schema has unpinned migrations")
+        );
+    }
+    runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(&uri, tokio_postgres::NoTls)
+            .await
+            .unwrap();
+        let connection = tokio::spawn(async move { connection.await.unwrap() });
+        assert_eq!(
+            client
+                .execute("DELETE FROM lgs_migrations WHERE v=41", &[])
+                .await
+                .unwrap(),
+            1
+        );
+        drop(client);
+        connection.await.unwrap();
+    });
+
+    runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(&uri, tokio_postgres::NoTls)
+            .await
+            .unwrap();
+        let connection = tokio::spawn(async move { connection.await.unwrap() });
         assert_eq!(
             client
                 .execute("DELETE FROM lgs_migrations WHERE v=40", &[])
