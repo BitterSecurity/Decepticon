@@ -32,6 +32,11 @@ services:
       - ${CLAUDE_CREDENTIALS_VOLUME:-/dev/null}:/run/decepticon/claude.credentials.json:ro
       - ${CODEX_AUTH_VOLUME:-/dev/null}:/run/decepticon/codex.auth.json:ro
       - ${GROK_AUTH_VOLUME:-/dev/null}:/run/decepticon/grok.auth.json:ro
+      - ${GEMINI_TOKENS_VOLUME:-/dev/null}:/run/decepticon/gemini.tokens.json:ro
+      - ${COPILOT_TOKENS_VOLUME:-/dev/null}:/run/decepticon/copilot.tokens.json:ro
+      - ${GROK_TOKENS_VOLUME:-/dev/null}:/run/decepticon/grok.tokens.json:ro
+      - ${PERPLEXITY_TOKENS_VOLUME:-/dev/null}:/run/decepticon/perplexity.tokens.json:ro
+      - ${VERTEX_CREDENTIALS_VOLUME:-/dev/null}:/run/decepticon/vertex.json:ro
     # Scripts are inlined: installs download this file and litellm.yaml only, so
     # a bind mount of a repo file is missing there. Copy of the file named below;
     # tests/test_compose_install_contract.py fails when the two differ.
@@ -116,7 +121,16 @@ services:
 
 
         def require_readable_credentials() -> None:
-            for key in ("CLAUDE_CODE_CREDENTIALS_PATH", "CODEX_AUTH_PATH", "GROK_AUTH_PATH"):
+            for key in (
+                "CLAUDE_CODE_CREDENTIALS_PATH",
+                "CODEX_AUTH_PATH",
+                "GROK_AUTH_PATH",
+                "GEMINI_TOKENS_PATH",
+                "COPILOT_TOKENS_PATH",
+                "GROK_TOKENS_PATH",
+                "PERPLEXITY_TOKENS_PATH",
+                "GOOGLE_APPLICATION_CREDENTIALS",
+            ):
                 value = os.environ.get(key, "")
                 if not value:
                     continue
@@ -165,6 +179,12 @@ services:
       - CLAUDE_CODE_CREDENTIALS_PATH=/run/decepticon/claude.credentials.json
       - CODEX_AUTH_PATH=/run/decepticon/codex.auth.json
       - GROK_AUTH_PATH=/run/decepticon/grok.auth.json
+      # .env may hold host paths for these; the launcher mounts the files here.
+      - GEMINI_TOKENS_PATH=/run/decepticon/gemini.tokens.json
+      - COPILOT_TOKENS_PATH=/run/decepticon/copilot.tokens.json
+      - GROK_TOKENS_PATH=/run/decepticon/grok.tokens.json
+      - PERPLEXITY_TOKENS_PATH=/run/decepticon/perplexity.tokens.json
+      - GOOGLE_APPLICATION_CREDENTIALS=/run/decepticon/vertex.json
       - HOME=/tmp/decepticon-home
       - DECEPTICON_LITELLM_USER=${DECEPTICON_LITELLM_USER:-10001:10001}
       - DATABASE_URL=postgresql://decepticon:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}@postgres:5432/litellm

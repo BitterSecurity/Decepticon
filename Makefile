@@ -77,6 +77,12 @@ endif
 export CLAUDE_CREDENTIALS_VOLUME ?= $(shell test -f $(HOME)/.claude/.credentials.json && echo $(HOME)/.claude/.credentials.json || echo /dev/null)
 export CODEX_AUTH_VOLUME ?= $(shell test -f $(HOME)/.codex/auth.json && echo $(HOME)/.codex/auth.json || echo /dev/null)
 export GROK_AUTH_VOLUME ?= $(shell test -f $(HOME)/.grok/auth.json && echo $(HOME)/.grok/auth.json || echo /dev/null)
+export GEMINI_TOKENS_VOLUME ?= $(shell test -f $(HOME)/.config/gemini/tokens.json && echo $(HOME)/.config/gemini/tokens.json || echo /dev/null)
+export COPILOT_TOKENS_VOLUME ?= $(shell test -f $(HOME)/.config/copilot/tokens.json && echo $(HOME)/.config/copilot/tokens.json || echo /dev/null)
+export GROK_TOKENS_VOLUME ?= $(shell test -f $(HOME)/.config/grok/tokens.json && echo $(HOME)/.config/grok/tokens.json || echo /dev/null)
+export PERPLEXITY_TOKENS_VOLUME ?= $(shell test -f $(HOME)/.config/perplexity/tokens.json && echo $(HOME)/.config/perplexity/tokens.json || echo /dev/null)
+# Vertex names its key file in .env; mount that file, as the launcher does.
+export VERTEX_CREDENTIALS_VOLUME ?= $(shell f=$$(sed -n 's/^GOOGLE_APPLICATION_CREDENTIALS=//p' .env 2>/dev/null | tail -1 | tr -d "\"'\r"); test -f "$$f" && echo "$$f" || echo /dev/null)
 export DECEPTICON_LITELLM_USER ?= $(shell if [ "$$(uname -s 2>/dev/null)" = "Linux" ] && [ "$$(id -u)" -gt 0 ] && [ "$$(id -g)" -gt 0 ]; then printf '%s:%s' "$$(id -u)" "$$(id -g)"; else printf '10001:10001'; fi)
 
 .PHONY: help \

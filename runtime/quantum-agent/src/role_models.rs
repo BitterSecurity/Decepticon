@@ -836,10 +836,7 @@ mod tests {
         let selected = RoleModelCatalog::builtin()
             .resolve(&fixture(&gcp_env))
             .unwrap();
-        assert_eq!(
-            selected["decepticon"].primary,
-            "vertex_ai/claude-opus-4-7@latest"
-        );
+        assert_eq!(selected["decepticon"].primary, "vertex_ai/claude-opus-4-7");
         std::fs::write(&path, "not-json").unwrap();
         assert!(
             RoleModelCatalog::builtin()

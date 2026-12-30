@@ -147,10 +147,13 @@ def _model_max_output_tokens(model: str) -> int:
         return min(route_limit, publisher_limit) if publisher_limit is not None else route_limit
     if publisher_limit is not None:
         return min(DEFAULT_LLM_MAX_TOKENS, publisher_limit)
-    # AWS's Sonnet 4.6 contract is 64K; Anthropic/OpenRouter allow 128K.
+    # The AWS and Vertex Sonnet 4.6 contracts are 64K; Anthropic/OpenRouter allow 128K.
     # Normalize regional inference profiles and pinned IDs only after checking
-    # the provider, so the lower AWS limit never leaks into another gateway.
-    if route.startswith("bedrock/") and _claude_model_base(model) == "claude-sonnet-4-6":
+    # the provider, so the lower limit never leaks into another gateway.
+    if (
+        route.startswith(("bedrock/", "vertex_ai/"))
+        and _claude_model_base(model) == "claude-sonnet-4-6"
+    ):
         return 64000
     if _claude_model_base(model) in _CLAUDE_128K_MODELS or _model_uses_responses_api(model):
         return 128000
@@ -304,7 +307,6 @@ _DEFAULT_AUTH_PRIORITY: tuple[AuthMethod, ...] = (
     AuthMethod.KIMI_API,
     AuthMethod.ZAI_API,
     AuthMethod.DASHSCOPE_API,
-    AuthMethod.GITHUB_MODELS_API,
     AuthMethod.BEDROCK_API,
     AuthMethod.VERTEX_API,
     AuthMethod.AZURE_API,
@@ -360,7 +362,6 @@ _API_METHOD_ENV: dict[AuthMethod, str] = {
     AuthMethod.KIMI_API: "KIMI_API_KEY",
     AuthMethod.ZAI_API: "ZAI_API_KEY",
     AuthMethod.DASHSCOPE_API: "DASHSCOPE_API_KEY",
-    AuthMethod.GITHUB_MODELS_API: "GITHUB_TOKEN",
     AuthMethod.BEDROCK_API: "AWS_ACCESS_KEY_ID",
     # Vertex uses a service-account JSON path; treat the path env var as
     # the credential signal so onboard's "real key" check works on it.
@@ -409,7 +410,6 @@ _KEY_PREFIX_HINTS: dict[AuthMethod, tuple[str, ...]] = {
     AuthMethod.OPENROUTER_API: ("sk-or-",),
     AuthMethod.NVIDIA_API: ("nvapi-",),
     AuthMethod.DEEPSEEK_API: ("sk-",),
-    AuthMethod.GITHUB_MODELS_API: ("ghp_", "github_pat_", "gho_", "ghs_"),
     # Kimi for Coding keys ship as sk-kimi-...; accept plain sk- too.
     AuthMethod.KIMI_API: ("sk-kimi-", "sk-"),
     # Cheaper Inference keys ship as ci_live_...
@@ -901,7 +901,7 @@ _METHOD_LABEL: dict[AuthMethod, str] = {
     AuthMethod.KIMI_API: "Kimi for Coding (K3/K2.7) — API key",
     AuthMethod.ZAI_API: "Z.ai (GLM) — API key",
     AuthMethod.DASHSCOPE_API: "Alibaba DashScope (Qwen) — API key",
-    AuthMethod.GITHUB_MODELS_API: "GitHub Models — PAT",
+    AuthMethod.GITHUB_MODELS_API: "GitHub Models — retired",
     AuthMethod.BEDROCK_API: "AWS Bedrock — AWS credentials",
     AuthMethod.VERTEX_API: "GCP Vertex AI — service account",
     AuthMethod.AZURE_API: "Azure OpenAI — API key",
@@ -948,6 +948,8 @@ def _method_env_var(method: AuthMethod) -> str:
 
 def _method_detail(method: AuthMethod, *, configured: bool) -> str:
     """One-line hint: confirmation when configured, remediation otherwise."""
+    if method == AuthMethod.GITHUB_MODELS_API:
+        return "GitHub retired GitHub Models on 2026-07-30; choose another provider"
     env = _method_env_var(method)
     if method in _OAUTH_METHOD_ENV:
         flag = _OAUTH_METHOD_ENV[method]

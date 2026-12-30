@@ -451,13 +451,17 @@
         "input_cost_per_token": 3e-06,
         "output_cost_per_token": 1.5e-05,
         "pricing_source": "https://platform.kimi.ai/docs/pricing/chat-k3",
-        "pricing_checked_at": "2026-10-18"
+        "pricing_checked_at": "2026-10-18",
+        "supports_reasoning": true
       }
     },
     {
       "model_name": "moonshot/kimi-k2.7-code",
       "litellm_params": {
         "model": "moonshot/kimi-k2.7-code",
+        "additional_drop_params": [
+          "temperature"
+        ],
         "api_key": "os.environ/MOONSHOT_API_KEY"
       },
       "model_info": {
@@ -465,19 +469,24 @@
         "input_cost_per_token": 9.5e-07,
         "output_cost_per_token": 4e-06,
         "pricing_source": "https://platform.kimi.ai/docs/pricing/chat-k27-code",
-        "pricing_checked_at": "2026-10-18"
+        "pricing_checked_at": "2026-10-18",
+        "supports_reasoning": true
       }
     },
     {
       "model_name": "moonshot/kimi-k2.6",
       "litellm_params": {
         "model": "moonshot/kimi-k2.6",
+        "additional_drop_params": [
+          "temperature"
+        ],
         "api_key": "os.environ/MOONSHOT_API_KEY"
       },
       "model_info": {
         "input_cost_per_token": 9.5e-07,
         "output_cost_per_token": 4e-06,
-        "cache_read_input_token_cost": 1.6e-07
+        "cache_read_input_token_cost": 1.6e-07,
+        "supports_reasoning": true
       }
     },
     {
@@ -2421,7 +2430,8 @@
         "output_cost_per_token": 8e-06,
         "cache_read_input_token_cost": 3.8e-07,
         "pricing_source": "https://platform.kimi.ai/docs/pricing/chat",
-        "pricing_checked_at": "2026-10-18"
+        "pricing_checked_at": "2026-10-18",
+        "supports_reasoning": true
       }
     },
     {

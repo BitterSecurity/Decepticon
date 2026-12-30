@@ -128,11 +128,11 @@ it("requires real companion fields for Azure, Vertex, and Cloudflare", () => {
     { AZURE_API_KEY: key, AZURE_API_BASE: "https://my-resource.openai.azure.com" })).toBe(true);
 
   const credentials = "/home/user/.config/gcp/service-account.json";
-  expect(isConfiguredModel("vertex_ai/claude-opus-4-7@latest",
+  expect(isConfiguredModel("vertex_ai/claude-opus-4-7",
     { GOOGLE_APPLICATION_CREDENTIALS: credentials, VERTEXAI_PROJECT: "your-gcp-project-id-here" })).toBe(false);
-  expect(isConfiguredModel("vertex_ai/claude-opus-4-7@latest", { GOOGLE_APPLICATION_CREDENTIALS: credentials })).toBe(false);
-  expect(isConfiguredModel("vertex_ai/claude-opus-4-7@latest", { VERTEXAI_PROJECT: "my-gcp-project" })).toBe(false);
-  expect(isConfiguredModel("vertex_ai/claude-opus-4-7@latest",
+  expect(isConfiguredModel("vertex_ai/claude-opus-4-7", { GOOGLE_APPLICATION_CREDENTIALS: credentials })).toBe(false);
+  expect(isConfiguredModel("vertex_ai/claude-opus-4-7", { VERTEXAI_PROJECT: "my-gcp-project" })).toBe(false);
+  expect(isConfiguredModel("vertex_ai/claude-opus-4-7",
     { GOOGLE_APPLICATION_CREDENTIALS: credentials, VERTEXAI_PROJECT: "my-gcp-project" })).toBe(true);
 
   expect(isConfiguredModel("cfgateway/anthropic/claude-opus-4-6",

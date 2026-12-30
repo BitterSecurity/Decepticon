@@ -117,9 +117,8 @@ PROVIDER_API_KEY_ENV: dict[str, str] = {
     # support for each — only the env-var mapping needs to be wired here.
     "moonshot": "MOONSHOT_API_KEY",
     "dashscope": "DASHSCOPE_API_KEY",
-    # LiteLLM's GitHub Models provider reads GITHUB_API_KEY (not the
-    # GitHub-conventional GITHUB_TOKEN). Onboard writes both to the
-    # .env so docs that reference GITHUB_TOKEN keep working.
+    # GitHub retired GitHub Models on 2026-07-30. The prefix stays so a saved
+    # override still parses instead of stopping the proxy at startup.
     "github": "GITHUB_API_KEY",
     "lm_studio": "LMSTUDIO_API_KEY",  # LM Studio accepts any string; keep
     # symbolic so validate_model_name() lets the route through.
@@ -514,6 +513,87 @@ def _lmstudio_model_from_env(source: Mapping[str, str]) -> str | None:
     return model if model.lower().startswith("lm_studio/") else f"lm_studio/{model}"
 
 
+# (prefix, base env, model env, key envs, default model) for endpoints whose model
+# the agent resolves from env. Defaults match decepticon_core.types.llm.
+_ENDPOINT_ROUTES: tuple[tuple[str, str, str, tuple[str, ...], str], ...] = (
+    (
+        "llamacpp/",
+        "LLAMACPP_API_BASE",
+        "LLAMACPP_MODEL",
+        (),
+        "qwen2.5-coder-7b-instruct-q4_k_m",
+    ),
+    (
+        "ollama_cloud/",
+        "OLLAMA_CLOUD_API_BASE",
+        "OLLAMA_CLOUD_MODEL",
+        ("OLLAMA_CLOUD_API_KEY", "OLLAMA_API_KEY"),
+        "llama3.2",
+    ),
+)
+
+# Tier defaults of the cloud platforms, which have no catalog routes. Must match
+# METHOD_MODELS in decepticon_core.types.llm. The Vertex key file is a fixed
+# container path, so only the project signals intent.
+_CLOUD_PLATFORM_MODELS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        ("AZURE_API_KEY", "AZURE_API_BASE"),
+        ("azure/gpt-5.5", "azure/gpt-5.4", "azure/gpt-5-nano"),
+    ),
+    (
+        ("VERTEXAI_PROJECT",),
+        (
+            "vertex_ai/claude-opus-4-7",
+            "vertex_ai/claude-sonnet-4-6",
+            "vertex_ai/gemini-3.5-flash",
+        ),
+    ),
+)
+
+
+def _endpoint_models_from_env(source: Mapping[str, str]) -> set[str]:
+    """Register the llama.cpp and Ollama Cloud models without a separate override."""
+    models: set[str] = set()
+    for prefix, base_env, model_env, key_envs, default in _ENDPOINT_ROUTES:
+        values = [
+            value
+            for name in (base_env, model_env, *key_envs)
+            if (value := (source.get(name) or "").strip())
+        ]
+        # One explicit placeholder disqualifies the provider, as in the agent.
+        if not values or any(_is_placeholder_value(value) for value in values):
+            continue
+        model = _clean_model(source.get(model_env)) or default
+        models.add(model if model.lower().startswith(prefix) else f"{prefix}{model}")
+    return models
+
+
+def _cloud_platform_models_from_env(source: Mapping[str, str]) -> set[str]:
+    models: set[str] = set()
+    for settings, defaults in _CLOUD_PLATFORM_MODELS:
+        if all(_configured_credential(source.get(name)) for name in settings):
+            models.update(defaults)
+    return models
+
+
+def _fill_optional_params(route: dict[str, Any], source: Mapping[str, str]) -> None:
+    """Keep a route whose optional setting is unset.
+
+    ``_configured_runtime_routes`` drops any route that references an unset
+    variable, but these settings are optional in the launcher and the agents.
+    """
+    params, name = route["litellm_params"], route["model_name"]
+    if name.startswith("azure/") and not _clean_model(source.get("AZURE_API_VERSION")):
+        params.pop("api_version", None)  # LiteLLM supplies its default
+    elif name.startswith("vertex_ai/") and not _clean_model(source.get("VERTEXAI_LOCATION")):
+        params["vertex_location"] = "global"
+    elif name.startswith("llamacpp/"):
+        if not _clean_model(source.get("LLAMACPP_API_BASE")):
+            params["api_base"] = "http://host.docker.internal:8080/v1"
+        if not _clean_model(source.get("LLAMACPP_API_KEY")):
+            params["api_key"] = "llama.cpp"  # llama-server accepts any string
+
+
 def _vllm_model_from_env(source: Mapping[str, str]) -> str | None:
     """Derive ``hosted_vllm/<model>`` from VLLM_API_BASE / VLLM_MODEL.
 
@@ -659,6 +739,8 @@ def collect_requested_models(env: Mapping[str, str] | None = None) -> set[str]:
         models.add(custom_openai_model)
 
     models.update(_compat_gateway_models_from_env(source))
+    models.update(_endpoint_models_from_env(source))
+    models.update(_cloud_platform_models_from_env(source))
 
     return models
 
@@ -908,6 +990,9 @@ def build_model_entry(model_name: str) -> dict[str, Any]:
             # _NO_API_KEY_PROVIDERS. Replaces the former bedrock / vertex_ai /
             # azure / derived-key elif chain.
             params.update(PROVIDER_EXTRA_PARAMS.get(provider, {}))
+            if model_name == "azure/gpt-5-nano":
+                # The model accepts only its default temperature.
+                params["additional_drop_params"] = ["temperature"]
             if provider == "hosted_vllm":
                 # The table above points at HOSTED_VLLM_API_BASE, but the
                 # VLLM_MODEL shortcut lets an operator name the server with the
@@ -1224,6 +1309,7 @@ def merge_dynamic_models(
                 params["api_base"] = "http://host.docker.internal:1234/v1"
             if not source.get("LMSTUDIO_API_KEY", "").strip():
                 params["api_key"] = "lm-studio"
+        _fill_optional_params(route, source)
         model_list.append(route)
         existing.add(model_name)
 

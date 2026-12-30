@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -53,7 +54,7 @@ func TestHasUsableProvider(t *testing.T) {
 		{"opencode key", map[string]string{"OPENCODE_API_KEY": "oc_sk_AbCdEfGhIjKlMnOpQrSt"}, "", true},
 		{"opencode go key", map[string]string{"OPENCODE_GO_API_KEY": "oc_sk_AbCdEfGhIjKlMnOpQrSt"}, "", true},
 		{"cerebras only (no wizard entry)", map[string]string{"CEREBRAS_API_KEY": "csk-AbCdEfGhIjKlMnOpQrStUvWx"}, "", true},
-		{"github token", map[string]string{"GITHUB_TOKEN": "github_pat_AbCdEfGhIjKlMnOpQrStUv"}, "", true},
+		{"retired github models token", map[string]string{"GITHUB_TOKEN": "github_pat_AbCdEfGhIjKlMnOpQrStUv"}, "", false},
 
 		// Local providers: real base + placeholder model is the stock trap.
 		{"lmstudio base+model", map[string]string{
@@ -299,5 +300,48 @@ func TestValidateAuth_AlignedProviders(t *testing.T) {
 	err = ValidateAuth(map[string]string{})
 	if err == nil || !strings.Contains(err.Error(), "at least one model API key") {
 		t.Errorf("expected minimum-one API key guidance, got %v", err)
+	}
+}
+
+func TestOptionalCredentialVolumes(t *testing.T) {
+	home := t.TempDir()
+	write := func(rel, body string) string {
+		path := filepath.Join(home, rel)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	token := `{"access_token":"t"}`
+	gemini := write(".config/gemini/tokens.json", token)
+	perplexity := write("elsewhere/pplx.json", token)
+	key := write("keys/sa.json", `{"type":"service_account"}`)
+	write(".config/grok/tokens.json", token) // present, but not enabled
+	write(".config/copilot/tokens.json", "not json")
+	env := map[string]string{
+		"DECEPTICON_AUTH_GEMINI":         "true",
+		"DECEPTICON_AUTH_COPILOT":        "true",
+		"DECEPTICON_AUTH_PERPLEXITY":     "true",
+		"PERPLEXITY_TOKENS_PATH":         perplexity,
+		"GOOGLE_APPLICATION_CREDENTIALS": key,
+		"VERTEXAI_PROJECT":               "my-project",
+	}
+	want := map[string]string{
+		"GEMINI_TOKENS_VOLUME":      gemini,
+		"COPILOT_TOKENS_VOLUME":     "",
+		"GROK_TOKENS_VOLUME":        "",
+		"PERPLEXITY_TOKENS_VOLUME":  perplexity,
+		"VERTEX_CREDENTIALS_VOLUME": key,
+	}
+	if got := OptionalCredentialVolumes(env, home); !reflect.DeepEqual(got, want) {
+		t.Errorf("OptionalCredentialVolumes = %v, want %v", got, want)
+	}
+	for name, path := range OptionalCredentialVolumes(nil, home) {
+		if path != "" {
+			t.Errorf("Desktop launch mounts %s from %s", name, path)
+		}
 	}
 }

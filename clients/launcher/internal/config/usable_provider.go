@@ -117,7 +117,7 @@ var allProviderMethods = func() []string {
 		"google_oauth", "google_api", "minimax_api", "deepseek_api",
 		"xai_api", "grok_oauth", "mistral_api", "openrouter_api",
 		"nvidia_api", "copilot_oauth", "perplexity_oauth",
-		"bedrock_api", "vertex_api", "azure_api", "github_models_api",
+		"bedrock_api", "vertex_api", "azure_api",
 		"groq_api", "together_api", "fireworks_api", "cohere_api",
 		"moonshot_api", "kimi_api", "opencode_api", "opencode_go_api",
 		"zai_api", "dashscope_api",
@@ -174,12 +174,7 @@ func ProviderProblem(env map[string]string, homeDir, method string) string {
 	}
 	switch method {
 	case "github_models_api":
-		// LiteLLM reads GITHUB_API_KEY, docs/CLI use GITHUB_TOKEN;
-		// the wizard writes both, a hand config may carry either.
-		if keyProblem(env, "GITHUB_TOKEN") == "" || realValue(env, "GITHUB_API_KEY") {
-			return ""
-		}
-		return "GITHUB_TOKEN is missing or a placeholder"
+		return "GitHub retired GitHub Models on 2026-07-30; choose another provider"
 	case "bedrock_api":
 		// Mirror the runtime shape check: access key ids are
 		// exactly 20 chars (AKIA…/ASIA…), below generic key-length
@@ -374,6 +369,35 @@ func oauthProblem(env map[string]string, homeDir, method, toggle string, tokenEn
 		hint += " — log in so " + path + " exists"
 	}
 	return hint
+}
+
+// OptionalCredentialVolumes maps each compose mount variable to the host file
+// an enabled provider needs, or to "" when there is nothing to mount. The
+// Claude, Codex and Grok CLI stores are mounted separately by start.go.
+func OptionalCredentialVolumes(env map[string]string, homeDir string) map[string]string {
+	volumes := map[string]string{"VERTEX_CREDENTIALS_VOLUME": ""}
+	if ProviderProblem(env, homeDir, "vertex_api") == "" {
+		if path, err := filepath.Abs(strings.TrimSpace(env["GOOGLE_APPLICATION_CREDENTIALS"])); err == nil {
+			volumes["VERTEX_CREDENTIALS_VOLUME"] = path
+		}
+	}
+	for _, p := range []struct{ name, toggle string }{
+		{"gemini", "DECEPTICON_AUTH_GEMINI"},
+		{"copilot", "DECEPTICON_AUTH_COPILOT"},
+		{"grok", "DECEPTICON_AUTH_GROK"},
+		{"perplexity", "DECEPTICON_AUTH_PERPLEXITY"},
+	} {
+		prefix := strings.ToUpper(p.name) + "_TOKENS_"
+		volumes[prefix+"VOLUME"] = ""
+		if !isTruthy(env[p.toggle]) {
+			continue
+		}
+		path := credentialFilePath(env, homeDir, prefix+"PATH", filepath.Join(".config", p.name, "tokens.json"))
+		if abs, err := filepath.Abs(path); err == nil && jsonCredentialFile(abs) {
+			volumes[prefix+"VOLUME"] = abs
+		}
+	}
+	return volumes
 }
 
 // credentialFilePath resolves an OAuth credential file: the path env

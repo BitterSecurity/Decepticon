@@ -73,7 +73,16 @@ def prepare_home() -> None:
 
 
 def require_readable_credentials() -> None:
-    for key in ("CLAUDE_CODE_CREDENTIALS_PATH", "CODEX_AUTH_PATH", "GROK_AUTH_PATH"):
+    for key in (
+        "CLAUDE_CODE_CREDENTIALS_PATH",
+        "CODEX_AUTH_PATH",
+        "GROK_AUTH_PATH",
+        "GEMINI_TOKENS_PATH",
+        "COPILOT_TOKENS_PATH",
+        "GROK_TOKENS_PATH",
+        "PERPLEXITY_TOKENS_PATH",
+        "GOOGLE_APPLICATION_CREDENTIALS",
+    ):
         value = os.environ.get(key, "")
         if not value:
             continue

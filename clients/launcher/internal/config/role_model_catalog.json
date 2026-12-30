@@ -23,7 +23,6 @@
     "kimi_api",
     "zai_api",
     "dashscope_api",
-    "github_models_api",
     "bedrock_api",
     "vertex_api",
     "azure_api",
@@ -329,9 +328,9 @@
     },
     "vertex_api": {
       "models": {
-        "high": "vertex_ai/claude-opus-4-7@latest",
-        "mid": "vertex_ai/claude-sonnet-4-6@latest",
-        "low": "vertex_ai/gemini-2.5-flash"
+        "high": "vertex_ai/claude-opus-4-7",
+        "mid": "vertex_ai/claude-sonnet-4-6",
+        "low": "vertex_ai/gemini-3.5-flash"
       },
       "key_env": "GOOGLE_APPLICATION_CREDENTIALS",
       "oauth_flag": null,
@@ -367,9 +366,9 @@
     },
     "together_api": {
       "models": {
-        "high": "together_ai/meta-llama/Llama-3.3-70B-Instruct-Turbo",
-        "mid": "together_ai/mistralai/Mixtral-8x22B-Instruct-v0.1",
-        "low": "together_ai/meta-llama/Llama-3.2-3B-Instruct-Turbo"
+        "high": "together_ai/zai-org/GLM-5.3",
+        "mid": "together_ai/zai-org/GLM-5.3",
+        "low": "together_ai/zai-org/GLM-5.3"
       },
       "key_env": "TOGETHER_API_KEY",
       "oauth_flag": null,
@@ -379,9 +378,9 @@
     },
     "fireworks_api": {
       "models": {
-        "high": "fireworks_ai/accounts/fireworks/models/llama-v3p3-70b-instruct",
-        "mid": "fireworks_ai/accounts/fireworks/models/llama-v3p1-70b-instruct",
-        "low": "fireworks_ai/accounts/fireworks/models/llama-v3p2-3b-instruct"
+        "high": "fireworks_ai/accounts/fireworks/models/glm-5p3",
+        "mid": "fireworks_ai/accounts/fireworks/models/deepseek-v4p1-flash",
+        "low": "fireworks_ai/accounts/fireworks/models/deepseek-v4p1-flash"
       },
       "key_env": "FIREWORKS_API_KEY",
       "oauth_flag": null,
@@ -391,9 +390,9 @@
     },
     "cohere_api": {
       "models": {
-        "high": "cohere_chat/command-a-03-2025",
-        "mid": "cohere_chat/command-r-plus",
-        "low": "cohere_chat/command-r"
+        "high": "cohere/command-a-plus-05-2026",
+        "mid": "cohere/command-a-plus-05-2026",
+        "low": "cohere/command-a-plus-05-2026"
       },
       "key_env": "COHERE_API_KEY",
       "oauth_flag": null,
@@ -403,9 +402,9 @@
     },
     "moonshot_api": {
       "models": {
-        "high": "moonshot/kimi-k2-instruct",
-        "mid": "moonshot/moonshot-v1-128k",
-        "low": "moonshot/moonshot-v1-8k"
+        "high": "moonshot/kimi-k3",
+        "mid": "moonshot/kimi-k2.7-code",
+        "low": "moonshot/kimi-k2.6"
       },
       "key_env": "MOONSHOT_API_KEY",
       "oauth_flag": null,
@@ -430,9 +429,9 @@
     },
     "zai_api": {
       "models": {
-        "high": "zai/glm-4.5",
-        "mid": "zai/glm-4.5-air",
-        "low": "zai/glm-4.5-flash"
+        "high": "zai/glm-5.3",
+        "mid": "zai/glm-5.3-flash",
+        "low": "zai/glm-5.3-flash"
       },
       "key_env": "ZAI_API_KEY",
       "oauth_flag": null,
@@ -442,9 +441,9 @@
     },
     "dashscope_api": {
       "models": {
-        "high": "dashscope/qwen-max",
-        "mid": "dashscope/qwen-plus",
-        "low": "dashscope/qwen-turbo"
+        "high": "dashscope/qwen3.8-max",
+        "mid": "dashscope/qwen3.7-plus",
+        "low": "dashscope/qwen3.8-flash"
       },
       "key_env": "DASHSCOPE_API_KEY",
       "oauth_flag": null,
@@ -458,14 +457,9 @@
         "mid": "github/gpt-5.4",
         "low": "github/gpt-5-nano"
       },
-      "key_env": "GITHUB_TOKEN",
+      "key_env": null,
       "oauth_flag": null,
-      "prefixes": [
-        "ghp_",
-        "github_pat_",
-        "gho_",
-        "ghs_"
-      ],
+      "prefixes": [],
       "oauth_paths": [],
       "oauth_env": []
     },

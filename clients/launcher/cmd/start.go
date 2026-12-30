@@ -402,6 +402,18 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		}
 	}
 
+	// A Desktop launch uses only its selected account, so it mounts none of these.
+	credentialEnv := env
+	if desktopRuntime != nil {
+		credentialEnv = nil
+	}
+	for name, path := range config.OptionalCredentialVolumes(credentialEnv, userHome) {
+		if path == "" {
+			path = credentialFallback
+		}
+		_ = os.Setenv(name, path)
+	}
+
 	checkStartupUpdate(env, version, skipUpdate || existingEngagement != "")
 	// A native-selected profile overrides home discovery, including Windows
 	// account files explicitly translated for a WSL launcher. Other accounts

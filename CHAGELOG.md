@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Fixed provider defaults that failed on the first model call: Vertex AI, Together, Fireworks, Cohere, Moonshot, Z.ai and DashScope now default to models the proxy routes, and Azure, Vertex AI, Ollama Cloud and llama.cpp register their models without a manual override. The proxy now receives the Vertex key file and the Gemini, Copilot, Grok and Perplexity token files. Kimi tool calls keep their required reasoning field and fixed temperature. GitHub Models is gone from setup because GitHub retired it on 2026-07-30. Existing Vertex AI installs should set `VERTEXAI_LOCATION=global` ([PR #PRNUM](https://github.com/BitterSecurity/Decepticon/pull/PRNUM)).
 - Proposed one-page README artwork in English, Korean and Turkish, with visible install commands and the detailed sections in labelled folds ([PR #2234](https://github.com/BitterSecurity/Decepticon/pull/2234)).
 - Proposed a workflow that redraws the README star count and benchmark figures and publishes them to a separate `readme-stats` branch ([PR #2233](https://github.com/BitterSecurity/Decepticon/pull/2233)).
 - Proposed clarification of telemetry defaults for current CLI and Desktop installs, correction of the historical v2.2.2 disclosure, and alignment of the gateway runbook ([PR #2203](https://github.com/BitterSecurity/Decepticon/pull/2203)).

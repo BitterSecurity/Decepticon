@@ -67,7 +67,9 @@ fn route_default(model: &str) -> u32 {
         return DEFAULT_CLOUD_CAP.min(cap);
     }
     let claude = claude_base(model);
-    if route.starts_with("bedrock/") && claude.as_deref() == Some("claude-sonnet-4-6") {
+    if (route.starts_with("bedrock/") || route.starts_with("vertex_ai/"))
+        && claude.as_deref() == Some("claude-sonnet-4-6")
+    {
         return DEFAULT_CLOUD_CAP;
     }
     if claude
