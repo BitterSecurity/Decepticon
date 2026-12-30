@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed keeping the launcher-bound engagement slug when `commit_opplan` receives a different `engagement_name`, and when `load_opplan` or auto-load reads a saved plan that carries one, in both the Python and Rust runtimes; already-checkpointed threads with a wrong name are not repaired ([PR #2209](https://github.com/BitterSecurity/Decepticon/pull/2209); [issue #2123](https://github.com/BitterSecurity/Decepticon/issues/2123)).
 - Changelog sync review for the merged #2204 Rust scope clarification ([PR #2205](https://github.com/BitterSecurity/Decepticon/pull/2205)).
 - Merged clarification that Rust and Quantum Agent own orchestration while admitted Python domain tools may remain, with the dated system map marked as historical; release qualification stays open ([PR #2204](https://github.com/BitterSecurity/Decepticon/pull/2204)).
 - Changelog sync review for the merged release image listing correction ([PR #2195](https://github.com/BitterSecurity/Decepticon/pull/2195)).
