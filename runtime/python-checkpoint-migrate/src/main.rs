@@ -2936,6 +2936,11 @@ fn decode_thread(
                 if !metadata.is_object() {
                     return Err(decode_error("checkpoint metadata is not an object"));
                 }
+                if !jsonb_strings_compatible(&metadata) {
+                    return Err(decode_error(
+                        "checkpoint metadata is not representable in target JSONB",
+                    ));
+                }
                 let mut channel_blobs = BTreeMap::new();
                 if let Some(versions) = checkpoint
                     .get("channel_versions")
@@ -4192,7 +4197,7 @@ async fn write_target_async(target: &TargetDb, decoded: &DecodedStore) -> io::Re
                     .map_err(|error| io::Error::other(error.to_string()))?;
             }
             ThreadDisposition::MigratedReadable => {
-                write_checkpoints(&saver, thread).await?;
+                write_checkpoints(&saver, &target.uri, thread).await?;
                 write_historical_writes(&target.uri, thread).await?;
                 if let Some(bridge) = bridge_plan(thread)? {
                     let config =
@@ -4751,7 +4756,11 @@ fn bridge_plan(thread: &DecodedThread) -> io::Result<Option<BridgePlan>> {
     }
     let parent_id = latest.checkpoint_id.clone();
     checkpoint.id = bridge_checkpoint_id(&thread.thread_id, &parent_id)?;
-    let mut metadata = latest.metadata.clone();
+    // The bridge is a new synthetic checkpoint, not another execution of the
+    // source node. Quantum's pinned saver strips `writes` from newly saved
+    // checkpoint metadata; do so in the plan as well. The original historical
+    // metadata, including `writes`, is preserved separately below.
+    let mut metadata = serializable_checkpoint_metadata(&latest.metadata)?;
     metadata
         .as_object_mut()
         .ok_or_else(|| io::Error::other("source checkpoint metadata is not an object"))?
@@ -4764,7 +4773,22 @@ fn bridge_plan(thread: &DecodedThread) -> io::Result<Option<BridgePlan>> {
     }))
 }
 
-async fn write_checkpoints(saver: &Saver, thread: &DecodedThread) -> io::Result<()> {
+fn serializable_checkpoint_metadata(metadata: &Value) -> io::Result<Value> {
+    let mut value = metadata.clone();
+    value
+        .as_object_mut()
+        .ok_or_else(|| io::Error::other("checkpoint metadata is not an object"))?
+        .remove("writes");
+    Ok(value)
+}
+
+async fn write_checkpoints(saver: &Saver, uri: &str, thread: &DecodedThread) -> io::Result<()> {
+    let (client, connection) = tokio_postgres::connect(uri, tokio_postgres::NoTls)
+        .await
+        .map_err(io::Error::other)?;
+    tokio::spawn(async move {
+        let _ = connection.await;
+    });
     let mut checkpoints = thread.checkpoints.iter().collect::<Vec<_>>();
     checkpoints.sort_by(|a, b| a.checkpoint_id.cmp(&b.checkpoint_id));
     for item in checkpoints {
@@ -4809,6 +4833,47 @@ async fn write_checkpoints(saver: &Saver, thread: &DecodedThread) -> io::Result<
             return Err(io::Error::other(
                 "stored checkpoint id does not match the original id",
             ));
+        }
+        if loaded.as_ref().map(|tuple| &tuple.metadata)
+            != Some(&serializable_checkpoint_metadata(&item.metadata)?)
+        {
+            return Err(io::Error::other(
+                "stored checkpoint metadata differs from the pinned saver contract",
+            ));
+        }
+        if loaded
+            .as_ref()
+            .is_some_and(|tuple| tuple.metadata != item.metadata)
+        {
+            // The pinned Quantum saver omits the source node's `writes` from
+            // metadata. Historical rows need the exact old metadata for
+            // state-history readback, so restore it after the framework has
+            // written the checkpoint and its channel blobs.
+            let changed = client
+                .execute(
+                    "UPDATE public.checkpoints SET metadata=$1 WHERE thread_id=$2 AND checkpoint_ns=$3 AND checkpoint_id=$4",
+                    &[&item.metadata, &thread.thread_id, &item.ns, &item.checkpoint_id],
+                )
+                .await
+                .map_err(io::Error::other)?;
+            if changed != 1 {
+                return Err(io::Error::other(
+                    "historical checkpoint metadata was not preserved",
+                ));
+            }
+            let reloaded = saver
+                .get_tuple(&CheckpointConfig::new(
+                    &thread.thread_id,
+                    &item.ns,
+                    Some(&item.checkpoint_id),
+                ))
+                .await
+                .map_err(io::Error::other)?;
+            if reloaded.as_ref().map(|tuple| &tuple.metadata) != Some(&item.metadata) {
+                return Err(io::Error::other(
+                    "historical checkpoint metadata readback differs from SOURCE",
+                ));
+            }
         }
     }
     Ok(())
@@ -6210,6 +6275,95 @@ mod tests {
             6
         );
         assert!(bridge_checkpoint_id("fixture-thread", "not-a-uuid").is_err());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "requires a dedicated empty disposable PostgreSQL database named pcm_bridge_*"]
+    fn migration_bridge_roundtrips_through_pinned_postgres_saver() {
+        use super::{
+            CheckpointConfig, DecodedCheckpoint, DecodedThread, PgSaver, Saver, bridge_plan,
+            write_checkpoints,
+        };
+        let uri = std::env::var("DECEPTICON_BRIDGE_TEST_PG_URI")
+            .expect("set DECEPTICON_BRIDGE_TEST_PG_URI to a disposable empty database");
+        let target = super::uri(&uri.into()).unwrap();
+        assert!(target.name.starts_with("pcm_bridge_"));
+        require_empty_target(&target).unwrap();
+        let parent = "1f201fb6-c942-62f5-8000-7d084ef00f1f";
+        let thread = DecodedThread {
+            thread_id: "22222222-2222-4222-8222-222222222222".into(),
+            status: "idle".into(),
+            created_at: String::new(),
+            updated_at: String::new(),
+            state_updated_at: String::new(),
+            metadata: serde_json::from_value(serde_json::json!({"graph_id":"decepticon"})).unwrap(),
+            config: serde_json::json!({}),
+            values: Some(serde_json::json!({"engagement_name":"fixture"})),
+            interrupts: None,
+            error: None,
+            checkpoints: vec![DecodedCheckpoint {
+                ns: String::new(),
+                checkpoint_id: parent.into(),
+                parent_checkpoint_id: None,
+                checkpoint: serde_json::json!({
+                    "v":4,"id":parent,"ts":"2026-12-29T00:00:00+00:00",
+                    "channel_values":{},"channel_versions":{},"versions_seen":{},
+                    "updated_channels":[]
+                }),
+                metadata: serde_json::json!({
+                    "source":"loop","step":2,"writes":{"fixture":{"observed":true}}
+                }),
+                blobs: BTreeMap::new(),
+                writes: Vec::new(),
+            }],
+            pending_leaf_writes: false,
+            messages_readable: false,
+        };
+        let bridge = bridge_plan(&thread).unwrap().unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let pg = PgSaver::connect(&target.uri, 1).await.unwrap();
+            pg.setup().await.unwrap();
+            let saver = Saver::new(pg);
+            write_checkpoints(&saver, &target.uri, &thread)
+                .await
+                .unwrap();
+            let historical = saver
+                .get_tuple(&CheckpointConfig::new(&thread.thread_id, "", Some(parent)))
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(historical.metadata, thread.checkpoints[0].metadata);
+            let parent_config = CheckpointConfig::new(&thread.thread_id, "", Some(parent));
+            saver
+                .put_checkpoint(
+                    &parent_config,
+                    bridge.checkpoint.clone(),
+                    &bridge.metadata,
+                    &bridge.new_versions,
+                )
+                .await
+                .unwrap();
+            let loaded = saver
+                .get_tuple(&CheckpointConfig::new(
+                    &thread.thread_id,
+                    "",
+                    Some(&bridge.checkpoint.id),
+                ))
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(loaded.checkpoint, bridge.checkpoint);
+            assert_eq!(loaded.metadata, bridge.metadata);
+            assert_eq!(
+                loaded.parent_config.unwrap().checkpoint_id.as_deref(),
+                Some(parent)
+            );
+        });
     }
 
     #[test]

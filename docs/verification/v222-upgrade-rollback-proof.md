@@ -502,3 +502,46 @@ and omitted only the callback. The regular helper suite passed 30 unit and
 15 CLI tests; 7 unit, 1 CLI, and 3 separate PostgreSQL tests were intentionally
 ignored. Clippy and formatting passed. These local tests do not qualify the
 published v2 installation; a new exact-head installed result is required.
+
+## Installed bridge verification, 2026-12-30 KST
+
+The exact head `c15ff609b8ddf6090468eb9db9e825345978f8aa` passed
+[full CI](https://github.com/BitterSecurity/Decepticon/actions/runs/52647219706):
+38 successful jobs, one intentional skip, zero failures. Its separate
+[installed qualification](https://github.com/BitterSecurity/Decepticon/actions/runs/52647219695)
+reported **49 passed, 5 failed**. The ordinary published-v2 chat had one
+successful run, one matching retry counter, and no orphan. The selected helper
+`preflight` passed for the stopped v2 source, including its observed
+`langgraph_api.metadata.incr_nodes` reference. The launcher then reached
+target verification, where it failed with `migration bridge checkpoint differs
+from SOURCE plan`. The migration attempt left the seven original v2 files
+byte-identical at the independent hash check. Since a partial target had been
+created, the launcher's subsequent start-fresh request refused existing target
+tables, and `serve` refused to show an empty history. Both v2 rollback installs
+started and read their original source history; candidate re-entry refused the
+unacknowledged migration. The five failures were migration, start-fresh after
+partial migration, candidate `serve`, candidate API reachability, and candidate
+re-entry. No completed installed upgrade or rollback is claimed.
+
+The pinned Quantum PostgreSQL Saver removes `writes` from new checkpoint
+metadata when saving. The bridge planner had copied that field from the
+historical source checkpoint, so its planned metadata differed from the
+Saver's readback. A disposable PostgreSQL reproduction failed on precisely
+that metadata comparison. The planner now omits the inherited node `writes`
+from its **new synthetic bridge**. Historical checkpoints retain their exact
+SOURCE metadata, including `writes`: the migrator checks the Saver's expected
+serialized form, restores the old metadata on the historical target row, and
+checks framework readback again. This keeps the bridge's semantics distinct
+from the old checkpoint and leaves the later `verify` comparison strict. The
+SOURCE decoder now checks historical metadata for PostgreSQL JSONB string
+compatibility during preflight, before the target is created.
+
+On fresh disposable PostgreSQL 16 databases, a synthetic bridge with source
+node `writes` now round-tripped through the pinned Saver. A separate synthetic
+v2 checkpoint fixture passed `preflight`, `migrate`, `verify`, Quantum thread
+and checkpoint readback; the historical `writes` remained readable while the
+bridge had no inherited `writes`. All seven SOURCE file hashes remained
+unchanged. Removing the bridge marker directly from the target made `verify`
+fail. A copy with a NUL string inside historical `writes` was refused by
+`preflight` and by `migrate` before a target connection. These fixture checks
+do not replace the next exact-head installed test.

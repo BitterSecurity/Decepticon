@@ -222,6 +222,215 @@ ops_path.write_bytes(pickle.dumps(ops, protocol=2))
     );
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "requires a disposable empty PostgreSQL database named pcm_chat_*"]
+fn readable_v222_thread_preserves_history_and_bridge_in_postgres() {
+    use quantum_agent_api::meta::MetaStore;
+    use quantum_agent_api::pg::PgMeta;
+    use quantum_agent_checkpoint::base::{CheckpointConfig, Saver};
+    use quantum_agent_checkpoint_postgres::PgSaver;
+    use sha2::{Digest, Sha256};
+
+    let uri =
+        std::env::var("DECEPTICON_READABLE_THREAD_PG_URI").expect("disposable PostgreSQL URI");
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(&uri, tokio_postgres::NoTls)
+            .await
+            .unwrap();
+        let connection = tokio::spawn(async move { connection.await.unwrap() });
+        let database: String = client
+            .query_one("SELECT current_database()", &[])
+            .await
+            .unwrap()
+            .get(0);
+        assert!(database.starts_with("pcm_chat_"));
+        let tables: i64 = client
+            .query_one(
+                "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'",
+                &[],
+            )
+            .await
+            .unwrap()
+            .get(0);
+        assert_eq!(tables, 0, "refuse nonempty target");
+        drop(client);
+        connection.await.unwrap();
+    });
+
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("source");
+    system_seed_source(&source);
+    let fixture = r#"
+import json, pickle, sys
+from datetime import datetime, timezone
+from pathlib import Path
+root = Path(sys.argv[1])
+thread_id = '22222222-2222-4222-8222-222222222222'
+checkpoint_id = '1f201fb6-c942-62f5-8000-7d084ef00f1f'
+now = datetime(2026, 12, 29, tzinfo=timezone.utc)
+messages = [{'type':'human','content':'synthetic question','name':None},
+            {'type':'ai','content':'synthetic answer','name':None}]
+typed = lambda value: ('json', json.dumps(value, separators=(',', ':')).encode())
+ops_path = root / '.langgraph_ops.pckl'
+ops = pickle.loads(ops_path.read_bytes())
+ops['threads'] = [{'thread_id':thread_id,'status':'idle','created_at':now,
+                   'updated_at':now,'state_updated_at':now,
+                   'metadata':{'graph_id':'decepticon'},'config':{},
+                   'values':{'messages':messages,'engagement_name':'fixture'},
+                   'interrupts':None,'error':None}]
+ops_path.write_bytes(pickle.dumps(ops, protocol=2))
+body = {'v':4,'id':checkpoint_id,'ts':now.isoformat(),
+        'channel_values':{},'channel_versions':{'messages':'1'},
+        'versions_seen':{},'updated_channels':[]}
+metadata = {'source':'loop','step':2,'writes':{'fixture':{'messages':messages}}}
+(root / '.langgraph_checkpoint.1.pckl').write_bytes(pickle.dumps({
+    thread_id:{'':{checkpoint_id:(typed(body),typed(metadata),None)}}}, protocol=2))
+(root / '.langgraph_checkpoint.3.pckl').write_bytes(pickle.dumps({
+    (thread_id,'','messages','1'):typed(messages)}, protocol=2))
+"#;
+    assert!(
+        Command::new("python3")
+            .args(["-c", fixture, source.to_str().unwrap()])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let names = [
+        ".langgraph_checkpoint.1.pckl",
+        ".langgraph_checkpoint.2.pckl",
+        ".langgraph_checkpoint.3.pckl",
+        ".langgraph_ops.pckl",
+        ".langgraph_retry_counter.pckl",
+        "store.pckl",
+        "store.vectors.pckl",
+    ];
+    let source_hashes =
+        names.map(|name| Sha256::digest(fs::read(source.join(name)).unwrap()).to_vec());
+    for (action, args) in [
+        ("preflight", vec!["preflight", source.to_str().unwrap()]),
+        ("migrate", vec!["migrate", source.to_str().unwrap(), &uri]),
+        ("verify", vec!["verify", source.to_str().unwrap(), &uri]),
+    ] {
+        let result = cli(&args);
+        assert!(
+            result.status.success(),
+            "{action}: {}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+    }
+    assert_eq!(
+        source_hashes,
+        names.map(|name| Sha256::digest(fs::read(source.join(name)).unwrap()).to_vec())
+    );
+    let bridge_id = runtime.block_on(async {
+        let meta = PgMeta::connect(&uri, 1).await.unwrap();
+        let thread = meta
+            .thread_get("22222222-2222-4222-8222-222222222222")
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(thread.values.unwrap()["engagement_name"], "fixture");
+        let saver = Saver::new(PgSaver::connect(&uri, 1).await.unwrap());
+        let historical = saver
+            .get_tuple(&CheckpointConfig::new(
+                "22222222-2222-4222-8222-222222222222",
+                "",
+                Some("1f201fb6-c942-62f5-8000-7d084ef00f1f"),
+            ))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            historical.metadata["writes"]["fixture"]["messages"][0]["content"],
+            "synthetic question"
+        );
+        let current = saver
+            .get_tuple(&CheckpointConfig::new(
+                "22222222-2222-4222-8222-222222222222",
+                "",
+                None,
+            ))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(current.metadata["decepticon_migration_bridge"], true);
+        assert!(current.metadata.get("writes").is_none());
+        assert_eq!(
+            current.checkpoint.channel_values["engagement_name"].to_value(),
+            "fixture"
+        );
+        current.checkpoint.id
+    });
+    runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(&uri, tokio_postgres::NoTls)
+            .await
+            .unwrap();
+        let connection = tokio::spawn(async move { connection.await.unwrap() });
+        let changed = client
+            .execute(
+                "UPDATE checkpoints SET metadata = metadata - 'decepticon_migration_bridge' WHERE thread_id=$1 AND checkpoint_ns='' AND checkpoint_id=$2",
+                &[&"22222222-2222-4222-8222-222222222222", &bridge_id],
+            )
+            .await
+            .unwrap();
+        assert_eq!(changed, 1);
+        drop(client);
+        connection.await.unwrap();
+    });
+    let tampered = cli(&["verify", source.to_str().unwrap(), &uri]);
+    assert!(!tampered.status.success());
+    assert!(
+        String::from_utf8_lossy(&tampered.stderr)
+            .contains("migration bridge checkpoint differs from SOURCE plan")
+    );
+
+    let bad_source = dir.path().join("bad-source");
+    fs::create_dir(&bad_source).unwrap();
+    for name in names {
+        fs::copy(source.join(name), bad_source.join(name)).unwrap();
+    }
+    let inject_nul = r#"
+import json, pickle, sys
+from pathlib import Path
+path = Path(sys.argv[1]) / '.langgraph_checkpoint.1.pckl'
+store = pickle.loads(path.read_bytes())
+thread = store['22222222-2222-4222-8222-222222222222']['']
+checkpoint_id = '1f201fb6-c942-62f5-8000-7d084ef00f1f'
+body, metadata, parent = thread[checkpoint_id]
+value = json.loads(metadata[1]); value['writes']['fixture']['invalid'] = '\x00'
+thread[checkpoint_id] = (body, ('json', json.dumps(value).encode()), parent)
+path.write_bytes(pickle.dumps(store, protocol=2))
+"#;
+    assert!(
+        Command::new("python3")
+            .args(["-c", inject_nul, bad_source.to_str().unwrap()])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let refused = cli(&["preflight", bad_source.to_str().unwrap()]);
+    assert!(!refused.status.success());
+    assert!(
+        String::from_utf8_lossy(&refused.stderr)
+            .contains("checkpoint metadata is not representable in target JSONB")
+    );
+    let refused = cli(&[
+        "migrate",
+        bad_source.to_str().unwrap(),
+        "postgresql://synthetic@127.0.0.1:1/absent",
+    ]);
+    assert!(!refused.status.success());
+    assert!(
+        String::from_utf8_lossy(&refused.stderr)
+            .contains("checkpoint metadata is not representable in target JSONB")
+    );
+}
+
 #[test]
 fn inspect_refuses_a_missing_store() {
     let output = cli(&["inspect", "/tmp/pcm-missing-store-does-not-exist"]);
