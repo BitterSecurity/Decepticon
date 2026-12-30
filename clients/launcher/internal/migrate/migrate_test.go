@@ -3,6 +3,7 @@ package migrate
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
@@ -224,5 +225,131 @@ func assertEnvKey(t *testing.T, path, key, want string) {
 	}
 	if env[key] != want {
 		t.Errorf("%s = %q, want %q", key, env[key], want)
+	}
+}
+
+func TestNeutralizeStockPlaceholders_ExistingEnvAfterUpdate(t *testing.T) {
+	// Scenario: user installed an older release whose template shipped
+	// active LM Studio / custom OpenAI placeholder lines, then updated
+	// the binary. Backfill never rewrites existing values, so the
+	// placeholders are still in .env; the migration must comment the
+	// exact stock lines out while leaving real user values untouched.
+	home := t.TempDir()
+	envPath := filepath.Join(home, ".env")
+	content := "ANTHROPIC_API_KEY=sk-ant-real-user-key\n" +
+		"LMSTUDIO_API_BASE=http://host.docker.internal:1234/v1\n" +
+		"LMSTUDIO_MODEL=your-lmstudio-model-here\n" +
+		"CUSTOM_OPENAI_API_BASE=https://llm.internal.corp/v1\n" +
+		"CUSTOM_OPENAI_MODEL=your-custom-openai-model-here\n"
+	if err := os.WriteFile(envPath, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env, err := config.LoadEnv(envPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &Ctx{EnvPath: envPath, Env: env, Home: home}
+	note, err := applyNeutralizeStockLocalPlaceholders(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if note == "" {
+		t.Fatal("expected a migration note")
+	}
+	after, _ := os.ReadFile(envPath)
+	text := string(after)
+	for _, want := range []string{
+		"ANTHROPIC_API_KEY=sk-ant-real-user-key",
+		"CUSTOM_OPENAI_API_BASE=https://llm.internal.corp/v1", // real user value kept
+		"# LMSTUDIO_MODEL=your-lmstudio-model-here",
+		"# CUSTOM_OPENAI_MODEL=your-custom-openai-model-here",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in:\n%s", want, text)
+		}
+	}
+	if _, ok := c.Env["LMSTUDIO_MODEL"]; ok {
+		t.Error("LMSTUDIO_MODEL should be removed from in-memory env")
+	}
+	if _, err := os.Stat(envPath + ".pre-placeholder-migration.bak"); err != nil {
+		t.Errorf("backup missing: %v", err)
+	}
+	// Idempotent: second run is a no-op.
+	env2, _ := config.LoadEnv(envPath)
+	c2 := &Ctx{EnvPath: envPath, Env: env2, Home: home}
+	note2, err := applyNeutralizeStockLocalPlaceholders(c2)
+	if err != nil || note2 != "" {
+		t.Errorf("second run = (%q, %v), want no-op", note2, err)
+	}
+}
+
+func TestNeutralizeStockPlaceholders_RealModelUntouched(t *testing.T) {
+	home := t.TempDir()
+	envPath := filepath.Join(home, ".env")
+	content := "LMSTUDIO_API_BASE=http://host.docker.internal:1234/v1\nLMSTUDIO_MODEL=qwen-coder\n"
+	if err := os.WriteFile(envPath, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env, _ := config.LoadEnv(envPath)
+	c := &Ctx{EnvPath: envPath, Env: env, Home: home}
+	note, err := applyNeutralizeStockLocalPlaceholders(c)
+	if err != nil || note != "" {
+		t.Fatalf("real config must be untouched, got (%q, %v)", note, err)
+	}
+	after, _ := os.ReadFile(envPath)
+	if string(after) != content {
+		t.Errorf("file changed:\n%s", after)
+	}
+}
+
+func TestFreshTemplateHasNoActivePlaceholderEndpoint(t *testing.T) {
+	envPath := filepath.Join(t.TempDir(), ".env")
+	if err := config.WriteEnvFromEmbed(envPath, map[string]string{}); err != nil {
+		t.Fatal(err)
+	}
+	env, err := config.LoadEnv(envPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, group := range stockLocalPlaceholderGroups {
+		for key := range group.stock {
+			if v, ok := env[key]; ok {
+				t.Errorf("%s=%q is active in a fresh .env", key, v)
+			}
+		}
+	}
+}
+
+func TestOnboardedLMStudioValuesAreWrittenActive(t *testing.T) {
+	envPath := filepath.Join(t.TempDir(), ".env")
+	want := map[string]string{
+		"LMSTUDIO_API_BASE": "http://host.docker.internal:1234/v1",
+		"LMSTUDIO_MODEL":    "qwen-coder",
+		"LMSTUDIO_API_KEY":  "lm-studio",
+	}
+	if err := config.WriteEnvFromEmbed(envPath, want); err != nil {
+		t.Fatal(err)
+	}
+	for key, value := range want {
+		assertEnvKey(t, envPath, key, value)
+	}
+}
+
+func TestBackfillDoesNotRestoreNeutralizedPlaceholders(t *testing.T) {
+	c := newTestCtx(t, map[string]string{
+		"LMSTUDIO_API_BASE": "http://host.docker.internal:1234/v1",
+		"LMSTUDIO_MODEL":    "your-lmstudio-model-here",
+	}, false)
+	for range 2 {
+		Run(c, Registry())
+	}
+	env, err := config.LoadEnv(c.EnvPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"LMSTUDIO_API_BASE", "LMSTUDIO_MODEL"} {
+		if v, ok := env[key]; ok {
+			t.Errorf("%s=%q came back", key, v)
+		}
 	}
 }

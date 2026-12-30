@@ -18,7 +18,7 @@ Examples
 --------
 User has [anthropic_api, openai_api]. Profile=eco.
   decepticon (HIGH) → primary=anthropic/claude-opus-4-8, fallback=openai/gpt-5.5
-  recon (LOW)       → primary=anthropic/claude-haiku-4-5, fallback=openai/gpt-5-nano
+  recon (LOW)       → primary=anthropic/claude-haiku-4-5, fallback=openai/gpt-6-luna
 
 User has [anthropic_oauth, anthropic_api]. Profile=eco.
   decepticon (HIGH) → primary=auth/claude-opus-4-8, fallback=anthropic/claude-opus-4-8
@@ -29,14 +29,14 @@ User has [anthropic_oauth] only. Profile=eco.
 
 User has [openai_api]. Profile=eco.
   decepticon (HIGH) → primary=openai/gpt-5.5, fallback=None
-  recon (LOW)       → primary=openai/gpt-5-nano, fallback=None
+  recon (LOW)       → primary=openai/gpt-6-luna, fallback=None
 
 Tier × AuthMethod matrix
 ------------------------
                     HIGH                          MID                            LOW
   anthropic_api    claude-opus-4-8               claude-sonnet-4-6              claude-haiku-4-5
   anthropic_oauth  auth/claude-opus-4-8          auth/claude-sonnet-4-6         auth/claude-haiku-4-5
-  openai_api       gpt-5.5                       gpt-5.4                        gpt-5-nano
+  openai_api       gpt-5.5                       gpt-5.4                        gpt-6-luna
   openai_oauth     auth/gpt-6-astra               auth/gpt-6.1-sol               auth/gpt-6-luna
   google_api       gemini-3.8-flash              gemini-3.8-flash               gemini-3.5-flash-lite
   minimax_api      MiniMax-M3                    MiniMax-M2.7-highspeed         — (falls through)
@@ -191,7 +191,7 @@ METHOD_MODELS: dict[AuthMethod, dict[Tier, str]] = {
     AuthMethod.OPENAI_API: {
         Tier.HIGH: "openai/gpt-5.5",
         Tier.MID: "openai/gpt-5.4",
-        Tier.LOW: "openai/gpt-5-nano",
+        Tier.LOW: "openai/gpt-6-luna",
     },
     AuthMethod.GOOGLE_API: {
         # Public 2.5 API access is limited to previously active users. Current
@@ -666,6 +666,21 @@ _LLAMACPP_DEFAULT_MODEL = "qwen2.5-coder-7b-instruct-q4_k_m"
 _CUSTOM_OPENAI_DEFAULT_MODEL = "gpt-4o-mini"
 
 
+def is_template_placeholder(value: str) -> bool:
+    """True for the ``your-...-here`` values shipped in the ``.env`` template."""
+    lower = value.strip().lower()
+    return lower.startswith("your-") or lower.endswith("-here")
+
+
+def _qualify_model(prefix: str, model: str) -> str:
+    """Add ``prefix`` unless the operator already typed it.
+
+    Mirrors ``config/litellm_dynamic_config.py`` so the requested id matches
+    the registered proxy route.
+    """
+    return model if model.lower().startswith(prefix) else f"{prefix}{model}"
+
+
 def _resolve_ollama_model() -> str | None:
     """Return the LiteLLM model id for the user's local Ollama, or None.
 
@@ -716,7 +731,7 @@ def _resolve_ollama_cloud_model() -> str | None:
         return None
     if not model:
         model = _OLLAMA_CLOUD_DEFAULT_MODEL
-    return f"ollama_cloud/{model}"
+    return _qualify_model("ollama_cloud/", model)
 
 
 def _resolve_lmstudio_model() -> str | None:
@@ -726,15 +741,19 @@ def _resolve_lmstudio_model() -> str | None:
     ``LMSTUDIO_API_BASE`` (default ``http://host.docker.internal:1234/v1``).
     The model id comes from ``LMSTUDIO_MODEL``. Returns None when neither
     env var is set so resolve_chain skips the method without leaking the
-    placeholder ``lm_studio/__LMSTUDIO_MODEL__`` into the chain.
+    placeholder ``lm_studio/__LMSTUDIO_MODEL__`` into the chain. Older
+    ``.env`` templates shipped a real base URL next to a placeholder model,
+    so a placeholder in either field also means "not configured".
     """
     base = os.getenv("LMSTUDIO_API_BASE", "").strip()
     model = os.getenv("LMSTUDIO_MODEL", "").strip()
     if not base and not model:
         return None
+    if is_template_placeholder(base) or is_template_placeholder(model):
+        return None
     if not model:
         model = _LMSTUDIO_DEFAULT_MODEL
-    return f"lm_studio/{model}"
+    return _qualify_model("lm_studio/", model)
 
 
 def _resolve_llamacpp_model() -> str | None:
@@ -761,7 +780,7 @@ def _resolve_llamacpp_model() -> str | None:
         return None
     if not model:
         model = _LLAMACPP_DEFAULT_MODEL
-    return f"llamacpp/{model}"
+    return _qualify_model("llamacpp/", model)
 
 
 def _resolve_custom_openai_model() -> str | None:
@@ -777,9 +796,11 @@ def _resolve_custom_openai_model() -> str | None:
     model = os.getenv("CUSTOM_OPENAI_MODEL", "").strip()
     if not base and not model:
         return None
+    if is_template_placeholder(base) or is_template_placeholder(model):
+        return None
     if not model:
         model = _CUSTOM_OPENAI_DEFAULT_MODEL
-    return f"custom/{model}"
+    return _qualify_model("custom/", model)
 
 
 def _clean_compat_gateway_model(value: str) -> str | None:

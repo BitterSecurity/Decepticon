@@ -443,6 +443,65 @@ def _ollama_model_from_env(source: Mapping[str, str]) -> str | None:
     return f"ollama_chat/{model}"
 
 
+# (prefix, base env, model env, extra opt-in envs, default model). Mirrors the
+# resolvers in decepticon_core.types.llm, which this container cannot import:
+# whatever id the agent requests must have a route here. Without one the proxy
+# answers "Invalid model name" on the first call.
+_ENDPOINT_ROUTES: tuple[tuple[str, str, str, tuple[str, ...], str], ...] = (
+    (
+        "lm_studio/",
+        "LMSTUDIO_API_BASE",
+        "LMSTUDIO_MODEL",
+        (),
+        "qwen2.5-coder-7b-instruct",
+    ),
+    (
+        "llamacpp/",
+        "LLAMACPP_API_BASE",
+        "LLAMACPP_MODEL",
+        (),
+        "qwen2.5-coder-7b-instruct-q4_k_m",
+    ),
+    (
+        "ollama_cloud/",
+        "OLLAMA_CLOUD_API_BASE",
+        "OLLAMA_CLOUD_MODEL",
+        ("OLLAMA_CLOUD_API_KEY", "OLLAMA_API_KEY"),
+        "llama3.2",
+    ),
+)
+
+
+def _is_template_placeholder(value: str) -> bool:
+    lower = value.lower()
+    return lower.startswith("your-") or lower.endswith("-here")
+
+
+def _endpoint_models_from_env(source: Mapping[str, str]) -> set[str]:
+    """Register the models onboarding writes for LM Studio, llama.cpp, Ollama
+    Cloud and a custom endpoint, without a separate DECEPTICON_MODEL override."""
+
+    def read(name: str) -> str:
+        return (source.get(name) or "").strip()
+
+    routes = list(_ENDPOINT_ROUTES)
+    # A custom endpoint is only selected with both a URL and a real key.
+    if read("CUSTOM_OPENAI_API_BASE") and _configured_credential(read("CUSTOM_OPENAI_API_KEY")):
+        routes.append(
+            ("custom/", "CUSTOM_OPENAI_API_BASE", "CUSTOM_OPENAI_MODEL", (), "gpt-4o-mini")
+        )
+    models: set[str] = set()
+    for prefix, base_env, model_env, extra_envs, default_model in routes:
+        base, model = read(base_env), read(model_env)
+        if not (base or model or any(read(name) for name in extra_envs)):
+            continue
+        if _is_template_placeholder(base) or _is_template_placeholder(model):
+            continue
+        model = model or default_model
+        models.add(model if model.lower().startswith(prefix) else f"{prefix}{model}")
+    return models
+
+
 def _vllm_model_from_env(source: Mapping[str, str]) -> str | None:
     """Derive ``hosted_vllm/<model>`` from VLLM_API_BASE / VLLM_MODEL.
 
@@ -535,9 +594,9 @@ def _compat_gateway_models_from_env(source: Mapping[str, str]) -> set[str]:
 def collect_requested_models(env: Mapping[str, str] | None = None) -> set[str]:
     """Collect model IDs requested through DECEPTICON_MODEL* env vars.
 
-    Also picks up the OSS-friendly ``OLLAMA_MODEL`` shortcut so a user
-    can pull any local model and just point the launcher at it without
-    learning the LiteLLM model-id syntax.
+    Also picks up the OSS-friendly ``OLLAMA_MODEL`` shortcut and the
+    endpoints onboarding configures, so a user can point the launcher at a
+    local model without learning the LiteLLM model-id syntax.
     """
     source = env if env is not None else os.environ
     models: set[str] = set()
@@ -559,6 +618,7 @@ def collect_requested_models(env: Mapping[str, str] | None = None) -> set[str]:
     if vllm_model is not None:
         models.add(vllm_model)
 
+    models.update(_endpoint_models_from_env(source))
     models.update(_compat_gateway_models_from_env(source))
 
     return models
@@ -1091,6 +1151,7 @@ def merge_dynamic_models(
 ) -> dict[str, Any]:
     """Append requested models not already present in a LiteLLM config."""
     merged = copy.deepcopy(dict(config))
+    source = env if env is not None else os.environ
 
     # Conditionally inject subscription OAuth routes
     _inject_subscription_routes(merged, env)
@@ -1112,7 +1173,15 @@ def merge_dynamic_models(
             # they are valid subscription targets.
             continue
         validate_model_name(model_name)
-        model_list.append(build_model_entry(model_name))
+        route = build_model_entry(model_name)
+        # An unset env-ref resolves to an empty string at request time, so pin
+        # the values onboarding would have written.
+        if model_name.startswith("lm_studio/"):
+            if not (source.get("LMSTUDIO_API_BASE") or "").strip():
+                route["litellm_params"]["api_base"] = "http://host.docker.internal:1234/v1"
+            if not (source.get("LMSTUDIO_API_KEY") or "").strip():
+                route["litellm_params"]["api_key"] = "lm-studio"
+        model_list.append(route)
         existing.add(model_name)
 
     merged["model_list"] = model_list
