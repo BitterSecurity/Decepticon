@@ -283,7 +283,7 @@ html[data-native-mac="true"] .desktop-toolbar[data-overlay-titlebar=true] {
   padding: 0 3px 3px;
 }
 .desktop-composer-bar textarea[data-slot="input-group-control"] {
-  flex: 1; width: 100%; min-height: 44px; max-height: 150px; resize: none;
+  flex: none; width: 100%; min-height: 44px; max-height: min(150px, 23dvh); resize: none;
   field-sizing: content; padding: 8px 12px; border: 0; outline: 0;
   background: transparent; color: var(--scene-ink); font-size: 14px; line-height: 1.5;
 }

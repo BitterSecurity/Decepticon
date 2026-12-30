@@ -44,7 +44,7 @@
 .sample-report section { padding-block: 18px; }
 .sample-report section + section { border-top: 1px solid var(--border); }
 .sample-report h4 { display: flex; align-items: baseline; gap: 10px; margin: 0; font-size: 16px; line-height: 1.4; }
-.sample-report h4 span { color: var(--muted-foreground); font: 12px monospace; }
+.sample-report h4 span { flex: none; color: var(--muted-foreground); font: 12px monospace; }
 .sample-report section button {
   display: inline-flex;
   gap: 6px;

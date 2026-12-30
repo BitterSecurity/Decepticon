@@ -1,3 +1,4 @@
+import { ComposerActions } from "./composer-actions";
 import { ActivityDetails, SampleProgress } from "./review-activity";
 import { EngagementHistory } from "./engagement-history";
 import { DocumentBody } from "./document-body";
@@ -19,7 +20,7 @@ import { nativeMac, nativeWindows, WindowCaption } from "./window-caption";
 import { WorkspaceSurface } from "./workspace-surface";
 import { ChatComposer, useChatDock } from "./chat-workspace";
 import { ArrowLeft, ArrowRight, PanelLeft, PanelRight } from "lucide-react";
-import { IconArrowUp, IconPlus } from "./toolbar-icons";
+import { IconArrowUp } from "./toolbar-icons";
 import { browserPreview, createWork, executionRecord, firstMessage, intakeStatus, intakeTurn, listWorks, provisionWork, sendTurn, timeline, type ExecutionEvent, type FirstMessage, type IntakeStatus, type IntakeTurn, type Work } from "./work-api";
 
 type Draft = { text: string; sendId?: string };
@@ -306,7 +307,7 @@ export function App() {
 
   useLayoutEffect(() => {
     const input = composer.current;
-    if (!input) return;
+    if (!input || CSS.supports("field-sizing", "content")) return;
     const resize = () => {
       input.style.height = "0px";
       input.style.height = `${Math.min(150, Math.max(36, input.scrollHeight))}px`;
@@ -327,7 +328,7 @@ export function App() {
 
   useEffect(() => {
     if (!panel) return;
-    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") closePanel(); };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing) closePanel(); };
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
   }, [panel]);
@@ -505,15 +506,16 @@ export function App() {
               </div>
               <div ref={dock} className="desktop-chat-dock">
                 <ChatComposer desktop onSend={() => void send()} input={
-                  <textarea ref={composer} data-slot="input-group-control" aria-label="Message Decepticon" placeholder="Message Decepticon…" rows={1} value={draft.text} onChange={event => updateDraft({ text: event.target.value })} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
+                  <textarea ref={composer} data-slot="input-group-control" aria-label="Message Decepticon" aria-describedby="draft-shortcuts" placeholder="Message Decepticon…" rows={1} value={draft.text} onChange={event => updateDraft({ text: event.target.value })} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
                 }>
-                  <button type="button" className="desktop-composer-icon" aria-label="Focus message" onClick={() => composer.current?.focus()}><IconPlus /></button>
+                  <ComposerActions input={composer} draft={draft.text} onChange={text => updateDraft({ text })} />
                   <ComposerExecutionMode />
                   <ComposerModelPicker
                     disabled={busy || loading || loadFailed}
                     configured={status?.configured ?? null}
                     onOpenSettings={() => showPage("settings")}
                   />
+                  <span className="sr-only" id="draft-shortcuts">Shift + Enter adds a line. Enter sends the message.</span>
                   <span className="desktop-composer-space" aria-hidden="true" />
                   <button type="submit" className="desktop-composer-action" data-action="send" aria-label="Send message" disabled={!draft.text.trim() || busy || loading || loadFailed}><IconArrowUp /></button>
                 </ChatComposer>
