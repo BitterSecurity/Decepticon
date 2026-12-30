@@ -2,6 +2,7 @@ package engagement
 
 import (
 	"bytes"
+	"crypto/rand"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -247,26 +248,86 @@ func writeTrustedRoe(home, slug string, raw []byte, overwrite bool) error {
 }
 
 func writeWorkspaceRoe(workspacePath string, raw []byte) error {
-	plan := filepath.Join(workspacePath, "plan")
-	if err := os.MkdirAll(plan, 0o700); err != nil {
+	// The sandbox can replace plan after a path check. Keep directory handles
+	// fixed through the final rename so it cannot redirect a host write into
+	// another directory (including the trusted authorization root).
+	parentPath := filepath.Dir(workspacePath)
+	if err := os.MkdirAll(parentPath, 0o700); err != nil {
 		return err
 	}
-	info, err := os.Lstat(plan)
+	parent, err := os.OpenRoot(parentPath)
 	if err != nil {
 		return err
 	}
-	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
-		return fmt.Errorf("plan path is not a real directory: %s", plan)
+	defer parent.Close()
+	name := filepath.Base(workspacePath)
+	if err := parent.Mkdir(name, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
+		return err
 	}
-	destination := filepath.Join(plan, "roe.json")
-	if info, err := os.Lstat(destination); err == nil {
+	workspaceInfo, err := parent.Lstat(name)
+	if err != nil {
+		return err
+	}
+	if workspaceInfo.Mode()&os.ModeSymlink != 0 || !workspaceInfo.IsDir() {
+		return fmt.Errorf("workspace path is not a real directory: %s", workspacePath)
+	}
+	workspace, err := parent.OpenRoot(name)
+	if err != nil {
+		return err
+	}
+	defer workspace.Close()
+	openedWorkspace, err := workspace.Stat(".")
+	if err != nil || !os.SameFile(workspaceInfo, openedWorkspace) {
+		return fmt.Errorf("workspace path changed while opening: %s", workspacePath)
+	}
+	if err := workspace.Mkdir("plan", 0o700); err != nil && !errors.Is(err, os.ErrExist) {
+		return err
+	}
+	planInfo, err := workspace.Lstat("plan")
+	if err != nil {
+		return err
+	}
+	if planInfo.Mode()&os.ModeSymlink != 0 || !planInfo.IsDir() {
+		return fmt.Errorf("plan path is not a real directory: %s", filepath.Join(workspacePath, "plan"))
+	}
+	plan, err := workspace.OpenRoot("plan")
+	if err != nil {
+		return err
+	}
+	defer plan.Close()
+	openedPlan, err := plan.Stat(".")
+	if err != nil || !os.SameFile(planInfo, openedPlan) {
+		return fmt.Errorf("plan path changed while opening: %s", filepath.Join(workspacePath, "plan"))
+	}
+	if info, err := plan.Lstat("roe.json"); err == nil {
 		if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
-			return fmt.Errorf("plan/roe.json is not a regular file: %s", destination)
+			return fmt.Errorf("plan/roe.json is not a regular file: %s", filepath.Join(workspacePath, "plan", "roe.json"))
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	return writeRegularFileAtomic(destination, raw, 0o600)
+	var nonce [16]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		return err
+	}
+	tempName := fmt.Sprintf(".roe-%x", nonce)
+	temp, err := plan.OpenFile(tempName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	defer plan.Remove(tempName)
+	if _, err := temp.Write(raw); err != nil {
+		_ = temp.Close()
+		return err
+	}
+	if err := temp.Sync(); err != nil {
+		_ = temp.Close()
+		return err
+	}
+	if err := temp.Close(); err != nil {
+		return err
+	}
+	return plan.Rename(tempName, "roe.json")
 }
 
 // SyncTrustedRoe makes the trusted copy authoritative before runtime startup.

@@ -246,6 +246,45 @@ func TestLegacyRoeDigestTreatsMissingWorkspaceAsNoScope(t *testing.T) {
 	}
 }
 
+func TestWorkspaceRoeWriteCannotFollowSandboxDirectoryLinks(t *testing.T) {
+	home := t.TempDir()
+	outside := filepath.Join(home, "trusted", "other")
+	if err := os.MkdirAll(outside, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	sentinel := filepath.Join(outside, "roe.json")
+	if err := os.WriteFile(sentinel, []byte("approved"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	workspaceParent := filepath.Join(home, "workspace")
+	if err := os.MkdirAll(workspaceParent, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	workspace := filepath.Join(workspaceParent, "engagement")
+	if err := os.Symlink(outside, workspace); err != nil {
+		t.Skipf("directory links unavailable: %v", err)
+	}
+	if err := writeWorkspaceRoe(workspace, []byte("tampered")); err == nil {
+		t.Fatal("accepted a linked workspace")
+	}
+	if err := os.Remove(workspace); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(workspace, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(workspace, "plan")); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeWorkspaceRoe(workspace, []byte("tampered")); err == nil {
+		t.Fatal("accepted a linked plan")
+	}
+	actual, err := os.ReadFile(sentinel)
+	if err != nil || string(actual) != "approved" {
+		t.Fatalf("trusted RoE changed through workspace link: %q, %v", actual, err)
+	}
+}
+
 func TestTrustedStartedLocksDraftEvenAfterWorkspaceMarkerDeletion(t *testing.T) {
 	home := t.TempDir()
 	slug := "trusted-lock"
