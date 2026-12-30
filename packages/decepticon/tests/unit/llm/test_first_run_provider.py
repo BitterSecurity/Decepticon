@@ -14,6 +14,7 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMe
 from decepticon.llm.factory import (
     _API_METHOD_ENV,
     _KEY_PREFIX_HINTS,
+    _OAUTH_CREDENTIAL_PATHS,
     _OAUTH_METHOD_ENV,
     LLMFactory,
     LLMTimeoutError,
@@ -210,6 +211,16 @@ def test_kimi_tool_turns_carry_their_own_reasoning() -> None:
     assert sent == ["first", "second", " "]
     assert "temperature" not in payload
     assert "extra_body" not in payload and "reasoning_effort" not in payload
+
+
+@pytest.mark.parametrize("service", ["litellm", "langgraph"])
+def test_every_subscription_file_is_mounted(service: str) -> None:
+    compose = yaml.safe_load((CONFIG_DIR.parent / "docker-compose.yml").read_text(encoding="utf-8"))
+    volumes = compose["services"][service]["volumes"]
+    # The first entry with an override env var is the current path; others are legacy.
+    for method, paths in _OAUTH_CREDENTIAL_PATHS.items():
+        target = next(default for env, default in paths if env).replace("~", "/root")
+        assert any(f":-/dev/null}}:{target}" in volume for volume in volumes), (method, target)
 
 
 def test_vertex_sonnet_stays_within_its_output_limit(monkeypatch) -> None:

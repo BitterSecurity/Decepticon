@@ -825,3 +825,38 @@ func TestMigrateActiveComposeProfiles_BackupNotOverwritten(t *testing.T) {
 		t.Errorf("backup was overwritten on second migration:\n first:%s\nsecond:%s", firstBackup, secondBackup)
 	}
 }
+
+func TestSubscriptionTokenVolumes(t *testing.T) {
+	home := t.TempDir()
+	write := func(name, body string) string {
+		path := filepath.Join(home, ".config", name, "tokens.json")
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	gemini := write("gemini", `{"access_token":"t"}`)
+	write("grok", `{"access_token":"t"}`) // present, but not enabled
+	write("copilot", `not json`)
+	env := map[string]string{
+		"DECEPTICON_AUTH_GEMINI":     "true",
+		"DECEPTICON_AUTH_COPILOT":    "true",
+		"DECEPTICON_AUTH_PERPLEXITY": "true", // enabled, no file
+	}
+	want := map[string]string{
+		"GEMINI_TOKENS_VOLUME":     gemini,
+		"COPILOT_TOKENS_VOLUME":    "",
+		"GROK_TOKENS_VOLUME":       "",
+		"PERPLEXITY_TOKENS_VOLUME": "",
+	}
+	if got := SubscriptionTokenVolumes(env, home); !reflect.DeepEqual(got, want) {
+		t.Errorf("SubscriptionTokenVolumes = %v, want %v", got, want)
+	}
+	want["GEMINI_TOKENS_VOLUME"] = ""
+	if got := SubscriptionTokenVolumes(env, ""); !reflect.DeepEqual(got, want) {
+		t.Errorf("without a home directory = %v, want %v", got, want)
+	}
+}

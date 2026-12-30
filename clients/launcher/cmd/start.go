@@ -326,6 +326,19 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		}
 	}
 
+	// Other subscriptions keep a token file under ~/.config. A Desktop launch
+	// uses only its selected account.
+	tokenHome := userHome
+	if homeErr != nil || desktopRuntime != nil {
+		tokenHome = ""
+	}
+	for name, path := range config.SubscriptionTokenVolumes(env, tokenHome) {
+		if path == "" {
+			path = nullDevice()
+		}
+		_ = os.Setenv(name, path)
+	}
+
 	// Vertex reads a service-account file, which the containers cannot see at
 	// its host path.
 	_ = os.Setenv("VERTEX_CREDENTIALS_VOLUME", vertexCredentialsVolume(env))

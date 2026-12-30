@@ -642,6 +642,30 @@ func validateSubscriptionCredentials(env map[string]string, sub subscriptionMeth
 	)
 }
 
+// SubscriptionTokenVolumes maps each compose mount variable to the token file
+// of an enabled subscription, or to "" when there is nothing to mount. ChatGPT
+// is absent because start.go mounts the Codex CLI store separately.
+func SubscriptionTokenVolumes(env map[string]string, home string) map[string]string {
+	volumes := make(map[string]string)
+	for name, sub := range oauthSubscriptions {
+		if sub.AbsolutePath != "" {
+			continue
+		}
+		key := strings.ToUpper(name) + "_TOKENS_VOLUME"
+		volumes[key] = ""
+		if home == "" || !isTruthy(Get(env, sub.Toggle, "")) {
+			continue
+		}
+		for _, path := range subscriptionTokenPaths(env, home, sub) {
+			if jsonCredentialFile(path) {
+				volumes[key] = path
+				break
+			}
+		}
+	}
+	return volumes
+}
+
 // jsonCredentialFile reports whether path holds a non-empty JSON object, the
 // check factory.py::_oauth_credentials_present applies to the same file.
 func jsonCredentialFile(path string) bool {

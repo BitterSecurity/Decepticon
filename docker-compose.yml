@@ -30,6 +30,10 @@ services:
       - ./config/litellm.yaml:/app/config.yaml:ro
       - ${CLAUDE_CREDENTIALS_VOLUME:-/dev/null}:/root/.claude/.credentials.json
       - ${CODEX_AUTH_VOLUME:-/dev/null}:/root/.codex/auth.json
+      - ${GEMINI_TOKENS_VOLUME:-/dev/null}:/root/.config/gemini/tokens.json
+      - ${COPILOT_TOKENS_VOLUME:-/dev/null}:/root/.config/copilot/tokens.json
+      - ${GROK_TOKENS_VOLUME:-/dev/null}:/root/.config/grok/tokens.json
+      - ${PERPLEXITY_TOKENS_VOLUME:-/dev/null}:/root/.config/perplexity/tokens.json
       - ${VERTEX_CREDENTIALS_VOLUME:-/dev/null}:/run/decepticon/vertex.json:ro
     entrypoint: ["python", "/app/litellm_startup.py"]
     command: ["--config", "/app/config.yaml", "--port", "4000"]
@@ -396,6 +400,10 @@ services:
       # the LiteLLM container's job.
       - ${CLAUDE_CREDENTIALS_VOLUME:-/dev/null}:/root/.claude/.credentials.json:ro
       - ${CODEX_AUTH_VOLUME:-/dev/null}:/root/.codex/auth.json:ro
+      - ${GEMINI_TOKENS_VOLUME:-/dev/null}:/root/.config/gemini/tokens.json:ro
+      - ${COPILOT_TOKENS_VOLUME:-/dev/null}:/root/.config/copilot/tokens.json:ro
+      - ${GROK_TOKENS_VOLUME:-/dev/null}:/root/.config/grok/tokens.json:ro
+      - ${PERPLEXITY_TOKENS_VOLUME:-/dev/null}:/root/.config/perplexity/tokens.json:ro
       # Telemetry identity. The anonymous install_id is minted under
       # $DECEPTICON_HOME/telemetry; without this mount it lived only in the
       # container's writable layer, so every image update minted a NEW id
