@@ -150,17 +150,68 @@ fn target_has_run_data(target: &TargetDb, id: &str) -> io::Result<bool> {
     })
 }
 
+/// v2 can drop retry counters when it reopens a completed chat. For planning
+/// only, compare the entire decoded pickle row before borrowing its verified
+/// baseline attempt. Never fill a counter for a new run or overwrite a live one.
+pub(super) fn compare_missing_counts(
+    original: &PreparedSource,
+    current: &BTreeMap<HashableValue, PickleValue>,
+    counts: &mut BTreeMap<uuid::Uuid, u32>,
+) -> io::Result<()> {
+    let bytes = fs::read(original.store.dir.join(OPS))?;
+    if original.before.get(OPS) != Some(&hex(&Sha256::digest(&bytes))) {
+        return Err(io::Error::other(
+            "baseline ops changed during re-entry planning",
+        ));
+    }
+    let saved = unpickle(&bytes).map_err(decode_error)?;
+    let saved = pickle_dict(&saved).ok_or_else(|| decode_error("invalid baseline ops"))?;
+    let Some(PickleValue::List(old)) = dict_get(saved, "runs") else {
+        return Err(decode_error("invalid baseline runs"));
+    };
+    let Some(PickleValue::List(new)) = dict_get(current, "runs") else {
+        return Err(decode_error("ops runs is not a list"));
+    };
+    if old.len() != original.decoded.runs.len() {
+        return Err(decode_error("baseline run inventory mismatch"));
+    }
+    let mut indexed = BTreeMap::new();
+    for row in new {
+        let id = pickle_dict(row)
+            .and_then(|fields| dict_get(fields, "run_id"))
+            .ok_or_else(|| decode_error("terminal run ID is missing"))?;
+        if indexed.insert(run_uuid(id)?, row).is_some() {
+            return Err(decode_error("duplicate terminal run ID"));
+        }
+    }
+    for (row, run) in old.iter().zip(&original.decoded.runs) {
+        let id = uuid::Uuid::parse_str(&run.run_id)
+            .map_err(|_| decode_error("invalid baseline run ID"))?;
+        if let std::collections::btree_map::Entry::Vacant(entry) = counts.entry(id) {
+            if indexed.get(&id).copied() != Some(row) {
+                return Err(io::Error::other("baseline run changed during rollback"));
+            }
+            entry.insert(run.attempt);
+        }
+    }
+    Ok(())
+}
+
 /// Eligibility check without import. Applying a delta needs its own durable intent,
 /// target snapshot, collision recheck, import, and generation-linked receipt.
 pub(super) fn plan_reentry(baseline: &Path, source: &Path, target: &TargetDb) -> io::Result<()> {
     let original = prepare_source(baseline)?;
-    let current = prepare_source(source)?;
+    require_public_search_path(&target.uri)?;
+    require_stopped(&target.uri, "target")?;
+    if verify_with_report(baseline, target, false)? != original.store.files {
+        return Err(io::Error::other(
+            "baseline source differs from verified receipt",
+        ));
+    }
+    let current = prepare_with_baseline(source, Some(&original))?;
     if original.store.files == current.store.files {
         return Err(io::Error::other("SOURCE has not changed since migration"));
     }
-    require_public_search_path(&target.uri)?;
-    require_stopped(&target.uri, "target")?;
-    verify_with_report(baseline, target, false)?;
     let added = reentry_delta(&original.decoded, &current.decoded)?;
     for thread in &added.threads {
         if target_has_thread_data(target, &thread.thread_id)? {

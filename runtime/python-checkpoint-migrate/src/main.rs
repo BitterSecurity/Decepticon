@@ -848,6 +848,13 @@ struct PreparedSource {
 // The launcher runs this same decode path before it creates the target DB.
 // migrate repeats it because the stopped source may change between commands.
 fn prepare_source(source: &Path) -> io::Result<PreparedSource> {
+    prepare_with_baseline(source, None)
+}
+
+fn prepare_with_baseline(
+    source: &Path,
+    baseline: Option<&PreparedSource>,
+) -> io::Result<PreparedSource> {
     let store = open_source(source)?;
     refuse_missing(&store)?;
     refuse_live(&store)?;
@@ -863,7 +870,7 @@ fn prepare_source(source: &Path) -> io::Result<PreparedSource> {
         return Err(io::Error::other("SOURCE hashes changed during copy"));
     }
     refuse_live(&open_source(&store.dir)?)?;
-    let decoded = decode_copy(&work)?;
+    let decoded = decode_copy(&work, baseline)?;
     let unsupported = decoded
         .threads
         .iter()
@@ -975,10 +982,14 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
 }
 
 fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
-    verify_with_report(source, target, true)
+    verify_with_report(source, target, true).map(|_| ())
 }
 
-fn verify_with_report(source: &Path, target: &TargetDb, report_success: bool) -> io::Result<()> {
+fn verify_with_report(
+    source: &Path,
+    target: &TargetDb,
+    report_success: bool,
+) -> io::Result<Vec<SourceFile>> {
     require_assistant_journal_key()?;
     require_store_journal_key()?;
     let store = open_source(source)?;
@@ -1009,7 +1020,7 @@ fn verify_with_report(source: &Path, target: &TargetDb, report_success: bool) ->
     if open_source(&store.dir)?.files != recorded.files {
         return Err(io::Error::other("SOURCE changed during verification"));
     }
-    let decoded = decode_copy(&work)?;
+    let decoded = decode_copy(&work, None)?;
     let baseline = recorded.assistant_baseline.as_ref().ok_or_else(|| {
         io::Error::other("assistant import baseline is missing; live integrity cannot be verified")
     })?;
@@ -1028,7 +1039,7 @@ fn verify_with_report(source: &Path, target: &TargetDb, report_success: bool) ->
     if report_success {
         println!("migration receipt verified; live assistant and cron state authenticated");
     }
-    Ok(())
+    Ok(recorded.files)
 }
 
 fn seal_assistant_import(target: &TargetDb, source_sha256: &str) -> io::Result<()> {
@@ -2042,8 +2053,8 @@ impl WorkDir {
     }
 }
 
-fn decode_copy(work: &WorkDir) -> io::Result<DecodedStore> {
-    let (items, retry_counts) = preflight_auxiliary_files(&work.source)?;
+fn decode_copy(work: &WorkDir, baseline: Option<&PreparedSource>) -> io::Result<DecodedStore> {
+    let (items, mut retry_counts) = preflight_auxiliary_files(&work.source)?;
     let storage = load_pickle(&work.source.join(".langgraph_checkpoint.1.pckl"))?;
     let writes = load_pickle(&work.source.join(".langgraph_checkpoint.2.pckl"))?;
     let blobs = load_pickle(&work.source.join(".langgraph_checkpoint.3.pckl"))?;
@@ -2104,6 +2115,9 @@ fn decode_copy(work: &WorkDir) -> io::Result<DecodedStore> {
     }
     if blobs_map.keys().any(|key| !consumed_blobs.contains(key)) {
         return Err(decode_error("checkpoint blob has no matching version"));
+    }
+    if let Some(original) = baseline {
+        reentry::compare_missing_counts(original, ops, &mut retry_counts)?;
     }
     let runs = decode_runs(ops, &thread_ids, &assistants, &retry_counts)?;
     Ok(DecodedStore {

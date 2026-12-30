@@ -809,3 +809,19 @@ The migration binary alone uses
 The server and saved Work graph contract retain their previous pin. The
 framework change requires separate review before this branch can merge.
 No test here establishes compatibility for a changed server graph.
+
+### Missing rollback counters
+
+[Installed run 52821888791](https://github.com/BitterSecurity/Decepticon/actions/runs/52821888791)
+on `997e56ba` found one completed run and one counter before upgrade in
+both fixtures. After v2 reopened the source and saved another conversation,
+one run and zero counters remained. Standalone preflight refused the source
+before contacting PostgreSQL, and the planner refused the same missing count.
+
+Only the planner may use the earlier count in memory. It verifies the original
+source against the target receipt and journals, checks the digest of the
+baseline operations file, and compares the full decoded run record by ID.
+A present counter always takes precedence and a conflicting count fails the
+baseline comparison. A changed row or new run without a counter is rejected.
+Standalone preflight, migration and verification still require the source's
+own counts. No files, target rows or receipts are repaired by planning.

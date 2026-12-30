@@ -259,7 +259,8 @@ ops['threads'].append({'thread_id': thread_id, 'status': 'idle',
     'created_at': now, 'updated_at': now, 'state_updated_at': now,
     'metadata': {}, 'config': {}, 'values': {}, 'interrupts': None, 'error': None})
 if len(sys.argv) > 3 and sys.argv[3] == 'with-run':
-    run_id = UUID('11111111-1111-4111-8111-111111111111')
+    baseline_run = thread_id.startswith('22222222-')
+    run_id = UUID('44444444-4444-4444-8444-444444444444' if baseline_run else '11111111-1111-4111-8111-111111111111')
     ops['runs'].append({'run_id': run_id, 'thread_id': UUID(thread_id),
         'assistant_id': ops['assistants'][0]['assistant_id'],
         'created_at': now, 'updated_at': now, 'status': 'success',
@@ -267,7 +268,7 @@ if len(sys.argv) > 3 and sys.argv[3] == 'with-run':
         'multitask_strategy': 'reject'})
     retry = root / '.langgraph_retry_counter.pckl'
     counters = pickle.loads(retry.read_bytes())
-    counters[run_id] = 1
+    counters[run_id] = 3 if baseline_run else 1
     retry.write_bytes(pickle.dumps(counters, protocol=2))
 path.write_bytes(pickle.dumps(ops, protocol=2))
 "#;
@@ -288,7 +289,7 @@ path.write_bytes(pickle.dumps(ops, protocol=2))
                 .success()
         );
     };
-    append(&baseline, original_id, false);
+    append(&baseline, original_id, true);
     let migrated = cli(&["migrate", baseline.to_str().unwrap(), &uri]);
     assert!(
         migrated.status.success(),
@@ -309,6 +310,68 @@ path.write_bytes(pickle.dumps(ops, protocol=2))
         current.to_str().unwrap(),
         &read_only,
     ];
+    let retry = current.join(".langgraph_retry_counter.pckl");
+    let edit = |code: &str| {
+        assert!(
+            Command::new("python3")
+                .args(["-c", code, current.to_str().unwrap()])
+                .status()
+                .unwrap()
+                .success()
+        );
+    };
+    edit(
+        r#"
+import pickle, sys
+from pathlib import Path
+from uuid import UUID
+p = Path(sys.argv[1]) / '.langgraph_retry_counter.pckl'
+counts = pickle.loads(p.read_bytes())
+del counts[UUID('44444444-4444-4444-8444-444444444444')]
+p.write_bytes(pickle.dumps(counts, protocol=2))
+"#,
+    );
+    let current_bytes = fs::read(&retry).unwrap();
+    let standalone = cli(&["preflight", current.to_str().unwrap()]);
+    assert!(!standalone.status.success());
+    assert!(String::from_utf8_lossy(&standalone.stderr).contains("no saved claim counter"));
+    fs::write(&retry, b"\x80\x02}.").unwrap();
+    let missing_new = cli(&args);
+    assert!(!missing_new.status.success());
+    assert!(String::from_utf8_lossy(&missing_new.stderr).contains("no saved claim counter"));
+    fs::write(&retry, &current_bytes).unwrap();
+    let path = current.join(".langgraph_ops.pckl");
+    let original_bytes = fs::read(&path).unwrap();
+    edit(
+        r#"
+import pickle, sys
+from pathlib import Path
+from uuid import UUID
+p = Path(sys.argv[1]) / '.langgraph_retry_counter.pckl'
+counts = pickle.loads(p.read_bytes())
+counts[UUID('44444444-4444-4444-8444-444444444444')] = 1
+p.write_bytes(pickle.dumps(counts, protocol=2))
+"#,
+    );
+    let conflict = cli(&args);
+    assert!(!conflict.status.success());
+    assert!(String::from_utf8_lossy(&conflict.stderr).contains("baseline run changed"));
+    fs::write(&retry, &current_bytes).unwrap();
+    edit(
+        r#"
+import pickle, sys
+from pathlib import Path
+p = Path(sys.argv[1]) / '.langgraph_ops.pckl'
+ops = pickle.loads(p.read_bytes())
+ops['runs'][0]['metadata'] = {'changed': True}
+p.write_bytes(pickle.dumps(ops, protocol=2))
+"#,
+    );
+    let changed = cli(&args);
+    assert!(!changed.status.success());
+    assert!(String::from_utf8_lossy(&changed.stderr).contains("baseline run changed"));
+    assert!(changed.stdout.is_empty());
+    fs::write(&path, &original_bytes).unwrap();
     let eligible = cli(&args);
     assert!(
         eligible.status.success(),
@@ -318,6 +381,8 @@ path.write_bytes(pickle.dumps(ops, protocol=2))
     assert!(String::from_utf8_lossy(&eligible.stdout).contains("no re-entry writes"));
     assert!(String::from_utf8_lossy(&eligible.stdout).contains("1 terminal run(s)"));
     assert!(!String::from_utf8_lossy(&eligible.stdout).contains("migration receipt verified"));
+    assert_eq!(fs::read(&retry).unwrap(), current_bytes);
+    assert_eq!(fs::read(&path).unwrap(), original_bytes);
     let verified = cli(&["verify", baseline.to_str().unwrap(), &read_only]);
     assert!(verified.status.success(), "planner changed target");
 
