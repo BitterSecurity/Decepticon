@@ -101,6 +101,8 @@ jobs:
           sudo chown -R 10001:10001 "$smoke_home/workspace" "$smoke_home/trusted"
           export DECEPTICON_HOME="$smoke_home"
           export DECEPTICON_ENGAGEMENT_WORKSPACE="$smoke_home/workspace"
+          printf 'DECEPTICON_HOME=%s\nDECEPTICON_ENGAGEMENT_WORKSPACE=%s\n' \
+            "$DECEPTICON_HOME" "$DECEPTICON_ENGAGEMENT_WORKSPACE" >> "$GITHUB_ENV"
           docker compose up -d --build --wait --wait-timeout 720
       - name: Confirm live trusted-state bind permissions
         run: |
