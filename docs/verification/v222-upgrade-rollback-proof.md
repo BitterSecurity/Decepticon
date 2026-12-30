@@ -545,3 +545,27 @@ unchanged. Removing the bridge marker directly from the target made `verify`
 fail. A copy with a NUL string inside historical `writes` was refused by
 `preflight` and by `migrate` before a target connection. These fixture checks
 do not replace the next exact-head installed test.
+
+## Installed bridge retry, 2026-12-30 KST
+
+The exact head `451ef137ced11397f83847d539c97a9c0b25fd86` passed
+[full CI](https://github.com/BitterSecurity/Decepticon/actions/runs/52654921637)
+with 38 successful jobs, one intentional skip and zero failures. Its separate
+[installed qualification](https://github.com/BitterSecurity/Decepticon/actions/runs/52654921627)
+reported **49 passed, 5 failed**. The ordinary published-v2 chat again had
+one successful run, one matching retry counter and no orphan; the selected
+helper preflight passed. `decepticon migrate` still failed at `migration bridge
+checkpoint differs from SOURCE plan`. The original seven SOURCE files were
+byte-identical after that attempt. The partial target caused start-fresh,
+candidate `serve`, and candidate re-entry to refuse; both v2 rollback installs
+read the original conversation. The previous metadata `writes` correction
+passed its synthetic test but did not resolve the actual installed mismatch.
+
+The error currently combines checkpoint content, metadata and parent linkage
+into one message. The next diagnostic reports only fixed schema field names,
+boolean mismatch flags and counts of changed, extra and absent channel values,
+including empty markers. It does not print thread IDs, channel names, values,
+metadata or checkpoint content. A local privacy test and the regular helper
+suite passed. The exact cause on the published source remains undetermined
+until the next installed result identifies the differing field; no migration
+or rollback qualification is claimed.

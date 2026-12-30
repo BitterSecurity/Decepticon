@@ -1097,6 +1097,72 @@ fn require_cron_auth_key() -> io::Result<()> {
     Ok(())
 }
 
+fn checkpoint_difference_summary(
+    stored: &Checkpoint,
+    planned: &Checkpoint,
+    metadata_differs: bool,
+    parent_differs: bool,
+) -> String {
+    // Keep the diagnostic bounded to schema field names and counts. A source
+    // checkpoint may contain private channel names, values, or metadata.
+    let mut fields = Vec::new();
+    if stored.v != planned.v {
+        fields.push("v");
+    }
+    if stored.id != planned.id {
+        fields.push("id");
+    }
+    if stored.ts != planned.ts {
+        fields.push("ts");
+    }
+    if stored.channel_values != planned.channel_values {
+        fields.push("channel_values");
+    }
+    if stored.channel_versions != planned.channel_versions {
+        fields.push("channel_versions");
+    }
+    if stored.versions_seen != planned.versions_seen {
+        fields.push("versions_seen");
+    }
+    if stored.updated_channels != planned.updated_channels {
+        fields.push("updated_channels");
+    }
+    if stored.extra != planned.extra {
+        fields.push("extra");
+    }
+    let missing_empty = planned
+        .channel_values
+        .iter()
+        .filter(|(key, value)| value.is_empty_marker() && !stored.channel_values.contains_key(*key))
+        .count();
+    let missing_other = planned
+        .channel_values
+        .iter()
+        .filter(|(key, value)| {
+            !value.is_empty_marker() && !stored.channel_values.contains_key(*key)
+        })
+        .count();
+    let changed = planned
+        .channel_values
+        .iter()
+        .filter(|(key, value)| {
+            stored
+                .channel_values
+                .get(*key)
+                .is_some_and(|stored| stored != *value)
+        })
+        .count();
+    let extra = stored
+        .channel_values
+        .keys()
+        .filter(|key| !planned.channel_values.contains_key(*key))
+        .count();
+    format!(
+        "checkpoint_fields={}; channels_missing_empty={missing_empty}; channels_missing_other={missing_other}; channels_changed={changed}; channels_extra={extra}; metadata={metadata_differs}; parent={parent_differs}",
+        fields.join(",")
+    )
+}
+
 fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io::Result<()> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -1161,17 +1227,24 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
                     .await
                     .map_err(io::Error::other)?
                     .ok_or_else(|| io::Error::other("migration bridge checkpoint is missing"))?;
+                let parent_matches = stored
+                    .parent_config
+                    .as_ref()
+                    .and_then(|parent| parent.checkpoint_id.as_deref())
+                    == Some(bridge.parent_id.as_str());
                 if stored.checkpoint != bridge.checkpoint
                     || stored.metadata != bridge.metadata
-                    || stored
-                        .parent_config
-                        .as_ref()
-                        .and_then(|parent| parent.checkpoint_id.as_deref())
-                        != Some(bridge.parent_id.as_str())
+                    || !parent_matches
                 {
-                    return Err(io::Error::other(
-                        "migration bridge checkpoint differs from SOURCE plan",
-                    ));
+                    return Err(io::Error::other(format!(
+                        "migration bridge checkpoint differs from SOURCE plan ({})",
+                        checkpoint_difference_summary(
+                            &stored.checkpoint,
+                            &bridge.checkpoint,
+                            stored.metadata != bridge.metadata,
+                            !parent_matches,
+                        )
+                    )));
                 }
             }
             let expected = quantum_thread(
@@ -1235,17 +1308,24 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
                     .map_err(io::Error::other)?
                     .ok_or_else(|| io::Error::other("migrated target checkpoint is missing"))?;
                 let expected = checkpoint_from(item)?;
+                let parent_matches = stored
+                    .parent_config
+                    .as_ref()
+                    .and_then(|p| p.checkpoint_id.as_deref())
+                    == item.parent_checkpoint_id.as_deref();
                 if stored.checkpoint != expected
                     || stored.metadata != item.metadata
-                    || stored
-                        .parent_config
-                        .as_ref()
-                        .and_then(|p| p.checkpoint_id.as_deref())
-                        != item.parent_checkpoint_id.as_deref()
+                    || !parent_matches
                 {
-                    return Err(io::Error::other(
-                        "migrated target checkpoint differs from SOURCE",
-                    ));
+                    return Err(io::Error::other(format!(
+                        "migrated target checkpoint differs from SOURCE ({})",
+                        checkpoint_difference_summary(
+                            &stored.checkpoint,
+                            &expected,
+                            stored.metadata != item.metadata,
+                            !parent_matches,
+                        )
+                    )));
                 }
                 for write in &item.writes {
                     let row = write_client
@@ -6275,6 +6355,24 @@ mod tests {
             6
         );
         assert!(bridge_checkpoint_id("fixture-thread", "not-a-uuid").is_err());
+    }
+
+    #[test]
+    fn checkpoint_difference_diagnostic_never_exposes_channel_names() {
+        let mut planned = super::Checkpoint::default();
+        planned.channel_values.insert(
+            "private-source-channel".into(),
+            super::Typed::new("empty", Vec::new()),
+        );
+        let summary = super::checkpoint_difference_summary(
+            &super::Checkpoint::default(),
+            &planned,
+            false,
+            false,
+        );
+        assert!(summary.contains("checkpoint_fields=channel_values"));
+        assert!(summary.contains("channels_missing_empty=1"));
+        assert!(!summary.contains("private-source-channel"));
     }
 
     #[cfg(target_os = "linux")]
