@@ -465,7 +465,7 @@ class Proof:
         )
         return result if valid else {}
 
-    def catalog_source_runs(self) -> None:
+    def catalog_source_runs(self, phase: str, expected_hashes: dict[str, str]) -> None:
         """Record only aggregate v2 run state, never source IDs or payloads."""
         image = f"ghcr.io/bittersecurity/decepticon-quantum-agent:{self.args.tag}"
         volume = f"{self.project}_langgraph_data"
@@ -506,7 +506,7 @@ class Proof:
             and all(isinstance(shape, str) for shape in catalog["non_json_shapes"])
         )
         if not self.check(
-            "seed",
+            phase,
             "candidate helper catalogs stopped v2 run and retry state",
             valid,
             f"helper exit {done.returncode}" if not valid else "",
@@ -521,16 +521,15 @@ class Proof:
             and isinstance(row.get("sha256"), str)
         }
         if not self.check(
-            "seed",
+            phase,
             "run catalog matches the independently hashed source files",
-            source_hashes == self.source_sha256["before"]
-            and len(source_files) == len(SOURCE_FILES),
+            source_hashes == expected_hashes and len(source_files) == len(SOURCE_FILES),
         ):
             return
         runs = catalog["run_rows"]
         counters = catalog["counter_rows"]
         if not self.check(
-            "seed",
+            phase,
             "run catalog rows have the expected summary shape",
             all(isinstance(row, dict) and isinstance(row.get("status"), str) for row in runs)
             and all(
@@ -540,29 +539,38 @@ class Proof:
         ):
             return
         statuses = Counter(row["status"] for row in runs)
-        self.run_catalog_summary = {
+        summary = {
             "run_count": len(runs),
             "retry_counter_count": len(counters),
             "orphan_retry_counter_count": sum(not row["present_in_runs"] for row in counters),
             "run_status_counts": dict(sorted(statuses.items())),
             "non_json_shapes": catalog.get("non_json_shapes"),
         }
-        self.check(
-            "seed", "v2 run and retry counts recorded without IDs", True, self.run_catalog_summary
-        )
-        print(f"v2 run catalog summary: {json.dumps(self.run_catalog_summary, sort_keys=True)}")
+        if phase != "seed":
+            self.diagnostic(
+                phase,
+                "post-rollback run inventory",
+                {
+                    key: summary[key]
+                    for key in ("run_count", "retry_counter_count", "orphan_retry_counter_count")
+                },
+            )
+            return
+        self.run_catalog_summary = summary
+        self.check(phase, "v2 run and retry counts recorded without IDs", True, summary)
+        print(f"v2 run catalog summary: {json.dumps(summary, sort_keys=True)}")
         sys.stdout.flush()
         self.check(
-            "seed",
+            phase,
             "ordinary v2 chat leaves one successful run and its retry counter",
             len(runs) == 1
             and statuses == {"success": 1}
             and len(counters) == 1
             and counters[0]["present_in_runs"],
-            self.run_catalog_summary,
+            summary,
         )
 
-    def probe_source_preflight(self) -> None:
+    def probe_source_preflight(self, phase: str = "seed") -> None:
         """Use the selected helper on the stopped source without touching a target."""
         image = f"ghcr.io/bittersecurity/decepticon-quantum-agent:{self.args.tag}"
         volume = f"{self.project}_langgraph_data"
@@ -589,26 +597,11 @@ class Proof:
             text=True,
             check=False,
         )
-        errors = [
-            line.removeprefix("python_checkpoint_migrate: ")
-            for line in done.stderr.splitlines()
-            if line.startswith("python_checkpoint_migrate: ")
-        ]
-        reason = errors[-1] if errors else f"helper exit {done.returncode}; no diagnostic"
-        reason = re.sub(
-            r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b",
-            "<uuid>",
-            reason,
-            flags=re.IGNORECASE,
-        )
-        reason = re.sub(r"unsupported key [^;)]+", "unsupported key <redacted>", reason)
-        reason = re.sub(r"/[^\s;,)]+", "<path>", reason)
-        reason = re.sub(r"[^\x20-\x7e]", "?", reason)[:240]
         self.check(
-            "seed",
+            phase,
             "selected helper preflights the stopped v2 chat",
             done.returncode == 0,
-            reason,
+            self.planner_failure(done.stderr.encode(), done.returncode) if done.returncode else "",
         )
 
     def start_stub(self) -> ThreadingHTTPServer:
@@ -1251,6 +1244,8 @@ class Proof:
         install = self.install
         current = self.source_hashes(self.project, phase)
         self.source_sha256["after-v2-write"] = current
+        self.catalog_source_runs(phase, current)
+        self.probe_source_preflight(phase)
         compose = [
             "docker",
             "compose",
@@ -1372,6 +1367,11 @@ class Proof:
         prefix = b"python_checkpoint_migrate: "
         if stderr.startswith(prefix):
             for marker in (
+                "mutable pickle alias changed after reference",
+                "mutable pickle DUP cannot preserve aliases",
+                "unknown NEWOBJ arguments are not empty",
+                "unsupported defaultdict factory",
+                "unresolved global",
                 "unsupported pickle opcode",
                 "unsupported pickle reduce",
                 "unknown or missing source file",
@@ -1384,7 +1384,14 @@ class Proof:
                 "checkpoint version has no blob",
                 "checkpoint write task ID differs from key",
                 "SOURCE checkpoint is newer than the target checkpoint clock",
-                "decode failed",
+                "orphan retry counter",
+                "terminal run has no saved claim counter",
+                "non-success or unknown run",
+                "terminal run metadata or kwargs is not plain JSON",
+                "typed checkpoint kind",
+                "duplicate ops thread ID",
+                "checkpoint writes have no matching checkpoint",
+                "unsupported custom assistant identity or graph",
                 "checkpoint",
                 "terminal run",
                 "retry counter",
@@ -1399,9 +1406,13 @@ class Proof:
                 "cannot connect",
                 "error connecting",
                 "permission denied",
+                "decode failed",
             ):
                 if marker.encode() in stderr[len(prefix) :]:
-                    return f"planner refused: {marker}"
+                    source = next(
+                        (name for name in SOURCE_FILES if f"/{name}: ".encode() in stderr), None
+                    )
+                    return f"planner refused: {marker}" + (f" ({source})" if source else "")
             return "planner refused: unmapped helper error"
         return f"unclassified planner failure (exit {code})"
 
@@ -1547,7 +1558,7 @@ class Proof:
                     "seed", "v2.2.2 stops again before source hashing", code == 0, output[-600:]
                 )
             self.source_sha256["before"] = self.source_hashes(self.project, "seed")
-            self.catalog_source_runs()
+            self.catalog_source_runs("seed", self.source_sha256["before"])
             self.probe_source_preflight()
             before["env"] = self.install.env
             self.snapshot()

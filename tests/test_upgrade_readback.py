@@ -120,3 +120,43 @@ class RollbackReadbackTests(unittest.TestCase):
             self.assertEqual(
                 Proof.planner_failure(prefix + message, 1), f"planner refused: {category}"
             )
+
+    def test_post_rollback_catalog_binds_current_hashes_without_replacing_seed(self):
+        import json
+        from unittest.mock import patch
+
+        from scripts.qualification.v222_upgrade_rollback import SOURCE_FILES
+
+        proof = Proof.__new__(Proof)
+        proof.checks = []
+        proof.diagnostics = []
+        proof.args = Mock(tag="3.0.0-dev")
+        proof.project = "dcrollback123456"
+        proof.run_catalog_summary = {"run_count": 1}
+        hashes = dict.fromkeys(SOURCE_FILES, "f" * 64)
+        catalog = {
+            "format": "decepticon-v2.2.2-run-inventory-v1",
+            "source_files": [{"name": key, "sha256": value} for key, value in hashes.items()],
+            "counter_rows": [{"present_in_runs": False}],
+            "run_rows": [],
+            "non_json_shapes": ["secret"],
+        }
+        with patch("subprocess.run") as run, redirect_stdout(StringIO()):
+            run.return_value = Mock(returncode=0, stdout=json.dumps(catalog))
+            proof.catalog_source_runs("reentry-plan", hashes)
+            self.assertTrue(all(c["passed"] for c in proof.checks))
+            self.assertEqual(proof.diagnostics[0]["orphan_retry_counter_count"], 1)
+            self.assertNotIn("secret", repr(proof.diagnostics))
+            self.assertEqual(proof.run_catalog_summary, {"run_count": 1})
+            proof.catalog_source_runs("reentry-plan", {})
+            self.assertFalse(proof.checks[-1]["passed"])
+            self.assertEqual(len(proof.diagnostics), 1)
+
+    def test_decoder_diagnostic_only_names_a_known_source_file(self):
+        self.assertEqual(
+            Proof.planner_failure(
+                b"python_checkpoint_migrate: decode failed: /private/.langgraph_ops.pckl: mutable pickle alias changed after reference",
+                1,
+            ),
+            "planner refused: mutable pickle alias changed after reference (.langgraph_ops.pckl)",
+        )
