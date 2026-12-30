@@ -21,6 +21,7 @@
 | `decepticon remove` | Confirm removal and choose whether to preserve workspace data |
 | `decepticon remove --preserve-workspace` | Keep workspace files. Removal still deletes database volumes. |
 | `decepticon --version` | Show installed version |
+| `decepticon version` | Show installed version (same output as `--version`) |
 
 The interactive prompt defaults to keeping the workspace. If you keep
 an existing workspace, its files remain in `~/decepticon-workspace-backup`
