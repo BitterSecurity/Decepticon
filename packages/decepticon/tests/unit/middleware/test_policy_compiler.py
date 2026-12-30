@@ -178,6 +178,17 @@ class TestPortsAndBinaries:
         compiled = _compile({"in_scope": ["example.com"]})
         assert _roe_section(compiled)["binaries"] == [{"path": "**"}]
 
+    @pytest.mark.parametrize("blank", ["", "  \t"])
+    def test_blank_env_values_keep_the_defaults(
+        self, monkeypatch: pytest.MonkeyPatch, blank: str
+    ) -> None:
+        # docker-compose passes ``${VAR:-}``, so an unconfigured knob arrives blank.
+        monkeypatch.setenv("DECEPTICON_OPENSHELL_ROE_PORTS", blank)
+        monkeypatch.setenv("DECEPTICON_OPENSHELL_ROE_BINARIES", blank)
+        section = _roe_section(_compile({"in_scope": ["example.com"]}))
+        assert section["endpoints"][0]["ports"] == [80, 443, 8000, 8080, 8443]
+        assert section["binaries"] == [{"path": "**"}]
+
 
 class TestSandboxName:
     def test_name_binds_workspace_and_roe(self, tmp_path: Path) -> None:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import posixpath
 import re
 from contextvars import ContextVar
@@ -36,6 +37,7 @@ from decepticon_core.types.engagement import (
     can_transition_objective,
     next_objective_statuses,
 )
+from decepticon_core.utils.engagement_workspace import BOUND_ENGAGEMENT_ENV
 
 log = logging.getLogger(__name__)
 _run_sandbox_backend: ContextVar[BackendProtocol | None] = ContextVar(
@@ -631,6 +633,11 @@ def _format_opplan_for_agent(
     return "\n".join(lines)
 
 
+def _bound_engagement_name(fallback: str) -> str:
+    """Prefer the launcher-bound slug: the runtime binding check rejects any other."""
+    return os.environ.get(BOUND_ENGAGEMENT_ENV) or fallback
+
+
 # ── Tool Definitions ──────────────────────────────────────────────────
 
 
@@ -746,7 +753,8 @@ def build_opplan_tools(backend: BackendProtocol | None = None) -> list:
                 return _tool_error(
                     tool_call_id, f"Use record_plan_fact to record evidence for {fact.id}."
                 )
-        name = engagement_name or state.get("engagement_name", "")
+        # The model argument only fills an empty slug; it never renames the engagement.
+        name = _bound_engagement_name(state.get("engagement_name") or engagement_name or "")
         profile = threat_profile or state.get("threat_profile", "")
         next_revision = current_revision + 1
         rows = [objective.model_dump(mode="json") for objective in proposed]
@@ -1485,10 +1493,11 @@ def build_opplan_tools(backend: BackendProtocol | None = None) -> list:
         if inspection.issues:
             return _graph_rejection(inspection, tool_call_id)
 
+        name = _bound_engagement_name(opplan.engagement_name)
         return Command(
             update={
                 "objectives": objectives_raw,
-                "engagement_name": opplan.engagement_name,
+                "engagement_name": name,
                 "threat_profile": opplan.threat_profile,
                 "plan_revision": opplan.revision,
                 "plan_facts": [fact.model_dump(mode="json") for fact in opplan.facts],
@@ -1497,7 +1506,7 @@ def build_opplan_tools(backend: BackendProtocol | None = None) -> list:
                     ToolMessage(
                         content=(
                             f"Loaded {len(objectives_raw)} objectives from {OPPLAN_VIRTUAL_PATH}. "
-                            f"Engagement: {opplan.engagement_name} | "
+                            f"Engagement: {name} | "
                             f"Revision {opplan.revision}"
                         ),
                         tool_call_id=tool_call_id,

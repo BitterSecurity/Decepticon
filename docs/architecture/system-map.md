@@ -126,6 +126,7 @@ runtime alive.
 | `scripts/install.sh` | Bash installer | Same installer; artifacts become Rust default images | Fresh Unix/macOS/WSL installs | required |
 | `scripts/install.ps1` | PowerShell installer | Same installer | Fresh Windows installs | required |
 | Launcher binary `decepticon` | Go `clients/launcher` | Same launcher as client adapter; Compose default image becomes Quantum | Install, update, every operator command | required |
+| `decepticon version` | Go launcher | Same version readout as `--version` | Operators, install checks | required |
 | `decepticon onboard` | Go launcher | Same, plus v3.0.0 migrate-or-fresh prompt at A4 | First start, explicit onboard | required |
 | `decepticon update` | Go launcher | Same | Operator, launch-time AUTO_UPDATE | required |
 | `clients/launcher/internal/migrate` | Go start-time steps | Same, plus A4 data migration | Every `decepticon start` | required |
@@ -251,6 +252,7 @@ Every registered launcher command on this revision:
 | `status` | Service status |
 | `logs` | Follow service logs |
 | `doctor` | Installation diagnosis |
+| `version` | Print the installed launcher version |
 | `kg-health` | Knowledge-graph health |
 | `onboard` | First-run configuration |
 | `update` | Apply a release |

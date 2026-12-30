@@ -90,7 +90,7 @@
       "models": {
         "high": "openai/gpt-5.5",
         "mid": "openai/gpt-5.4",
-        "low": "openai/gpt-5-nano"
+        "low": "openai/gpt-6-luna"
       },
       "key_env": "OPENAI_API_KEY",
       "oauth_flag": null,
@@ -507,9 +507,9 @@
     },
     "cerebras_api": {
       "models": {
-        "high": "cerebras/llama3.1-8b",
-        "mid": "cerebras/llama3.1-8b",
-        "low": "cerebras/llama3.1-8b"
+        "high": "cerebras/gpt-oss-120b",
+        "mid": "cerebras/gpt-oss-120b",
+        "low": "cerebras/gpt-oss-120b"
       },
       "key_env": "CEREBRAS_API_KEY",
       "oauth_flag": null,

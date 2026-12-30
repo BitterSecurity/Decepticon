@@ -8,6 +8,7 @@ use quantum_agent_harness::quantum_agent_llm::tool::{ToolOutput, ToolRuntime};
 use serde_json::{Value, json};
 
 use super::{Opplan, graph::inspect_plan, persist};
+use crate::engagement::bound_engagement;
 
 fn response(runtime: &ToolRuntime, message: String, status: &str) -> ToolOutput {
     ToolOutput::Message(tool_message(
@@ -158,6 +159,9 @@ async fn load(backend: &BackendRef, runtime: ToolRuntime) -> Result<ToolOutput, 
             ));
         }
     };
+    if let Some(bound) = bound_engagement() {
+        plan.engagement_name = bound;
+    }
     let inspection = inspect_plan(&plan.objectives, &plan.facts);
     if !inspection.issues.is_empty() {
         return Ok(response(
