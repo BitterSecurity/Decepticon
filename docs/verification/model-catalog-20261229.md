@@ -10,6 +10,17 @@ The other 118 catalog routes use aliases, reseller endpoints or local policy
 that cannot inherit a different provider's cost safely. These counts are
 review coverage, not proof that every upstream model works.
 
+Follow-up (2026-12-30): the same immutable map reports 10 provider-matched
+routes whose `deprecation_date` is now due, including `openai/gpt-5-nano`, and
+two whose dates are within 30 days (`mistral/codestral-latest` and
+`anthropic/claude-opus-4-5`).
+The audit now surfaces due dates and a separate 30-day advance review list
+as explicit signals even when the LiteLLM map bytes are unchanged. The lists
+are not proof that every listed
+provider endpoint has shut down; route removal and replacement need provider
+confirmation and separate tests. OpenAI's own [GPT-5 nano page](https://developers.openai.com/api/docs/models/gpt-5-nano)
+marks its direct API model shut down and recommends GPT-6 Luna.
+
 Provider-confirmed changes:
 
 | Routes | Source and decision |
@@ -33,8 +44,10 @@ configuration.
 
 Automation: the daily/manual Shared model catalog workflow retrieves a
 specific LiteLLM Git commit, compares only provider-matched routes, and opens a
-protected review PR when relevant fields or new candidate IDs change. LiteLLM
-also fetches its map at proxy startup per its
+protected review PR when relevant fields or new candidate IDs change. Upstream
+deprecation dates can also trigger a review 30 days before and on their due day
+without a map edit.
+LiteLLM also fetches its map at proxy startup per its
 [cost map documentation](https://docs.litellm.ai/docs/proxy/model_cost_map).
 Decepticon's explicit model_info and route admission still need source review;
 the report never changes runtime billing or availability by itself.
