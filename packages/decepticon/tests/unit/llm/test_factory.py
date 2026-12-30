@@ -823,7 +823,7 @@ class TestLLMFactory:
         models = self.factory.get_fallback_models("recon")
         names = [m.model_name for m in models]
         assert names == [
-            "openai/gpt-5-nano",
+            "openai/gpt-6-luna",
             "gemini/gemini-3.5-flash-lite",
             "minimax/MiniMax-M2.7-highspeed",
             "deepseek/deepseek-v4-flash",
@@ -898,7 +898,7 @@ class TestLLMFactoryEmptyChainValidation:
         # OPENAI_API covers all three tiers — no empty chain, no regression.
         creds = Credentials(methods=[AuthMethod.OPENAI_API])
         factory = LLMFactory(self.proxy, credentials=creds, profile=ModelProfile.ECO)
-        assert factory.get_model("recon").model_name == "openai/gpt-5-nano"
+        assert factory.get_model("recon").model_name == "openai/gpt-6-luna"
         assert factory.get_model("decepticon").model_name == "openai/gpt-5.5"
 
     def test_minimax_only_eco_constructs_with_highspeed_low(self) -> None:
