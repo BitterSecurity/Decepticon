@@ -245,7 +245,10 @@ path.write_bytes(pickle.dumps(ops, protocol=2))
     ] {
         let newer_schema = cli(&command);
         assert!(!newer_schema.status.success());
-        assert!(newer_schema.stdout.is_empty(), "failed check must not print success");
+        assert!(
+            newer_schema.stdout.is_empty(),
+            "failed check must not print success"
+        );
         assert!(
             String::from_utf8_lossy(&newer_schema.stderr)
                 .contains("target schema has unpinned migrations")
