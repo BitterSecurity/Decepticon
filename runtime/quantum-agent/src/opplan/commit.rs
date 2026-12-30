@@ -17,9 +17,12 @@ use super::{
     graph::{PlanInspection, inspect_plan},
     persist,
 };
-use crate::workflow::{
-    WorkflowSnapshot,
-    opplan::{artifact_path, validate_plan},
+use crate::{
+    engagement::bound_engagement,
+    workflow::{
+        WorkflowSnapshot,
+        opplan::{artifact_path, validate_plan},
+    },
 };
 
 pub struct PreparedCommit {
@@ -178,13 +181,17 @@ pub fn prepare(
             ));
         }
     }
-    let name = args
-        .get("engagement_name")
-        .and_then(Value::as_str)
-        .filter(|value| !value.is_empty())
-        .or_else(|| state.get("engagement_name").and_then(Value::as_str))
-        .unwrap_or("")
-        .to_owned();
+    // The model argument only fills an empty slug; it never renames the engagement.
+    let name = bound_engagement()
+        .or_else(|| {
+            [state.get("engagement_name"), args.get("engagement_name")]
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .find(|value| !value.is_empty())
+                .map(str::to_owned)
+        })
+        .unwrap_or_default();
     let profile = args
         .get("threat_profile")
         .and_then(Value::as_str)
