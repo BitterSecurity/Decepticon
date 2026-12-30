@@ -113,7 +113,8 @@ fn directory_from_values(
     Ok(Some(Path::new(root.trim()).join(key)))
 }
 
-pub(crate) fn directory(workspace: &Path) -> Result<Option<PathBuf>, String> {
+/// Resolve the configured host-owned authorization directory for a workspace.
+pub fn directory(workspace: &Path) -> Result<Option<PathBuf>, String> {
     directory_from_values(
         workspace,
         &location_value(DIR_ENV)?,
@@ -161,6 +162,15 @@ pub(crate) fn roe_bytes(workspace: &Path) -> Result<Vec<u8>, String> {
         &location_value(DIR_ENV)?,
         &location_value(ROOT_ENV)?,
         &environment_value(BOUND_ENV)?,
+        &read_regular,
+    )
+}
+
+/// Read a host-approved RoE only when the workspace copy matches its bytes.
+pub fn roe_bytes_from_dir(workspace: &Path, trusted: &Path) -> Result<Vec<u8>, String> {
+    read_bound_roe(
+        &workspace.join("plan/roe.json"),
+        &trusted.join("roe.json"),
         &read_regular,
     )
 }

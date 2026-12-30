@@ -1,10 +1,12 @@
+use std::collections::BTreeSet;
 use std::io::Write;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use decepticon_quantum_runtime::engagement::scope::normalize_scope;
-use serde_json::json;
+use decepticon_quantum_runtime::trusted_state;
+use serde_json::{Value, json};
 
 use super::workspace::resolve_workspace_path_at;
 
@@ -36,8 +38,52 @@ async fn materialize_engagement_roe(
     out_of_scope: &[String],
     workspace_path: &str,
 ) -> Result<(), String> {
+    let trusted = trusted_state::directory(Path::new(workspace_path))?;
+    materialize_engagement_roe_at(
+        engagement_name,
+        targets,
+        out_of_scope,
+        workspace_path,
+        trusted.as_deref(),
+    )
+    .await
+}
+
+async fn materialize_engagement_roe_at(
+    engagement_name: &str,
+    targets: &[String],
+    out_of_scope: &[String],
+    workspace_path: &str,
+    trusted: Option<&Path>,
+) -> Result<(), String> {
     let expanded = expand_targets(targets).await;
     let scope = normalize_scope(&expanded, out_of_scope)?;
+    let workspace = Path::new(workspace_path);
+    if let Some(trusted) = trusted {
+        // The runtime sees trusted authorization as read-only. It may reuse
+        // an already approved scope, but it must not claim that a new
+        // workspace-only document grants authority.
+        let approved = trusted_state::roe_bytes_from_dir(workspace, trusted).map_err(|error| {
+            format!(
+                "host-approved RoE is required before MCP can start this engagement: {error}; create or import the scope through the launcher or TUI"
+            )
+        })?;
+        let document: Value = serde_json::from_slice(&approved)
+            .map_err(|_| "host-approved RoE is not valid JSON".to_string())?;
+        let targets_in = scope_targets(&document, "in_scope")
+            .ok_or("host-approved RoE is missing in_scope targets")?;
+        let targets_out = scope_targets(&document, "out_of_scope")
+            .ok_or("host-approved RoE is missing out_of_scope targets")?;
+        if targets_in != scope.in_scope.iter().cloned().collect()
+            || targets_out != scope.out_of_scope.iter().cloned().collect()
+        {
+            return Err(
+                "requested targets differ from the host-approved RoE; create a new engagement through the launcher or TUI"
+                    .into(),
+            );
+        }
+        return Ok(());
+    }
     let plan = PathBuf::from(workspace_path).join("plan");
     std::fs::create_dir_all(&plan)
         .map_err(|error| format!("cannot create plan directory: {error}"))?;
@@ -72,6 +118,16 @@ async fn materialize_engagement_roe(
         let _ = std::fs::remove_file(&staged);
     }
     write_result
+}
+
+fn scope_targets(document: &Value, key: &str) -> Option<BTreeSet<String>> {
+    document
+        .get("machine_enforcement")?
+        .get(key)?
+        .as_array()?
+        .iter()
+        .map(|value| value.as_str().map(str::to_owned))
+        .collect()
 }
 
 async fn expand_targets(targets: &[String]) -> Vec<String> {
@@ -258,6 +314,42 @@ mod tests {
             panic!("empty scope must be a scope error");
         };
         assert!(message.contains("in-scope") || message.contains("scope"));
+    }
+
+    #[tokio::test]
+    async fn trusted_scope_must_exist_before_mcp_reports_success() {
+        let root = tempfile::tempdir().unwrap();
+        let workspace = root.path().join("workspace/eng-a");
+        let trusted = root.path().join("trusted/eng-a");
+        let path = workspace.to_str().unwrap();
+        let targets = ["192.0.2.10".to_owned()];
+        let error = materialize_engagement_roe_at("eng-a", &targets, &[], path, Some(&trusted))
+            .await
+            .unwrap_err();
+        assert!(error.contains("host-approved RoE"));
+        assert!(!workspace.join("plan/roe.json").exists());
+
+        std::fs::create_dir_all(workspace.join("plan")).unwrap();
+        std::fs::create_dir_all(&trusted).unwrap();
+        let approved = br#"{"machine_enforcement":{"in_scope":["192.0.2.10"],"out_of_scope":[]}}"#;
+        std::fs::write(workspace.join("plan/roe.json"), approved).unwrap();
+        std::fs::write(trusted.join("roe.json"), approved).unwrap();
+        materialize_engagement_roe_at("eng-a", &targets, &[], path, Some(&trusted))
+            .await
+            .expect("matching host-approved scope may be reused");
+
+        let different = ["192.0.2.77".to_owned()];
+        let error = materialize_engagement_roe_at("eng-a", &different, &[], path, Some(&trusted))
+            .await
+            .unwrap_err();
+        assert!(error.contains("requested targets differ"));
+
+        std::fs::write(workspace.join("plan/roe.json"), b"changed by sandbox").unwrap();
+        assert!(
+            materialize_engagement_roe_at("eng-a", &targets, &[], path, Some(&trusted))
+                .await
+                .is_err()
+        );
     }
 
     #[test]
