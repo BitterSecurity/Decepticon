@@ -17,7 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed correction of the release workflow image list to name Quantum Agent instead of LangGraph ([PR #2194](https://github.com/BitterSecurity/Decepticon/pull/2194)).
+- Changelog sync review for the merged release image listing correction ([PR #2195](https://github.com/BitterSecurity/Decepticon/pull/2195)).
+- Merged correction of the release workflow image list to name Quantum Agent instead of LangGraph ([PR #2194](https://github.com/BitterSecurity/Decepticon/pull/2194)).
 - Changelog sync review for the merged v2 journal key precheck ([PR #2192](https://github.com/BitterSecurity/Decepticon/pull/2192)).
 - Merged validation of Store, Assistant, and cron journal keys before v2 checkpoint migration starts PostgreSQL or creates a Quantum target; installed upgrade and rollback remain open ([PR #2191](https://github.com/BitterSecurity/Decepticon/pull/2191); [issues #2034](https://github.com/BitterSecurity/Decepticon/issues/2034), [#1254](https://github.com/BitterSecurity/Decepticon/issues/1254)).
 - Changelog sync review for the merged v2 checkpoint preflight ([PR #2190](https://github.com/BitterSecurity/Decepticon/pull/2190)).
