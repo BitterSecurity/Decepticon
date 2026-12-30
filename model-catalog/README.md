@@ -61,6 +61,8 @@ The upstream review report is not a runtime input. Reseller routes are not match
 different provider's price, and neither new routes nor billing overrides are
 automatically admitted. Review provider docs, lifecycle, proxy compatibility,
 generated routes and exact-head CI before merging a proposed update.
+Historical public records can remain in `catalog.json` for source review while
+the product overlay excludes a retired route from proxy and terminal outputs.
 
 Tests execute the actual generator CLI with synthetic records in temporary trees:
 one admitted-provider addition flows to routes (and SaaS picker), a new provider

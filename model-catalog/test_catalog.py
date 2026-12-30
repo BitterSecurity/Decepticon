@@ -291,6 +291,26 @@ def test_embedding_routes_remain_available_but_not_in_agent_picker(tmp_path: Pat
         assert identity in available
 
 
+def test_retired_direct_openai_route_is_not_served_or_offered() -> None:
+    historical = json.loads((ROOT / "model-catalog/catalog.json").read_text())
+    assert any(model["id"] == "openai/gpt-5-nano" for model in historical["models"])
+    config = yaml.safe_load((ROOT / "config/litellm.yaml").read_text())
+    active = {row["model_name"] for row in config["model_list"]}
+    optional = {
+        row["model_name"]
+        for row in json.loads((ROOT / "config/litellm_prod_catalog.json").read_text())["routes"]
+    }
+    assert "openai/gpt-5-nano" not in active | optional
+    assert "openai/gpt-6-luna" in active
+    assert {"openai/gpt-5.4": ["openai/gpt-6-luna"]} in config["router_settings"]["fallbacks"]
+    for path in (
+        "clients/tui/src/commands/currentProdModels.ts",
+        "clients/tui/src/commands/configuredModelRoutes.ts",
+        "clients/tui/src/commands/model.ts",
+    ):
+        assert "openai/gpt-5-nano" not in (ROOT / path).read_text()
+
+
 def test_mimo_routes_use_inference_host_and_preserve_model_ids(tmp_path: Path) -> None:
     shutil.copytree(ROOT / "model-catalog", tmp_path / "model-catalog")
     subprocess.run(

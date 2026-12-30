@@ -211,6 +211,7 @@ class Picker(Document):
 class Cli(Document):
     path: str
     groups: dict[str, list[str]]
+    exclude: list[str] = Field(default_factory=list)
 
 
 class Overlay(Document):
@@ -351,6 +352,7 @@ def generate(root: Path, check: bool = False) -> None:
             if (
                 model.id not in present
                 and model.id not in non_chat
+                and model.id not in overlay.cli.exclude
                 and "*" not in model.id
                 and any(
                     model.id.split("/")[0] in output.providers
