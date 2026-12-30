@@ -121,14 +121,10 @@ html[data-native-mac="true"] .desktop-toolbar[data-overlay-titlebar=true] {
 .desktop-rail[data-expanded=false] .rail-works,
 .desktop-rail[data-expanded=false] .rail-heading { display: none; }
 
-.desktop-workspace[data-panel=true] .desktop-chat-pane { --desktop-chat-header-height: 67px; }
 /* MS Choi: larger felt skink; tuck/contact still uses Manul desktop-companion-selector rules. */
 .desktop-chat-pane { --felt-portrait-size: 168px; }
 .desktop-chat-pane:has(.welcome-card) {
   --desktop-chat-header-height: calc(var(--felt-portrait-size) + var(--felt-glass-tuck, 42px) + 24px);
-}
-.desktop-chat-pane:has(.preview-notice):has(.welcome-card) {
-  --desktop-chat-header-height: calc(var(--felt-portrait-size) + var(--felt-glass-tuck, 42px) + 44px);
 }
 .desktop-companion-selector[data-glass-contact=decepticon] {
   isolation: isolate;
@@ -186,6 +182,7 @@ html[data-native-mac="true"] .desktop-toolbar[data-overlay-titlebar=true] {
 }
 /* Manul companion-chat: welcome is a left-aligned assistant message, not a centered banner card. */
 .transcript-content > .welcome-card {
+  width: 100%;
   margin-top: 8px;
 }
 .welcome-card .desktop-chat-message-assistant {

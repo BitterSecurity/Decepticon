@@ -11,12 +11,14 @@
     "tauri:dev": "node ../../scripts/desktop/dev-tauri.mjs"
   },
   "dependencies": {
+    "@base-ui/react": "1.10.0",
     "@fontsource-variable/geist": "^6.0.0",
     "@tauri-apps/api": "2.12.5",
     "lucide-react": "^1.96.0",
     "open-bot-avatar": "0.5.2",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "react-resizable-panels": "4.28.2"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.12.6",

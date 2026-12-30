@@ -1,3 +1,5 @@
+import { Group, Panel, Separator, usePanelRef } from "react-resizable-panels";
+import { ReportCard, EngagementPanel } from "./engagement-panel";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAtmosphereChrome } from "./atmosphere-chrome";
 import { ComposerExecutionMode } from "./composer-execution-mode";
@@ -13,7 +15,7 @@ import { WorkGlassUnderlay } from "./glass/underlay";
 import { nativeMac, nativeWindows, WindowCaption } from "./window-caption";
 import { WorkspaceSurface } from "./workspace-surface";
 import { ChatComposer, useChatDock } from "./chat-workspace";
-import { ArrowLeft, ArrowRight, PanelLeft } from "lucide-react";
+import { ArrowLeft, ArrowRight, PanelLeft, PanelRight } from "lucide-react";
 import { IconArrowUp, IconPlus } from "./toolbar-icons";
 import { browserPreview, createWork, executionRecord, firstMessage, intakeStatus, intakeTurn, listWorks, provisionWork, sendTurn, timeline, type ExecutionEvent, type FirstMessage, type IntakeStatus, type IntakeTurn, type Work } from "./work-api";
 
@@ -81,6 +83,10 @@ export function App() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [error, setError] = useState("");
+  const toolPane = usePanelRef();
+  const [notes] = useState(() => new Map<string, string>());
+  const [tool, setTool] = useState("Browser");
+  const [documentId, setDocumentId] = useState<string | null>(null);
   const [panel, setPanel] = useState(false);
   const [rail, setRail] = useState(false);
   const [notificationHost, setNotificationHost] = useState<HTMLDivElement | null>(null);
@@ -141,6 +147,8 @@ export function App() {
     setExecutionError("");
     setSelected(entry.selected);
     setPage(entry.page);
+    setTool("Browser");
+    setDocumentId(null);
     setPanel(false);
   }
 
@@ -155,6 +163,8 @@ export function App() {
     selection.current += 1;
     setRefreshAttempt(value => value + 1);
     setPage(next);
+    setTool("Browser");
+    setDocumentId(null);
     setPanel(false);
     remember({ selected, page: next });
   }
@@ -303,6 +313,11 @@ export function App() {
     return () => window.removeEventListener("keydown", escape);
   }, [panel]);
   function closePanel() { setPanel(false); requestAnimationFrame(() => conversation.current?.focus()); }
+  function openDocument(id: string | null) {
+    setDocumentId(id);
+    setTool("Report");
+    openPanel();
+  }
   function openPanel() { setPanel(true); requestAnimationFrame(() => panelClose.current?.focus()); }
 
   async function send() {
@@ -362,6 +377,8 @@ export function App() {
         <button type="button" className="sidebar-toggle" aria-label={rail ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={rail} aria-controls="desktop-navigation" onClick={() => setRail(!rail)}>
           <PanelLeft />
         </button>
+        {page === "chat" && <button type="button" aria-label="Engagement tools" title="Engagement tools"
+          aria-expanded={panel} onClick={panel ? closePanel : openPanel}><PanelRight /></button>}
         {nativeWindows ? <DesktopMenubar
           onNewEngagement={() => { selectWork(null); showPage("chat"); setError(""); }}
           onSettings={() => showPage("settings")}
@@ -374,6 +391,7 @@ export function App() {
           canGoForward={canGoForward}
         /> : null}
       </div>
+      {browserPreview && <span className="preview-notice">Browser preview · Tab-local data only</span>}
       {nativeWindows || nativeMac ? <>
         <div className="desktop-titlebar-drag" data-tauri-drag-region={nativeWindows || nativeMac ? true : undefined} aria-hidden="true" />
         {nativeWindows ? <WindowCaption notificationRef={setNotificationHost} onError={setError} /> : <div className="desktop-toolbar-glass desktop-titlebar-notifications" ref={setNotificationHost} />}
@@ -411,6 +429,8 @@ export function App() {
             </div>
           </div>
         </section> : <>
+          <Group className="engagement-split" orientation="horizontal">
+          <Panel id="conversation" minSize="340px">
           <div className="desktop-chat-pane">
             <header className="desktop-bar">
               <div className="desktop-identity desktop-companion-selector" data-glass-contact="decepticon">
@@ -428,12 +448,14 @@ export function App() {
             <section ref={conversation} className="desktop-conversation" data-workspace-page="chat" tabIndex={-1} aria-label="Decepticon engagement conversation">
               <h1 className="sr-only">{active?.title ?? "New engagement"}</h1>
               <div className="desktop-chat" data-dock="true">
-              {browserPreview && <div className="preview-notice">Browser preview. Works here stay in this tab and are not sent to the native service.</div>}
               <div ref={transcript} className="desktop-transcript" role="log" tabIndex={0} aria-live="polite" onScroll={event => { const node = event.currentTarget; pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 8; }}>
                 <div ref={content} className="transcript-content">
                   {!active && <WelcomeMessage />}
                   {first && <div className="bubble-row user"><div className="bubble">{first.content}</div></div>}
-                  {turns.map(turn => <Fragment key={turn.id}>{turn.request_id !== first?.request_id && <div className="bubble-row user"><div className="bubble">{turn.user_content}</div></div>}{turn.assistant_content && <div className="bubble-row assistant"><div className="bubble">{turn.assistant_content}</div></div>}</Fragment>)}
+                  {turns.map(turn => <Fragment key={turn.id}>{turn.request_id !== first?.request_id && <div className="bubble-row user"><div className="bubble">{turn.user_content}</div></div>}{turn.assistant_content && <div className="bubble-row assistant"><div className="bubble">{turn.assistant_content}
+                    {turn.assistant_content.length > 600 && <ReportCard title="Open in reader" description="Assistant response" onOpen={() => openDocument(turn.id)} />}
+                  </div></div>}</Fragment>)}
+                  {browserPreview && <ReportCard title="Access review" description="Sample report · 2 findings" onOpen={() => openDocument(null)} />}
                   {execution.map(event => <div key={event.sequence} className="bubble-row assistant"><div className="bubble">{executionText(event)}</div></div>)}
                   {runStatus && <div className="pending-note">Run {runStatus}</div>}
                   {historyError && <p role="alert" className="error">Could not read saved history. {historyError} <button type="button" onClick={retryObservation}>Retry</button></p>}
@@ -461,7 +483,19 @@ export function App() {
               </div>
             </section>
           </div>
-          {panel && <aside className="detail-panel" aria-label="Engagement details"><div className="detail-header"><strong>Engagement details</strong><button ref={panelClose} type="button" onClick={closePanel} aria-label="Close engagement details">×</button></div><div className="detail-section"><span className="eyebrow">CURRENT ENGAGEMENT</span><h2>{active?.title ?? "Start a conversation"}</h2><p>{active ? "Messages are saved on this device. Scope review will appear here when available." : "Your first message creates a private engagement on this device."}</p></div>{active && <div className="detail-section"><span className="eyebrow">STATUS</span><p>{stateLabel(active)}</p><p>Run and findings are unavailable until an approved scope and isolated sandbox exist.</p></div>}</aside>}
+          </Panel>
+          {panel && <Separator className="tool-divider" aria-label="Resize workspace" />}
+          {panel && <Panel id="workspace" defaultSize="50%" minSize="300px" panelRef={toolPane}>
+            <EngagementPanel key={active?.id} work={active} status={active && stateLabel(active)}
+              tool={tool} onToolChange={setTool}
+              response={turns.find(turn => turn.work_id === active?.id && turn.id === documentId)?.assistant_content}
+              notes={notes} closeRef={panelClose} onClose={closePanel}
+              onResize={() => {
+                const pane = toolPane.current;
+                if (pane) pane.resize(pane.getSize().asPercentage > 51 ? "50%" : "72%");
+              }} />
+          </Panel>}
+          </Group>
         </>}
       </WorkspaceSurface>
     </div>
