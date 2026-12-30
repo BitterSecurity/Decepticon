@@ -288,8 +288,10 @@ class Proof:
         self.restored = Install(Path(f"/tmp/decepticon-rollback-{suffix}-back"), self.report_dir)
         self.restored_project = f"{self.project}b"
         self.checks: list[dict[str, object]] = []
+        self.diagnostics: list[dict[str, object]] = []
         self.candidate_thread = ""
         self.candidate_conversation: dict[str, object] = {}
+        self.candidate_state: dict[str, object] = {}
         self.candidate_target_fingerprint: dict[str, object] = {}
         self.rollback_thread = ""
         self.rollback_conversation: dict[str, object] = {}
@@ -307,6 +309,12 @@ class Proof:
     def require(self, phase: str, name: str, passed: bool, detail: object = "") -> None:
         if not self.check(phase, name, passed, detail):
             raise RuntimeError(f"cannot continue after: {name}")
+
+    def diagnostic(self, phase: str, name: str, result: dict[str, object]) -> None:
+        """Record bounded probe results without raw state or source identifiers."""
+        self.diagnostics.append({"phase": phase, "name": name, **result})
+        print(f"PROBE [{phase}] {name} {json.dumps(result, sort_keys=True)}")
+        sys.stdout.flush()
 
     def inspect_candidate_images(self) -> dict[str, str]:
         images = {}
@@ -941,9 +949,90 @@ class Proof:
                 and bool(self.candidate_conversation.get("messages")),
                 self.candidate_conversation.get("status"),
             )
+            raw_status, raw_state = install.request(
+                "GET", f"/threads/{self.candidate_thread}/state", token=token
+            )
+            if raw_status == 200 and isinstance(raw_state, dict):
+                values = raw_state.get("values")
+                if isinstance(values, dict):
+                    self.candidate_state = raw_state
+            self.diagnostic(
+                "upgrade",
+                "candidate state available for isolated v2 reverse probe",
+                {
+                    "status": raw_status,
+                    "available": bool(self.candidate_state),
+                    "value_fields": len(self.candidate_state.get("values", {})),
+                },
+            )
             self.candidate_target_fingerprint = self.target_thread_fingerprint(install, "upgrade")
 
     # Rollback
+
+    def probe_reverse_state(self, install: Install) -> None:
+        """Try the pinned v2 bulk-state API only in the isolated backup restore."""
+        values = self.candidate_state.get("values")
+        if not self.candidate_thread or not isinstance(values, dict):
+            self.diagnostic(
+                "rollback-from-backup",
+                "v2 accepts candidate current state through its public API",
+                {"available": False},
+            )
+            return
+        status, _ = install.request(
+            "POST",
+            "/threads",
+            {
+                "thread_id": self.candidate_thread,
+                "metadata": {"graph_id": "decepticon"},
+                "supersteps": [
+                    {
+                        "updates": [
+                            {
+                                "values": values,
+                                "as_node": "SearchRuntimeMiddleware.after_model",
+                            }
+                        ]
+                    }
+                ],
+            },
+        )
+        read_status, state = (0, None)
+        # Pinned langgraph-api 0.10.0 returns 201 when it created the thread
+        # but its bulk state update failed. Read that partial result too.
+        if status in (200, 201):
+            read_status, state = install.request("GET", f"/threads/{self.candidate_thread}/state")
+        read_values = state.get("values") if isinstance(state, dict) else None
+        input_messages = values.get("messages")
+        output_messages = read_values.get("messages") if isinstance(read_values, dict) else None
+
+        def message_projection(messages: object) -> list[list[object]] | None:
+            if not isinstance(messages, list) or not all(
+                isinstance(message, dict) for message in messages
+            ):
+                return None
+            return [[message.get("type"), message.get("content")] for message in messages]
+
+        input_projection = message_projection(input_messages)
+        output_projection = message_projection(output_messages)
+        self.diagnostic(
+            "rollback-from-backup",
+            "v2 accepts candidate current state through its public API",
+            {
+                "available": True,
+                "create_status": status,
+                "partial_create": status == 201,
+                "read_status": read_status,
+                "input_fields": len(values),
+                "read_fields": len(read_values) if isinstance(read_values, dict) else 0,
+                "values_equal": read_values == values,
+                "messages_equal": (
+                    isinstance(read_values, dict) and output_messages == input_messages
+                ),
+                "message_content_equal": bool(input_projection)
+                and output_projection == input_projection,
+            },
+        )
 
     def verify_old(self, phase: str, install: Install, before: dict[str, object]) -> None:
         code, output = install.serve(f"{phase}-serve")
@@ -970,6 +1059,8 @@ class Proof:
                     and retained["checkpoints"]["rows"] > 0,
                     "candidate target row or checkpoint set changed",
                 )
+            if phase == "rollback-from-backup":
+                self.probe_reverse_state(install)
         status, thread = install.request(
             "POST", "/threads", {"metadata": {"graph_id": "decepticon"}}
         )
@@ -1170,6 +1261,7 @@ class Proof:
                 "model_stub_host": self.stub_host,
                 "root": str(self.install.root),
                 "checks": self.checks,
+                "diagnostics": self.diagnostics,
             }
             (self.report_dir / "report.json").write_text(json.dumps(report, indent=2) + "\n")
         failed = [c for c in self.checks if not c["passed"]]

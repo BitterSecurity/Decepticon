@@ -620,5 +620,26 @@ reports only pass/fail. This distinguishes v2's 404 from deletion or a change
 in the candidate's stored logical row content.
 A read-only check on an existing disposable PostgreSQL 16 Quantum database
 returned stable fingerprints for its thread and historical checkpoints. The
-new installed check has not run yet. It does not turn a v2 404 into a passing
-rollback or prove candidate work is included in a pre-upgrade backup.
+exact head `cddb8706774f55af42edd7f7a79c59d5e1316c4e` then passed
+[full CI](https://github.com/BitterSecurity/Decepticon/actions/runs/52672492134)
+with 38 successful jobs, one intentional skip and no failures. Its
+[installed qualification](https://github.com/BitterSecurity/Decepticon/actions/runs/52672491925)
+reported **62 passed, 3 failed**. The candidate PostgreSQL row fingerprint
+check passed while v2 ran in place, so the candidate thread and checkpoint
+rows retained the same canonical logical content at the measured points.
+The candidate-only thread still returned 404 in both v2 rollback installs,
+and v3 re-entry still refused the changed SOURCE receipt after a v2 rollback
+write. The new check does not turn a v2 404 into a passing rollback or prove
+candidate work is included in a pre-upgrade backup.
+
+An isolated diagnostic in the **separate backup restore** also submits the
+candidate's current `values` through v2.2.2's documented thread creation
+`supersteps` API, using the same thread ID. It runs after the candidate-only
+404 assertion and does not alter the original project's Python source or the
+rollback verdict. The report records only HTTP statuses, field counts and
+equality booleans, never the state or messages. Acceptance of current values
+would establish only a possible reverse transfer surface: it would not prove
+historical checkpoints, run records, interrupts or later resume parity. The
+hosted result is pending. The pinned `langgraph-api 0.10.0` creates a thread
+before applying `supersteps` and returns HTTP 201 if the state update fails;
+the probe reads that partial thread too and does not count it as a transfer.
