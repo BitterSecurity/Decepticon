@@ -23,7 +23,9 @@
     "langsmith": "0.6.3",
     "@langchain/core": {
       "langsmith": "0.6.3"
-    }
+    },
+    "effect": "^3.22.6",
+    "mysql2": "^3.27.0"
   },
   "allowScripts": {
     "node-pty": true,
