@@ -1,6 +1,6 @@
 //! Host-owned RoE and approval state for launcher-bound engagements.
 
-use std::io;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
@@ -130,10 +130,29 @@ pub(crate) fn approvals_dir(workspace: &Path) -> Result<PathBuf, String> {
 }
 
 pub(crate) fn read_regular(path: &Path) -> io::Result<Vec<u8>> {
-    if path.symlink_metadata()?.file_type().is_symlink() {
-        return Err(io::Error::other("refusing a symlinked RoE"));
+    #[cfg(unix)]
+    let mut file = {
+        use rustix::fs::{Mode, OFlags};
+        let descriptor = rustix::fs::open(
+            path,
+            OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK,
+            Mode::empty(),
+        )?;
+        std::fs::File::from(descriptor)
+    };
+    #[cfg(not(unix))]
+    let mut file = {
+        if path.symlink_metadata()?.file_type().is_symlink() {
+            return Err(io::Error::other("refusing a symlinked RoE"));
+        }
+        std::fs::File::open(path)?
+    };
+    if !file.metadata()?.is_file() {
+        return Err(io::Error::other("refusing a non-regular RoE"));
     }
-    std::fs::read(path)
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes)?;
+    Ok(bytes)
 }
 
 pub(crate) fn roe_bytes(workspace: &Path) -> Result<Vec<u8>, String> {
@@ -253,5 +272,20 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn roe_reader_refuses_a_fifo_without_waiting_for_a_writer() {
+        let temp = tempfile::tempdir().unwrap();
+        let fifo = temp.path().join("roe.json");
+        assert!(
+            std::process::Command::new("mkfifo")
+                .arg(&fifo)
+                .status()
+                .unwrap()
+                .success()
+        );
+        assert!(read_regular(&fifo).is_err());
     }
 }
