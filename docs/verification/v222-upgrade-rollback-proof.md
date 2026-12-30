@@ -697,3 +697,25 @@ The two original v2 rollback 404s and candidate re-entry receipt refusal
 remain. The follow-up diagnostic records only the names of nonempty omitted
 graph fields in this disposable synthetic conversation, never their values
 or messages, so the missing state contract can be mapped or rejected safely.
+
+Exact head `11b74bb2541c83ac0f6478ff9d1746e741d42bca` passed
+[full CI](https://github.com/BitterSecurity/Decepticon/actions/runs/52690746718)
+with 38 successful jobs, one intentional skip and zero failures. Its
+[installed qualification](https://github.com/BitterSecurity/Decepticon/actions/runs/52690746737)
+again reported **62 passed, 3 failed**. The four candidate-only fields were
+identified; `skills_metadata` was the sole nonempty omitted field. The sole
+nonempty v2-only field was `authorization_confirmed` (the diagnostic does not
+distinguish `false` from `true`). Shared non-message fields remained equal,
+and `next` and `tasks` matched in this synthetic case. Neither the meaning of
+`skills_metadata` for custom skills nor the trust boundary for
+`authorization_confirmed` is qualified by that readback.
+
+On 2026-12-30 KST, a local read-only `plan-reentry BASELINE SOURCE TARGET`
+prototype was exercised against a disposable PostgreSQL 16 database. It
+accepted an unchanged v2 baseline plus one new independent thread and its
+terminal run, preserved baseline `verify`, and rejected a colliding target
+thread and a colliding run ID. The helper's 35 non-ignored unit tests and 15
+non-ignored CLI integration tests also passed locally. This is eligibility
+only: it neither imports new rows nor updates a generation-linked receipt. It
+does not change the installed **62 passed, 3 failed** result or qualify
+rollback, merge, or RC publication.

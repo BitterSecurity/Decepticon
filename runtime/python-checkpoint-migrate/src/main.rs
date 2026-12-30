@@ -25,6 +25,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
+mod reentry;
+
 // Published Decepticon v2.2.2 image sha256:dfebfd8b01cab108abd66ce83b0ba30c4fbc43d3334b53c3504021f6640811cb,
 // /app/langgraph.json and langgraph_api/graph.py. This is the historical SOURCE roster,
 // not the destination runtime's evolving graph selection.
@@ -137,7 +139,7 @@ impl Ord for HashableValue {
     }
 }
 
-const USAGE: &str = "usage: python_checkpoint_migrate [-h] {inspect,catalog,run-catalog,preflight,migrate,verify} SOURCE [TARGET]";
+const USAGE: &str = "usage: python_checkpoint_migrate [-h] {inspect,catalog,run-catalog,preflight,migrate,verify} SOURCE [TARGET]\n       python_checkpoint_migrate plan-reentry BASELINE SOURCE TARGET";
 const OPS: &str = ".langgraph_ops.pckl";
 
 const QUANTUM_KEYS: &[&str] = &[
@@ -210,6 +212,7 @@ enum Action {
     Preflight(OsString),
     Migrate(OsString, OsString),
     Verify(OsString, OsString),
+    PlanReentry(OsString, OsString, OsString),
 }
 
 struct SourceStore {
@@ -231,7 +234,7 @@ struct MigrationReceipt {
     assistant_baseline: Option<Value>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct DecodedStore {
     threads: Vec<DecodedThread>,
     assistants: Vec<DecodedAssistant>,
@@ -241,7 +244,7 @@ struct DecodedStore {
     runs: Vec<Run>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct DecodedItem {
     namespace: Vec<String>,
     key: String,
@@ -266,7 +269,7 @@ struct DecodedAssistantVersion {
     record: Value,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct DecodedThread {
     thread_id: String,
     status: String,
@@ -283,7 +286,7 @@ struct DecodedThread {
     messages_readable: bool,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct DecodedCheckpoint {
     ns: String,
     checkpoint_id: String,
@@ -308,7 +311,7 @@ enum CurrentLineage {
     HistoricalFork,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct DecodedWrite {
     task_id: String,
     idx: i32,
@@ -318,7 +321,7 @@ struct DecodedWrite {
     data_b64: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct DecodedBlob {
     version: String,
     kind: String,
@@ -398,6 +401,9 @@ fn parse_args() -> Result<Option<Action>, String> {
         [a, s] if a == "preflight" => Ok(Some(Action::Preflight(s.clone()))),
         [a, s, t] if a == "migrate" => Ok(Some(Action::Migrate(s.clone(), t.clone()))),
         [a, s, t] if a == "verify" => Ok(Some(Action::Verify(s.clone(), t.clone()))),
+        [a, b, s, t] if a == "plan-reentry" => {
+            Ok(Some(Action::PlanReentry(b.clone(), s.clone(), t.clone())))
+        }
         [] => Err("expected ACTION SOURCE [TARGET]".to_owned()),
         [a, ..] => Err(format!("invalid operands for {a:?}")),
     }
@@ -417,6 +423,9 @@ fn run(action: Action) -> io::Result<()> {
         Action::Preflight(source) => preflight(Path::new(&source)),
         Action::Migrate(source, target) => migrate(Path::new(&source), &uri(&target)?),
         Action::Verify(source, target) => verify(Path::new(&source), &uri(&target)?),
+        Action::PlanReentry(baseline, source, target) => {
+            reentry::plan_reentry(Path::new(&baseline), Path::new(&source), &uri(&target)?)
+        }
     }
 }
 

@@ -57,6 +57,170 @@ for name, data in files.items():
 
 #[cfg(target_os = "linux")]
 #[test]
+#[ignore = "requires a disposable empty PostgreSQL database named pcm_reentry_*"]
+fn reentry_plan_checks_baseline_and_target_without_writes() {
+    let uri = std::env::var("DECEPTICON_REENTRY_PG_URI").expect("disposable PostgreSQL URI");
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(&uri, tokio_postgres::NoTls)
+            .await
+            .unwrap();
+        let connection = tokio::spawn(async move { connection.await.unwrap() });
+        let database: String = client
+            .query_one("SELECT current_database()", &[])
+            .await
+            .unwrap()
+            .get(0);
+        assert!(
+            database.starts_with("pcm_reentry_"),
+            "refuse non-fixture database"
+        );
+        let tables: i64 = client
+            .query_one(
+                "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'",
+                &[],
+            )
+            .await
+            .unwrap()
+            .get(0);
+        assert_eq!(tables, 0, "refuse nonempty target");
+        drop(client);
+        connection.await.unwrap();
+    });
+
+    let dir = tempfile::tempdir().unwrap();
+    let baseline = dir.path().join("baseline");
+    let current = dir.path().join("current");
+    system_seed_source(&baseline);
+    let update = r#"
+import pickle, sys
+from datetime import datetime, timezone
+from pathlib import Path
+from uuid import UUID
+root, thread_id = Path(sys.argv[1]), sys.argv[2]
+path = root / '.langgraph_ops.pckl'
+ops = pickle.loads(path.read_bytes())
+now = datetime(2026, 12, 30, tzinfo=timezone.utc)
+ops['threads'].append({'thread_id': thread_id, 'status': 'idle',
+    'created_at': now, 'updated_at': now, 'state_updated_at': now,
+    'metadata': {}, 'config': {}, 'values': {}, 'interrupts': None, 'error': None})
+if len(sys.argv) > 3 and sys.argv[3] == 'with-run':
+    run_id = UUID('11111111-1111-4111-8111-111111111111')
+    ops['runs'].append({'run_id': run_id, 'thread_id': UUID(thread_id),
+        'assistant_id': ops['assistants'][0]['assistant_id'],
+        'created_at': now, 'updated_at': now, 'status': 'success',
+        'metadata': {}, 'kwargs': {'input': 'fixture'},
+        'multitask_strategy': 'reject'})
+    retry = root / '.langgraph_retry_counter.pckl'
+    counters = pickle.loads(retry.read_bytes())
+    counters[run_id] = 1
+    retry.write_bytes(pickle.dumps(counters, protocol=2))
+path.write_bytes(pickle.dumps(ops, protocol=2))
+"#;
+    let original_id = "22222222-2222-4222-8222-222222222222";
+    let new_id = "33333333-3333-4333-8333-333333333333";
+    let append = |source: &std::path::Path, id: &str, with_run: bool| {
+        assert!(
+            Command::new("python3")
+                .args([
+                    "-c",
+                    update,
+                    source.to_str().unwrap(),
+                    id,
+                    if with_run { "with-run" } else { "without-run" },
+                ])
+                .status()
+                .unwrap()
+                .success()
+        );
+    };
+    append(&baseline, original_id, false);
+    let migrated = cli(&["migrate", baseline.to_str().unwrap(), &uri]);
+    assert!(
+        migrated.status.success(),
+        "{}",
+        String::from_utf8_lossy(&migrated.stderr)
+    );
+    fs::create_dir(&current).unwrap();
+    for entry in fs::read_dir(&baseline).unwrap() {
+        let entry = entry.unwrap();
+        fs::copy(entry.path(), current.join(entry.file_name())).unwrap();
+    }
+    append(&current, new_id, true);
+    let args = [
+        "plan-reentry",
+        baseline.to_str().unwrap(),
+        current.to_str().unwrap(),
+        &uri,
+    ];
+    let eligible = cli(&args);
+    assert!(
+        eligible.status.success(),
+        "{}",
+        String::from_utf8_lossy(&eligible.stderr)
+    );
+    assert!(String::from_utf8_lossy(&eligible.stdout).contains("read-only, no target writes"));
+    assert!(String::from_utf8_lossy(&eligible.stdout).contains("1 terminal run(s)"));
+    let verified = cli(&["verify", baseline.to_str().unwrap(), &uri]);
+    assert!(verified.status.success(), "planner changed target");
+
+    runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(&uri, tokio_postgres::NoTls)
+            .await
+            .unwrap();
+        let connection = tokio::spawn(async move { connection.await.unwrap() });
+        client
+            .execute(
+                "INSERT INTO lgs_run (run_id, thread_id, status, data) VALUES ($1, $2, 'success', '{}'::jsonb)",
+                &[&"11111111-1111-4111-8111-111111111111", &original_id],
+            )
+            .await
+            .unwrap();
+        drop(client);
+        connection.await.unwrap();
+    });
+    let run_collision = cli(&args);
+    assert!(!run_collision.status.success());
+    assert!(
+        String::from_utf8_lossy(&run_collision.stderr)
+            .contains("new SOURCE run collides with target data")
+    );
+
+    runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(&uri, tokio_postgres::NoTls)
+            .await
+            .unwrap();
+        let connection = tokio::spawn(async move { connection.await.unwrap() });
+        client
+            .execute(
+                "DELETE FROM lgs_run WHERE run_id=$1",
+                &[&"11111111-1111-4111-8111-111111111111"],
+            )
+            .await
+            .unwrap();
+        client
+            .execute(
+                "INSERT INTO lgs_thread (thread_id, data, vals) SELECT $1, data, vals FROM lgs_thread WHERE thread_id=$2",
+                &[&new_id, &original_id],
+            )
+            .await
+            .unwrap();
+        drop(client);
+        connection.await.unwrap();
+    });
+    let collision = cli(&args);
+    assert!(!collision.status.success());
+    assert!(
+        String::from_utf8_lossy(&collision.stderr)
+            .contains("new SOURCE thread collides with target data")
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
 #[ignore = "requires a disposable empty PostgreSQL database named pcm_run_*"]
 fn successful_v222_run_migrates_and_verifies_in_postgres() {
     use quantum_agent_api::meta::MetaStore;
