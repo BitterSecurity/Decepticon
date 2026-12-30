@@ -11,18 +11,7 @@ import (
 )
 
 func legacyRoeBytes(workspacePath string) ([]byte, error) {
-	path := filepath.Join(workspacePath, "plan", "roe.json")
-	info, err := os.Lstat(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("legacy workspace RoE is not a regular file: %s", path)
-	}
-	return os.ReadFile(path)
+	return readLegacyRoe(workspacePath)
 }
 
 // LegacyRoeDigest identifies a scope that has never been approved into host
