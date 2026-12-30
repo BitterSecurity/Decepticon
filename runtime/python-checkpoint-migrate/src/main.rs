@@ -8,7 +8,9 @@ use std::path::{Path, PathBuf};
 
 use base64::Engine;
 use quantum_agent_api::meta::MetaStore;
-use quantum_agent_api::model::{Assistant, AssistantVersion, Cron, Thread, ThreadStatus};
+use quantum_agent_api::model::{
+    Assistant, AssistantVersion, Cron, Run, RunStatus, Thread, ThreadStatus,
+};
 use quantum_agent_api::pg::PgMeta;
 use quantum_agent_checkpoint::base::id::new_ckpt_id;
 use quantum_agent_checkpoint::base::{
@@ -23,6 +25,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
+mod reentry;
 mod target_schema;
 
 // Published Decepticon v2.2.2 image sha256:dfebfd8b01cab108abd66ce83b0ba30c4fbc43d3334b53c3504021f6640811cb,
@@ -76,6 +79,7 @@ enum PickleValue {
     Item(BTreeMap<HashableValue, PickleValue>),
     UnbuiltItem(usize),
     Global(String, String),
+    Instance(String, String, usize),
 }
 
 #[derive(Clone, Debug)]
@@ -136,7 +140,7 @@ impl Ord for HashableValue {
     }
 }
 
-const USAGE: &str = "usage: python_checkpoint_migrate [-h] {inspect,catalog,run-catalog,preflight,migrate,verify} SOURCE [TARGET]";
+const USAGE: &str = "usage: python_checkpoint_migrate [-h] {inspect,catalog,run-catalog,preflight,migrate,verify} SOURCE [TARGET]\n       python_checkpoint_migrate plan-reentry BASELINE SOURCE TARGET";
 const OPS: &str = ".langgraph_ops.pckl";
 
 const QUANTUM_KEYS: &[&str] = &[
@@ -209,6 +213,7 @@ enum Action {
     Preflight(OsString),
     Migrate(OsString, OsString),
     Verify(OsString, OsString),
+    PlanReentry(OsString, OsString, OsString),
 }
 
 struct SourceStore {
@@ -230,15 +235,17 @@ struct MigrationReceipt {
     assistant_baseline: Option<Value>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct DecodedStore {
     threads: Vec<DecodedThread>,
     assistants: Vec<DecodedAssistant>,
     items: Vec<DecodedItem>,
     crons: Vec<Cron>,
+    #[serde(default)]
+    runs: Vec<Run>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct DecodedItem {
     namespace: Vec<String>,
     key: String,
@@ -263,7 +270,7 @@ struct DecodedAssistantVersion {
     record: Value,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct DecodedThread {
     thread_id: String,
     status: String,
@@ -280,7 +287,7 @@ struct DecodedThread {
     messages_readable: bool,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct DecodedCheckpoint {
     ns: String,
     checkpoint_id: String,
@@ -305,7 +312,7 @@ enum CurrentLineage {
     HistoricalFork,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct DecodedWrite {
     task_id: String,
     idx: i32,
@@ -315,7 +322,7 @@ struct DecodedWrite {
     data_b64: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct DecodedBlob {
     version: String,
     kind: String,
@@ -395,6 +402,9 @@ fn parse_args() -> Result<Option<Action>, String> {
         [a, s] if a == "preflight" => Ok(Some(Action::Preflight(s.clone()))),
         [a, s, t] if a == "migrate" => Ok(Some(Action::Migrate(s.clone(), t.clone()))),
         [a, s, t] if a == "verify" => Ok(Some(Action::Verify(s.clone(), t.clone()))),
+        [a, b, s, t] if a == "plan-reentry" => {
+            Ok(Some(Action::PlanReentry(b.clone(), s.clone(), t.clone())))
+        }
         [] => Err("expected ACTION SOURCE [TARGET]".to_owned()),
         [a, ..] => Err(format!("invalid operands for {a:?}")),
     }
@@ -414,6 +424,9 @@ fn run(action: Action) -> io::Result<()> {
         Action::Preflight(source) => preflight(Path::new(&source)),
         Action::Migrate(source, target) => migrate(Path::new(&source), &uri(&target)?),
         Action::Verify(source, target) => verify(Path::new(&source), &uri(&target)?),
+        Action::PlanReentry(baseline, source, target) => {
+            reentry::plan_reentry(Path::new(&baseline), Path::new(&source), &uri(&target)?)
+        }
     }
 }
 
@@ -616,6 +629,7 @@ fn run_inventory(
     }
     let mut seen = BTreeSet::new();
     let mut run_rows = Vec::with_capacity(runs.len());
+    let mut non_json_shapes = BTreeSet::new();
     for (source_index, record) in runs.iter().enumerate() {
         let row =
             pickle_dict(record).ok_or_else(|| decode_error("run-catalog run row is not a dict"))?;
@@ -660,6 +674,11 @@ fn run_inventory(
         if !seen.insert(run_id) {
             return Err(decode_error("run-catalog duplicate run ID"));
         }
+        for field in ["metadata", "kwargs"] {
+            if let Some(value) = dict_get(row, field) {
+                collect_non_json_shapes(value, field, &mut non_json_shapes);
+            }
+        }
         run_rows.push(json!({
             "source_index": source_index,
             "run_id": run_id.to_string(),
@@ -693,6 +712,7 @@ fn run_inventory(
         "source_retry_sha256": file_sha(".langgraph_retry_counter.pckl")?,
         "run_rows": run_rows,
         "counter_rows": counter_rows,
+        "non_json_shapes": non_json_shapes,
     }))
 }
 
@@ -955,6 +975,10 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
 }
 
 fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
+    verify_with_report(source, target, true)
+}
+
+fn verify_with_report(source: &Path, target: &TargetDb, report_success: bool) -> io::Result<()> {
     require_assistant_journal_key()?;
     require_store_journal_key()?;
     let store = open_source(source)?;
@@ -1001,7 +1025,9 @@ fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
     if open_source(&store.dir)?.files != recorded.files {
         return Err(io::Error::other("SOURCE changed during verification"));
     }
-    println!("migration receipt verified; live assistant and cron state authenticated");
+    if report_success {
+        println!("migration receipt verified; live assistant and cron state authenticated");
+    }
     Ok(())
 }
 
@@ -1088,6 +1114,82 @@ fn require_cron_auth_key() -> io::Result<()> {
     Ok(())
 }
 
+fn checkpoint_readback_projection(mut checkpoint: Checkpoint) -> Checkpoint {
+    // The pinned PgSaver stores an `empty` blob for the historical version,
+    // but its `get_tuple` omits that marker from channel_values. Keep the raw
+    // SOURCE blob in PostgreSQL and compare the framework's visible form here.
+    checkpoint
+        .channel_values
+        .retain(|_, value| !value.is_empty_marker());
+    checkpoint
+}
+
+fn checkpoint_difference_summary(
+    stored: &Checkpoint,
+    planned: &Checkpoint,
+    metadata_differs: bool,
+    parent_differs: bool,
+) -> String {
+    // Keep the diagnostic bounded to schema field names and counts. A source
+    // checkpoint may contain private channel names, values, or metadata.
+    let mut fields = Vec::new();
+    if stored.v != planned.v {
+        fields.push("v");
+    }
+    if stored.id != planned.id {
+        fields.push("id");
+    }
+    if stored.ts != planned.ts {
+        fields.push("ts");
+    }
+    if stored.channel_values != planned.channel_values {
+        fields.push("channel_values");
+    }
+    if stored.channel_versions != planned.channel_versions {
+        fields.push("channel_versions");
+    }
+    if stored.versions_seen != planned.versions_seen {
+        fields.push("versions_seen");
+    }
+    if stored.updated_channels != planned.updated_channels {
+        fields.push("updated_channels");
+    }
+    if stored.extra != planned.extra {
+        fields.push("extra");
+    }
+    let missing_empty = planned
+        .channel_values
+        .iter()
+        .filter(|(key, value)| value.is_empty_marker() && !stored.channel_values.contains_key(*key))
+        .count();
+    let missing_other = planned
+        .channel_values
+        .iter()
+        .filter(|(key, value)| {
+            !value.is_empty_marker() && !stored.channel_values.contains_key(*key)
+        })
+        .count();
+    let changed = planned
+        .channel_values
+        .iter()
+        .filter(|(key, value)| {
+            stored
+                .channel_values
+                .get(*key)
+                .is_some_and(|stored| stored != *value)
+        })
+        .count();
+    let extra = stored
+        .channel_values
+        .keys()
+        .filter(|key| !planned.channel_values.contains_key(*key))
+        .count();
+    format!(
+        "checkpoint_fields={}; channels_missing_empty={missing_empty}; channels_missing_other={missing_other}; channels_changed={changed}; channels_extra={extra}; metadata={metadata_differs}; parent={parent_differs}",
+        fields.join(",")
+    )
+}
+
 fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io::Result<()> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -1120,6 +1222,18 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
                 }
             }
         }
+        for expected in &decoded.runs {
+            let actual = meta
+                .run_of_thread(&expected.thread_id, &expected.run_id)
+                .await
+                .map_err(io::Error::other)?
+                .ok_or_else(|| io::Error::other("migrated terminal run is missing"))?;
+            if serde_json::to_value(&actual).map_err(io::Error::other)?
+                != serde_json::to_value(expected).map_err(io::Error::other)?
+            {
+                return Err(io::Error::other("migrated terminal run differs from SOURCE"));
+            }
+        }
         for thread in &decoded.threads {
             if matches!(classify(thread), ThreadDisposition::Unsupported { .. }) {
                 return Err(io::Error::other("SOURCE has an unsupported thread"));
@@ -1131,6 +1245,8 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
                 .ok_or_else(|| io::Error::other("migrated target thread is missing"))?;
             let bridge = bridge_plan(thread)?;
             if let Some(bridge) = &bridge {
+                let expected_checkpoint =
+                    checkpoint_readback_projection(bridge.checkpoint.clone());
                 let stored = saver
                     .get_tuple(&CheckpointConfig::new(
                         &thread.thread_id,
@@ -1140,17 +1256,24 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
                     .await
                     .map_err(io::Error::other)?
                     .ok_or_else(|| io::Error::other("migration bridge checkpoint is missing"))?;
-                if stored.checkpoint != bridge.checkpoint
+                let parent_matches = stored
+                    .parent_config
+                    .as_ref()
+                    .and_then(|parent| parent.checkpoint_id.as_deref())
+                    == Some(bridge.parent_id.as_str());
+                if stored.checkpoint != expected_checkpoint
                     || stored.metadata != bridge.metadata
-                    || stored
-                        .parent_config
-                        .as_ref()
-                        .and_then(|parent| parent.checkpoint_id.as_deref())
-                        != Some(bridge.parent_id.as_str())
+                    || !parent_matches
                 {
-                    return Err(io::Error::other(
-                        "migration bridge checkpoint differs from SOURCE plan",
-                    ));
+                    return Err(io::Error::other(format!(
+                        "migration bridge checkpoint differs from SOURCE plan ({})",
+                        checkpoint_difference_summary(
+                            &stored.checkpoint,
+                            &expected_checkpoint,
+                            stored.metadata != bridge.metadata,
+                            !parent_matches,
+                        )
+                    )));
                 }
             }
             let expected = quantum_thread(
@@ -1213,18 +1336,48 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
                     .await
                     .map_err(io::Error::other)?
                     .ok_or_else(|| io::Error::other("migrated target checkpoint is missing"))?;
-                let expected = checkpoint_from(item)?;
+                let expected = checkpoint_readback_projection(checkpoint_from(item)?);
+                let parent_matches = stored
+                    .parent_config
+                    .as_ref()
+                    .and_then(|p| p.checkpoint_id.as_deref())
+                    == item.parent_checkpoint_id.as_deref();
                 if stored.checkpoint != expected
                     || stored.metadata != item.metadata
-                    || stored
-                        .parent_config
-                        .as_ref()
-                        .and_then(|p| p.checkpoint_id.as_deref())
-                        != item.parent_checkpoint_id.as_deref()
+                    || !parent_matches
                 {
-                    return Err(io::Error::other(
-                        "migrated target checkpoint differs from SOURCE",
-                    ));
+                    return Err(io::Error::other(format!(
+                        "migrated target checkpoint differs from SOURCE ({})",
+                        checkpoint_difference_summary(
+                            &stored.checkpoint,
+                            &expected,
+                            stored.metadata != item.metadata,
+                            !parent_matches,
+                        )
+                    )));
+                }
+                for (channel, blob) in &item.blobs {
+                    if blob.kind != "empty" {
+                        continue;
+                    }
+                    let row = write_client
+                        .query_opt(
+                            "SELECT type, blob FROM checkpoint_blobs WHERE thread_id=$1 AND checkpoint_ns=$2 AND channel=$3 AND version=$4",
+                            &[&thread.thread_id, &item.ns, channel, &blob.version],
+                        )
+                        .await
+                        .map_err(io::Error::other)?
+                        .ok_or_else(|| io::Error::other("migrated empty channel marker is missing"))?;
+                    let original = base64::engine::general_purpose::STANDARD
+                        .decode(&blob.data_b64)
+                        .map_err(io::Error::other)?;
+                    let kind: String = row.get(0);
+                    let data: Vec<u8> = row.get(1);
+                    if kind != blob.kind || data != original {
+                        return Err(io::Error::other(
+                            "migrated empty channel marker differs from SOURCE",
+                        ));
+                    }
                 }
                 for write in &item.writes {
                     let row = write_client
@@ -1890,7 +2043,7 @@ impl WorkDir {
 }
 
 fn decode_copy(work: &WorkDir) -> io::Result<DecodedStore> {
-    let items = preflight_auxiliary_files(&work.source)?;
+    let (items, retry_counts) = preflight_auxiliary_files(&work.source)?;
     let storage = load_pickle(&work.source.join(".langgraph_checkpoint.1.pckl"))?;
     let writes = load_pickle(&work.source.join(".langgraph_checkpoint.2.pckl"))?;
     let blobs = load_pickle(&work.source.join(".langgraph_checkpoint.3.pckl"))?;
@@ -1952,15 +2105,19 @@ fn decode_copy(work: &WorkDir) -> io::Result<DecodedStore> {
     if blobs_map.keys().any(|key| !consumed_blobs.contains(key)) {
         return Err(decode_error("checkpoint blob has no matching version"));
     }
+    let runs = decode_runs(ops, &thread_ids, &assistants, &retry_counts)?;
     Ok(DecodedStore {
         threads,
         assistants,
         items,
         crons,
+        runs,
     })
 }
 
-fn preflight_auxiliary_files(source: &Path) -> io::Result<Vec<DecodedItem>> {
+fn preflight_auxiliary_files(
+    source: &Path,
+) -> io::Result<(Vec<DecodedItem>, BTreeMap<uuid::Uuid, u32>)> {
     const CHECKPOINT_FILES: &[&str] = &[
         ".langgraph_checkpoint.1.pckl",
         ".langgraph_checkpoint.2.pckl",
@@ -1990,17 +2147,179 @@ fn preflight_auxiliary_files(source: &Path) -> io::Result<Vec<DecodedItem>> {
         ));
     }
     let mut items = Vec::new();
+    let mut retry_counts = BTreeMap::new();
     for name in AUXILIARY_FILES {
         let value = load_pickle(&source.join(name))?;
         if *name == "store.pckl" {
             items = decode_store_items(&value)?;
+        } else if *name == ".langgraph_retry_counter.pckl" {
+            retry_counts = decode_run_retry_counts(&value)?;
         } else if !matches!(value, PickleValue::Dict(ref entries) if entries.is_empty()) {
             return Err(decode_error(format!(
                 "{name} contains unmapped data; migration refused before target writes"
             )));
         }
     }
-    Ok(items)
+    Ok((items, retry_counts))
+}
+
+/// A v2 counter records claims already made. For a successful finished run,
+/// that number is also its last attempt. Other statuses need a separate
+/// recovery mapping, and a deleted run's counter has no target row.
+fn decode_run_retry_counts(value: &PickleValue) -> io::Result<BTreeMap<uuid::Uuid, u32>> {
+    let entries = pickle_dict(value)
+        .ok_or_else(|| decode_error("retry counter is not a dict; migration refused"))?;
+    let mut counts = BTreeMap::new();
+    for (key, value) in entries {
+        let HashableValue::Uuid(bits) = key else {
+            return Err(decode_error(
+                "retry counter key is not a UUID; migration refused",
+            ));
+        };
+        let count = pickle_i64(value)
+            .and_then(|count| u32::try_from(count).ok())
+            .filter(|count| *count > 0)
+            .ok_or_else(|| decode_error("retry counter value is invalid; migration refused"))?;
+        counts.insert(uuid::Uuid::from_u128(*bits), count);
+    }
+    Ok(counts)
+}
+
+fn run_timestamp(value: Option<&PickleValue>) -> io::Result<String> {
+    let Some(PickleValue::String(text)) = value else {
+        return Err(decode_error("terminal run timestamp is malformed"));
+    };
+    quantum_agent_api::crons::parse_iso(text)
+        .ok_or_else(|| decode_error("terminal run timestamp is malformed"))?;
+    Ok(text.clone())
+}
+
+fn decode_runs(
+    ops: &BTreeMap<HashableValue, PickleValue>,
+    thread_ids: &BTreeSet<String>,
+    assistants: &[DecodedAssistant],
+    retry_counts: &BTreeMap<uuid::Uuid, u32>,
+) -> io::Result<Vec<Run>> {
+    let rows = match dict_get(ops, "runs") {
+        Some(PickleValue::List(rows)) => rows,
+        _ => return Err(decode_error("ops runs is not a list")),
+    };
+    let default_ids = V2_2_2_DEFAULT_GRAPH_IDS
+        .iter()
+        .map(|graph_id| v2_2_2_default_assistant_id(graph_id))
+        .collect::<BTreeSet<_>>();
+    let mut seen = BTreeSet::new();
+    let mut runs = Vec::with_capacity(rows.len());
+    for record in rows {
+        let row =
+            pickle_dict(record).ok_or_else(|| decode_error("terminal run row is not a dict"))?;
+        const FIELDS: &[&str] = &[
+            "run_id",
+            "thread_id",
+            "assistant_id",
+            "created_at",
+            "updated_at",
+            "status",
+            "metadata",
+            "kwargs",
+            "multitask_strategy",
+        ];
+        if row.len() != FIELDS.len()
+            || row.keys().any(|key| match key {
+                HashableValue::String(name) => !FIELDS.contains(&name.as_str()),
+                _ => true,
+            })
+        {
+            return Err(decode_error("terminal run has unknown or missing fields"));
+        }
+        let run_id = run_uuid(dict_get(row, "run_id").expect("checked field roster"))
+            .map_err(|_| decode_error("terminal run ID is malformed"))?;
+        if !seen.insert(run_id) {
+            return Err(decode_error("duplicate terminal run ID"));
+        }
+        let thread_id = run_uuid(dict_get(row, "thread_id").expect("checked field roster"))
+            .map_err(|_| decode_error("terminal run thread ID is malformed"))?
+            .to_string();
+        if !thread_ids.contains(&thread_id) {
+            return Err(decode_error("terminal run thread is missing from SOURCE"));
+        }
+        let assistant_id = run_uuid(dict_get(row, "assistant_id").expect("checked field roster"))
+            .map_err(|_| decode_error("terminal run assistant ID is malformed"))?
+            .to_string();
+        if !default_ids.contains(&assistant_id)
+            && !assistants
+                .iter()
+                .any(|assistant| assistant.id == assistant_id)
+        {
+            return Err(decode_error(
+                "terminal run assistant is missing from SOURCE",
+            ));
+        }
+        let status = match dict_get(row, "status") {
+            Some(PickleValue::String(status)) => RunStatus::parse(status),
+            _ => None,
+        }
+        .filter(|status| *status == RunStatus::Success)
+        .ok_or_else(|| {
+            decode_error("non-success or unknown run needs a separate recovery mapping")
+        })?;
+        let attempt = *retry_counts
+            .get(&run_id)
+            .ok_or_else(|| decode_error("terminal run has no saved claim counter"))?;
+        let metadata = dict_get(row, "metadata").expect("checked field roster");
+        let kwargs = dict_get(row, "kwargs").expect("checked field roster");
+        let kwargs = terminal_run_kwargs(kwargs)?;
+        if !plain_json_pickle(metadata) || !plain_json_pickle(&kwargs) {
+            return Err(decode_error(
+                "terminal run metadata or kwargs is not plain JSON",
+            ));
+        }
+        let Value::Object(metadata) = jsonable(metadata)? else {
+            return Err(decode_error("terminal run metadata is not an object"));
+        };
+        let kwargs = jsonable(&kwargs)?;
+        if !kwargs.is_object()
+            || !jsonb_strings_compatible(&Value::Object(metadata.clone()))
+            || !jsonb_strings_compatible(&kwargs)
+        {
+            return Err(decode_error(
+                "terminal run JSON is not representable in target",
+            ));
+        }
+        let multitask_strategy = match dict_get(row, "multitask_strategy") {
+            Some(PickleValue::String(value))
+                if matches!(
+                    value.as_str(),
+                    "reject" | "rollback" | "interrupt" | "enqueue"
+                ) =>
+            {
+                value.clone()
+            }
+            _ => return Err(decode_error("terminal run multitask strategy is invalid")),
+        };
+        runs.push(Run {
+            run_id: run_id.to_string(),
+            thread_id,
+            assistant_id,
+            metadata,
+            status,
+            kwargs,
+            multitask_strategy,
+            created_at: run_timestamp(dict_get(row, "created_at"))?,
+            updated_at: run_timestamp(dict_get(row, "updated_at"))?,
+            cancel_reason: None,
+            cancel_action: None,
+            attempt,
+            drains: 0,
+            resume: false,
+        });
+    }
+    if seen.len() != retry_counts.len() {
+        return Err(decode_error(
+            "orphan retry counter needs a separate preservation mapping",
+        ));
+    }
+    Ok(runs)
 }
 
 fn decode_store_items(value: &PickleValue) -> io::Result<Vec<DecodedItem>> {
@@ -2129,7 +2448,6 @@ fn item_jsonb_representable(value: &Value) -> bool {
 }
 
 /// Decode every visible v2.2.2 assistant row before touching the target.
-/// Run records still require another migration unit and are refused before writes.
 fn decode_assistants(
     ops: &BTreeMap<HashableValue, PickleValue>,
 ) -> io::Result<Vec<DecodedAssistant>> {
@@ -2148,11 +2466,6 @@ fn decode_assistants(
     {
         return Err(decode_error(
             "unknown or missing ops collection; migration refused before target writes",
-        ));
-    }
-    if !matches!(dict_get(ops, "runs"), Some(PickleValue::List(items)) if items.is_empty()) {
-        return Err(decode_error(
-            "ops runs is not an empty list; migration refused before target writes",
         ));
     }
     let assistants = match dict_get(ops, "assistants") {
@@ -2522,6 +2835,180 @@ fn plain_json_pickle(value: &PickleValue) -> bool {
     }
 }
 
+// langgraph_api 0.10.0 stream.py attaches this process-local callback to the
+// run's mutable config when executing a local graph. In the 0.30.0 in-memory
+// store the same kwargs object is retained after the run succeeds. A completed
+// run cannot call it again, and a function pointer has no JSON representation.
+// Drop only the exact framework hook at its exact framework path; all other
+// non-JSON values still fail the terminal-run preflight.
+fn terminal_run_kwargs(value: &PickleValue) -> io::Result<PickleValue> {
+    let mut kwargs = value.clone();
+    let PickleValue::Dict(kwargs_map) = &mut kwargs else {
+        return Err(decode_error("terminal run kwargs is not an object"));
+    };
+    if let Some(PickleValue::Dict(config_map)) =
+        kwargs_map.get_mut(&HashableValue::String("config".into()))
+        && let Some(PickleValue::Dict(configurable_map)) =
+            config_map.get_mut(&HashableValue::String("configurable".into()))
+    {
+        let hook = HashableValue::String("__pregel_node_finished".into());
+        if matches!(
+            configurable_map.get(&hook),
+            Some(PickleValue::Global(module, name))
+                if module == "langgraph_api.metadata" && name == "incr_nodes"
+        ) {
+            configurable_map.remove(&hook);
+        }
+    }
+    Ok(kwargs)
+}
+
+// Report only schema paths and pickle kinds. Source keys outside the pinned
+// run schema are deliberately hidden; this inventory must never reveal user
+// metadata, authentication context, values, or IDs in a public CI artifact.
+fn collect_non_json_shapes(value: &PickleValue, path: &str, shapes: &mut BTreeSet<String>) {
+    if shapes.len() >= 32 || path.len() > 160 {
+        return;
+    }
+    match value {
+        PickleValue::List(items) | PickleValue::Tuple(items) => {
+            if matches!(value, PickleValue::Tuple(_)) {
+                shapes.insert(format!("{path}: tuple"));
+            }
+            for item in items {
+                collect_non_json_shapes(item, &format!("{path}[]"), shapes);
+            }
+        }
+        PickleValue::Dict(items) => {
+            for (key, item) in items {
+                let segment = match key {
+                    HashableValue::String(name)
+                        if matches!(
+                            name.as_str(),
+                            "config"
+                                | "configurable"
+                                | "context"
+                                | "metadata"
+                                | "input"
+                                | "command"
+                                | "stream_mode"
+                                | "interrupt_before"
+                                | "interrupt_after"
+                                | "webhook"
+                                | "feedback_keys"
+                                | "temporary"
+                                | "subgraphs"
+                                | "resumable"
+                                | "checkpoint_during"
+                                | "durability"
+                                | "tags"
+                                | "checkpoint_id"
+                                | "run_id"
+                                | "thread_id"
+                                | "graph_id"
+                                | "assistant_id"
+                                | "user_id"
+                                | "langgraph_auth_user"
+                                | "langgraph_auth_user_id"
+                                | "langgraph_auth_permissions"
+                                | "langgraph_request_id"
+                                | "__langsmith_project__"
+                                | "__langsmith_example_id__"
+                                | "__request_start_time_ms__"
+                                | "__after_seconds__"
+                        ) =>
+                    {
+                        name.as_str()
+                    }
+                    HashableValue::String(_) => "<key>",
+                    _ => {
+                        shapes.insert(format!("{path}: non-string-key"));
+                        "<key>"
+                    }
+                };
+                collect_non_json_shapes(item, &format!("{path}.{segment}"), shapes);
+            }
+        }
+        _ if !plain_json_pickle(value) => {
+            let kind = match value {
+                PickleValue::Int(_) => "large-int",
+                PickleValue::F64(_) => "non-finite-float",
+                PickleValue::Bytes(_) => "bytes",
+                PickleValue::Uuid(_) => "uuid",
+                PickleValue::Set(_) => "set",
+                PickleValue::FrozenSet(_) => "frozenset",
+                PickleValue::Item(_) => "item",
+                PickleValue::UnbuiltItem(_) => "unbuilt-item",
+                PickleValue::Global(module, name) => {
+                    shapes.insert(format!(
+                        "{path}: {}",
+                        known_global_kind(module, name, "global")
+                    ));
+                    return;
+                }
+                PickleValue::Instance(module, name, _) => {
+                    shapes.insert(format!(
+                        "{path}: {}",
+                        known_global_kind(module, name, "instance")
+                    ));
+                    return;
+                }
+                _ => "other",
+            };
+            shapes.insert(format!("{path}: {kind}"));
+        }
+        _ => {}
+    }
+}
+
+fn known_global_kind(module: &str, name: &str, kind: &str) -> String {
+    // The qualification fixture is synthetic, but run-catalog is also a
+    // general CLI. Only qualified names in public dependency namespaces are
+    // disclosed; arbitrary application classes remain hidden.
+    let public_module = matches!(
+        module,
+        "builtins"
+            | "__builtin__"
+            | "uuid"
+            | "datetime"
+            | "typing"
+            | "types"
+            | "collections"
+            | "functools"
+            | "pathlib"
+    ) || [
+        "langgraph",
+        "langgraph_api",
+        "langgraph_sdk",
+        "langgraph_runtime",
+        "langgraph_checkpoint",
+        "langchain",
+        "langchain_core",
+        "pydantic",
+        "pydantic_core",
+        "decepticon",
+    ]
+    .iter()
+    .any(|prefix| {
+        module == *prefix
+            || module
+                .strip_prefix(prefix)
+                .is_some_and(|rest| rest.starts_with('.'))
+    });
+    let identifier = |part: &str| {
+        !part.is_empty()
+            && part.len() <= 64
+            && part
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+    };
+    if public_module && module.split('.').all(identifier) && identifier(name) {
+        format!("{kind} {module}.{name}")
+    } else {
+        kind.to_owned()
+    }
+}
+
 fn seed_timestamp(value: Option<&PickleValue>, name: &str) -> io::Result<String> {
     // The bounded pickle reader normalizes datetime REDUCE to an ISO string.
     let Some(PickleValue::String(text)) = value else {
@@ -2580,6 +3067,11 @@ fn decode_thread(
                 }
                 if !metadata.is_object() {
                     return Err(decode_error("checkpoint metadata is not an object"));
+                }
+                if !jsonb_strings_compatible(&metadata) {
+                    return Err(decode_error(
+                        "checkpoint metadata is not representable in target JSONB",
+                    ));
                 }
                 let mut channel_blobs = BTreeMap::new();
                 if let Some(versions) = checkpoint
@@ -2975,7 +3467,13 @@ impl<'a> PickleReader<'a> {
                             }
                             PickleValue::UnbuiltItem(self.i)
                         }
-                        other => other,
+                        PickleValue::Global(module, name) => {
+                            if !matches!(&args, PickleValue::Tuple(parts) if parts.is_empty()) {
+                                return Err("unknown NEWOBJ arguments are not empty".into());
+                            }
+                            PickleValue::Instance(module, name, self.i)
+                        }
+                        _ => return Err("NEWOBJ needs a class global".into()),
                     };
                     self.stack.push(instance);
                 }
@@ -2984,7 +3482,10 @@ impl<'a> PickleReader<'a> {
                     let inst = self.pop()?;
                     let built = apply_build(inst.clone(), state)?;
                     if matches!(&inst, PickleValue::Global(module, _) if module == "__newobj_uuid__")
-                        || matches!(&inst, PickleValue::UnbuiltItem(_))
+                        || matches!(
+                            &inst,
+                            PickleValue::UnbuiltItem(_) | PickleValue::Instance(_, _, _)
+                        )
                     {
                         for memoized in self.memo.values_mut() {
                             if *memoized == inst {
@@ -3411,6 +3912,7 @@ fn jsonable(value: &PickleValue) -> io::Result<Value> {
         PickleValue::Global(module, name) => {
             return Err(decode_error(format!("unresolved global {module}.{name}")));
         }
+        PickleValue::Instance(_, _, _) => return Err(decode_error("unresolved pickle instance")),
         PickleValue::Item(_) => return Err(decode_error("store Item outside store preflight")),
         PickleValue::UnbuiltItem(_) => return Err(decode_error("unbuilt store Item")),
         PickleValue::F64(number) => json!(*number),
@@ -3827,7 +4329,7 @@ async fn write_target_async(target: &TargetDb, decoded: &DecodedStore) -> io::Re
                     .map_err(|error| io::Error::other(error.to_string()))?;
             }
             ThreadDisposition::MigratedReadable => {
-                write_checkpoints(&saver, thread).await?;
+                write_checkpoints(&saver, &target.uri, thread).await?;
                 write_historical_writes(&target.uri, thread).await?;
                 if let Some(bridge) = bridge_plan(thread)? {
                     let config =
@@ -3853,6 +4355,9 @@ async fn write_target_async(target: &TargetDb, decoded: &DecodedStore) -> io::Re
                     .map_err(|error| io::Error::other(error.to_string()))?;
             }
         }
+    }
+    for run in &decoded.runs {
+        meta.run_put(run.clone()).await.map_err(io::Error::other)?;
     }
     write_crons(&target.uri, &decoded.crons).await?;
     Ok(())
@@ -4315,6 +4820,9 @@ fn bridge_plan(thread: &DecodedThread) -> io::Result<Option<BridgePlan>> {
     let Some(source_values) = thread.values.as_ref().and_then(Value::as_object) else {
         return Ok(None);
     };
+    if source_values.is_empty() {
+        return Ok(None);
+    }
     let latest = thread
         .checkpoints
         .iter()
@@ -4380,7 +4888,11 @@ fn bridge_plan(thread: &DecodedThread) -> io::Result<Option<BridgePlan>> {
     }
     let parent_id = latest.checkpoint_id.clone();
     checkpoint.id = bridge_checkpoint_id(&thread.thread_id, &parent_id)?;
-    let mut metadata = latest.metadata.clone();
+    // The bridge is a new synthetic checkpoint, not another execution of the
+    // source node. Quantum's pinned saver strips `writes` from newly saved
+    // checkpoint metadata; do so in the plan as well. The original historical
+    // metadata, including `writes`, is preserved separately below.
+    let mut metadata = serializable_checkpoint_metadata(&latest.metadata)?;
     metadata
         .as_object_mut()
         .ok_or_else(|| io::Error::other("source checkpoint metadata is not an object"))?
@@ -4393,7 +4905,22 @@ fn bridge_plan(thread: &DecodedThread) -> io::Result<Option<BridgePlan>> {
     }))
 }
 
-async fn write_checkpoints(saver: &Saver, thread: &DecodedThread) -> io::Result<()> {
+fn serializable_checkpoint_metadata(metadata: &Value) -> io::Result<Value> {
+    let mut value = metadata.clone();
+    value
+        .as_object_mut()
+        .ok_or_else(|| io::Error::other("checkpoint metadata is not an object"))?
+        .remove("writes");
+    Ok(value)
+}
+
+async fn write_checkpoints(saver: &Saver, uri: &str, thread: &DecodedThread) -> io::Result<()> {
+    let (client, connection) = tokio_postgres::connect(uri, tokio_postgres::NoTls)
+        .await
+        .map_err(io::Error::other)?;
+    tokio::spawn(async move {
+        let _ = connection.await;
+    });
     let mut checkpoints = thread.checkpoints.iter().collect::<Vec<_>>();
     checkpoints.sort_by(|a, b| a.checkpoint_id.cmp(&b.checkpoint_id));
     for item in checkpoints {
@@ -4438,6 +4965,47 @@ async fn write_checkpoints(saver: &Saver, thread: &DecodedThread) -> io::Result<
             return Err(io::Error::other(
                 "stored checkpoint id does not match the original id",
             ));
+        }
+        if loaded.as_ref().map(|tuple| &tuple.metadata)
+            != Some(&serializable_checkpoint_metadata(&item.metadata)?)
+        {
+            return Err(io::Error::other(
+                "stored checkpoint metadata differs from the pinned saver contract",
+            ));
+        }
+        if loaded
+            .as_ref()
+            .is_some_and(|tuple| tuple.metadata != item.metadata)
+        {
+            // The pinned Quantum saver omits the source node's `writes` from
+            // metadata. Historical rows need the exact old metadata for
+            // state-history readback, so restore it after the framework has
+            // written the checkpoint and its channel blobs.
+            let changed = client
+                .execute(
+                    "UPDATE public.checkpoints SET metadata=$1 WHERE thread_id=$2 AND checkpoint_ns=$3 AND checkpoint_id=$4",
+                    &[&item.metadata, &thread.thread_id, &item.ns, &item.checkpoint_id],
+                )
+                .await
+                .map_err(io::Error::other)?;
+            if changed != 1 {
+                return Err(io::Error::other(
+                    "historical checkpoint metadata was not preserved",
+                ));
+            }
+            let reloaded = saver
+                .get_tuple(&CheckpointConfig::new(
+                    &thread.thread_id,
+                    &item.ns,
+                    Some(&item.checkpoint_id),
+                ))
+                .await
+                .map_err(io::Error::other)?;
+            if reloaded.as_ref().map(|tuple| &tuple.metadata) != Some(&item.metadata) {
+                return Err(io::Error::other(
+                    "historical checkpoint metadata readback differs from SOURCE",
+                ));
+            }
         }
     }
     Ok(())
@@ -4621,15 +5189,262 @@ mod tests {
     use super::{
         DecodedAssistant, DecodedAssistantVersion, HashableValue, OPS, PickleValue, SourceFile,
         V2_2_2_DEFAULT_GRAPH_IDS, assistant_baseline, assistant_baseline_matches,
-        assistant_version_catalog, bridge_checkpoint_id, catalog_row, decode_assistants,
-        decode_store_items, hex, jsonable, pickle_int, preserves_source_version_order, read_intent,
-        read_receipt, require_empty_target, require_jsonb_assistant, source_manifest_sha256,
-        unpickle, v2_2_2_default_assistant_id, verify_intent, write_intent, write_receipt,
+        assistant_version_catalog, bridge_checkpoint_id, catalog_row, collect_non_json_shapes,
+        decode_assistants, decode_run_retry_counts, decode_runs, decode_store_items, hex, jsonable,
+        pickle_int, preserves_source_version_order, read_intent, read_receipt,
+        require_empty_target, require_jsonb_assistant, source_manifest_sha256, unpickle,
+        v2_2_2_default_assistant_id, verify_intent, write_intent, write_receipt,
     };
     #[cfg(unix)]
     use super::{WorkDir, copy_store};
     use sha2::{Digest, Sha256};
-    use std::collections::BTreeMap;
+    use std::collections::{BTreeMap, BTreeSet};
+
+    #[test]
+    fn non_json_shape_inventory_hides_private_keys_and_values() {
+        let value = PickleValue::Dict(BTreeMap::from([(
+            HashableValue::String("config".into()),
+            PickleValue::Dict(BTreeMap::from([(
+                HashableValue::String("secret-user-key".into()),
+                PickleValue::Tuple(vec![PickleValue::Bytes(b"secret-value".to_vec())]),
+            )])),
+        )]));
+        let mut shapes = BTreeSet::new();
+        collect_non_json_shapes(&value, "kwargs", &mut shapes);
+        assert_eq!(
+            shapes,
+            BTreeSet::from([
+                "kwargs.config.<key>: tuple".to_owned(),
+                "kwargs.config.<key>[]: bytes".to_owned(),
+            ])
+        );
+    }
+
+    #[test]
+    fn non_json_shape_inventory_names_only_public_dependency_globals() {
+        let value = PickleValue::Dict(BTreeMap::from([
+            (
+                HashableValue::String("langgraph_auth_user".into()),
+                PickleValue::Global("langgraph_api.auth".into(), "KnownUser".into()),
+            ),
+            (
+                HashableValue::String("private-key".into()),
+                PickleValue::Global("private_module".into(), "PrivateValue".into()),
+            ),
+        ]));
+        let mut shapes = BTreeSet::new();
+        collect_non_json_shapes(&value, "kwargs.config.configurable", &mut shapes);
+        assert_eq!(
+            shapes,
+            BTreeSet::from([
+                "kwargs.config.configurable.langgraph_auth_user: global langgraph_api.auth.KnownUser".to_owned(),
+                "kwargs.config.configurable.<key>: global".to_owned(),
+            ])
+        );
+    }
+
+    #[test]
+    fn pickle_global_class_and_newobj_instance_are_distinct() {
+        let class = unpickle(b"\x80\x02cstarlette.authentication\nUnauthenticatedUser\n.").unwrap();
+        let instance =
+            unpickle(b"\x80\x02cstarlette.authentication\nUnauthenticatedUser\n)\x81.").unwrap();
+        assert!(matches!(class, PickleValue::Global(_, _)));
+        assert!(matches!(instance, PickleValue::Instance(_, _, _)));
+        assert_ne!(class, instance);
+    }
+
+    #[test]
+    fn newobj_build_updates_memoized_instance() {
+        let first = unpickle(b"\x80\x02cfoo\nBar\n)\x81q\x00}bh\x00\x86.").unwrap();
+        assert_eq!(
+            first,
+            PickleValue::Tuple(vec![
+                PickleValue::Dict(BTreeMap::new()),
+                PickleValue::Dict(BTreeMap::new()),
+            ])
+        );
+    }
+
+    #[test]
+    fn newobj_build_does_not_replace_another_instance_of_the_same_class() {
+        let value =
+            unpickle(b"\x80\x02cfoo\nBar\n)\x81q\x00cfoo\nBar\n)\x81q\x01}bh\x00\x87.").unwrap();
+        let PickleValue::Tuple(items) = value else {
+            panic!("expected tuple");
+        };
+        assert_eq!(items.len(), 3);
+        assert!(matches!(items[0], PickleValue::Instance(_, _, _)));
+        assert!(matches!(items[1], PickleValue::Dict(_)));
+        assert_eq!(items[0], items[2]);
+    }
+
+    fn run_fixture(status: &str) -> (PickleValue, uuid::Uuid, uuid::Uuid) {
+        let run_id = uuid::Uuid::parse_str("11111111-1111-4111-8111-111111111111").unwrap();
+        let thread_id = uuid::Uuid::parse_str("22222222-2222-4222-8222-222222222222").unwrap();
+        let assistant_id =
+            uuid::Uuid::parse_str(&v2_2_2_default_assistant_id("decepticon")).unwrap();
+        let field = |name: &str| HashableValue::String(name.to_owned());
+        let row = BTreeMap::from([
+            (field("run_id"), PickleValue::Uuid(run_id.as_u128())),
+            (field("thread_id"), PickleValue::Uuid(thread_id.as_u128())),
+            (
+                field("assistant_id"),
+                PickleValue::Uuid(assistant_id.as_u128()),
+            ),
+            (
+                field("created_at"),
+                PickleValue::String("2026-12-29T00:00:00+00:00".into()),
+            ),
+            (
+                field("updated_at"),
+                PickleValue::String("2026-12-29T00:00:01+00:00".into()),
+            ),
+            (field("status"), PickleValue::String(status.into())),
+            (field("metadata"), PickleValue::Dict(BTreeMap::new())),
+            (
+                field("kwargs"),
+                PickleValue::Dict(BTreeMap::from([(
+                    field("input"),
+                    PickleValue::String("synthetic-input".into()),
+                )])),
+            ),
+            (
+                field("multitask_strategy"),
+                PickleValue::String("reject".into()),
+            ),
+        ]);
+        (PickleValue::Dict(row), run_id, thread_id)
+    }
+
+    #[test]
+    fn terminal_run_preserves_claim_count_and_readback_fields() {
+        let (row, run_id, thread_id) = run_fixture("success");
+        let counters = PickleValue::Dict(BTreeMap::from([(
+            HashableValue::Uuid(run_id.as_u128()),
+            PickleValue::I64(2),
+        )]));
+        let counts = decode_run_retry_counts(&counters).unwrap();
+        let ops = BTreeMap::from([(
+            HashableValue::String("runs".into()),
+            PickleValue::List(vec![row]),
+        )]);
+        let runs =
+            decode_runs(&ops, &BTreeSet::from([thread_id.to_string()]), &[], &counts).unwrap();
+        assert_eq!(runs.len(), 1);
+        assert_eq!(runs[0].run_id, run_id.to_string());
+        assert_eq!(runs[0].status.as_str(), "success");
+        assert_eq!(runs[0].attempt, 2);
+        assert_eq!(runs[0].drains, 0);
+        assert!(!runs[0].resume);
+        assert_eq!(runs[0].kwargs["input"], "synthetic-input");
+    }
+
+    #[test]
+    fn completed_run_drops_only_the_pinned_langgraph_node_counter_hook() {
+        let field = |name: &str| HashableValue::String(name.to_owned());
+        let hook = PickleValue::Global("langgraph_api.metadata".into(), "incr_nodes".into());
+        let (mut row, run_id, thread_id) = run_fixture("success");
+        let PickleValue::Dict(ref mut row_map) = row else {
+            unreachable!()
+        };
+        row_map.insert(
+            field("kwargs"),
+            PickleValue::Dict(BTreeMap::from([
+                (
+                    field("input"),
+                    PickleValue::String("synthetic-input".into()),
+                ),
+                (
+                    field("config"),
+                    PickleValue::Dict(BTreeMap::from([(
+                        field("configurable"),
+                        PickleValue::Dict(BTreeMap::from([
+                            (field("__pregel_node_finished"), hook.clone()),
+                            (
+                                field("thread_id"),
+                                PickleValue::String(thread_id.to_string()),
+                            ),
+                        ])),
+                    )])),
+                ),
+            ])),
+        );
+        let decode = |row| {
+            let ops = BTreeMap::from([(field("runs"), PickleValue::List(vec![row]))]);
+            decode_runs(
+                &ops,
+                &BTreeSet::from([thread_id.to_string()]),
+                &[],
+                &BTreeMap::from([(run_id, 1)]),
+            )
+        };
+        let runs = decode(row.clone()).unwrap();
+        assert!(
+            runs[0].kwargs["config"]["configurable"]
+                .get("__pregel_node_finished")
+                .is_none()
+        );
+        assert_eq!(
+            runs[0].kwargs["config"]["configurable"]["thread_id"],
+            thread_id.to_string()
+        );
+
+        let with_configurable = |key: &str, value: PickleValue| {
+            let mut altered = row.clone();
+            let PickleValue::Dict(ref mut row_map) = altered else {
+                unreachable!()
+            };
+            let PickleValue::Dict(kwargs) = row_map.get_mut(&field("kwargs")).unwrap() else {
+                unreachable!()
+            };
+            let PickleValue::Dict(config) = kwargs.get_mut(&field("config")).unwrap() else {
+                unreachable!()
+            };
+            let PickleValue::Dict(configurable) = config.get_mut(&field("configurable")).unwrap()
+            else {
+                unreachable!()
+            };
+            configurable.insert(field(key), value);
+            altered
+        };
+        assert!(
+            decode(with_configurable(
+                "__pregel_node_finished",
+                PickleValue::Global("untrusted.module".into(), "incr_nodes".into()),
+            ))
+            .is_err()
+        );
+        assert!(decode(with_configurable("other", hook.clone())).is_err());
+        assert!(
+            decode(with_configurable(
+                "__pregel_node_finished",
+                PickleValue::Instance("langgraph_api.metadata".into(), "incr_nodes".into(), 1),
+            ))
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn active_run_and_orphan_counter_refuse_before_target_writes() {
+        let (pending, run_id, thread_id) = run_fixture("pending");
+        let ops = BTreeMap::from([(
+            HashableValue::String("runs".into()),
+            PickleValue::List(vec![pending]),
+        )]);
+        let threads = BTreeSet::from([thread_id.to_string()]);
+        let counts = BTreeMap::from([(run_id, 1)]);
+        assert!(decode_runs(&ops, &threads, &[], &counts).is_err());
+
+        let (finished, _, _) = run_fixture("success");
+        let ops = BTreeMap::from([(
+            HashableValue::String("runs".into()),
+            PickleValue::List(vec![finished]),
+        )]);
+        assert!(decode_runs(&ops, &threads, &[], &BTreeMap::new()).is_err());
+        let orphan = uuid::Uuid::parse_str("33333333-3333-4333-8333-333333333333").unwrap();
+        let counts = BTreeMap::from([(run_id, 1), (orphan, 1)]);
+        assert!(decode_runs(&ops, &threads, &[], &counts).is_err());
+    }
 
     #[test]
     fn receipt_baseline_keeps_only_keys_ordinals_and_digests() {
@@ -5592,6 +6407,139 @@ mod tests {
             6
         );
         assert!(bridge_checkpoint_id("fixture-thread", "not-a-uuid").is_err());
+    }
+
+    #[test]
+    fn checkpoint_difference_diagnostic_never_exposes_channel_names() {
+        let mut planned = super::Checkpoint::default();
+        planned.channel_values.insert(
+            "private-source-channel".into(),
+            super::Typed::new("empty", Vec::new()),
+        );
+        let summary = super::checkpoint_difference_summary(
+            &super::Checkpoint::default(),
+            &planned,
+            false,
+            false,
+        );
+        assert!(summary.contains("checkpoint_fields=channel_values"));
+        assert!(summary.contains("channels_missing_empty=1"));
+        assert!(!summary.contains("private-source-channel"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "requires a dedicated empty disposable PostgreSQL database named pcm_bridge_*"]
+    fn migration_bridge_roundtrips_through_pinned_postgres_saver() {
+        use super::{
+            CheckpointConfig, DecodedCheckpoint, DecodedThread, PgSaver, Saver, bridge_plan,
+            write_checkpoints,
+        };
+        let uri = std::env::var("DECEPTICON_BRIDGE_TEST_PG_URI")
+            .expect("set DECEPTICON_BRIDGE_TEST_PG_URI to a disposable empty database");
+        let target = super::uri(&uri.into()).unwrap();
+        assert!(target.name.starts_with("pcm_bridge_"));
+        require_empty_target(&target).unwrap();
+        let parent = "1f201fb6-c942-62f5-8000-7d084ef00f1f";
+        let marker_version = super::version_str(1u128 << 64);
+        let thread = DecodedThread {
+            thread_id: "22222222-2222-4222-8222-222222222222".into(),
+            status: "idle".into(),
+            created_at: String::new(),
+            updated_at: String::new(),
+            state_updated_at: String::new(),
+            metadata: serde_json::from_value(serde_json::json!({"graph_id":"decepticon"})).unwrap(),
+            config: serde_json::json!({}),
+            values: Some(serde_json::json!({"engagement_name":"fixture"})),
+            interrupts: None,
+            error: None,
+            checkpoints: vec![DecodedCheckpoint {
+                ns: String::new(),
+                checkpoint_id: parent.into(),
+                parent_checkpoint_id: None,
+                checkpoint: serde_json::json!({
+                    "v":4,"id":parent,"ts":"2026-12-29T00:00:00+00:00",
+                    "channel_values":{},"channel_versions":{"messages":marker_version},"versions_seen":{},
+                    "updated_channels":[]
+                }),
+                metadata: serde_json::json!({
+                    "source":"loop","step":2,"writes":{"fixture":{"observed":true}}
+                }),
+                blobs: BTreeMap::from([(
+                    "messages".into(),
+                    super::DecodedBlob {
+                        version: marker_version,
+                        kind: "empty".into(),
+                        data_b64: String::new(),
+                    },
+                )]),
+                writes: Vec::new(),
+            }],
+            pending_leaf_writes: false,
+            messages_readable: false,
+        };
+        let bridge = bridge_plan(&thread).unwrap().unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let pg = PgSaver::connect(&target.uri, 1).await.unwrap();
+            pg.setup().await.unwrap();
+            let saver = Saver::new(pg);
+            write_checkpoints(&saver, &target.uri, &thread)
+                .await
+                .unwrap();
+            let historical = saver
+                .get_tuple(&CheckpointConfig::new(&thread.thread_id, "", Some(parent)))
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(historical.metadata, thread.checkpoints[0].metadata);
+            let parent_config = CheckpointConfig::new(&thread.thread_id, "", Some(parent));
+            saver
+                .put_checkpoint(
+                    &parent_config,
+                    bridge.checkpoint.clone(),
+                    &bridge.metadata,
+                    &bridge.new_versions,
+                )
+                .await
+                .unwrap();
+            let loaded = saver
+                .get_tuple(&CheckpointConfig::new(
+                    &thread.thread_id,
+                    "",
+                    Some(&bridge.checkpoint.id),
+                ))
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(
+                loaded.checkpoint,
+                super::checkpoint_readback_projection(bridge.checkpoint)
+            );
+            assert_eq!(loaded.metadata, bridge.metadata);
+            assert_eq!(
+                loaded.parent_config.unwrap().checkpoint_id.as_deref(),
+                Some(parent)
+            );
+            let (client, connection) =
+                tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
+                    .await
+                    .unwrap();
+            tokio::spawn(async move { let _ = connection.await; });
+            let marker = &thread.checkpoints[0].blobs["messages"];
+            let row = client
+                .query_one(
+                    "SELECT type, blob FROM checkpoint_blobs WHERE thread_id=$1 AND checkpoint_ns='' AND channel='messages' AND version=$2",
+                    &[&thread.thread_id, &marker.version],
+                )
+                .await
+                .unwrap();
+            assert_eq!(row.get::<_, String>(0), "empty");
+            assert_eq!(row.get::<_, Vec<u8>>(1), Vec::<u8>::new());
+        });
     }
 
     #[test]

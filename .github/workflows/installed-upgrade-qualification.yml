@@ -1,0 +1,88 @@
+name: Installed v2.2.2 upgrade qualification
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/installed-upgrade-qualification.yml'
+      - 'runtime/python-checkpoint-migrate/**'
+      - 'scripts/qualification/v222_upgrade_rollback.py'
+      - 'tests/test_upgrade_readback.py'
+      - 'scripts/qualification/v222_rollback_snapshot.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installed-upgrade-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installed-upgrade:
+    name: Published v2.2.2 to source candidate and rollback
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          fetch-depth: 0 # The harness reads the published v2.2.2 installer from its tag.
+          persist-credentials: false
+      - name: Reject incomplete rollback readback before building images
+        run: python3 -m unittest discover -s tests -p test_upgrade_readback.py
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: clients/launcher/go.mod
+          cache-dependency-path: clients/launcher/go.sum
+      - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
+      # buildx is invoked from a shell below; expose the cache runtime that
+      # docker/build-push-action normally supplies automatically.
+      - uses: crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4.1.0
+      - name: Record the disposable runner and candidate source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          docker version
+          docker compose version
+          df -h / /tmp
+          docker system df
+      - name: Build all candidate services used by the installed stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=3.0.0-dev
+          for name in quantum-agent litellm skillogy sandbox; do
+            ref="ghcr.io/bittersecurity/decepticon-${name}:${tag}"
+            docker buildx build --platform linux/amd64 --load \
+              --file "containers/${name}.Dockerfile" \
+              --tag "$ref" \
+              --cache-from "type=gha,scope=decepticon-${name}-amd64" \
+              --cache-to "type=gha,scope=decepticon-${name}-amd64,mode=max,ignore-error=true" \
+              .
+            docker image inspect --format '{{.Id}}' "$ref"
+            df -h /
+          done
+          docker pull alpine:3.20
+      - name: Build the source candidate launcher
+        shell: bash
+        working-directory: clients/launcher
+        run: |
+          set -euo pipefail
+          go build -ldflags \
+            '-X github.com/BitterSecurity/Decepticon/clients/launcher/cmd.version=3.0.0-dev' \
+            -o "$RUNNER_TEMP/decepticon-candidate" .
+      - name: Install v2.2.2, upgrade a real chat, and roll back
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/qualification/v222_upgrade_rollback.py \
+            --launcher "$RUNNER_TEMP/decepticon-candidate" \
+            --tag 3.0.0-dev \
+            --report-dir "$RUNNER_TEMP/upgrade-report"
+      - name: Preserve the bounded result without installation secrets
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: installed-upgrade-report
+          path: ${{ runner.temp }}/upgrade-report/report.json
+          if-no-files-found: ignore
