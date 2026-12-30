@@ -290,13 +290,22 @@ async fn role_purpose(
             }),
         ));
     }
-    let purpose = match role.as_str() {
+    let purpose = purpose(&role);
+    Ok(Json(RolePurpose { role, purpose }))
+}
+
+fn purpose(role: &str) -> Purpose {
+    match role {
         intake::GRAPH_ID => Purpose::Intake,
         "soundwave" => Purpose::Planning,
         "blue_cell" | "autobot" => Purpose::Observation,
         _ => Purpose::Execution,
-    };
-    Ok(Json(RolePurpose { role, purpose }))
+    }
+}
+
+/// Unknown roles count as execution.
+pub(crate) fn is_execution_role(role: &str) -> bool {
+    matches!(purpose(role), Purpose::Execution)
 }
 
 #[cfg(test)]

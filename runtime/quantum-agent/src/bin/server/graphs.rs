@@ -243,7 +243,10 @@ pub(super) fn configure(
         limits.insert(blue::GRAPH_ID.into(), blue::RECURSION_LIMIT);
     }
     setup.routes(
-        operator_api::routes(setup.graphs.ids()).merge(dc_v1::routes(dc_v1::loopback_base())),
+        operator_api::routes(setup.graphs.ids()).merge(dc_v1::routes(
+            dc_v1::loopback_base(),
+            dc_v1::roe::RoeApprovals::from_env()?,
+        )),
     );
     assistant_limits::spawn_seed(limits);
     Ok(())

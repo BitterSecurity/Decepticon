@@ -25,7 +25,7 @@ async fn spawn_with(
     let upstream = format!("http://{address}");
     let router = quantum_agent_api::app(quantum_agent_api::ServerConfig::in_memory(graphs))
         .await
-        .merge(dc_v1::routes(upstream.clone()));
+        .merge(dc_v1::routes(upstream.clone(), Default::default()));
     let server = tokio::spawn(async move {
         axum::serve(listener, router).await.unwrap();
     });
@@ -472,7 +472,7 @@ async fn dc_v1_live_stream_preserves_upstream_interruption_after_delivered_event
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let adapter_url = format!("http://{}", listener.local_addr().unwrap());
     let adapter = tokio::spawn(async move {
-        axum::serve(listener, dc_v1::routes(upstream_url))
+        axum::serve(listener, dc_v1::routes(upstream_url, Default::default()))
             .await
             .unwrap();
     });

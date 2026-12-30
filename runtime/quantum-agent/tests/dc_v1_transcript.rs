@@ -50,7 +50,8 @@ async fn listen(router: Router, listener: tokio::net::TcpListener) -> Listener {
 async fn serve_source(app: App) -> Listener {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
-    let router = quantum_agent_api::api::router(app, None).merge(dc_v1::routes(base));
+    let router =
+        quantum_agent_api::api::router(app, None).merge(dc_v1::routes(base, Default::default()));
     listen(router, listener).await
 }
 
@@ -732,7 +733,7 @@ async fn dc_v1_transcript_rejects_malformed_upstream_pages_and_failures() {
     )
     .await;
     let adapter = listen(
-        dc_v1::routes(upstream.base.clone()),
+        dc_v1::routes(upstream.base.clone(), Default::default()),
         tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap(),
     )
     .await;

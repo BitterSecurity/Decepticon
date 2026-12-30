@@ -38,6 +38,10 @@ is not execution.
 | `GET /dc/v1` | Contract identity, resource names, and this stage's operations |
 | `GET /dc/v1/engagements` | List Engagement names from bound thread metadata |
 | `POST /dc/v1/engagements` | Prepare a bound Session without starting an Attempt |
+| `GET /dc/v1/engagements/{engagement}?workspace=` | Read the Engagement state (`draft`, `review`, `approved`, `running`) and its latest and approved RoE versions |
+| `POST /dc/v1/engagements/{engagement}/roe?workspace=` | Propose the next RoE version |
+| `GET /dc/v1/engagements/{engagement}/roe/{version}?workspace=` | Read one RoE version for review |
+| `POST /dc/v1/engagements/{engagement}/roe/{version}/approval?workspace=` | Approve the latest RoE version; needs the approval token |
 | `GET /dc/v1/engagements/{engagement}/sessions?workspace=` | List Sessions for one Engagement and workspace |
 | `GET /dc/v1/sessions/{session}?engagement=&workspace=` | Attach: read one Session after both bindings match |
 | `GET /dc/v1/sessions/{session}/events?engagement=&workspace=&after_index=&limit=` | Observe committed transcript Events by `after_index` |
@@ -45,6 +49,32 @@ is not execution.
 | `POST /dc/v1/sessions/{session}/messages?engagement=&workspace=` | Append an operator message and start or enqueue an Attempt |
 | `POST /dc/v1/sessions/{session}/cancel?engagement=&workspace=` | Cancel the active Attempt |
 | `GET /dc/v1/sessions/{session}/attempts/{attempt}/stream?engagement=&workspace=` | Observe live Events; resume with `Last-Event-ID` |
+
+### RoE approval
+
+[ADR-0024](../adr/0024-approve-roe-versions-on-dc-v1.md) records this design.
+These routes need the PostgreSQL runtime database.
+
+1. Propose with `{"document": {...}, "replaces": N}`. `N` is the latest version
+   the client has seen, or 0. The document must pass the reviewed RoE
+   preflight. The response holds the exact `document` text, its hashes, the
+   compiled `network_policy`, the time windows, and `guidance` for the actions
+   that no policy enforces.
+2. Approve with `{"document_sha256", "policy_sha256", "action_id"}` and the
+   `x-decepticon-approval-token` header, in addition to the API token.
+   `action_id` is a new UUID for each operator decision. Repeating the same
+   request returns the recorded approval.
+3. The approving client writes the returned `document` text, unchanged, to
+   `plan/roe.json`.
+
+`DECEPTICON_ROE_APPROVAL_TOKEN_SHA256` holds the SHA-256 of the approval token
+in hexadecimal. Approval returns 503 when it is unset. Do not give the token
+itself to the server, MCP or a sandbox. The launcher does not create it yet.
+
+After the first proposal, start and message return 409 for execution roles
+until a version is approved and published. Planning and observation roles are
+not affected. While a newer version waits, the approved one stays in force.
+The compatible `/threads` and `/runs` routes do not apply this check.
 
 `GET /dc/v1` reports `default_path: false`. Session attach, observe,
 start, message, cancel, and live stream require `engagement` and

@@ -1,5 +1,7 @@
 //! Quantum preview `/dc/v1` routes: list, prepare, start, attach, observe,
-//! message, cancel, and live `Last-Event-ID` recovery.
+//! message, cancel, live `Last-Event-ID` recovery, and RoE approval.
+
+pub mod roe;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -22,11 +24,11 @@ const DEFAULT_EVENT_LIMIT: u64 = 40;
 const MAX_EVENT_LIMIT: u64 = 100;
 const RUN_LIST_LIMIT: u64 = 100;
 
-#[derive(Clone)]
 struct DcState {
     client: reqwest::Client,
     stream: reqwest::Client,
     upstream: String,
+    roe: roe::RoeApprovals,
 }
 
 #[derive(Deserialize)]
@@ -98,12 +100,22 @@ fn listen_port() -> u16 {
 }
 
 /// `/dc/v1` routes that reuse the compatible thread and run API.
-pub fn routes(upstream: String) -> Router {
+pub fn routes(upstream: String, roe: roe::RoeApprovals) -> Router {
     let client = http_client(Some(Duration::from_secs(5)));
     let stream = http_client(None);
     Router::new()
         .route("/dc/v1", get(contract))
         .route("/dc/v1/engagements", get(list_engagements).post(prepare))
+        .route("/dc/v1/engagements/{engagement}", get(roe::status))
+        .route("/dc/v1/engagements/{engagement}/roe", post(roe::propose))
+        .route(
+            "/dc/v1/engagements/{engagement}/roe/{version}",
+            get(roe::read),
+        )
+        .route(
+            "/dc/v1/engagements/{engagement}/roe/{version}/approval",
+            post(roe::approve),
+        )
         .route(
             "/dc/v1/engagements/{engagement}/sessions",
             get(list_sessions),
@@ -121,6 +133,7 @@ pub fn routes(upstream: String) -> Router {
             client,
             stream,
             upstream,
+            roe,
         }))
 }
 
@@ -138,7 +151,7 @@ fn http_client(timeout: Option<Duration>) -> reqwest::Client {
 async fn contract() -> Json<Value> {
     Json(json!({
         "contract": "dc/v1",
-        "resources": ["engagement", "session", "attempt", "event"],
+        "resources": ["engagement", "roe", "session", "attempt", "event"],
         "compatible_api": "langgraph",
         "default_path": false,
         "operations": [
@@ -149,7 +162,11 @@ async fn contract() -> Json<Value> {
             "observe_transcript",
             "observe_live",
             "message",
-            "cancel"
+            "cancel",
+            "roe_status",
+            "roe_propose",
+            "roe_read",
+            "roe_approve"
         ],
     }))
 }
@@ -337,13 +354,18 @@ async fn start_attempt(
     require_uuid(&session)?;
     let thread = bound_thread(&state, &session, &query).await?;
     let role = bound_role(&thread, body.role.as_deref())?;
+    let (engagement, workspace) = (query_engagement(&query)?, query_workspace(&query)?);
+    state
+        .roe
+        .require_approved(engagement, workspace, &role)
+        .await?;
     let run = create_run(
         &state,
         RunSpec {
             session: &session,
             role: &role,
-            engagement: query_engagement(&query)?,
-            workspace: query_workspace(&query)?,
+            engagement,
+            workspace,
             input: body.input.unwrap_or_else(|| json!({})),
             multitask: None,
             command: None,
@@ -364,13 +386,18 @@ async fn send_message(
     let thread = bound_thread(&state, &session, &query).await?;
     let role = bound_role(&thread, body.role.as_deref())?;
     let (input, command, model) = message_turn(&body)?;
+    let (engagement, workspace) = (query_engagement(&query)?, query_workspace(&query)?);
+    state
+        .roe
+        .require_approved(engagement, workspace, &role)
+        .await?;
     let run = create_run(
         &state,
         RunSpec {
             session: &session,
             role: &role,
-            engagement: query_engagement(&query)?,
-            workspace: query_workspace(&query)?,
+            engagement,
+            workspace,
             input,
             multitask: Some("enqueue"),
             command,
