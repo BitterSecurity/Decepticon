@@ -20,6 +20,157 @@ fn cli(args: &[&str]) -> std::process::Output {
         .expect("run python_checkpoint_migrate")
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "requires a disposable empty PostgreSQL database named pcm_schema_*"]
+fn verify_rejects_schema_drift_without_applying_migrations() {
+    let uri = std::env::var("DECEPTICON_SCHEMA_PG_URI").expect("disposable PostgreSQL URI");
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let (client, connection) = runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(&uri, tokio_postgres::NoTls)
+            .await
+            .unwrap();
+        let connection = tokio::spawn(async move { connection.await.unwrap() });
+        let database: String = client
+            .query_one("SELECT current_database()", &[])
+            .await
+            .unwrap()
+            .get(0);
+        assert!(
+            database.starts_with("pcm_schema_"),
+            "refuse non-fixture database"
+        );
+        (client, connection)
+    });
+    let source = tempfile::tempdir().unwrap();
+    for name in [
+        ".langgraph_checkpoint.1.pckl",
+        ".langgraph_checkpoint.2.pckl",
+        ".langgraph_checkpoint.3.pckl",
+        ".langgraph_ops.pckl",
+        ".langgraph_retry_counter.pckl",
+        "store.pckl",
+        "store.vectors.pckl",
+    ] {
+        fs::write(source.path().join(name), b"\x80\x02}q\x00.").unwrap();
+    }
+    let verify = || cli(&["verify", source.path().to_str().unwrap(), &uri]);
+
+    let missing = verify();
+    assert!(!missing.status.success());
+    assert!(String::from_utf8_lossy(&missing.stderr).contains("migration history is missing"));
+    let table: Option<String> = runtime
+        .block_on(client.query_one("SELECT to_regclass('public.lgs_migrations')::text", &[]))
+        .unwrap()
+        .get(0);
+    assert!(table.is_none(), "verification created the migration table");
+
+    runtime
+        .block_on(client.batch_execute(
+            "CREATE TABLE public.lgs_migrations (v integer PRIMARY KEY); \
+             INSERT INTO public.lgs_migrations (v) SELECT generate_series(0, 39)",
+        ))
+        .unwrap();
+    let older = verify();
+    assert!(!older.status.success());
+    assert!(String::from_utf8_lossy(&older.stderr).contains("verification cannot upgrade it"));
+    let count: i64 = runtime
+        .block_on(client.query_one("SELECT count(*) FROM public.lgs_migrations", &[]))
+        .unwrap()
+        .get(0);
+    assert_eq!(count, 40, "verification applied the missing migration");
+
+    runtime
+        .block_on(client.batch_execute("INSERT INTO public.lgs_migrations (v) VALUES (40), (41)"))
+        .unwrap();
+    let newer = verify();
+    assert!(!newer.status.success());
+    assert!(String::from_utf8_lossy(&newer.stderr).contains("unpinned migrations"));
+    let count: i64 = runtime
+        .block_on(client.query_one("SELECT count(*) FROM public.lgs_migrations", &[]))
+        .unwrap()
+        .get(0);
+    assert_eq!(count, 42, "verification altered the newer schema history");
+
+    runtime
+        .block_on(client.execute("DELETE FROM public.lgs_migrations WHERE v=41", &[]))
+        .unwrap();
+    let current = verify();
+    assert!(
+        !current.status.success(),
+        "fixture has no migration receipt"
+    );
+    assert!(!String::from_utf8_lossy(&current.stderr).contains("target schema"));
+
+    runtime
+        .block_on(client.batch_execute(
+            "ALTER TABLE public.lgs_migrations DROP CONSTRAINT lgs_migrations_pkey; \
+             DELETE FROM public.lgs_migrations WHERE v=40; \
+             INSERT INTO public.lgs_migrations (v) VALUES (39)",
+        ))
+        .unwrap();
+    let duplicate = verify();
+    assert!(!duplicate.status.success());
+    assert!(
+        String::from_utf8_lossy(&duplicate.stderr).contains("verification cannot upgrade it"),
+        "a duplicate version must not hide a missing migration"
+    );
+    let counts: (i64, i64) = runtime
+        .block_on(client.query_one(
+            "SELECT count(*), count(DISTINCT v) FROM public.lgs_migrations",
+            &[],
+        ))
+        .map(|row| (row.get(0), row.get(1)))
+        .unwrap();
+    assert_eq!(counts, (41, 40), "verification changed malformed history");
+    runtime
+        .block_on(client.batch_execute("INSERT INTO public.lgs_migrations (v) VALUES (40)"))
+        .unwrap();
+    let duplicate_only = verify();
+    assert!(!duplicate_only.status.success());
+    assert!(String::from_utf8_lossy(&duplicate_only.stderr).contains("duplicate versions"));
+    let counts: (i64, i64) = runtime
+        .block_on(client.query_one(
+            "SELECT count(*), count(DISTINCT v) FROM public.lgs_migrations",
+            &[],
+        ))
+        .map(|row| (row.get(0), row.get(1)))
+        .unwrap();
+    assert_eq!(counts, (42, 41), "verification changed duplicate history");
+    runtime
+        .block_on(client.batch_execute(
+            "DELETE FROM public.lgs_migrations WHERE v=39; \
+             INSERT INTO public.lgs_migrations (v) VALUES (39); \
+             ALTER TABLE public.lgs_migrations ADD PRIMARY KEY (v)",
+        ))
+        .unwrap();
+
+    runtime
+        .block_on(client.batch_execute(
+            "CREATE TABLE public.decepticon_python_migration_intent (\
+                 id integer PRIMARY KEY, format_version integer NOT NULL, \
+                 operation_id text NOT NULL, source_sha256 text NOT NULL, \
+                 source_files jsonb NOT NULL, cluster_system_id text NOT NULL, \
+                 database_oid text NOT NULL, database_name text NOT NULL, \
+                 completed boolean NOT NULL); \
+             INSERT INTO public.decepticon_python_migration_intent \
+                 VALUES (1, 1, 'fixture', 'fixture', '[]'::jsonb, \
+                         'fixture', 'fixture', 'fixture', false)",
+        ))
+        .unwrap();
+    let incomplete = verify();
+    assert!(!incomplete.status.success());
+    assert!(
+        String::from_utf8_lossy(&incomplete.stderr)
+            .contains("migration intent is incomplete; preserve the original and partial target")
+    );
+    drop(client);
+    runtime.block_on(connection).unwrap();
+}
+
 #[test]
 fn inspect_refuses_a_missing_store() {
     let output = cli(&["inspect", "/tmp/pcm-missing-store-does-not-exist"]);

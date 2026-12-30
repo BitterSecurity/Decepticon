@@ -57,9 +57,6 @@ export const CONFIGURED_MODEL_ROUTES: Record<string, readonly string[]> = {
   "cerebras/gpt-oss-120b": [
     "CEREBRAS_API_KEY"
   ],
-  "cerebras/llama3.1-8b": [
-    "CEREBRAS_API_KEY"
-  ],
   "cerebras/qwen-3.8-27b": [
     "CEREBRAS_API_KEY"
   ],
@@ -344,9 +341,6 @@ export const CONFIGURED_MODEL_ROUTES: Record<string, readonly string[]> = {
   ],
   "ollama_cloud/minimax-m3": [
     "OLLAMA_CLOUD_API_KEY"
-  ],
-  "openai/gpt-5-nano": [
-    "OPENAI_API_KEY"
   ],
   "openai/gpt-5.3-codex": [
     "OPENAI_API_KEY"

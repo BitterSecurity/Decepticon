@@ -40,6 +40,7 @@ Manage the stack and installation:
   decepticon migrate                Move existing Python checkpoints to Quantum
   decepticon stop                   Stop all services (a CLI exit keeps them
                                     running so the next start is fast)
+  decepticon version                Print the launcher version
 
 Run 'decepticon <command> --help' for details on a command.`,
 	CompletionOptions: cobra.CompletionOptions{
@@ -49,8 +50,16 @@ Run 'decepticon <command> --help' for details on a command.`,
 	SilenceErrors: true,
 }
 
+// prepareRoot refreshes state derived from `version` at run time. The version
+// template is a snapshot, so it is rebuilt here rather than in init to keep
+// the --version flag in step with a value changed after package init.
+func prepareRoot() {
+	rootCmd.SetVersionTemplate(versionLine())
+}
+
 func Execute() {
 	decorateLauncherHelp()
+	prepareRoot()
 	defaultHelp := rootCmd.HelpFunc()
 	rootCmd.SetHelpFunc(func(cmd *cobra.Command, args []string) {
 		out := cmd.OutOrStdout()
@@ -74,9 +83,14 @@ func Execute() {
 	}
 }
 
+// versionLine is the one source of the version text, shared by the --version
+// flag and the version subcommand so the two outputs cannot drift apart.
+func versionLine() string {
+	return fmt.Sprintf("Decepticon %s\n", version)
+}
+
 func init() {
 	rootCmd.PersistentFlags().Bool("no-alt-screen", false, "Use native terminal scrollback instead of the fullscreen conversation")
 	rootCmd.PersistentFlags().BoolVar(&ui.DisableMouse, "no-mouse", false, "Disable terminal mouse capture")
 	rootCmd.Version = version
-	rootCmd.SetVersionTemplate(fmt.Sprintf("Decepticon %s\n", version))
 }
