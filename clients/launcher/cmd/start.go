@@ -17,6 +17,8 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/huh/v2"
+
 	"github.com/BitterSecurity/Decepticon/clients/launcher/cmd/infracontrol"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/compose"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
@@ -449,6 +451,24 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	}
 	if err := os.Setenv("DECEPTICON_TRUSTED_STATE_ROOT", engagement.TrustedStateRoot(home)); err != nil {
 		return fmt.Errorf("set trusted state env: %w", err)
+	}
+	legacyDigest, err := engagement.LegacyRoeDigest(home, choice.Engagement, choice.WorkspacePath)
+	if err != nil {
+		return fmt.Errorf("inspect legacy engagement scope: %w", err)
+	}
+	if legacyDigest != "" {
+		var confirmed bool
+		prompt := huh.NewForm(huh.NewGroup(huh.NewConfirm().
+			Title("Trust this existing workspace scope?").
+			Description(fmt.Sprintf("Review %s before continuing. Its SHA-256 is %s. A sandbox may have changed this legacy file before trusted state was installed.", filepath.Join(choice.WorkspacePath, "plan", "roe.json"), legacyDigest)).
+			Affirmative("Trust these bytes").Negative("Cancel").Value(&confirmed))).
+			WithTheme(huh.ThemeFunc(ui.DecepticonTheme))
+		if err := prompt.Run(); err != nil || !confirmed {
+			return fmt.Errorf("existing workspace scope needs explicit operator approval")
+		}
+		if err := engagement.ApproveLegacyRoe(home, choice.Engagement, choice.WorkspacePath, legacyDigest); err != nil {
+			return fmt.Errorf("approve existing workspace scope: %w", err)
+		}
 	}
 	if err := engagement.SyncTrustedRoe(home, choice.Engagement, choice.WorkspacePath); err != nil {
 		return fmt.Errorf("sync trusted engagement state: %w", err)

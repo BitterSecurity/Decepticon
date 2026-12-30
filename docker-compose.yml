@@ -739,7 +739,11 @@ services:
       - ${DECEPTICON_ENGAGEMENT_WORKSPACE:-${DECEPTICON_HOME:-~/.decepticon}/workspace}:/workspace
       - ${DECEPTICON_HOME:-~/.decepticon}/telemetry:/decepticon-home/telemetry
       - ${DECEPTICON_TRUSTED_STATE_ROOT:-${DECEPTICON_HOME:-~/.decepticon}/trusted}:/run/decepticon/trusted:ro
-      - ${DECEPTICON_TRUSTED_STATE_ROOT:-${DECEPTICON_HOME:-~/.decepticon}/trusted}/${DECEPTICON_RUNTIME_ENGAGEMENT:-unbound}/approvals:/run/decepticon/trusted/${DECEPTICON_RUNTIME_ENGAGEMENT:-unbound}/approvals
+      - type: bind
+        source: ${DECEPTICON_TRUSTED_STATE_ROOT:-${DECEPTICON_HOME:-~/.decepticon}/trusted}/${DECEPTICON_RUNTIME_ENGAGEMENT:-unbound}/approvals
+        target: /run/decepticon/trusted/${DECEPTICON_RUNTIME_ENGAGEMENT:-unbound}/approvals
+        bind:
+          create_host_path: false
     secrets:
       - decepticon_litellm_key
     depends_on:

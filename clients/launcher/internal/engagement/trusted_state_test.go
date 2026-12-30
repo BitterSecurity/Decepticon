@@ -74,7 +74,7 @@ func TestWriteDraftScopeKeepsTrustedCopyInSync(t *testing.T) {
 	}
 }
 
-func TestSyncTrustedRoeMigratesLegacyAndRepairsWorkspaceTamper(t *testing.T) {
+func TestSyncTrustedRoeRequiresExplicitLegacyApprovalAndRepairsWorkspaceTamper(t *testing.T) {
 	home := t.TempDir()
 	slug := "legacy-eng"
 	workspace := filepath.Join(home, "workspace", slug)
@@ -86,8 +86,21 @@ func TestSyncTrustedRoeMigratesLegacyAndRepairsWorkspaceTamper(t *testing.T) {
 	if err := os.WriteFile(roe, original, 0o600); err != nil {
 		t.Fatal(err)
 	}
+	if err := SyncTrustedRoe(home, slug, workspace); err == nil {
+		t.Fatal("legacy workspace RoE was silently trusted")
+	}
+	digest, err := LegacyRoeDigest(home, slug, workspace)
+	if err != nil || digest == "" {
+		t.Fatalf("legacy digest: %q %v", digest, err)
+	}
+	if err := ApproveLegacyRoe(home, slug, workspace, "wrong-digest"); err == nil {
+		t.Fatal("wrong legacy digest was approved")
+	}
+	if err := ApproveLegacyRoe(home, slug, workspace, digest); err != nil {
+		t.Fatalf("approve legacy RoE: %v", err)
+	}
 	if err := SyncTrustedRoe(home, slug, workspace); err != nil {
-		t.Fatalf("SyncTrustedRoe legacy migration: %v", err)
+		t.Fatalf("SyncTrustedRoe after approval: %v", err)
 	}
 	trustedPath := filepath.Join(TrustedStateRoot(home), slug, "roe.json")
 	trusted, err := os.ReadFile(trustedPath)
@@ -133,6 +146,32 @@ func TestSyncTrustedRoeMigratesLegacyAndRepairsWorkspaceTamper(t *testing.T) {
 	}
 }
 
+func TestLegacyApprovalRejectsChangedBytes(t *testing.T) {
+	home := t.TempDir()
+	slug := "legacy-change"
+	workspace := filepath.Join(home, "workspace", slug)
+	if err := os.MkdirAll(filepath.Join(workspace, "plan"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(workspace, "plan", "roe.json")
+	if err := os.WriteFile(path, []byte("first"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	digest, err := LegacyRoeDigest(home, slug, workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("second"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := ApproveLegacyRoe(home, slug, workspace, digest); err == nil {
+		t.Fatal("changed legacy RoE was approved")
+	}
+	if _, err := os.Stat(trustedRoePath(home, slug)); !os.IsNotExist(err) {
+		t.Fatalf("trusted RoE created after rejected approval: %v", err)
+	}
+}
+
 func TestSyncTrustedRoeSkipsEngagementWithoutScope(t *testing.T) {
 	home := t.TempDir()
 	slug := "empty-eng"
@@ -142,6 +181,9 @@ func TestSyncTrustedRoeSkipsEngagementWithoutScope(t *testing.T) {
 	}
 	if err := SyncTrustedRoe(home, slug, workspace); err != nil {
 		t.Fatalf("SyncTrustedRoe without scope: %v", err)
+	}
+	if info, err := os.Lstat(filepath.Join(TrustedStateRoot(home), slug, "approvals")); err != nil || !info.IsDir() {
+		t.Fatalf("trusted approvals bind source was not prepared: info=%v err=%v", info, err)
 	}
 	if _, err := os.Stat(filepath.Join(TrustedStateRoot(home), slug, "roe.json")); !os.IsNotExist(err) {
 		t.Fatalf("trusted RoE created without a workspace scope: %v", err)

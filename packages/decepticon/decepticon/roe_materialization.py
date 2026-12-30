@@ -81,8 +81,15 @@ def materialize_engagement_roe(
     if destination.is_symlink():
         raise ValueError("plan/roe.json must not be a symlink.")
     if destination.exists():
-        # Never overwrite an existing (possibly reviewed) authorization, but
-        # ensure the trusted copy exists for it when trusted state is wired.
+        if not destination.is_file():
+            raise ValueError("plan/roe.json must be a regular file.")
+        # Creation may reuse an existing scope only when it already matches
+        # host-owned trusted bytes. It must not promote workspace-only data.
+        from decepticon_core.utils.trusted_state import read_roe_bytes, trusted_state_enabled
+
+        if trusted_state_enabled():
+            read_roe_bytes(workspace_path)
+            return
         payload = destination.read_bytes()
     else:
         payload = json.dumps(roe, indent=2, ensure_ascii=False).encode("utf-8")

@@ -2,12 +2,68 @@ package engagement
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"time"
 )
+
+func legacyRoeBytes(workspacePath string) ([]byte, error) {
+	path := filepath.Join(workspacePath, "plan", "roe.json")
+	info, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("legacy workspace RoE is not a regular file: %s", path)
+	}
+	return os.ReadFile(path)
+}
+
+// LegacyRoeDigest identifies a scope that has never been approved into host
+// trusted state. An existing trusted RoE is never replaced by this path.
+func LegacyRoeDigest(home, slug, workspacePath string) (string, error) {
+	if err := validateTrustedSlug(slug); err != nil {
+		return "", err
+	}
+	if info, err := os.Lstat(trustedRoePath(home, slug)); err == nil {
+		if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+			return "", fmt.Errorf("trusted RoE path is not a regular file")
+		}
+		return "", nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", err
+	}
+	raw, err := legacyRoeBytes(workspacePath)
+	if err != nil || raw == nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(raw)), nil
+}
+
+// ApproveLegacyRoe promotes only the exact bytes the operator reviewed.
+func ApproveLegacyRoe(home, slug, workspacePath, digest string) error {
+	current, err := LegacyRoeDigest(home, slug, workspacePath)
+	if err != nil {
+		return err
+	}
+	if current == "" || current != digest {
+		return fmt.Errorf("legacy workspace RoE changed before approval")
+	}
+	raw, err := legacyRoeBytes(workspacePath)
+	if err != nil {
+		return err
+	}
+	if fmt.Sprintf("%x", sha256.Sum256(raw)) != digest {
+		return fmt.Errorf("legacy workspace RoE changed before approval")
+	}
+	return writeTrustedRoe(home, slug, raw, false)
+}
 
 // TrustedStateRoot is the host-owned directory holding authorization state
 // outside the engagement workspace. Compose mounts it only into runtime
@@ -23,6 +79,21 @@ func trustedRoePath(home, slug string) string {
 
 func trustedStartedPath(home, slug string) string {
 	return filepath.Join(TrustedStateRoot(home), slug, ".started")
+}
+
+func ensureTrustedApprovalsDir(home, slug string) error {
+	directory := filepath.Join(TrustedStateRoot(home), slug, "approvals")
+	if err := os.MkdirAll(directory, 0o700); err != nil {
+		return err
+	}
+	info, err := os.Lstat(directory)
+	if err != nil {
+		return err
+	}
+	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+		return fmt.Errorf("trusted approvals path is not a real directory: %s", directory)
+	}
+	return nil
 }
 
 // MarkTrustedStarted records the scope lock outside the sandbox-writable
@@ -173,11 +244,16 @@ func writeWorkspaceRoe(workspacePath string, raw []byte) error {
 }
 
 // SyncTrustedRoe makes the trusted copy authoritative before runtime startup.
-// A legacy engagement with only a workspace copy is migrated once. If the
-// trusted copy exists and the workspace copy is missing or differs, the
-// workspace copy is restored from trusted bytes (never the reverse).
+// A legacy engagement with only a workspace copy requires explicit operator
+// approval before this call. If the trusted copy exists and the workspace copy
+// is missing or differs, it is restored from trusted bytes (never the reverse).
 func SyncTrustedRoe(home, slug, workspacePath string) error {
 	if err := validateTrustedSlug(slug); err != nil {
+		return err
+	}
+	// Create this bind source as the launcher user before Compose mounts it into
+	// the otherwise read-only trusted root. Docker must not create it as root.
+	if err := ensureTrustedApprovalsDir(home, slug); err != nil {
 		return err
 	}
 	trusted := trustedRoePath(home, slug)
@@ -190,23 +266,23 @@ func SyncTrustedRoe(home, slug, workspacePath string) error {
 		if err != nil {
 			return err
 		}
-		workspaceBytes, readErr := os.ReadFile(workspaceRoe)
-		if readErr == nil && bytes.Equal(workspaceBytes, trustedBytes) {
-			return nil
-		}
-		if readErr != nil && !errors.Is(readErr, os.ErrNotExist) {
+		workspaceBytes, readErr := legacyRoeBytes(workspacePath)
+		if readErr != nil {
 			return readErr
+		}
+		if workspaceBytes != nil && bytes.Equal(workspaceBytes, trustedBytes) {
+			return nil
 		}
 		return writeWorkspaceRoe(workspacePath, trustedBytes)
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	workspaceBytes, err := os.ReadFile(workspaceRoe)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
+	workspaceBytes, err := legacyRoeBytes(workspacePath)
 	if err != nil {
 		return err
 	}
-	return writeTrustedRoe(home, slug, workspaceBytes, false)
+	if workspaceBytes == nil {
+		return nil
+	}
+	return fmt.Errorf("legacy workspace RoE requires explicit operator approval: %s", workspaceRoe)
 }

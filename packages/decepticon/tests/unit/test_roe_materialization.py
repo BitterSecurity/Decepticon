@@ -10,6 +10,7 @@ import pytest
 
 from decepticon.roe_materialization import materialize_engagement_roe, provision_engagement
 from decepticon_core.utils import engagement_workspace
+from decepticon_core.utils.trusted_state import TrustedStateError
 
 
 @pytest.fixture()
@@ -72,6 +73,21 @@ def test_never_overwrites_existing_roe(workspace: Path) -> None:
         "eng3", ["elice.io"], workspace_path=str(workspace), fetch=_no_discovery
     )
     assert destination.read_text() == '{"reviewed": true}'
+
+
+def test_existing_workspace_scope_is_not_silently_trusted(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    destination = _roe_path(workspace)
+    destination.parent.mkdir(parents=True)
+    destination.write_text('{"reviewed": true}')
+    trusted = workspace.parent / "trusted"
+    monkeypatch.setenv("DECEPTICON_TRUSTED_STATE_DIR", str(trusted))
+    with pytest.raises(TrustedStateError, match="missing or unreadable"):
+        materialize_engagement_roe(
+            "eng3", ["elice.io"], workspace_path=str(workspace), fetch=_no_discovery
+        )
+    assert not (trusted / "roe.json").exists()
 
 
 def test_passive_discovery_enriches_in_scope(workspace: Path) -> None:

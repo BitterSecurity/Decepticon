@@ -76,9 +76,18 @@ The runtime mounts the trusted root read-only and mounts only the bound
 engagement's ``approvals/`` directory read-write. The ``unbound`` mount used
 when Compose starts without an engagement does not grant approval access:
 the runtime rejects an unbound ``/workspace`` authorization lookup.
+The launcher creates the approvals bind source as the host user before Compose
+starts. Direct Compose operators must create it themselves; Compose refuses
+to create a missing bind source as root. Direct Compose also requires a
+reviewed trusted ``roe.json`` that matches the workspace copy for a scoped
+engagement.
 Operator provisioning paths (launcher scope creation/draft edit, ``/scope import``,
 ``decepticon provision-roe``, and engagement materialization) write the trusted
-copy. Host-only library deployments outside Compose must configure
+copy. An existing workspace-only scope is never silently promoted on upgrade:
+``decepticon start`` requires the operator to review its file and confirm its
+SHA-256 before creating the trusted copy. A noninteractive start refuses that
+one-time transition; the operator must run an interactive start first.
+Host-only library deployments outside Compose must configure
 ``DECEPTICON_TRUSTED_STATE_ROOT`` (or the per-engagement
 ``DECEPTICON_TRUSTED_STATE_DIR``) to enable the same binding.
 An explicitly empty or relative trusted-state path is rejected; only an
