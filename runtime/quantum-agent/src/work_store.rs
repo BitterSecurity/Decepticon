@@ -21,6 +21,7 @@ use sqlx::{
 use uuid::Uuid;
 
 mod execution_intent;
+pub mod intake_model;
 mod migration;
 pub mod provisioning;
 mod quantum_run;
@@ -832,6 +833,19 @@ impl WorkStore {
         .bind(chrono::Utc::now().to_rfc3339())
         .bind(&turn.id)
         .bind(turn.work_id.as_str())
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    /// Queue failed turns again after the operator replaces the model
+    /// connection. Intake has no tools, so asking again has no side effects.
+    pub async fn retry_uncertain_intake(&self) -> Result<()> {
+        sqlx::query(
+            "UPDATE intake_turns SET state = 'pending', updated_at = ? WHERE state = 'uncertain' \
+             AND work_id IN (SELECT id FROM works WHERE state = 'interviewing')",
+        )
+        .bind(chrono::Utc::now().to_rfc3339())
         .execute(&self.pool)
         .await?;
         Ok(())

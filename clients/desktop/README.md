@@ -2,7 +2,19 @@
 
 For UI development, see the [web-first desktop development and component research guide](../../docs/development/desktop-web-first.md).
 
-This Tauri app attaches to the protected local Rust `work_server` for the same Decepticon home. When no service is running, it starts one and keeps its loopback bootstrap secret in the native host. The screen lists saved works, creates one from the first message, and appends later intake turns. The current OSS runtime does not yet answer intake turns or authorize a run. Pending messages are shown as saved, not as assistant activity.
+This Tauri app attaches to the protected local Rust `work_server` for the same Decepticon home. When no service is running, it starts one and keeps its loopback bootstrap secret in the native host. The screen lists saved works, creates one from the first message, and appends later intake turns. Once a model is connected, `work_server` answers intake turns. The app cannot approve an RoE or start a run yet. Without a model, pending messages are shown as saved, not as assistant activity.
+
+## Connect a model
+
+Open Settings, enter an OpenAI-compatible server URL and model ID, then choose **Test and save**. LM Studio, Ollama, OpenAI and OpenRouter addresses are suggested. The API key is optional for a server on this device, and remote servers require HTTPS. The app sends one short request and saves the settings only if the model answers. The running service then uses the new model without a restart and sends failed messages again, including those in other engagements.
+
+The settings and key are stored in `state/model` under the Decepticon home, readable only by your account. The key is not shown again or sent to the renderer, and a blank key is reused only for the same server URL. To set a model without the app, pass the request on standard input:
+
+```bash
+echo '{"base_url":"http://127.0.0.1:1234/v1","model":"your-model"}' | work_server --save-model --home /absolute/decepticon/home
+```
+
+This connection is used for scoping chat only. It does not configure OpenShell or engagement runs.
 
 The native app uses the same absolute `DECEPTICON_HOME` as the CLI and TUI, or `~/.decepticon` when it is unset. The renderer cannot choose another home or access the private service token. `npm run dev -w clients/desktop` opens a clearly labelled browser preview with tab-local test data. It does not read native work.
 

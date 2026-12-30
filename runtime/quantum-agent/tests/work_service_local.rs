@@ -2296,3 +2296,158 @@ async fn binary_restart_marks_claimed_intake_uncertain_without_replaying() {
     child.kill().unwrap();
     child.wait().unwrap();
 }
+
+/// Answer like an OpenAI-compatible server that accepts only `accepted`.
+async fn model_server(accepted: &'static str) -> String {
+    let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .unwrap();
+    let url = format!("http://{}/v1", listener.local_addr().unwrap());
+    let reply = move |headers: axum::http::HeaderMap| async move {
+        let authorization = headers
+            .get("authorization")
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default()
+            .to_owned();
+        if authorization == format!("Bearer {accepted}") {
+            (
+                StatusCode::OK,
+                axum::Json(json!({
+                    "id": "reply", "object": "chat.completion", "created": 1, "model": "test-model",
+                    "choices": [{"index": 0, "finish_reason": "stop", "message": {
+                        "role": "assistant", "content": "Which systems are excluded?"
+                    }}],
+                    "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}
+                })),
+            )
+        } else {
+            (
+                StatusCode::UNAUTHORIZED,
+                axum::Json(json!({"error": {
+                    "message": format!("Incorrect API key provided: {authorization}")
+                }})),
+            )
+        }
+    };
+    tokio::spawn(async move {
+        let router = axum::Router::new().route("/v1/chat/completions", axum::routing::post(reply));
+        axum::serve(listener, router).await.unwrap();
+    });
+    url
+}
+
+async fn save_model(home: &Path, request: serde_json::Value) -> serde_json::Value {
+    let home = home.to_owned();
+    tokio::task::spawn_blocking(move || {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_work_server"))
+            .args(["--save-model", "--home", home.to_str().unwrap()])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(request.to_string().as_bytes())
+            .unwrap();
+        let output = child.wait_with_output().unwrap();
+        for stream in [&output.stdout, &output.stderr] {
+            assert!(!String::from_utf8_lossy(stream).contains("-model-key"));
+        }
+        serde_json::from_slice(&output.stdout).unwrap()
+    })
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn saving_a_working_model_answers_a_failed_turn_without_a_restart() {
+    let model = model_server("right-model-key").await;
+    let home = tempfile::tempdir().unwrap();
+    let store = WorkStore::open(home.path()).await.unwrap();
+    let work = store
+        .create_from_first_message("first", "Assess example.com")
+        .await
+        .unwrap();
+    store.provision(&work.id).await.unwrap();
+    store
+        .claim_intake_turn(&work.id, "test-model")
+        .await
+        .unwrap()
+        .unwrap();
+    drop(store);
+
+    // Startup marks the claimed turn uncertain and does not replay it.
+    let (url, _server) = start_binary(home.path(), &SECRET);
+    let turns = format!("{url}/{}/intake-turns", work.id.as_str());
+    let status = url.replace("/v1/works", "/v1/intake-status");
+    let configured = async || {
+        client()
+            .get(&status)
+            .send()
+            .await
+            .unwrap()
+            .json::<IntakeStatusView>()
+            .await
+            .unwrap()
+            .configured
+    };
+    let turn = async || {
+        client()
+            .get(&turns)
+            .send()
+            .await
+            .unwrap()
+            .json::<Vec<IntakeTurnView>>()
+            .await
+            .unwrap()
+            .remove(0)
+    };
+    assert!(!configured().await);
+    assert_eq!(turn().await.state, "uncertain");
+
+    let wrong = json!({"base_url": model, "model": "test-model", "api_key": "wrong-model-key"});
+    let rejected = save_model(home.path(), wrong).await;
+    assert!(rejected["error"].is_string(), "{rejected}");
+    assert!(!configured().await);
+    assert_eq!(turn().await.state, "uncertain");
+
+    let right = json!({"base_url": model, "model": "test-model", "api_key": "right-model-key"});
+    let saved = save_model(home.path(), right).await;
+    assert_eq!(saved["model"]["base_url"], json!(model), "{saved}");
+    assert!(configured().await);
+    let answered = tokio::time::timeout(Duration::from_secs(20), async {
+        loop {
+            let turn = turn().await;
+            if turn.state == "completed" {
+                break turn;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(
+        answered.assistant_content.as_deref(),
+        Some("Which systems are excluded?")
+    );
+
+    // A saved key stays with its server and only the current one is kept.
+    let elsewhere = json!({"base_url": "https://model.example/v1", "model": "test-model"});
+    let refused = save_model(home.path(), elsewhere).await;
+    assert_eq!(refused["error"], "Enter the API key for this server.");
+    let kept = save_model(
+        home.path(),
+        json!({"base_url": model, "model": "test-model"}),
+    )
+    .await;
+    assert_eq!(kept["model"]["has_key"], true, "{kept}");
+    let keys = std::fs::read_dir(home.path().join("state/model"))
+        .unwrap()
+        .flatten()
+        .filter(|entry| entry.path().extension().is_some_and(|name| name == "key"))
+        .count();
+    assert_eq!(keys, 1);
+}

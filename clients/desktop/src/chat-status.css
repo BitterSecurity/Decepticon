@@ -57,6 +57,17 @@
 }
 .pending-note svg, .chat-error svg { flex: none; }
 .pending-note + .pending-note { margin-top: -10px; }
+.pending-note button {
+  flex: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  background: transparent;
+  border: 0;
+}
+
 .chat-error {
   background: var(--danger-surface);
   color: var(--destructive);

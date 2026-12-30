@@ -13,6 +13,8 @@ use tokio::{
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(20);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const ATTACH_PROBE_TIMEOUT: Duration = Duration::from_millis(500);
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 // Two 1 MiB turn strings can expand sixfold as JSON escapes.
 const MAX_RESPONSE_BYTES: usize = 16 * 1_048_576;
 
@@ -131,7 +133,7 @@ pub(crate) struct IntakeTurnView {
 
 #[derive(Serialize, Deserialize)]
 pub(crate) struct IntakeStatusView {
-    configured: bool,
+    pub(crate) configured: bool,
 }
 
 #[derive(Deserialize)]
@@ -175,9 +177,57 @@ impl WorkRuntime {
         }
     }
 
+    fn command(&self) -> Command {
+        #[cfg_attr(not(windows), allow(unused_mut))]
+        let mut command = Command::new(&self.binary);
+        // The service is a console program. Without this flag the windowed app
+        // opens a console, and closing that console stops the service.
+        #[cfg(windows)]
+        command.creation_flags(CREATE_NO_WINDOW);
+        command
+    }
+
+    /// Run a one-shot service command for this home and return its output.
+    pub(crate) async fn run_command(
+        &self,
+        flag: &str,
+        input: &[u8],
+        limit: Duration,
+    ) -> Result<Vec<u8>, String> {
+        let mut child = self
+            .command()
+            .arg(flag)
+            .arg("--home")
+            .arg(&self.home)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .kill_on_drop(true)
+            .spawn()
+            .map_err(|_| "Cannot start the local work service")?;
+        let mut stdin = child.stdin.take().ok_or("Missing work service input")?;
+        let output = timeout(limit, async {
+            stdin.write_all(input).await?;
+            drop(stdin);
+            child.wait_with_output().await
+        })
+        .await
+        .map_err(|_| "The local work service did not finish in time")?
+        .map_err(|_| "Cannot read the local work service reply")?;
+        if !output.status.success() {
+            return Err("The local work service could not complete this request".into());
+        }
+        Ok(output.stdout)
+    }
+
+    pub(crate) async fn intake_status(&self) -> Result<IntakeStatusView, String> {
+        self.request(Method::GET, "/v1/intake-status", None).await
+    }
+
     #[cfg(any(unix, windows))]
     async fn attach_client(&self) -> Option<Client> {
-        let mut child = Command::new(&self.binary)
+        let mut child = self
+            .command()
             .arg("--attach-endpoint")
             .arg("--home")
             .arg(&self.home)
@@ -271,7 +321,8 @@ impl WorkRuntime {
         let _ = attached;
         let mut secret = [0u8; 32];
         getrandom::fill(&mut secret).map_err(|_| "Cannot create local work secret")?;
-        let child = Command::new(&self.binary)
+        let child = self
+            .command()
             .arg("--home")
             .arg(&self.home)
             .arg("--port")
@@ -675,9 +726,7 @@ async fn read_execution_record(
 pub(crate) async fn work_intake_status(
     runtime: State<'_, WorkRuntime>,
 ) -> Result<IntakeStatusView, String> {
-    runtime
-        .request(Method::GET, "/v1/intake-status", None)
-        .await
+    runtime.intake_status().await
 }
 
 #[tauri::command]

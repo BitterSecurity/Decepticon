@@ -11,9 +11,9 @@ use std::{
 use decepticon_quantum_runtime::local_attach::{LocalListener, serve_local_with_execution_runtime};
 use decepticon_quantum_runtime::{
     sandbox::work_reconciliation::openshell_reconciliation_runner,
-    work_intake::IntakeEngine,
+    work_intake::{self, IntakeEngine},
     work_service::{self, WorkExecutionRuntime, WorkRuntimeRegistry, WorkServiceShutdownReason},
-    work_store::{PinnedSandboxImage, ProcessInstanceId, WorkStore},
+    work_store::{PinnedSandboxImage, ProcessInstanceId, WorkStore, intake_model},
 };
 use openshell_sdk::{ClientConfig, OpenShellClient, ServiceStatus};
 
@@ -110,6 +110,33 @@ fn execution_runtime(
     )
 }
 
+/// Show or replace the intake model. The key arrives on stdin and is never
+/// printed; the result line is the only output.
+async fn model_command(save: bool, home: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
+    if !home.is_absolute() {
+        return Err("absolute home required".into());
+    }
+    let result = if save {
+        let mut request = String::new();
+        std::io::stdin()
+            .take(64 * 1024)
+            .read_to_string(&mut request)?;
+        // Do not echo the parser message: it can quote the input.
+        let request = serde_json::from_str(&request).map_err(|_| "invalid model request")?;
+        work_intake::save_model(&home, request).await.map(Some)
+    } else {
+        intake_model::load(&home).map_err(|error| error.to_string())
+    };
+    println!(
+        "{}",
+        match result {
+            Ok(model) => serde_json::json!({"model": model}),
+            Err(error) => serde_json::json!({"error": error}),
+        }
+    );
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args_os().skip(1).peekable();
@@ -130,6 +157,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let endpoint = decepticon_quantum_runtime::local_attach::windows_endpoint(&home)?;
         println!("{}", serde_json::json!({"endpoint": endpoint}));
         return Ok(());
+    }
+    if let Some(command) = args.next_if(|arg| arg == "--model-settings" || arg == "--save-model") {
+        return match (args.next(), args.next(), args.next()) {
+            (Some(flag), Some(path), None) if flag == "--home" => {
+                model_command(command == "--save-model", PathBuf::from(path)).await
+            }
+            _ => {
+                Err("usage: work_server --model-settings|--save-model --home ABSOLUTE_PATH".into())
+            }
+        };
     }
     let home = match (args.next(), args.next()) {
         (Some(flag), Some(path)) if flag == "--home" => PathBuf::from(path),
@@ -196,7 +233,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => return Err("invalid Quantum runtime composition state".into()),
     }
     store.mark_interrupted_intake().await?;
-    let intake = IntakeEngine::from_env(store.clone()).await;
+    let intake = IntakeEngine::open(store.clone(), &home).await;
     let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
     #[cfg(any(unix, windows))]
     let local = match LocalListener::bind(&home.canonicalize()?).await {

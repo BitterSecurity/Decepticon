@@ -11,6 +11,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAtmosphereChrome } from "./atmosphere-chrome";
 import { ComposerExecutionMode } from "./composer-execution-mode";
 import { ComposerModelPicker } from "./composer-model-picker";
+import { ModelSettingsForm } from "./model-settings";
 import { AtmosphereSwitch } from "./atmosphere-switch";
 import { loadHabitatAtmosphere, saveHabitatAtmosphere, useHabitatPhase, type AtmospherePhase, type HabitatAtmosphere } from "./backdrop";
 import { WelcomeSkink } from "./welcome-skink";
@@ -470,8 +471,8 @@ export function App() {
           <div className="desktop-workspace-page-frame">
             <header className="desktop-workspace-page-header"><h1>Settings</h1></header>
             <div className="desktop-workspace-page-content">
-              <p>Model and local service setup stay on this device. The native host owns those settings. This shell does not open a cloud workspace.</p>
-              {browserPreview && <p>Browser preview cannot save native settings. Engagement chat still uses the local work service when the native app is open.</p>}
+              {/* Saved turns may move from failed back to pending, so read them again. */}
+              <ModelSettingsForm onSaved={() => { setTurns([]); setStatus(null); }} />
             </div>
           </div>
         </section> : <>
@@ -522,7 +523,7 @@ export function App() {
                   {executionError && <ChatError message={"Could not refresh execution. " + executionError} retry={retryObservation} />}
                   {observationError && <ChatError message={"Could not refresh intake. " + observationError} retry={retryObservation} />}
                   {active && !observationError && !historyError &&
-                    <IntakeNotice preview={browserPreview} status={status} turns={turns} />}
+                    <IntakeNotice preview={browserPreview} status={status} turns={turns} onOpenSettings={() => showPage("settings")} />}
                 </div>
               </div>
               <div ref={dock} className="desktop-chat-dock">

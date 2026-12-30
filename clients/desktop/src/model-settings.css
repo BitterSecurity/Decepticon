@@ -1,0 +1,32 @@
+.model-settings {
+  display: grid;
+  gap: var(--ds-space-4);
+  width: min(100%, 520px);
+}
+.model-settings h2 { margin: 0 0 var(--ds-space-1); font-size: 16px; font-weight: 600; }
+.model-settings p { margin: 0; color: var(--muted-foreground); font-size: var(--ds-text-label); overflow-wrap: anywhere; }
+.model-settings p.desktop-error { color: var(--destructive); }
+.model-settings p:empty { display: none; }
+.model-settings label { display: grid; gap: 6px; font-size: var(--ds-text-label); font-weight: 600; }
+.model-settings input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  color: var(--foreground);
+  font: var(--ds-text-body)/1.4 var(--ds-font-sans);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--ds-radius-field);
+}
+.model-settings-action { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-3); }
+.model-settings-action p { flex: 1 1 220px; }
+.model-settings-action button {
+  min-height: 40px;
+  padding: 8px 18px;
+  color: var(--background);
+  font-weight: 600;
+  background: var(--foreground);
+  border: 0;
+  border-radius: var(--ds-radius-pill);
+}
+.model-settings-action button:disabled { opacity: .55; }

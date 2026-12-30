@@ -69,6 +69,29 @@ fn validate_url(base_url: &str, mode: RouteMode) -> Result<(), String> {
     Ok(())
 }
 
+/// Normalize an operator-entered server address for a direct connection.
+/// Returns the address and whether it stays on this device.
+pub fn direct_base_url(entered: &str) -> Result<(String, bool), String> {
+    let mut url = reqwest::Url::parse(entered.trim())
+        .map_err(|_| "Enter a full server URL, such as https://api.openai.com/v1.")?;
+    if url.host_str() == Some("localhost") {
+        // Plain HTTP is accepted only for a literal loopback address.
+        url.set_host(Some("127.0.0.1"))
+            .map_err(|_| "Enter a valid server URL.")?;
+    }
+    let base_url = url.as_str().trim_end_matches('/').to_owned();
+    validate_url(&base_url, RouteMode::Direct).map_err(
+        |_| "Use HTTPS for a server outside this device, without credentials or a query in the URL.",
+    )?;
+    let loopback = url.host_str().is_some_and(|host| {
+        host.trim_start_matches('[')
+            .trim_end_matches(']')
+            .parse::<IpAddr>()
+            .is_ok_and(|address| address.is_loopback())
+    });
+    Ok((base_url, loopback))
+}
+
 impl ResolvedModelRoute {
     pub fn assignment(&self, role: &str) -> Option<&RoleModelAssignment> {
         self.assignments.get(role)

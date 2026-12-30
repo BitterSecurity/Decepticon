@@ -97,19 +97,25 @@ function ExecutionMessage({ event }: { event: ExecutionEvent }) {
   return <div className="bubble">{[status, code, detail].filter(Boolean).join(" ") || event.kind}</div>;
 }
 
-export function IntakeNotice({ preview, status, turns }: {
+export function IntakeNotice({ preview, status, turns, onOpenSettings }: {
   preview: boolean;
   status: IntakeStatus | null;
   turns: IntakeTurn[];
+  onOpenSettings: () => void;
 }) {
-  const review = turns.some(turn => turn.state === "uncertain" || turn.state === "blocked");
+  const failed = turns.some(turn => turn.state === "uncertain");
+  const review = turns.some(turn => turn.state === "blocked");
   const pending = turns.some(turn => turn.state === "pending" || turn.state === "running");
   const [Icon, label] = preview ? [Info, "Browser preview saves messages in this tab. AI intake is unavailable here."] :
     review ? [CircleAlert, "Intake needs review before continuing."] :
+    failed ? [CircleAlert, "The model did not reply. Your message is saved. Test the model connection to try again."] :
     status === null ? [LoaderCircle, "Checking AI intake readiness…"] :
-    status.configured === false ? [Info, "AI intake is unavailable. Messages remain saved on this device."] :
+    status.configured === false ? [Info, "Connect a model to get replies. Messages remain saved on this device."] :
     pending ? [LoaderCircle, "Decepticon is preparing a reply."] : [CircleCheck, "AI intake is ready."];
-  return <div className="pending-note"><Icon size={14} aria-hidden />{label}</div>;
+  const settings = !preview && !review && (failed || status?.configured === false);
+  return <div className="pending-note"><Icon size={14} aria-hidden /><span>{label}</span>
+    {settings && <button type="button" onClick={onOpenSettings}>Model settings</button>}
+  </div>;
 }
 
 export function ChatError({ message, retry }: { message: string; retry: () => void }) {

@@ -1,19 +1,158 @@
-use std::{sync::Arc, time::Duration};
+use std::{
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, PoisonError},
+    time::Duration,
+};
 
 use quantum_agent_harness::prelude::{Graph, OpenAiConfig, messages};
-use serde_json::json;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use uuid::Uuid;
 
 use crate::{
     agent::intake,
     model_override, model_route,
-    work_store::{WorkId, WorkStore},
+    work_store::{
+        WorkId, WorkStore,
+        intake_model::{self, IntakeModel},
+    },
 };
+
+const MAX_KEY_BYTES: usize = 8192;
+const MAX_MODEL_ID_BYTES: usize = 256;
+
+#[derive(Clone)]
+struct ActiveModel {
+    graph: Arc<Graph>,
+    route: String,
+}
+
+/// The model saved by the operator, reloaded when its revision changes so a
+/// running service follows new settings without a restart.
+struct SavedModel {
+    home: PathBuf,
+    loaded: Mutex<Option<(Uuid, Option<ActiveModel>)>>,
+}
 
 #[derive(Clone)]
 pub struct IntakeEngine {
     store: WorkStore,
-    graph: Option<Arc<Graph>>,
-    route: String,
+    inherited: Option<ActiveModel>,
+    saved: Option<Arc<SavedModel>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SaveModelRequest {
+    base_url: String,
+    model: String,
+    api_key: Option<String>,
+}
+
+fn connect(config: &OpenAiConfig, model: &str) -> Result<ActiveModel, String> {
+    let (client, info) =
+        model_override::instantiate_openai(config, model).map_err(|error| error.to_string())?;
+    let graph = intake::build_intake_agent(crate::llm_timeout::share_openai_model(client), info)
+        .map_err(|error| error.to_string())?;
+    Ok(ActiveModel {
+        graph: Arc::new(graph),
+        route: model.to_owned(),
+    })
+}
+
+fn connect_saved(home: &Path, saved: &IntakeModel) -> Result<ActiveModel, String> {
+    let mut config = OpenAiConfig::new(saved.base_url.clone(), "unused-template-model");
+    if let Some(key_file) = saved.key_file(home) {
+        config = config.api_key_file(key_file);
+    }
+    connect(&config, &saved.model)
+}
+
+async fn ask(graph: &Arc<Graph>, input: Vec<Value>, limit: Duration) -> Result<String, String> {
+    let input_count = input.len();
+    let result = tokio::time::timeout(limit, graph.invoke(json!({"messages": input})))
+        .await
+        .map_err(|_| "the model did not answer in time".to_owned())?
+        .map_err(|error| error.to_string())?;
+    let output = result.value["messages"]
+        .as_array()
+        .ok_or("intake returned no messages")?;
+    if output.len() <= input_count {
+        return Err("intake returned no new message".into());
+    }
+    let final_message = output.last().ok_or("intake returned no message")?;
+    if !messages::is_ai(final_message)
+        || final_message
+            .get("tool_calls")
+            .and_then(Value::as_array)
+            .is_some_and(|calls| !calls.is_empty())
+    {
+        return Err("intake returned an invalid assistant message".into());
+    }
+    let reply = messages::content_text(final_message);
+    if reply.trim().is_empty() {
+        return Err("intake returned empty text".into());
+    }
+    Ok(reply)
+}
+
+/// Save a model connection only after it answers one short request through the
+/// same client that intake uses. A rejected connection leaves the previous
+/// settings in place.
+pub async fn save_model(home: &Path, request: SaveModelRequest) -> Result<IntakeModel, String> {
+    let (base_url, loopback) = model_route::direct_base_url(&request.base_url)?;
+    let model = request.model.trim();
+    if model.is_empty() || model.len() > MAX_MODEL_ID_BYTES || model.chars().any(char::is_control) {
+        return Err("Enter a model ID of up to 256 characters.".into());
+    }
+    let entered = request
+        .api_key
+        .as_deref()
+        .map(str::trim)
+        .filter(|key| !key.is_empty());
+    let key = match entered {
+        Some(key) if key.len() > MAX_KEY_BYTES || key.chars().any(char::is_control) => {
+            return Err("Enter an API key of up to 8 KiB on one line.".into());
+        }
+        Some(key) => Some(key.to_owned()),
+        // A saved key is reused only for the server it was entered for.
+        None => match intake_model::load(home)
+            .ok()
+            .flatten()
+            .filter(|saved| saved.base_url == base_url)
+            .and_then(|saved| saved.key_file(home))
+        {
+            Some(path) => Some(
+                std::fs::read_to_string(path)
+                    .map_err(|_| "The saved API key cannot be read. Enter it again.")?,
+            ),
+            None if loopback => None,
+            None => return Err("Enter the API key for this server.".into()),
+        },
+    };
+    let staged = intake_model::stage(home, base_url, model.to_owned(), key.as_deref())
+        .map_err(|error| error.to_string())?;
+    let outcome = async {
+        let active = connect_saved(home, &staged)?;
+        let probe = vec![json!({"role": "user", "content": "Reply with the word ready."})];
+        ask(&active.graph, probe, Duration::from_secs(60)).await?;
+        intake_model::publish(home, &staged).map_err(|error| error.to_string())
+    }
+    .await;
+    if let Err(error) = outcome {
+        intake_model::discard(home, &staged);
+        let error = match &key {
+            Some(key) => error.replace(key.as_str(), "[API key]"),
+            None => error,
+        };
+        let detail: String = error
+            .chars()
+            .map(|c| if c.is_control() { ' ' } else { c })
+            .take(400)
+            .collect();
+        return Err(format!("The model did not answer: {detail}"));
+    }
+    Ok(staged)
 }
 
 impl IntakeEngine {
@@ -21,15 +160,19 @@ impl IntakeEngine {
     fn with_graph(store: WorkStore, graph: Graph, route: &str) -> Self {
         Self {
             store,
-            graph: Some(Arc::new(graph)),
-            route: route.into(),
+            inherited: Some(ActiveModel {
+                graph: Arc::new(graph),
+                route: route.into(),
+            }),
+            saved: None,
         }
     }
 
-    /// Resolve the configured Decepticon role without exposing the model key
-    /// to the renderer or a model-callable tool.
-    pub async fn from_env(store: WorkStore) -> Self {
-        let configured = async {
+    /// Prefer the model the operator saved for this home, then the model route
+    /// in the service environment. Neither exposes the key to the renderer or
+    /// a model-callable tool.
+    pub async fn open(store: WorkStore, home: &Path) -> Self {
+        let inherited = async {
             let env = |key: &str| std::env::var(key).ok();
             let resolved = model_route::resolve(&env, false).await?;
             let assignment = resolved
@@ -39,33 +182,69 @@ impl IntakeEngine {
             let mut config = OpenAiConfig::new(resolved.base_url, "unused-template-model")
                 .api_key_file(resolved.key_file);
             config.temperature = Some(assignment.temperature);
-            let (model, info) = model_override::instantiate_openai(&config, &assignment.primary)
-                .map_err(|error| error.to_string())?;
-            let graph =
-                intake::build_intake_agent(crate::llm_timeout::share_openai_model(model), info)
-                    .map_err(|error| error.to_string())?;
-            Ok::<_, String>((Arc::new(graph), assignment.primary.clone()))
+            connect(&config, &assignment.primary)
         }
         .await;
-        match configured {
-            Ok((graph, route)) => Self {
-                store,
-                graph: Some(graph),
-                route,
-            },
-            Err(reason) => {
-                eprintln!("Decepticon intake awaits model setup: {reason}");
-                Self {
-                    store,
-                    graph: None,
-                    route: String::new(),
-                }
-            }
+        let engine = Self {
+            store,
+            inherited: inherited.as_ref().ok().cloned(),
+            saved: Some(Arc::new(SavedModel {
+                home: home.to_owned(),
+                loaded: Mutex::new(None),
+            })),
+        };
+        // Startup is not an operator retry, so uncertain turns stay as they are.
+        if engine.refresh().0.is_none()
+            && let Err(reason) = inherited
+        {
+            eprintln!("Decepticon intake awaits model setup: {reason}");
         }
+        engine
+    }
+
+    /// Return the model to use now and whether the operator just replaced it.
+    fn refresh(&self) -> (Option<ActiveModel>, bool) {
+        let Some(saved) = &self.saved else {
+            return (self.inherited.clone(), false);
+        };
+        let model = match intake_model::load(&saved.home) {
+            Ok(Some(model)) => model,
+            Ok(None) => return (self.inherited.clone(), false),
+            Err(error) => {
+                eprintln!("cannot load the saved intake model: {error}");
+                return (None, false);
+            }
+        };
+        let mut loaded = saved.loaded.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((revision, active)) = &*loaded
+            && *revision == model.revision
+        {
+            return (active.clone(), false);
+        }
+        let active = connect_saved(&saved.home, &model)
+            .inspect_err(|error| eprintln!("cannot use the saved intake model: {error}"))
+            .ok();
+        *loaded = Some((model.revision, active.clone()));
+        let replaced = active.is_some();
+        (active, replaced)
+    }
+
+    fn active(&self) -> Option<ActiveModel> {
+        let (active, replaced) = self.refresh();
+        if replaced {
+            let engine = self.clone();
+            tokio::spawn(async move {
+                if let Err(error) = engine.store.retry_uncertain_intake().await {
+                    eprintln!("cannot retry failed intake: {error}");
+                }
+                engine.resume_pending().await;
+            });
+        }
+        active
     }
 
     pub fn configured(&self) -> bool {
-        self.graph.is_some()
+        self.active().is_some()
     }
 
     pub async fn resume_pending(&self) {
@@ -85,7 +264,7 @@ impl IntakeEngine {
     /// Return to the private caller after the turn is saved; model work is
     /// claimed and executed only in the trusted service process.
     pub fn dispatch(&self, work_id: WorkId) {
-        if self.graph.is_none() {
+        if !self.configured() {
             return;
         }
         let engine = self.clone();
@@ -93,13 +272,9 @@ impl IntakeEngine {
     }
 
     async fn run_pending(&self, work_id: WorkId) {
-        let Some(graph) = self.graph.clone() else {
-            return;
-        };
         let store = self.store.clone();
-        let route = self.route.clone();
-        loop {
-            let turn = match store.claim_intake_turn(&work_id, &route).await {
+        while let Some(model) = self.active() {
+            let turn = match store.claim_intake_turn(&work_id, &model.route).await {
                 Ok(Some(turn)) => turn,
                 Ok(None) => break,
                 Err(error) => {
@@ -116,37 +291,11 @@ impl IntakeEngine {
                 }
             };
             let outcome = async {
-                let input_count = context.len();
                 let input = context
                     .into_iter()
                     .map(|(role, content)| json!({"role": role, "content": content}))
-                    .collect::<Vec<_>>();
-                let result = tokio::time::timeout(
-                    Duration::from_secs(120),
-                    graph.invoke(json!({"messages": input})),
-                )
-                .await
-                .map_err(|_| "intake model timed out".to_owned())?
-                .map_err(|error| error.to_string())?;
-                let output = result.value["messages"]
-                    .as_array()
-                    .ok_or("intake returned no messages")?;
-                if output.len() <= input_count {
-                    return Err("intake returned no new message".into());
-                }
-                let final_message = output.last().ok_or("intake returned no message")?;
-                if !messages::is_ai(final_message)
-                    || final_message
-                        .get("tool_calls")
-                        .and_then(serde_json::Value::as_array)
-                        .is_some_and(|calls| !calls.is_empty())
-                {
-                    return Err("intake returned an invalid assistant message".into());
-                }
-                let reply = messages::content_text(final_message);
-                if reply.trim().is_empty() {
-                    return Err("intake returned empty text".into());
-                }
+                    .collect();
+                let reply = ask(&model.graph, input, Duration::from_secs(120)).await?;
                 store
                     .complete_intake_turn(&turn, &reply)
                     .await
@@ -170,10 +319,8 @@ mod tests {
         quantum_agent::checkpoint::value::BoxFut,
         quantum_agent_llm::chat_model::ModelRequest,
     };
-    use std::sync::Mutex;
 
     use reqwest::Client;
-    use serde_json::Value;
 
     struct QuestionModel(Arc<Mutex<Vec<Vec<serde_json::Value>>>>);
 
@@ -264,8 +411,8 @@ mod tests {
         store.provision(&work.id).await.unwrap();
         let engine = IntakeEngine {
             store: store.clone(),
-            graph: None,
-            route: String::new(),
+            inherited: None,
+            saved: None,
         };
         engine.run_pending(work.id.clone()).await;
         let timeline = store
