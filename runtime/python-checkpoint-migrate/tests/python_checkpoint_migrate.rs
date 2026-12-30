@@ -104,6 +104,26 @@ fn verify_rejects_schema_drift_without_applying_migrations() {
         "fixture has no migration receipt"
     );
     assert!(!String::from_utf8_lossy(&current.stderr).contains("target schema"));
+
+    runtime
+        .block_on(client.batch_execute(
+            "CREATE TABLE public.decepticon_python_migration_intent (\
+                 id integer PRIMARY KEY, format_version integer NOT NULL, \
+                 operation_id text NOT NULL, source_sha256 text NOT NULL, \
+                 source_files jsonb NOT NULL, cluster_system_id text NOT NULL, \
+                 database_oid text NOT NULL, database_name text NOT NULL, \
+                 completed boolean NOT NULL); \
+             INSERT INTO public.decepticon_python_migration_intent \
+                 VALUES (1, 1, 'fixture', 'fixture', '[]'::jsonb, \
+                         'fixture', 'fixture', 'fixture', false)",
+        ))
+        .unwrap();
+    let incomplete = verify();
+    assert!(!incomplete.status.success());
+    assert!(
+        String::from_utf8_lossy(&incomplete.stderr)
+            .contains("migration intent is incomplete; preserve the original and partial target")
+    );
     drop(client);
     runtime.block_on(connection).unwrap();
 }
