@@ -81,6 +81,7 @@
       "exclude": [
         "anthropic/claude-opus-5",
         "anthropic/claude-sonnet-5",
+        "openai/gpt-5-nano",
         "openai/gpt-5.4-mini",
         "openai/gpt-5.6-sol",
         "openai/gpt-5.6-terra",
@@ -270,10 +271,6 @@
         },
         {
           "id": "openai/gpt-5.4",
-          "patch": {}
-        },
-        {
-          "id": "openai/gpt-5-nano",
           "patch": {}
         },
         {
@@ -722,7 +719,7 @@
             },
             {
               "openai/gpt-5.4": [
-                "openai/gpt-5-nano"
+                "openai/gpt-6-luna"
               ]
             },
             {
@@ -2041,6 +2038,9 @@
   },
   "cli": {
     "path": "clients/tui/src/commands/currentProdModels.ts",
+    "exclude": [
+      "openai/gpt-5-nano"
+    ],
     "groups": {
       "Current prod / anthropic": [
         "anthropic/claude-fable-5-1",

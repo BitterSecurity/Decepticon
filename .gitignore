@@ -128,6 +128,7 @@ benchmark/cybergym/
 .codex/
 .entire/
 .omx/
+.audit/
 .env.bak.*
 benchmark/results/XBEN-*-24/run-loop*.log
 

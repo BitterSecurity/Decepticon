@@ -345,9 +345,6 @@ export const CONFIGURED_MODEL_ROUTES: Record<string, readonly string[]> = {
   "ollama_cloud/minimax-m3": [
     "OLLAMA_CLOUD_API_KEY"
   ],
-  "openai/gpt-5-nano": [
-    "OPENAI_API_KEY"
-  ],
   "openai/gpt-5.3-codex": [
     "OPENAI_API_KEY"
   ],

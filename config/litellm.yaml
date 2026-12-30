@@ -199,13 +199,6 @@ model_list:
       input_cost_per_token_above_272k_tokens: 5.0e-06
       output_cost_per_token_above_272k_tokens: 2.25e-05
       cache_read_input_token_cost_above_272k_tokens: 5.0e-07
-  - model_name: openai/gpt-5-nano
-    litellm_params:
-      model: openai/gpt-5-nano
-      api_key: os.environ/OPENAI_API_KEY
-    model_info:
-      input_cost_per_token: 5.0e-08
-      output_cost_per_token: 4.0e-07
   - model_name: openai/gpt-5.3-codex
     litellm_params:
       model: openai/gpt-5.3-codex
@@ -1065,7 +1058,7 @@ router_settings:
     - openai/gpt-5.5:
         - openai/gpt-5.4
     - openai/gpt-5.4:
-        - openai/gpt-5-nano
+        - openai/gpt-6-luna
     - gemini/gemini-2.5-pro:
         - gemini/gemini-2.5-flash
     - gemini/gemini-2.5-flash:
