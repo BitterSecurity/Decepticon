@@ -131,11 +131,11 @@ comparison on every admitted operation, including after the first binding.
 Configured trusted paths must be absolute; a present but empty path is refused
 instead of falling back to workspace authorization files.
 The trusted root must be mounted only into the runtime,
-never into an agent-writable sandbox. For a runtime mounted at `/workspace`,
-`DECEPTICON_RUNTIME_ENGAGEMENT` selects the engagement under that root; an
-unbound `/workspace` is refused. The current default Compose stack does
-not set this variable. The separate Python/Compose trusted-state change is
-tracked in [#2116](https://github.com/BitterSecurity/Decepticon/pull/2116).
+never into an agent-writable sandbox. The default Compose stack mounts this
+root read-only and mounts only the selected approvals directory read-write
+([#2200](https://github.com/BitterSecurity/Decepticon/pull/2200)). For a runtime
+mounted at `/workspace`, the launcher sets `DECEPTICON_RUNTIME_ENGAGEMENT` to
+select the engagement under that root; an unbound `/workspace` is refused.
 The Rust time-window middleware still reads workspace RoE; changing that
 WorkV1 graph source requires the paused-checkpoint compatibility proof in
 [#2044](https://github.com/BitterSecurity/Decepticon/issues/2044).

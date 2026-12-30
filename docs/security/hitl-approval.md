@@ -137,9 +137,9 @@ For the Rust runtime, a configured `DECEPTICON_TRUSTED_STATE_ROOT` or
 that engagement's host-owned `approvals/` directory. An invalid binding or
 unwritable trusted directory refuses a gated call, including an audit-only
 call. Without either setting, the existing workspace queue remains. The
-trusted directory must not be mounted into an agent-writable sandbox; its
-provisioning and Compose mount are tracked separately in
-[#2116](https://github.com/BitterSecurity/Decepticon/pull/2116).
+trusted directory must not be mounted into an agent-writable sandbox. The
+launcher provisions it and Compose mounts the approvals directory read-write
+under a read-only trusted root ([#2200](https://github.com/BitterSecurity/Decepticon/pull/2200)).
 
 ## See also
 
