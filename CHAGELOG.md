@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed refusal of missing, older, or unpinned Quantum metadata schemas before checkpoint migration verification can trigger framework setup; verification leaves the target schema unchanged ([PR #2223](https://github.com/BitterSecurity/Decepticon/pull/2223); [issue #2034](https://github.com/BitterSecurity/Decepticon/issues/2034)).
 - Proposed removal of the duplicate `.audit/` ignore line from #2219 while retaining the original rule from commit `0e57bfba` ([PR #2221](https://github.com/BitterSecurity/Decepticon/pull/2221)).
 - Proposed replacement of the retired Cerebras `llama3.1-8b` default and OSS route with the current shared `gpt-oss-120b` model across Python, Rust, launcher and TUI ([PR #2220](https://github.com/BitterSecurity/Decepticon/pull/2220)).
 - Merged a redundant `.audit/` ignore line; the existing rule from commit `0e57bfba` already covered local audit artifacts, and #2221 removes the duplicate ([PR #2219](https://github.com/BitterSecurity/Decepticon/pull/2219)).
