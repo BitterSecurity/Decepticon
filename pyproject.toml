@@ -12,6 +12,8 @@ dependencies = [
     "decepticon",
     "decepticon-core",
     "decepticon-sdk",
+    # Temporary maintained orjson-compatible shim for transitive LangGraph imports.
+    "meteorjson[orjson]>=3.13.0,<4",
 ]
 
 [project.optional-dependencies]
@@ -26,6 +28,10 @@ mcp = ["decepticon[mcp]"]
 # packages live under ``packages/*`` and are built per their own
 # ``[tool.hatch.build.targets.wheel]`` configs.
 package = false
+required-version = ">=0.13.14"
+# LangGraph packages still declare orjson, which has no patched release. Drop
+# this and the shim above once orjson ships fixes for its open advisories.
+exclude-dependencies = ["orjson"]
 
 [tool.uv.workspace]
 members = ["packages/*"]
