@@ -31,12 +31,17 @@ from pathlib import Path
 TRUSTED_STATE_ROOT_ENV = "DECEPTICON_TRUSTED_STATE_ROOT"
 TRUSTED_STATE_DIR_ENV = "DECEPTICON_TRUSTED_STATE_DIR"
 BOUND_ENGAGEMENT_ENV = "DECEPTICON_RUNTIME_ENGAGEMENT"
+MAX_ROE_BYTES = 1024 * 1024
 
 _ENGAGEMENT_LABEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 
 
 class TrustedStateError(RuntimeError):
     """Trusted authorization state is missing, unreadable, or inconsistent."""
+
+
+class RoeTooLargeError(TrustedStateError):
+    """The RoE exceeds the shared 1 MiB input limit."""
 
 
 def trusted_state_enabled() -> bool:
@@ -116,9 +121,15 @@ def _read_regular_bytes(path: Path) -> bytes:
     flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0)
     descriptor = os.open(path, flags)
     with os.fdopen(descriptor, "rb") as opened:
-        if not stat.S_ISREG(os.fstat(opened.fileno()).st_mode):
+        info = os.fstat(opened.fileno())
+        if not stat.S_ISREG(info.st_mode):
             raise TrustedStateError(f"Refusing non-regular RoE path: {path}")
-        return opened.read()
+        if info.st_size > MAX_ROE_BYTES:
+            raise RoeTooLargeError("RoE exceeds the 1 MiB limit; reduce plan/roe.json")
+        raw = opened.read(MAX_ROE_BYTES + 1)
+        if len(raw) > MAX_ROE_BYTES:
+            raise RoeTooLargeError("RoE exceeds the 1 MiB limit; reduce plan/roe.json")
+        return raw
 
 
 def read_roe_bytes(workspace_path: str | None) -> bytes:
@@ -140,6 +151,8 @@ def read_roe_bytes(workspace_path: str | None) -> bytes:
         raise TrustedStateError(f"Trusted RoE is missing or unreadable: {trusted_path}") from exc
     try:
         workspace = _read_regular_bytes(_workspace_roe_path(workspace_path))
+    except RoeTooLargeError:
+        raise
     except (OSError, TrustedStateError) as exc:
         raise TrustedStateError("Workspace plan/roe.json is missing or unreadable") from exc
     if workspace != trusted:
@@ -160,6 +173,8 @@ def publish_trusted_roe(
     """
     if not trusted_state_enabled():
         return
+    if len(payload) > MAX_ROE_BYTES:
+        raise RoeTooLargeError("RoE exceeds the 1 MiB limit; reduce plan/roe.json")
     destination = trusted_roe_path(workspace_path)
     if destination is None:
         raise TrustedStateError("Trusted state location is not configured")

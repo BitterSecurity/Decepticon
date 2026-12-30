@@ -303,3 +303,26 @@ func TestMalformedTrustedLockNeverReopensDraft(t *testing.T) {
 		t.Fatalf("writeDraftScope with invalid trusted lock = %v, want locked error", err)
 	}
 }
+
+func TestOversizedRoeIsRefusedBeforeTrustPromotion(t *testing.T) {
+	home := t.TempDir()
+	slug := "oversized"
+	workspace := filepath.Join(home, "workspace", slug)
+	plan := filepath.Join(workspace, "plan")
+	if err := os.MkdirAll(plan, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	large := bytes.Repeat([]byte("x"), maxRoeBytes+1)
+	if err := os.WriteFile(filepath.Join(plan, "roe.json"), large, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LegacyRoeDigest(home, slug, workspace); err == nil || !strings.Contains(err.Error(), "1 MiB limit") {
+		t.Fatalf("oversized legacy RoE was accepted: %v", err)
+	}
+	if err := writeTrustedRoe(home, slug, large, false); err == nil || !strings.Contains(err.Error(), "1 MiB limit") {
+		t.Fatalf("oversized host RoE was published: %v", err)
+	}
+	if _, err := os.Stat(trustedRoePath(home, slug)); !os.IsNotExist(err) {
+		t.Fatalf("oversized host RoE path exists: %v", err)
+	}
+}

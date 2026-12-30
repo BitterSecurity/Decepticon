@@ -10,6 +10,8 @@ import (
 	"time"
 )
 
+const maxRoeBytes = 1024 * 1024
+
 func legacyRoeBytes(workspacePath string) ([]byte, error) {
 	return readLegacyRoe(workspacePath)
 }
@@ -154,6 +156,9 @@ func validateTrustedSlug(slug string) error {
 }
 
 func writeTrustedRoe(home, slug string, raw []byte, overwrite bool) error {
+	if len(raw) > maxRoeBytes {
+		return fmt.Errorf("RoE exceeds the 1 MiB limit")
+	}
 	if err := validateTrustedSlug(slug); err != nil {
 		return err
 	}

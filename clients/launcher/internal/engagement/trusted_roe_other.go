@@ -43,5 +43,15 @@ func readLegacyRoe(workspacePath string) ([]byte, error) {
 	if !opened.Mode().IsRegular() {
 		return nil, fmt.Errorf("legacy workspace RoE is not a regular file")
 	}
-	return io.ReadAll(file)
+	if opened.Size() > maxRoeBytes {
+		return nil, fmt.Errorf("legacy workspace RoE exceeds the 1 MiB limit")
+	}
+	raw, err := io.ReadAll(io.LimitReader(file, maxRoeBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(raw) > maxRoeBytes {
+		return nil, fmt.Errorf("legacy workspace RoE exceeds the 1 MiB limit")
+	}
+	return raw, nil
 }

@@ -10,6 +10,7 @@ import pytest
 
 from decepticon_core.utils.roe_loader import load_machine_enforcement
 from decepticon_core.utils.trusted_state import (
+    MAX_ROE_BYTES,
     TrustedStateError,
     publish_trusted_roe,
     read_roe_bytes,
@@ -111,3 +112,21 @@ def test_workspace_fifo_is_refused_without_waiting_for_writer(tmp_path, monkeypa
     os.mkfifo(path)
     with pytest.raises(TrustedStateError, match="missing or unreadable"):
         read_roe_bytes(str(workspace))
+
+
+def test_oversized_workspace_roe_is_refused_before_parsing(tmp_path, monkeypatch):
+    workspace = tmp_path / "engagement"
+    trusted = tmp_path / "trusted"
+    monkeypatch.setenv("DECEPTICON_TRUSTED_STATE_DIR", str(trusted))
+    raw = _write_workspace_roe(workspace, {"machine_enforcement": {"in_scope": ["a.test"]}})
+    publish_trusted_roe(str(workspace), raw)
+    (workspace / "plan" / "roe.json").write_bytes(b"x" * (MAX_ROE_BYTES + 1))
+    with pytest.raises(TrustedStateError, match="1 MiB limit"):
+        read_roe_bytes(str(workspace))
+    assert load_machine_enforcement(str(workspace)).configured is False
+
+
+def test_oversized_host_roe_is_rejected_at_publication(tmp_path, monkeypatch):
+    monkeypatch.setenv("DECEPTICON_TRUSTED_STATE_DIR", str(tmp_path / "trusted"))
+    with pytest.raises(TrustedStateError, match="1 MiB limit"):
+        publish_trusted_roe(str(tmp_path / "engagement"), b"x" * (MAX_ROE_BYTES + 1))
