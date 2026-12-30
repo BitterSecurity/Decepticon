@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed fix so blank OpenShell RoE port and binary overrides, as passed by Compose, select the default allowlists instead of denying all in-scope egress ([PR #2207](https://github.com/BitterSecurity/Decepticon/pull/2207); [issue #2121](https://github.com/BitterSecurity/Decepticon/issues/2121)).
 - Changelog sync review for the merged #2204 Rust scope clarification ([PR #2205](https://github.com/BitterSecurity/Decepticon/pull/2205)).
 - Merged clarification that Rust and Quantum Agent own orchestration while admitted Python domain tools may remain, with the dated system map marked as historical; release qualification stays open ([PR #2204](https://github.com/BitterSecurity/Decepticon/pull/2204)).
 - Changelog sync review for the merged release image listing correction ([PR #2195](https://github.com/BitterSecurity/Decepticon/pull/2195)).
