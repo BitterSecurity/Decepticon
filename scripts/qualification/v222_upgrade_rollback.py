@@ -32,6 +32,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import uuid
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -289,6 +290,7 @@ class Proof:
         self.checks: list[dict[str, object]] = []
         self.candidate_thread = ""
         self.candidate_conversation: dict[str, object] = {}
+        self.candidate_target_fingerprint: dict[str, object] = {}
         self.rollback_thread = ""
         self.rollback_conversation: dict[str, object] = {}
         self.candidate_image_ids: dict[str, str] = {}
@@ -381,6 +383,77 @@ class Proof:
             done.stderr[-400:] if done.returncode else sorted(hashes),
         )
         return hashes
+
+    def target_thread_fingerprint(self, install: Install, phase: str) -> dict[str, object]:
+        """Hash one candidate thread's persisted rows inside its PostgreSQL server."""
+        thread_id = str(uuid.UUID(self.candidate_thread))
+        tables = {
+            "thread": ("lgs_thread", "thread_id"),
+            "checkpoints": ("checkpoints", "checkpoint_ns, checkpoint_id"),
+            "blobs": ("checkpoint_blobs", "checkpoint_ns, channel, version"),
+            "writes": ("checkpoint_writes", "checkpoint_ns, checkpoint_id, task_id, idx"),
+        }
+        sections = []
+        for name, (table, order) in tables.items():
+            sections.append(
+                f"'{name}', (SELECT json_build_object('rows', count(*), "
+                "'sha256', encode(sha256(convert_to(coalesce("
+                f"string_agg(to_jsonb(t)::text, chr(10) ORDER BY {order}), ''), "
+                "'UTF8')), 'hex')) "
+                f"FROM {table} AS t WHERE thread_id = '{thread_id}')"
+            )
+        sql = "SELECT json_build_object(" + ", ".join(sections) + ")"
+        project = install.env["DECEPTICON_COMPOSE_PROJECT"]
+        done = subprocess.run(
+            [
+                "docker",
+                "compose",
+                "--project-name",
+                project,
+                "--env-file",
+                str(install.home / ".env"),
+                "-f",
+                str(install.home / "docker-compose.yml"),
+                "exec",
+                "-T",
+                "postgres",
+                "sh",
+                "-c",
+                'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -U "$POSTGRES_USER" '
+                '-d decepticon_quantum -X -q -A -t -v ON_ERROR_STOP=1 -c "$1"',
+                "fingerprint",
+                sql,
+            ],
+            env=install.process_env(),
+            cwd=install.root,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=45,
+            check=False,
+        )
+        output = done.stdout
+        try:
+            result = json.loads(output.strip().splitlines()[-1]) if done.returncode == 0 else {}
+        except (ValueError, IndexError):
+            result = {}
+        valid = isinstance(result, dict) and set(result) == set(tables)
+        if valid:
+            valid = all(
+                isinstance(row, dict)
+                and isinstance(row.get("rows"), int)
+                and isinstance(row.get("sha256"), str)
+                and re.fullmatch(r"[0-9a-f]{64}", row["sha256"])
+                for row in result.values()
+            )
+        self.check(
+            phase,
+            "candidate PostgreSQL rows fingerprint through the installed stack",
+            bool(valid),
+            f"fingerprint unavailable (exit {done.returncode})" if not valid else "",
+        )
+        return result if valid else {}
 
     def catalog_source_runs(self) -> None:
         """Record only aggregate v2 run state, never source IDs or payloads."""
@@ -868,6 +941,7 @@ class Proof:
                 and bool(self.candidate_conversation.get("messages")),
                 self.candidate_conversation.get("status"),
             )
+            self.candidate_target_fingerprint = self.target_thread_fingerprint(install, "upgrade")
 
     # Rollback
 
@@ -886,6 +960,16 @@ class Proof:
                 status == 200,
                 status,
             )
+            if phase == "rollback-in-place" and self.candidate_target_fingerprint:
+                retained = self.target_thread_fingerprint(install, phase)
+                self.check(
+                    phase,
+                    "candidate PostgreSQL rows remain byte-identical during v2 rollback",
+                    retained == self.candidate_target_fingerprint
+                    and retained["thread"]["rows"] == 1
+                    and retained["checkpoints"]["rows"] > 0,
+                    "candidate target row or checkpoint set changed",
+                )
         status, thread = install.request(
             "POST", "/threads", {"metadata": {"graph_id": "decepticon"}}
         )

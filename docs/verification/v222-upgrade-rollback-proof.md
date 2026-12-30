@@ -609,3 +609,15 @@ data-access failures, not failures of the empty-marker fix. No completed
 rollback qualification, merge, or release is claimed. The rollback and
 re-entry contract needs an explicit product design and corresponding live
 verification before this PR can be made ready.
+
+The next harness revision fingerprints the candidate thread's `lgs_thread`,
+`checkpoints`, `checkpoint_blobs`, and `checkpoint_writes` rows inside the
+installed PostgreSQL service after the new chat, then compares those counts
+and SHA-256 digests while v2.2.2 runs in the original project. The SQL hashes
+complete rows in a stable key order and returns only counts and digests; the
+harness keeps the digests in memory and reports only pass/fail. This distinguishes
+v2's 404 from physical deletion or mutation of the candidate's Quantum rows.
+A read-only check on an existing disposable PostgreSQL 16 Quantum database
+returned stable fingerprints for its thread and historical checkpoints. The
+new installed check has not run yet. It does not turn a v2 404 into a passing
+rollback or prove candidate work is included in a pre-upgrade backup.
