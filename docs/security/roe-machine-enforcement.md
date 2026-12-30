@@ -71,8 +71,12 @@ host-only trusted state root (``DECEPTICON_TRUSTED_STATE_ROOT``, mounted at
 ``/run/decepticon/trusted`` in runtime services and never into the sandbox).
 The Python package path reads the approved RoE bytes from that trusted copy
 and requires the agent-writable workspace copy to match byte-for-byte; a
-missing or changed copy is ``ROE_CONFIG_MISSING`` (fail-closed). Operator
-provisioning paths (launcher scope creation/draft edit, ``/scope import``,
+missing or changed copy is ``ROE_CONFIG_MISSING`` (fail-closed).
+The runtime mounts the trusted root read-only and mounts only the bound
+engagement's ``approvals/`` directory read-write. The ``unbound`` mount used
+when Compose starts without an engagement does not grant approval access:
+the runtime rejects an unbound ``/workspace`` authorization lookup.
+Operator provisioning paths (launcher scope creation/draft edit, ``/scope import``,
 ``decepticon provision-roe``, and engagement materialization) write the trusted
 copy. Host-only library deployments outside Compose must configure
 ``DECEPTICON_TRUSTED_STATE_ROOT`` (or the per-engagement

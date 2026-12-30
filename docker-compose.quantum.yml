@@ -41,7 +41,8 @@ services:
     env_file: !override []
     volumes: !override
       - ${DECEPTICON_ENGAGEMENT_WORKSPACE:-${DECEPTICON_HOME:-~/.decepticon}/workspace}:/workspace
-      - ${DECEPTICON_TRUSTED_STATE_ROOT:-${DECEPTICON_HOME:-~/.decepticon}/trusted}:/run/decepticon/trusted
+      - ${DECEPTICON_TRUSTED_STATE_ROOT:-${DECEPTICON_HOME:-~/.decepticon}/trusted}:/run/decepticon/trusted:ro
+      - ${DECEPTICON_TRUSTED_STATE_ROOT:-${DECEPTICON_HOME:-~/.decepticon}/trusted}/${DECEPTICON_RUNTIME_ENGAGEMENT:-unbound}/approvals:/run/decepticon/trusted/${DECEPTICON_RUNTIME_ENGAGEMENT:-unbound}/approvals
     networks: !override
       - decepticon-net
     entrypoint: ["/bin/sh", "-ec"]
