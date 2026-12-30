@@ -581,5 +581,31 @@ with an `empty` marker passed `preflight`, `migrate`, and `verify`, read its
 historical metadata and current bridge through Quantum, and retained all seven
 SOURCE file hashes. Tampering the target marker bytes made `verify` fail;
 restoring them made it pass again. This identifies a real Saver normalization
-case and preserves the original representation, but the published installed
-source has not yet been rerun with this fix.
+case and preserves the original representation. The installed rerun is reported
+below.
+
+## Installed upgrade and rollback result, 2026-12-30 KST
+
+The exact head `2e5736e925201dc76bd65f54a48c02dda685af70` passed
+[full CI](https://github.com/BitterSecurity/Decepticon/actions/runs/52661510018)
+with 37 successful jobs, two intentional skips and zero failures. Its
+[installed qualification](https://github.com/BitterSecurity/Decepticon/actions/runs/52661520504)
+reported **59 passed, 3 failed**. The published v2.2.2 installer completed a
+chat run and preserved its run/retry catalog. The stopped SOURCE passed the
+selected helper preflight. `decepticon migrate` completed, the candidate
+started, and the migrated conversation read back with the same messages. A
+new candidate chat run also completed and read back before rollback. The
+seven original SOURCE files remained byte-identical after migration.
+
+Both the in-place v2.2.2 rollback and the separate pre-upgrade backup restore
+started, read the original conversation unchanged, accepted new writes, and
+kept the workspace. Each returned 404 for the conversation created on the
+candidate because v2.2.2 reads its Python checkpoint store while the new
+conversation was written to the Quantum PostgreSQL store. After v2.2.2 wrote
+a rollback-era conversation in the original project, candidate re-entry
+refused with `SOURCE differs from migration receipt`; the receipt is bound to
+the original seven SOURCE file hashes. These are three real cross-version
+data-access failures, not failures of the empty-marker fix. No completed
+rollback qualification, merge, or release is claimed. The rollback and
+re-entry contract needs an explicit product design and corresponding live
+verification before this PR can be made ready.
