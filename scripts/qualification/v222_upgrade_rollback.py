@@ -736,18 +736,19 @@ class Proof:
 
         plan = install.home / "workspace" / ENGAGEMENT / "plan"
         plan.mkdir(parents=True)
-        # TEST-NET-1: a scope that cannot name a real host.
-        roe = {
-            "engagement_name": ENGAGEMENT,
-            "machine_enforcement": {
-                "in_scope": [{"pattern": "192.0.2.10", "type": "ip"}],
-                "out_of_scope": [],
-                "authorized_windows": [
-                    {"start": "2026-01-01T00:00:00Z", "end": "2027-12-31T00:00:00Z"}
-                ],
-            },
-        }
-        (plan / "roe.json").write_text(json.dumps(roe, indent=2) + "\n")
+        if self.args.workspace == "legacy":
+            # TEST-NET-1: a scope that cannot name a real host.
+            roe = {
+                "engagement_name": ENGAGEMENT,
+                "machine_enforcement": {
+                    "in_scope": [{"pattern": "192.0.2.10", "type": "ip"}],
+                    "out_of_scope": [],
+                    "authorized_windows": [
+                        {"start": "2026-01-01T00:00:00Z", "end": "2027-12-31T00:00:00Z"}
+                    ],
+                },
+            }
+            (plan / "roe.json").write_text(json.dumps(roe, indent=2) + "\n")
         (plan.parent / "operator-note.md").write_text("upgrade proof workspace note\n")
 
     def seed(self) -> dict[str, object]:
@@ -765,7 +766,6 @@ class Proof:
             self.require("seed", "v2.2.2 creates a thread", status == 200, status)
             return thread["thread_id"]
 
-        threads = []
         if self.args.dataset == "conversation":
             thread = new_thread()
             status, result = install.request(
@@ -798,9 +798,16 @@ class Proof:
                 },
             )
             self.require("seed", "v2.2.2 saves thread state", status == 200, str(result)[:600])
-        threads.append(thread)
+        saved = self.conversation(install, thread)
+        self.require(
+            "seed",
+            "published install reads back the exact seeded conversation",
+            saved.get("status") == 200
+            and saved.get("messages") == [["human", QUESTION], ["ai", ANSWER]],
+            saved.get("status"),
+        )
         return {
-            "threads": {t: self.conversation(install, t) for t in threads},
+            "threads": {thread: saved},
             "workspace": tree_contents(install.home / "workspace"),
             "env": install.env,
         }
@@ -875,8 +882,19 @@ class Proof:
                 output[-900:],
             )
         code, output = install.serve("new-serve")
+        refused = "existing workspace scope needs explicit operator approval" in output
+        if self.args.workspace == "legacy":
+            self.check(
+                "upgrade",
+                "unattended start refuses unapproved legacy scope",
+                code != 0 and refused,
+                {"exit": code},
+            )
         started = self.check(
-            "upgrade", "candidate `serve` starts after `migrate`", code == 0, output[-1500:]
+            "upgrade",
+            "candidate `serve` starts after `migrate`",
+            code == 0,
+            {"exit": code, "legacy_approval_required": refused},
         )
         _, help_text = install.run("new-help", [str(install.launcher), "--help"])
         _, old_help = install.run("old-help", [str(old / "decepticon"), "--help"])
@@ -899,7 +917,7 @@ class Proof:
         changed = lost_env_keys(before["env"], env)
         self.check("upgrade", ".env keeps every operator value", not changed, changed)
         lost = lost_files(before["workspace"], install.home / "workspace")
-        self.check("upgrade", "workspace files and plan/roe.json are kept", not lost, lost)
+        self.check("upgrade", "all seeded workspace files are kept", not lost, lost)
         if not started:
             self.check("upgrade", "API on port 2024 is reachable", False, "stack did not start")
             return
@@ -1272,7 +1290,7 @@ class Proof:
             "candidate-return",
             "candidate starts again on the original project",
             code == 0,
-            output[-900:],
+            {"exit": code, "source_changed": "SOURCE differs from migration receipt" in output},
         ):
             return
         token = self.install.env.get("DECEPTICON_QUANTUM_API_TOKEN")
@@ -1338,9 +1356,12 @@ class Proof:
             if self.args.restart_before_upgrade:
                 code, _ = self.install.serve("old-serve-again")
                 self.require("seed", "v2.2.2 restarts", code == 0)
-                before["threads"] = {
-                    t: self.conversation(self.install, t) for t in before["threads"]
-                }
+                for thread, saved in before["threads"].items():
+                    self.require(
+                        "seed",
+                        "restart preserves the original conversation and checkpoint",
+                        self.conversation(self.install, thread) == saved,
+                    )
                 code, output = self.install.run(
                     "old-stop-again", [str(self.install.launcher), "stop"]
                 )
@@ -1368,6 +1389,7 @@ class Proof:
                 stub.shutdown()
             report = {
                 "dataset": self.args.dataset,
+                "workspace": self.args.workspace,
                 "restart_before_upgrade": self.args.restart_before_upgrade,
                 "candidate_tag": self.args.tag,
                 "candidate_local_image_ids": self.candidate_image_ids,
@@ -1390,6 +1412,7 @@ def main() -> int:
     parser.add_argument("--tag", required=True, help="candidate image tag present locally")
     parser.add_argument("--report-dir", required=True)
     parser.add_argument("--dataset", choices=("conversation", "state-only"), default="conversation")
+    parser.add_argument("--workspace", choices=("legacy", "unscoped"), default="legacy")
     parser.add_argument("--restart-before-upgrade", action="store_true")
     parser.add_argument("--port-base", type=int, default=31000)
     parser.add_argument("--stub-port", type=int, default=18099)

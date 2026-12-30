@@ -766,3 +766,21 @@ a different thread cannot satisfy the check with the same fixture text.
 Only the status and comparison result are reported for this check.
 Matching these fields does not establish checkpoint, run, interrupt, or
 authorization parity. The historical 62/3 result predates this change.
+
+### Legacy workspace approval and readback coverage
+
+[Run 52794286312](https://github.com/BitterSecurity/Decepticon/actions/runs/52794286312)
+on `c19cdfd5` recorded 50 passes and three failures. With stdin closed, the
+launcher refused the existing workspace scope, so the candidate API was
+unavailable. Neither rollback path could test a candidate-only conversation.
+The later restart refused a source changed by v2 writes. The failed readback
+examples printed by the earlier unit test step were synthetic negative cases.
+
+The workflow now runs two disposable installations with independent project
+names, backups and reports. The unscoped chat has no target file. The legacy
+case retains its original synthetic file and checks that unattended startup
+refuses it. Neither run grants approval. A refusal still fails the legacy
+startup and blocks full qualification. Testing the approved upgrade requires
+an operator to review the exact bytes in a separate interactive run.
+Both fixtures require the original ordered question and answer before backup.
+A restart must match the baseline captured before restart.

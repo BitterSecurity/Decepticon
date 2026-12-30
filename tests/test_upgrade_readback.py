@@ -1,6 +1,8 @@
 """Exercise the installed rollback verdict without Docker or real user data."""
 
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -34,5 +36,31 @@ class RollbackReadbackTests(unittest.TestCase):
                     ),
                     (200, {"thread_id": "new"}),
                 ]
-                proof.verify_old("rollback-from-backup", install, {"threads": {}, "workspace": {}})
+                with redirect_stdout(StringIO()):
+                    proof.verify_old(
+                        "rollback-from-backup", install, {"threads": {}, "workspace": {}}
+                    )
                 self.assertEqual(all(check["passed"] for check in proof.checks), passed)
+
+    def test_seed_rejects_missing_history_even_after_successful_run(self):
+        from scripts.qualification.v222_upgrade_rollback import ANSWER, QUESTION
+
+        expected = [{"type": "human", "content": QUESTION}, {"type": "ai", "content": ANSWER}]
+        for messages in ([], expected[:1], expected[::-1], expected):
+            with self.subTest(messages=messages), redirect_stdout(StringIO()):
+                proof = Proof.__new__(Proof)
+                proof.checks = []
+                proof.args = Mock(dataset="conversation")
+                proof.install = Mock(home=Path("/nonexistent"))
+                proof.install.serve.return_value = (0, "")
+                proof.install.request.side_effect = [
+                    (200, [{"graph_id": "decepticon", "assistant_id": "assistant"}]),
+                    (200, {"thread_id": "original"}),
+                    (200, {"answer": ANSWER}),
+                    (200, {"values": {"messages": messages}}),
+                ]
+                if messages == expected:
+                    self.assertIn("original", proof.seed()["threads"])
+                else:
+                    with self.assertRaisesRegex(RuntimeError, "exact seeded conversation"):
+                        proof.seed()

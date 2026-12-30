@@ -71,18 +71,28 @@ jobs:
           go build -ldflags \
             '-X github.com/BitterSecurity/Decepticon/clients/launcher/cmd.version=3.0.0-dev' \
             -o "$RUNNER_TEMP/decepticon-candidate" .
-      - name: Install v2.2.2, upgrade a real chat, and roll back
+      - name: Upgrade and roll back a disposable chat without a target scope
+        id: unscoped
         shell: bash
         run: |
           set -euo pipefail
           python3 scripts/qualification/v222_upgrade_rollback.py \
             --launcher "$RUNNER_TEMP/decepticon-candidate" \
-            --tag 3.0.0-dev \
-            --report-dir "$RUNNER_TEMP/upgrade-report"
+            --workspace unscoped --tag 3.0.0-dev \
+            --report-dir "$RUNNER_TEMP/upgrade-report/unscoped"
+      - name: Check the separate legacy installation without approving its scope
+        if: ${{ !cancelled() && (steps.unscoped.outcome == 'success' || steps.unscoped.outcome == 'failure') }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/qualification/v222_upgrade_rollback.py \
+            --launcher "$RUNNER_TEMP/decepticon-candidate" \
+            --workspace legacy --tag 3.0.0-dev \
+            --report-dir "$RUNNER_TEMP/upgrade-report/legacy"
       - name: Preserve the bounded result without installation secrets
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: installed-upgrade-report
-          path: ${{ runner.temp }}/upgrade-report/report.json
+          path: ${{ runner.temp }}/upgrade-report/*/report.json
           if-no-files-found: ignore
