@@ -714,7 +714,7 @@ On 2026-12-30 KST, a local non-importing `plan-reentry BASELINE SOURCE TARGET`
 prototype was exercised against a disposable PostgreSQL 16 database. It
 accepted an unchanged v2 baseline plus one new independent thread and its
 terminal run, preserved baseline `verify`, and rejected a colliding target
-thread and a colliding run ID. The helper's 35 non-ignored unit tests and 15
+thread and a colliding run ID. The helper's 36 non-ignored unit tests and 15
 non-ignored CLI integration tests also passed locally. This is eligibility
 only: it neither imports new rows nor updates a generation-linked receipt.
 The pinned QuantumAgent verifier opens `PgMeta`, whose connection path can

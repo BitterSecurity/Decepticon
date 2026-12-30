@@ -308,4 +308,21 @@ mod reentry_tests {
                 .contains("does not belong to a new thread")
         );
     }
+
+    #[test]
+    fn refuses_changed_original_run_even_with_new_thread() {
+        let mut baseline = store(vec![empty_thread("original")]);
+        baseline.runs.push(terminal_run("original-run", "original"));
+        let mut current = store(vec![empty_thread("original"), empty_thread("new")]);
+        let mut changed = terminal_run("original-run", "original");
+        changed.attempt = 2;
+        current.runs.push(changed);
+        assert!(
+            reentry_delta(&baseline, &current)
+                .err()
+                .expect("original run mutation must fail")
+                .to_string()
+                .contains("baseline run changed")
+        );
+    }
 }
