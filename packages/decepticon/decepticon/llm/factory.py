@@ -705,6 +705,14 @@ def _bedrock_configured() -> bool:
     return access_ok and len(secret) >= 40 and not is_placeholder_value(secret)
 
 
+def _vertex_configured() -> bool:
+    """Vertex uses a service-account file path instead of an API key."""
+    path = os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "").strip()
+    return bool(path) and not is_placeholder_value(path) and _companion_fields_ok(
+        AuthMethod.VERTEX_API
+    )
+
+
 def _companion_fields_ok(method: AuthMethod) -> bool:
     """Multi-field providers: a real key next to a placeholder
     base/project is not configured (it 404s on the first call)."""
@@ -728,6 +736,8 @@ def _method_is_configured(method: AuthMethod) -> bool:
     """
     if method == AuthMethod.BEDROCK_API:
         return _bedrock_configured()
+    if method == AuthMethod.VERTEX_API:
+        return _vertex_configured()
     if method in _API_METHOD_ENV:
         return _is_real_key(os.getenv(_API_METHOD_ENV[method], ""), method) and (
             _companion_fields_ok(method)

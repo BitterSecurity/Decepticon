@@ -287,6 +287,11 @@ class TestPreflight:
 
 
 class TestAuditFindings:
+    def test_vertex_short_service_account_path_is_accepted(self, monkeypatch):
+        monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", "./key.json")
+        monkeypatch.setenv("VERTEXAI_PROJECT", "real-gcp-project")
+        assert _method_is_configured(AuthMethod.VERTEX_API) is True
+
     def test_bedrock_real_akia_key_accepted(self, monkeypatch):
         monkeypatch.setenv("AWS_ACCESS_KEY_ID", "AKIA" + "A1" * 8)
         monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "s" * 40)
