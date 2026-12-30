@@ -194,7 +194,7 @@ func ScanEngagements(home string) ([]EngagementEntry, error) {
 			continue
 		}
 		scope := readScopeSummary(filepath.Join(root, slug))
-		entry := EngagementEntry{Slug: slug, Ready: scope.Enforced, Started: IsStarted(filepath.Join(root, slug)), Scope: scope}
+		entry := EngagementEntry{Slug: slug, Ready: scope.Enforced, Started: IsStarted(filepath.Join(root, slug)) || TrustedStarted(home, slug), Scope: scope}
 		if entry.Ready {
 			if st, err := os.Stat(filepath.Join(root, slug, "plan", "roe.json")); err == nil {
 				entry.mtime = st.ModTime().Unix()
@@ -560,12 +560,12 @@ func Select(home, inventoryDSN string) (Choice, error) {
 	slug := final.chosen.slug
 	// A draft (scope present, not yet started) may still be edited; starting
 	// the engagement locks it. Offer the edit before handing off.
-	if scopeReady(home, slug) && !IsStarted(filepath.Join(home, "workspace", slug)) {
+	if scopeReady(home, slug) && !IsStarted(filepath.Join(home, "workspace", slug)) && !TrustedStarted(home, slug) {
 		var edit bool
 		confirm := huh.NewForm(
 			huh.NewGroup(
 				huh.NewConfirm().
-					Title("\""+slug+"\" is a draft — edit its scope before starting?").
+					Title("\"" + slug + "\" is a draft — edit its scope before starting?").
 					Description("Starting the engagement locks the scope (a different scope then needs a new engagement). Edit to adjust in/out scope with passive suggestions, or Keep to start as-is.").
 					Affirmative("Edit").
 					Negative("Keep").
@@ -931,7 +931,7 @@ func promptEditDraftScope(home, slug string, inv *inventory.Store) (scopeLists, 
 					_, _, err := dedupeScopeTargets(splitScopeTargets([]string{s}))
 					return err
 				}),
-		).Title("Edit draft scope — "+slug),
+		).Title("Edit draft scope — " + slug),
 	).WithTheme(ui.FormTheme())
 	if err := form.Run(); err != nil {
 		return scopeLists{}, scopeOptions{}, fmt.Errorf("scope edit cancelled: %w", err)

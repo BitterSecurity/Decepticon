@@ -17,6 +17,8 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/huh/v2"
+
 	"github.com/BitterSecurity/Decepticon/clients/launcher/cmd/infracontrol"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/compose"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
@@ -405,6 +407,15 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	// account files explicitly translated for a WSL launcher. Other accounts
 	// stay unmounted. Ordinary CLI startup keeps its existing discovery.
 	applyDesktopAccountFile(desktopRuntime, credentialFallback)
+	// Reject an unreadable private-scope owner before the picker can create
+	// host-owned RoE bytes or the gateway can start any services.
+	runtimeOwner := os.Getenv("DECEPTICON_RUNTIME_USER")
+	if configured, found := env["DECEPTICON_RUNTIME_USER"]; found {
+		runtimeOwner = configured
+	}
+	if _, err := opsinternal.AgentRuntimeUserFor(runtime.GOOS, os.Getuid(), os.Getgid(), runtimeOwner); err != nil {
+		return fmt.Errorf("prepare trusted runtime owner: %w", err)
+	}
 
 	// 2.6. One-time GitHub star ask. Idempotent across launches — the
 	// ack file at $DECEPTICON_HOME/.starred suppresses the prompt
@@ -446,6 +457,30 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	// branches on the surface.
 	if err := bindRuntimeEngagement(choice.Engagement); err != nil {
 		return err
+	}
+	if err := os.Setenv("DECEPTICON_TRUSTED_STATE_ROOT", engagement.TrustedStateRoot(home)); err != nil {
+		return fmt.Errorf("set trusted state env: %w", err)
+	}
+	legacyDigest, err := engagement.LegacyRoeDigest(home, choice.Engagement, choice.WorkspacePath)
+	if err != nil {
+		return fmt.Errorf("inspect legacy engagement scope: %w", err)
+	}
+	if legacyDigest != "" {
+		var confirmed bool
+		prompt := huh.NewForm(huh.NewGroup(huh.NewConfirm().
+			Title("Trust this existing workspace scope?").
+			Description(fmt.Sprintf("Review %s before continuing. Its SHA-256 is %s. A sandbox may have changed this legacy file before trusted state was installed.", filepath.Join(choice.WorkspacePath, "plan", "roe.json"), legacyDigest)).
+			Affirmative("Trust these bytes").Negative("Cancel").Value(&confirmed))).
+			WithTheme(ui.FormTheme())
+		if err := prompt.Run(); err != nil || !confirmed {
+			return fmt.Errorf("existing workspace scope needs explicit operator approval")
+		}
+		if err := engagement.ApproveLegacyRoe(home, choice.Engagement, choice.WorkspacePath, legacyDigest); err != nil {
+			return fmt.Errorf("approve existing workspace scope: %w", err)
+		}
+	}
+	if err := engagement.SyncTrustedRoe(home, choice.Engagement, choice.WorkspacePath); err != nil {
+		return fmt.Errorf("sync trusted engagement state: %w", err)
 	}
 	if err := opsinternal.RecordEngagementWorkspace(choice.Engagement, choice.WorkspacePath); err != nil {
 		return fmt.Errorf("record engagement workspace for opscontrol: %w", err)
@@ -538,6 +573,12 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	}
 
 	ui.Info("[4/5] Services · starting and waiting for readiness")
+	// A running agent must never have an editable draft scope. Record the
+	// host-only lock before any service can start; the workspace marker is
+	// advisory because the sandbox can remove it.
+	if err := engagement.MarkTrustedStarted(home, choice.Engagement); err != nil {
+		return fmt.Errorf("lock trusted engagement scope before service start: %w", err)
+	}
 	startServices := func() error { return c.Up(compose.Profiles.CLI, gwProfile) }
 	if existingEngagement != "" && !attachInteractive {
 		startServices = func() error {

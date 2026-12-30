@@ -143,6 +143,7 @@ func TestComposeCommandEnvRefreshesLiteLLMUserFromCurrentConfig(t *testing.T) {
 func TestComposeCommandEnvWithoutConfigUsesNonRootDefault(t *testing.T) {
 	t.Setenv("DECEPTICON_HOME", t.TempDir())
 	t.Setenv("DECEPTICON_LITELLM_USER", "")
+	t.Setenv("DECEPTICON_RUNTIME_USER", "")
 	env, err := ComposeCommandEnv()
 	if err != nil {
 		t.Fatal(err)
@@ -153,6 +154,34 @@ func TestComposeCommandEnvWithoutConfigUsesNonRootDefault(t *testing.T) {
 	}
 	if !slices.Contains(env, "DECEPTICON_LITELLM_USER="+want) {
 		t.Fatalf("missing non-root default user %q", want)
+	}
+	runtimeUser, err := AgentRuntimeUserFor(runtime.GOOS, os.Getuid(), os.Getgid(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(env, "DECEPTICON_RUNTIME_USER="+runtimeUser) {
+		t.Fatalf("missing agent runtime user %q", runtimeUser)
+	}
+}
+
+func TestAgentRuntimeUserForRequiresNonRootAndDefaultsToHostOwner(t *testing.T) {
+	if got, err := AgentRuntimeUserFor("linux", 1234, 2345, ""); err != nil || got != "1234:2345" {
+		t.Fatalf("Linux owner = %q, %v", got, err)
+	}
+	if got, err := AgentRuntimeUserFor("darwin", 1234, 2345, ""); err != nil || got != "10001:10001" {
+		t.Fatalf("Docker Desktop fallback = %q, %v", got, err)
+	}
+	if _, err := AgentRuntimeUserFor("linux", 1234, 2345, "0:0"); err == nil {
+		t.Fatal("root runtime user accepted")
+	}
+	if _, err := AgentRuntimeUserFor("linux", 1234, 2345, "10001:10001"); err == nil {
+		t.Fatal("runtime user differing from trusted state owner accepted")
+	}
+	if _, err := AgentRuntimeUserFor("linux", 0, 0, ""); err == nil {
+		t.Fatal("root launcher silently selected an unreadable private scope owner")
+	}
+	if _, err := AgentRuntimeUserFor("linux", 1234, 0, ""); err == nil {
+		t.Fatal("root primary group silently selected an unreadable private scope owner")
 	}
 }
 

@@ -75,3 +75,62 @@ describe("operator scope registration", () => {
     await expect(validateRoe(validRoe)).rejects.toThrow("does not match");
   });
 });
+describe("operator scope trusted state", () => {
+  let root: string;
+  let trusted: string;
+  let server: Awaited<ReturnType<typeof validationServer>>;
+  let messages: string[];
+  let ctx: CommandContext;
+  beforeEach(async () => {
+    root = await mkdtemp(path.join(tmpdir(), "scope-trusted-ws-"));
+    trusted = await mkdtemp(path.join(tmpdir(), "scope-trusted-state-"));
+    server = await validationServer();
+    vi.stubEnv("DECEPTICON_API_URL", server.url);
+    vi.stubEnv("DECEPTICON_ENGAGEMENT", "direct");
+    vi.stubEnv("DECEPTICON_WORKSPACE_PATH", root);
+    vi.stubEnv("DECEPTICON_TRUSTED_STATE_ROOT", trusted);
+    vi.stubEnv("DECEPTICON_RUNTIME_ENGAGEMENT", "direct");
+    await writeFile(path.join(root, "candidate.json"), validRoe);
+    messages = [];
+    ctx = { addSystemEvent: (message) => { messages.push(message); }, clearEvents: () => {}, submit: () => {}, resume: () => {}, exit: () => {}, mutateWorkspace: async (commit) => { await commit(); return true; } };
+  });
+  afterEach(async () => { await server.close(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+  it("copies the imported scope into trusted state outside the workspace", async () => {
+    await scope.execute("import candidate.json --confirm", ctx);
+    expect(await readFile(path.join(root, "plan", "roe.json"))).toEqual(validRoe);
+    expect(await readFile(path.join(trusted, "direct", "roe.json"))).toEqual(validRoe);
+  });
+
+  it.skipIf(process.platform !== "linux")("assigns root-published scope files to the host runtime owner", async () => {
+    const hostUid = process.getuid();
+    const hostGid = process.getgid();
+    if (hostUid === 0 || hostGid === 0) return;
+    vi.stubEnv("DECEPTICON_RUNTIME_USER", `${hostUid}:${hostGid}`);
+    const uidSpy = vi.spyOn(process, "getuid").mockReturnValue(0);
+    try {
+      await scope.execute("import candidate.json --confirm", ctx);
+    } finally {
+      uidSpy.mockRestore();
+    }
+    for (const location of [path.join(root, "plan"), path.join(root, "plan", "roe.json"), path.join(trusted, "direct"), path.join(trusted, "direct", "roe.json")]) {
+      const info = await stat(location);
+      expect([info.uid, info.gid]).toEqual([hostUid, hostGid]);
+    }
+  });
+
+  it("rolls back the workspace scope when trusted state already has different bytes", async () => {
+    await mkdir(path.join(trusted, "direct"), { recursive: true });
+    await writeFile(path.join(trusted, "direct", "roe.json"), "different");
+    await scope.execute("import candidate.json --confirm", ctx);
+    await expect(stat(path.join(root, "plan", "roe.json"))).rejects.toMatchObject({ code: "ENOENT" });
+    expect(messages.at(-1)).toMatch(/already exists with different bytes/);
+  });
+
+  it.each(["", "relative/trusted"])("refuses an explicitly invalid trusted root %j", async (location) => {
+    vi.stubEnv("DECEPTICON_TRUSTED_STATE_ROOT", location);
+    await scope.execute("import candidate.json --confirm", ctx);
+    await expect(stat(path.join(root, "plan", "roe.json"))).rejects.toMatchObject({ code: "ENOENT" });
+    expect(messages.at(-1)).toMatch(/must be a nonempty absolute path/);
+  });
+});
