@@ -5,8 +5,8 @@ package engagement
 import (
 	"errors"
 	"fmt"
-	"io"
 	"os"
+	"path/filepath"
 )
 
 // os.Root confines Windows workspace reads to the selected engagement. The
@@ -36,22 +36,27 @@ func readLegacyRoe(workspacePath string) ([]byte, error) {
 		return nil, err
 	}
 	defer file.Close()
-	opened, err := file.Stat()
+	return readBoundedRegularRoe(file, "legacy workspace RoE")
+}
+
+func readTrustedRoe(path string) ([]byte, error) {
+	root, err := os.OpenRoot(filepath.Dir(path))
 	if err != nil {
 		return nil, err
 	}
-	if !opened.Mode().IsRegular() {
-		return nil, fmt.Errorf("legacy workspace RoE is not a regular file")
-	}
-	if opened.Size() > maxRoeBytes {
-		return nil, fmt.Errorf("legacy workspace RoE exceeds the 1 MiB limit")
-	}
-	raw, err := io.ReadAll(io.LimitReader(file, maxRoeBytes+1))
+	defer root.Close()
+	name := filepath.Base(path)
+	info, err := root.Lstat(name)
 	if err != nil {
 		return nil, err
 	}
-	if len(raw) > maxRoeBytes {
-		return nil, fmt.Errorf("legacy workspace RoE exceeds the 1 MiB limit")
+	if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("trusted RoE is not a regular file: %s", path)
 	}
-	return raw, nil
+	file, err := root.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	return readBoundedRegularRoe(file, "trusted RoE")
 }

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"time"
@@ -14,6 +15,27 @@ const maxRoeBytes = 1024 * 1024
 
 func legacyRoeBytes(workspacePath string) ([]byte, error) {
 	return readLegacyRoe(workspacePath)
+}
+
+func readBoundedRegularRoe(file *os.File, description string) ([]byte, error) {
+	info, err := file.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is not a regular file: %s", description, file.Name())
+	}
+	if info.Size() > maxRoeBytes {
+		return nil, fmt.Errorf("%s exceeds the 1 MiB limit", description)
+	}
+	raw, err := io.ReadAll(io.LimitReader(file, maxRoeBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(raw) > maxRoeBytes {
+		return nil, fmt.Errorf("%s exceeds the 1 MiB limit", description)
+	}
+	return raw, nil
 }
 
 // LegacyRoeDigest identifies a scope that has never been approved into host
@@ -168,7 +190,7 @@ func writeTrustedRoe(home, slug string, raw []byte, overwrite bool) error {
 			return fmt.Errorf("trusted RoE path is not a regular file: %s", destination)
 		}
 		if !overwrite {
-			existing, err := os.ReadFile(destination)
+			existing, err := readTrustedRoe(destination)
 			if err != nil {
 				return err
 			}
@@ -212,7 +234,7 @@ func writeTrustedRoe(home, slug string, raw []byte, overwrite bool) error {
 		if !errors.Is(err, os.ErrExist) {
 			return err
 		}
-		existing, readErr := os.ReadFile(destination)
+		existing, readErr := readTrustedRoe(destination)
 		if readErr != nil {
 			return readErr
 		}
@@ -266,7 +288,7 @@ func SyncTrustedRoe(home, slug, workspacePath string) error {
 		if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
 			return fmt.Errorf("trusted RoE path is not a regular file: %s", trusted)
 		}
-		trustedBytes, err := os.ReadFile(trusted)
+		trustedBytes, err := readTrustedRoe(trusted)
 		if err != nil {
 			return err
 		}

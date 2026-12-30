@@ -326,3 +326,33 @@ func TestOversizedRoeIsRefusedBeforeTrustPromotion(t *testing.T) {
 		t.Fatalf("oversized host RoE path exists: %v", err)
 	}
 }
+
+func TestOversizedExistingTrustedRoeIsRefusedBeforeWorkspaceRepair(t *testing.T) {
+	home := t.TempDir()
+	slug := "oversized-trusted"
+	choice, err := createDirectEngagement(
+		home, slug, scopeLists{InScope: []string{"a.example.com"}}, scopeOptions{}, time.Now(),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	workspace := filepath.Join(choice.WorkspacePath, "plan", "roe.json")
+	before, err := os.ReadFile(workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trusted := trustedRoePath(home, slug)
+	if err := os.WriteFile(trusted, bytes.Repeat([]byte("x"), maxRoeBytes+1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := SyncTrustedRoe(home, slug, choice.WorkspacePath); err == nil || !strings.Contains(err.Error(), "1 MiB limit") {
+		t.Fatalf("oversized trusted RoE was accepted at startup: %v", err)
+	}
+	if err := writeTrustedRoe(home, slug, before, false); err == nil || !strings.Contains(err.Error(), "1 MiB limit") {
+		t.Fatalf("oversized existing trusted RoE was accepted on publish: %v", err)
+	}
+	after, err := os.ReadFile(workspace)
+	if err != nil || !bytes.Equal(after, before) {
+		t.Fatalf("workspace was changed after trusted RoE refusal: %v", err)
+	}
+}

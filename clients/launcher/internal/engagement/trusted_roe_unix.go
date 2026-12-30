@@ -3,8 +3,6 @@
 package engagement
 
 import (
-	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 
@@ -40,22 +38,15 @@ func readLegacyRoe(workspacePath string) ([]byte, error) {
 	}
 	file := os.NewFile(uintptr(fileDescriptor), filepath.Join(workspacePath, "plan", "roe.json"))
 	defer file.Close()
-	info, err := file.Stat()
+	return readBoundedRegularRoe(file, "legacy workspace RoE")
+}
+
+func readTrustedRoe(path string) ([]byte, error) {
+	fileDescriptor, err := unix.Open(path, unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NONBLOCK|unix.O_NOFOLLOW, 0)
 	if err != nil {
 		return nil, err
 	}
-	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("legacy workspace RoE is not a regular file: %s", file.Name())
-	}
-	if info.Size() > maxRoeBytes {
-		return nil, fmt.Errorf("legacy workspace RoE exceeds the 1 MiB limit")
-	}
-	raw, err := io.ReadAll(io.LimitReader(file, maxRoeBytes+1))
-	if err != nil {
-		return nil, err
-	}
-	if len(raw) > maxRoeBytes {
-		return nil, fmt.Errorf("legacy workspace RoE exceeds the 1 MiB limit")
-	}
-	return raw, nil
+	file := os.NewFile(uintptr(fileDescriptor), path)
+	defer file.Close()
+	return readBoundedRegularRoe(file, "trusted RoE")
 }
