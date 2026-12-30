@@ -57,18 +57,34 @@
 .scope-gate, .note-heading { display: flex; gap: 7px; align-items: center; font-weight: 600; }
 .scope-gate { border-top: 1px solid var(--border); padding-top: 18px; margin-top: 22px; }
 .note-heading { justify-content: space-between; }
-.note-heading button { color: var(--primary); padding-inline: 10px; background: var(--muted); }
+.engagement-tools .note-heading button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 11px;
+  background: var(--muted);
+  font-size: var(--ds-text-label);
+}
+.engagement-tools .note-heading button:hover { background: var(--accent); }
+.engagement-tools .notes-page:not([hidden]) { display: flex; flex-direction: column; }
+.engagement-tools .note-notice {
+  font-size: var(--ds-text-caption);
+  margin-top: 2px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
 .engagement-tools article { white-space: pre-wrap; }
 .engagement-tools textarea {
   box-sizing: border-box;
   width: 100%;
-  min-height: 42vh;
-  resize: vertical;
-  border: 1px solid var(--border);
-  border-radius: var(--ds-radius-field);
-  padding: 12px;
+  flex: 1;
+  min-height: 130px;
+  resize: none;
+  border: 0;
+  border-radius: var(--ds-radius-control);
+  padding: 10px;
   color: inherit;
-  font: inherit;
+  font: var(--ds-text-body)/1.75 var(--ds-font-sans);
   background: var(--background);
 }
 .desktop-toolbar .preview-notice {
@@ -108,7 +124,8 @@
   gap: 10px;
 }
 .tool-stage .detail-header { height: 44px; gap: 6px; padding: 6px 0 0; }
-.tool-stage .detail-header span { margin-right: auto; font-size: 11px; }
+.tool-stage .detail-header strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tool-stage .detail-header span { flex: none; margin-right: auto; font-size: 11px; }
 .engagement-tools .tool-stage > [role=tabpanel] {
   flex: 1;
   overflow: auto;
@@ -118,6 +135,8 @@
   padding: clamp(16px, 6cqw, 48px);
   font-size: 14px;
 }
+/* Avoid two flex panels sharing a frame during a tab switch. */
+.engagement-tools .tool-stage [role=tabpanel][data-ending-style] { display: none; }
 .tool-dock { position: relative; isolation: isolate; order: 2; align-self: center; width: min(100%, 345px); border-radius: 20px; overflow: hidden; background: color-mix(in srgb, var(--card) 52%, transparent); }
 .tool-dock .tool-list { margin: 0; background: transparent; padding: 5px; }
 .tool-dock .tool-indicator { inset-block: 5px; border-radius: 15px; }
@@ -156,7 +175,7 @@
 .report-card small { display: block; color: var(--muted-foreground); }
 @container (max-width: 320px) {
   .tool-list [role=tab] { font-size: 10px; }
-  .tool-stage .detail-header strong { display: none; }
+  .tool-stage .detail-header strong { font-size: var(--ds-text-caption); }
 }
 @container (max-width: 275px) {
   .tool-list [role=tab] { font-size: 0; gap: 0; }

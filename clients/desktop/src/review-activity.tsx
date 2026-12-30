@@ -57,14 +57,16 @@ export function SampleProgress() {
   </ActivityDetails>;
 }
 
-export function SampleReport() {
-  const [section, setSection] = useState("Findings");
+export function SampleReport({ section, onSectionChange }: {
+  section: string;
+  onSectionChange: (value: string) => void;
+}) {
   const [source, setSource] = useState(0);
   const target = useRef<HTMLHeadingElement>(null);
   const returnTo = useRef<HTMLButtonElement>(null);
   function jump(index: number, showEvidence: boolean) {
     setSource(index);
-    setSection(showEvidence ? "Evidence" : "Findings");
+    onSectionChange(showEvidence ? "Evidence" : "Findings");
     requestAnimationFrame(() => (showEvidence ? target : returnTo).current?.focus());
   }
 
@@ -72,7 +74,7 @@ export function SampleReport() {
     <span className="eyebrow">SAMPLE REPORT · STAGING</span>
     <h2>Access review</h2>
     <p>Two checks need evidence from the service owner.</p>
-    <Tabs.Root value={section} onValueChange={setSection}>
+    <Tabs.Root value={section} onValueChange={onSectionChange}>
       <Tabs.List className="report-sections" aria-label="Report sections" activateOnFocus>
         {["Plan", "Findings", "Evidence"].map(item => <Tabs.Tab key={item} value={item}>{item}</Tabs.Tab>)}
         <Tabs.Indicator className="tool-indicator" />

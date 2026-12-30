@@ -1,3 +1,4 @@
+import { useWorkspaceView } from "./workspace-view";
 import { ComposerActions } from "./composer-actions";
 import { ChatError, ExecutionMessage, IntakeNotice } from "./chat-status";
 import { SampleProgress } from "./review-activity";
@@ -79,9 +80,9 @@ export function App() {
   const [error, setError] = useState("");
   const toolPane = usePanelRef();
   const [notes] = useState(() => new Map<string, string>());
-  const [tool, setTool] = useState("Browser");
-  const [documentId, setDocumentId] = useState<string | null>(null);
-  const [panel, setPanel] = useState(false);
+  const [view, updateView] = useWorkspaceView(selected);
+  const panel = page === "chat" && view.open;
+  const [positions] = useState(() => new Map<string, number>());
   const [rail, setRail] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
   const railToggle = useRef<HTMLButtonElement>(null);
@@ -155,10 +156,7 @@ export function App() {
     setExecutionError("");
     setSelected(entry.selected);
     setPage(entry.page);
-    setTool("Browser");
     reportTrigger.current = null;
-    setDocumentId(null);
-    setPanel(false);
   }
 
   function selectWork(id: string | null) {
@@ -172,10 +170,7 @@ export function App() {
     selection.current += 1;
     setRefreshAttempt(value => value + 1);
     setPage(next);
-    setTool("Browser");
     reportTrigger.current = null;
-    setDocumentId(null);
-    setPanel(false);
     remember({ selected, page: next });
   }
 
@@ -321,20 +316,19 @@ export function App() {
     const escape = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing) closePanel(); };
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [panel]);
+  }, [panel, selected]);
   function closePanel() {
-    setPanel(false);
+    updateView({ open: false });
     const trigger = reportTrigger.current;
     reportTrigger.current = null;
     requestAnimationFrame(() => (trigger?.isConnected ? trigger : conversation.current)?.focus());
   }
   function openDocument(id: string | null, trigger: HTMLButtonElement) {
     reportTrigger.current = trigger;
-    setDocumentId(id);
-    setTool("Report");
-    openPanel();
+    updateView({ open: true, documentId: id, tool: "Report" });
+    requestAnimationFrame(() => panelClose.current?.focus());
   }
-  function openPanel() { setPanel(true); requestAnimationFrame(() => panelClose.current?.focus()); }
+  function openPanel() { updateView({ open: true }); requestAnimationFrame(() => panelClose.current?.focus()); }
 
   async function send() {
     const text = draft.text.trim();
@@ -516,8 +510,9 @@ export function App() {
           {panel && <Separator className="tool-divider" aria-label="Resize workspace" />}
           {panel && <Panel id="workspace" defaultSize="50%" minSize="300px" panelRef={toolPane}>
             <EngagementPanel key={active?.id} work={active} status={active && stateLabel(active)}
-              tool={tool} onToolChange={setTool}
-              response={turns.find(turn => turn.work_id === active?.id && turn.id === documentId)?.assistant_content}
+              view={view} updateView={updateView} positions={positions}
+              loadingDocument={!!selected && !first && !historyError}
+              response={turns.find(turn => turn.work_id === active?.id && turn.id === view.documentId)?.assistant_content}
               notes={notes} closeRef={panelClose} onClose={closePanel}
               onResize={() => {
                 const pane = toolPane.current;
