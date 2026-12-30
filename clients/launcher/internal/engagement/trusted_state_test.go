@@ -264,6 +264,10 @@ func TestTrustedStartedLocksDraftEvenAfterWorkspaceMarkerDeletion(t *testing.T) 
 	if !TrustedStarted(home, slug) {
 		t.Fatal("trusted started marker was not recorded")
 	}
+	entries, err := ScanEngagements(home)
+	if err != nil || len(entries) != 1 || !entries[0].Started {
+		t.Fatalf("picker did not report trusted scope lock: entries=%v, err=%v", entries, err)
+	}
 	if err := writeDraftScope(
 		home,
 		slug,
@@ -272,5 +276,30 @@ func TestTrustedStartedLocksDraftEvenAfterWorkspaceMarkerDeletion(t *testing.T) 
 		time.Now(),
 	); err == nil || !strings.Contains(err.Error(), "locked") {
 		t.Fatalf("writeDraftScope after trusted start = %v, want locked error", err)
+	}
+}
+
+func TestMalformedTrustedLockNeverReopensDraft(t *testing.T) {
+	home := t.TempDir()
+	slug := "invalid-lock"
+	if _, err := createDirectEngagement(
+		home, slug, scopeLists{InScope: []string{"a.example.com"}}, scopeOptions{}, time.Now(),
+	); err != nil {
+		t.Fatalf("createDirectEngagement: %v", err)
+	}
+	marker := trustedStartedPath(home, slug)
+	if err := os.Symlink("missing-target", marker); err != nil {
+		t.Fatalf("make invalid trusted lock: %v", err)
+	}
+	if err := MarkTrustedStarted(home, slug); err == nil {
+		t.Fatal("invalid trusted lock was accepted before service start")
+	}
+	if !TrustedStarted(home, slug) {
+		t.Fatal("invalid trusted lock reopened draft state")
+	}
+	if err := writeDraftScope(
+		home, slug, scopeLists{InScope: []string{"c.example.com"}}, scopeOptions{}, time.Now(),
+	); err == nil || !strings.Contains(err.Error(), "locked") {
+		t.Fatalf("writeDraftScope with invalid trusted lock = %v, want locked error", err)
 	}
 }

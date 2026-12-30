@@ -93,7 +93,10 @@ func MarkTrustedStarted(home, slug string) error {
 		return err
 	}
 	destination := trustedStartedPath(home, slug)
-	if _, err := os.Lstat(destination); err == nil {
+	if info, err := os.Lstat(destination); err == nil {
+		if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+			return fmt.Errorf("trusted scope lock is not a regular file: %s", destination)
+		}
 		return nil
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
@@ -103,8 +106,15 @@ func MarkTrustedStarted(home, slug string) error {
 
 // TrustedStarted reports whether the trusted scope lock exists.
 func TrustedStarted(home, slug string) bool {
-	info, err := os.Lstat(trustedStartedPath(home, slug))
-	return err == nil && info.Mode()&os.ModeSymlink == 0 && info.Mode().IsRegular()
+	_, err := os.Lstat(trustedStartedPath(home, slug))
+	if err != nil {
+		// Missing is the only draft state. An inaccessible trusted lock must
+		// never reopen scope editing.
+		return !errors.Is(err, os.ErrNotExist)
+	}
+	// Even an invalid existing lock closes editing; MarkTrustedStarted
+	// reports it as an error before services start.
+	return true
 }
 
 func writeRegularFileAtomic(path string, raw []byte, mode os.FileMode) error {

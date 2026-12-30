@@ -564,6 +564,12 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	}
 
 	ui.Info("[4/5] Services · starting and waiting for readiness")
+	// A running agent must never have an editable draft scope. Record the
+	// host-only lock before any service can start; the workspace marker is
+	// advisory because the sandbox can remove it.
+	if err := engagement.MarkTrustedStarted(home, choice.Engagement); err != nil {
+		return fmt.Errorf("lock trusted engagement scope before service start: %w", err)
+	}
 	startServices := func() error { return c.Up(compose.Profiles.CLI, gwProfile) }
 	if existingEngagement != "" && !attachInteractive {
 		startServices = func() error {
@@ -604,9 +610,6 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	// a new engagement. Draft engagements stay editable until this point.
 	if err := engagement.MarkStarted(choice.WorkspacePath); err != nil {
 		ui.Warning("could not write engagement start marker (scope lock): " + err.Error())
-	}
-	if err := engagement.MarkTrustedStarted(home, choice.Engagement); err != nil {
-		ui.Warning("could not write trusted engagement start marker (scope lock): " + err.Error())
 	}
 
 	// The desktop agent service ends here — it serves host clients and has
