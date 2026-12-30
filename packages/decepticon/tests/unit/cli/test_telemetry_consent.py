@@ -89,3 +89,27 @@ def test_preview_discloses_that_the_sample_omits_user_text(
     assert "structural sample" in preview.err
     assert "objectives and messages" in preview.err
     assert notice in preview.err
+
+
+@pytest.mark.parametrize("args", [["off"], ["enable", "off"]])
+def test_opt_out_explains_what_remains_private(
+    args: list[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("DECEPTICON_HOME", str(tmp_path))
+    install_id = "11111111-2222-4333-8444-555555555555"
+    directory = tmp_path / "telemetry"
+    directory.mkdir()
+    (directory / "install_id").write_text(install_id, encoding="utf-8")
+
+    assert telemetry.main(args) == 0
+
+    receipt = capsys.readouterr()
+    assert receipt.out == ""
+    assert install_id not in receipt.err
+    assert "Turning sharing off does not delete data already sent." in receipt.err
+    assert "existing install_id" in receipt.err
+    assert "private" in receipt.err
+    assert "TELEMETRY.md" in receipt.err
