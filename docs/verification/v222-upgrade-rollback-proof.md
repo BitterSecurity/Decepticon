@@ -681,3 +681,19 @@ The next isolated probe counts how many of the four omitted candidate fields
 hold nonempty values, and whether `next` and `tasks` match after the v2
 readback. It reports no field names or values. A zero count would still not
 prove equivalence for checkpoint lineage, run history or other thread shapes.
+
+Exact head `18624eadda26c51378651c7761fda54801e302ae` passed
+[full CI](https://github.com/BitterSecurity/Decepticon/actions/runs/52683617806)
+with 38 successful jobs, one intentional skip and zero failures. Its
+[installed qualification](https://github.com/BitterSecurity/Decepticon/actions/runs/52683617664)
+reported **62 passed, 3 failed**. The isolated v2 readback omitted four of
+the candidate's 11 fields, including **one nonempty field**. It added 17
+v2-only fields, including one nonempty field. Shared non-message fields did
+not change; `next` and `tasks` matched for this completed conversation.
+Message type and content matched, and the copied conversation continued with
+another synthetic v2 chat run, but full messages and state values did not
+match. HTTP 200 on the copy therefore does not establish lossless rollback.
+The two original v2 rollback 404s and candidate re-entry receipt refusal
+remain. The follow-up diagnostic records only the names of nonempty omitted
+graph fields in this disposable synthetic conversation, never their values
+or messages, so the missing state contract can be mapped or rejected safely.

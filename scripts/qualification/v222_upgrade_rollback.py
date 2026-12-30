@@ -1046,9 +1046,17 @@ class Proof:
                 "input_only_nonempty_fields": sum(
                     not empty_state_value(values[key]) for key in input_only
                 ),
+                # Field names are part of the public graph schema. This probe
+                # uses a fresh synthetic conversation; never log state values.
+                "input_only_nonempty_field_names": sorted(
+                    key for key in input_only if not empty_state_value(values[key])
+                ),
                 "read_only_fields": len(read_only),
                 "read_only_nonempty_fields": sum(
                     not empty_state_value(read_values[key]) for key in read_only
+                ),
+                "read_only_nonempty_field_names": sorted(
+                    key for key in read_only if not empty_state_value(read_values[key])
                 ),
                 "changed_shared_nonmessage_fields": sum(
                     values[key] != read_values[key] for key in shared_fields if key != "messages"
