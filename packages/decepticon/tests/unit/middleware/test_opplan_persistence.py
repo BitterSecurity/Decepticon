@@ -1031,3 +1031,71 @@ def test_format_opplan_for_agent_empty_does_not_say_all_complete() -> None:
     """Regression: empty objectives list must not report all-done (vacuous all())."""
     out = _format_opplan_for_agent([], "demo", "apt-x")
     assert "ALL OBJECTIVES COMPLETE" not in out
+
+
+# ── launcher-bound engagement slug (#2123) ────────────────────────────
+
+
+def _titled_commit_args() -> dict[str, Any]:
+    new = {key: value for key, value in _obj_dict("new").items() if key != "id"}
+    return {
+        "objectives": [new],
+        "expected_revision": 0,
+        "engagement_name": "Demo web assessment",
+    }
+
+
+@pytest.mark.parametrize(
+    ("bound", "state_name"),
+    [("", "demo-eng"), ("demo-eng", "demo-eng"), ("demo-eng", "")],
+)
+def test_commit_opplan_keeps_session_slug_over_model_title(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bound: str, state_name: str
+) -> None:
+    monkeypatch.setenv("DECEPTICON_RUNTIME_ENGAGEMENT", bound)
+    cmd = _call(
+        "commit_opplan",
+        _titled_commit_args(),
+        state={"workspace_path": "/workspace", "engagement_name": state_name},
+        backend=_backend(tmp_path),
+    )
+    assert cmd.update["engagement_name"] == "demo-eng"
+    assert json.loads(_opplan_path(tmp_path).read_text())["engagement_name"] == "demo-eng"
+
+
+def _write_titled_plan(tmp_path: Path) -> None:
+    _persist_opplan_to_backend(
+        _backend(tmp_path),
+        "/workspace",
+        [_obj_dict("OBJ-001")],
+        "Demo web assessment",
+        "",
+        revision=1,
+    )
+
+
+def test_load_opplan_keeps_bound_slug_over_saved_title(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DECEPTICON_RUNTIME_ENGAGEMENT", "demo-eng")
+    _write_titled_plan(tmp_path)
+    cmd = _call(
+        "load_opplan",
+        {"workspace_path": "/workspace"},
+        state={"engagement_name": "demo-eng"},
+        backend=_backend(tmp_path),
+    )
+    assert cmd.update["engagement_name"] == "demo-eng"
+
+
+def test_opplan_auto_load_keeps_bound_slug_over_saved_title(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DECEPTICON_RUNTIME_ENGAGEMENT", "demo-eng")
+    _write_titled_plan(tmp_path)
+    update = OPPLANMiddleware(backend=_backend(tmp_path)).before_agent(
+        {"workspace_path": "/workspace", "engagement_name": "demo-eng"},
+        SimpleNamespace(config=None),
+    )
+    assert update is not None
+    assert update["engagement_name"] == "demo-eng"
