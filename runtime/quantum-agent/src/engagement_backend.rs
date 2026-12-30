@@ -588,6 +588,7 @@ impl Backend for EngagementBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use quantum_agent_harness::backends::{ExecuteResponse, SandboxBackend, SandboxTransport};
     use quantum_agent_harness::prelude::FilesystemBackend;
     use serde_json::json;
     use std::sync::Arc;
@@ -1166,5 +1167,130 @@ mod tests {
             std::fs::read_to_string(approvals.join("decisions.jsonl")).expect("decision"),
             "operator decision\n"
         );
+    }
+
+    /// Confines transfers to `/workspace`, as the sandbox daemon does.
+    #[derive(Default)]
+    struct WorkspaceTransport(std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>);
+
+    impl SandboxTransport for WorkspaceTransport {
+        fn id(&self) -> String {
+            "workspace-only".into()
+        }
+
+        fn execute<'a>(
+            &'a self,
+            _command: &'a str,
+            _timeout: Option<i64>,
+        ) -> Fut<'a, Result<ExecuteResponse, String>> {
+            Box::pin(async {
+                Ok(ExecuteResponse {
+                    output: String::new(),
+                    exit_code: Some(0),
+                    truncated: false,
+                })
+            })
+        }
+
+        fn upload_files<'a>(
+            &'a self,
+            files: &'a [(String, Vec<u8>)],
+        ) -> Fut<'a, Result<Vec<UploadResponse>, String>> {
+            Box::pin(async move {
+                Ok(files
+                    .iter()
+                    .map(|(path, content)| {
+                        let confined = path.starts_with("/workspace/");
+                        if confined {
+                            self.0.lock().unwrap().insert(path.clone(), content.clone());
+                        }
+                        UploadResponse {
+                            path: path.clone(),
+                            error: (!confined).then(|| "invalid_path".into()),
+                        }
+                    })
+                    .collect())
+            })
+        }
+
+        fn download_files<'a>(
+            &'a self,
+            paths: &'a [String],
+        ) -> Fut<'a, Result<Vec<DownloadResponse>, String>> {
+            Box::pin(async move {
+                Ok(paths
+                    .iter()
+                    .map(|path| {
+                        let content = self.0.lock().unwrap().get(path).cloned();
+                        DownloadResponse {
+                            path: path.clone(),
+                            error: content.is_none().then(|| "file_not_found".into()),
+                            content,
+                        }
+                    })
+                    .collect())
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn large_edits_succeed_when_the_sandbox_only_accepts_workspace_uploads() {
+        let transport = Arc::new(WorkspaceTransport::default());
+        let real = "/workspace/eng/plan/opplan.json";
+        let backend = EngagementBackend::new(
+            Arc::new(SandboxBackend::new(transport.clone())),
+            false,
+        );
+        let state = json!({"workspace_path": "/workspace/eng"});
+        let mut cx = BackendCx::new(&state, None, None);
+        let seed = |content: &str| {
+            transport
+                .0
+                .lock()
+                .unwrap()
+                .insert(real.into(), content.as_bytes().to_vec());
+        };
+        let stored = || String::from_utf8(transport.0.lock().unwrap()[real].clone()).unwrap();
+        let old = "a".repeat(30_000);
+        let new = "b".repeat(30_000);
+
+        for (before, replace_all, after, occurrences) in [
+            (format!("<{old}>"), false, format!("<{new}>"), 1),
+            (format!("{old}|{old}"), true, format!("{new}|{new}"), 2),
+        ] {
+            seed(&before);
+            let result = backend
+                .edit(&mut cx, "/workspace/plan/opplan.json", &old, &new, replace_all)
+                .await;
+            assert_eq!(result.error, None);
+            assert_eq!(result.path.as_deref(), Some("/workspace/plan/opplan.json"));
+            assert_eq!(result.occurrences, Some(occurrences));
+            assert_eq!(stored(), after);
+        }
+
+        seed(&format!("{old}\r\nend"));
+        let result = backend
+            .edit(
+                &mut cx,
+                "/workspace/plan/opplan.json",
+                &format!("{old}\nend"),
+                &format!("{new}\nend"),
+                false,
+            )
+            .await;
+        assert_eq!(result.error, None);
+        assert_eq!(stored(), format!("{new}\r\nend"));
+
+        for (before, expected) in [
+            (format!("{old}|{old}"), "appears 2 times"),
+            ("unrelated".into(), "String not found"),
+        ] {
+            seed(&before);
+            let result = backend
+                .edit(&mut cx, "/workspace/plan/opplan.json", &old, &new, false)
+                .await;
+            assert!(result.error.unwrap().contains(expected));
+            assert_eq!(stored(), before);
+        }
     }
 }
