@@ -24,7 +24,7 @@ const ADMISSION_TTL: Duration = Duration::from_secs(3600);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum IdentityEvidence {
     Reported,
-    DockerV012Policy,
+    DockerPolicy,
 }
 
 #[derive(Clone, Copy)]
@@ -44,18 +44,28 @@ pub(crate) struct ExactRuntimeIdentity<'a> {
     pub image: &'a str,
 }
 
+/// The OpenShell 0.1.15 Docker driver applies the policy's numeric UID:GID but
+/// does not report a resolved workload identity, so the gateway omits the
+/// `WorkloadIdentity` condition. Only this exact gateway release and driver
+/// build may fall back to the requested policy identity. The driver version
+/// embeds the OpenShell commit it was built from
+/// (containers/openshell-gateway.Dockerfile).
+const DOCKER_POLICY_GATEWAY_VERSION: &str = "0.1.15";
+const DOCKER_POLICY_DRIVER_VERSION: &str = "0.0.1-dev.2458+g8805a42d9";
+
 fn identity_evidence(info: &GetGatewayInfoResponse) -> IdentityEvidence {
-    if info.gateway_version == "0.1.12"
+    if info.gateway_version == DOCKER_POLICY_GATEWAY_VERSION
         && info.compute_drivers.len() == 1
         && info.compute_drivers[0].name == "docker"
         && info.compute_drivers[0]
             .capabilities
             .as_ref()
             .is_some_and(|capabilities| {
-                capabilities.driver_name == "docker" && capabilities.driver_version == "0.1.12"
+                capabilities.driver_name == "docker"
+                    && capabilities.driver_version == DOCKER_POLICY_DRIVER_VERSION
             })
     {
-        IdentityEvidence::DockerV012Policy
+        IdentityEvidence::DockerPolicy
     } else {
         IdentityEvidence::Reported
     }
@@ -197,7 +207,7 @@ fn verify_workload_identity(
         .iter()
         .filter(|condition| condition.r#type == "WorkloadIdentity");
     let Some(condition) = conditions.next() else {
-        if evidence != IdentityEvidence::DockerV012Policy {
+        if evidence != IdentityEvidence::DockerPolicy {
             return Err("OpenShell workload identity was not reported".into());
         }
         let requested = sandbox
@@ -988,19 +998,19 @@ mod tests {
         let (mut before, config, status, policy) = fixture();
         before.status.as_mut().unwrap().conditions.clear();
         let gateway = GetGatewayInfoResponse {
-            gateway_version: "0.1.12".into(),
+            gateway_version: DOCKER_POLICY_GATEWAY_VERSION.into(),
             compute_drivers: vec![ComputeDriverInfo {
                 name: "docker".into(),
                 capabilities: Some(ComputeDriverCapabilities {
                     driver_name: "docker".into(),
-                    driver_version: "0.1.12".into(),
+                    driver_version: DOCKER_POLICY_DRIVER_VERSION.into(),
                     ..Default::default()
                 }),
             }],
             ..Default::default()
         };
         let evidence = identity_evidence(&gateway);
-        assert_eq!(evidence, IdentityEvidence::DockerV012Policy);
+        assert_eq!(evidence, IdentityEvidence::DockerPolicy);
         let context = IdentityContext {
             workspace: "default",
             binding_digest: "full-binding",
@@ -1077,11 +1087,22 @@ mod tests {
 
         for changed_gateway in [
             GetGatewayInfoResponse {
-                gateway_version: "0.1.11".into(),
+                gateway_version: "0.1.12".into(),
                 ..gateway.clone()
             },
             GetGatewayInfoResponse {
                 compute_drivers: vec![],
+                ..gateway.clone()
+            },
+            GetGatewayInfoResponse {
+                compute_drivers: vec![ComputeDriverInfo {
+                    capabilities: Some(ComputeDriverCapabilities {
+                        driver_name: "docker".into(),
+                        driver_version: "0.1.12".into(),
+                        ..Default::default()
+                    }),
+                    ..gateway.compute_drivers[0].clone()
+                }],
                 ..gateway.clone()
             },
             GetGatewayInfoResponse {
@@ -1100,7 +1121,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore = "requires an isolated live OpenShell v0.1.12 Docker gateway and bound sandbox"]
+    #[ignore = "requires an isolated live OpenShell 0.1.15 Docker gateway and bound sandbox"]
     async fn stock_docker_gateway_admits_loaded_nonroot_policy() {
         use openshell_sdk::ClientConfig;
 
@@ -1119,10 +1140,7 @@ mod tests {
             .await
             .expect("gateway info")
             .into_inner();
-        assert_eq!(
-            identity_evidence(&gateway),
-            IdentityEvidence::DockerV012Policy
-        );
+        assert_eq!(identity_evidence(&gateway), IdentityEvidence::DockerPolicy);
         let sandbox = grpc
             .get_sandbox(GetSandboxRequest {
                 workspace_scope: Some(raw::proto::workspace_selector("default")),

@@ -705,6 +705,7 @@ impl WorkSandboxBoundary for OpenShellWorkBoundary<'_> {
                         page_size: PAGE_SIZE,
                         page_token,
                         label_selector: String::new(),
+                        parent: String::new(),
                     }),
                 )
                 .await

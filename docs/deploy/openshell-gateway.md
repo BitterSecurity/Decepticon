@@ -7,10 +7,18 @@ against. This stack ships one as a compose service (profile `openshell`) so an
 out-of-the-box install can actually run an engagement; without it the resolver
 stays unbound and no run can execute.
 
-The gateway, supervisor, and sandbox images now use the stable v0.1.12 Quay
-release. The gateway image tag defaults to `0.1.12`
-(`OPENSHELL_GATEWAY_TAG`); keep all three runtime components on the same
-release. GHCR `latest` is no longer updated upstream. Public
+The gateway, supervisor and sandbox all run OpenShell 0.1.15. Keep the three
+components, the Rust `openshell-sdk` and the Python `openshell` package on the
+same release. From 0.1.13, OpenShell publishes only the gateway binary; the
+Docker, Podman and VM drivers moved to
+[ai-openshell/desktop](https://github.com/ai-openshell/desktop), which tags
+releases but publishes no binaries, so the official
+`quay.io/ai-openshell/gateway:0.1.15` image cannot start a Docker or Podman
+gateway. Compose therefore uses `ghcr.io/bittersecurity/decepticon-openshell-gateway`,
+built by `containers/openshell-gateway.Dockerfile`: the official gateway image
+plus `openshell-driver-docker` and `openshell-driver-podman` built from the
+desktop `v0.1.15` commit, installed in `/usr/local/libexec/openshell`. Drop the
+image when OpenShell publishes the drivers again. Public
 `web_search` and `web_fetch` commands use a separate web sandbox with a
 public-IPv4 destination policy and a fixed GET-only command; OpenShell passes
 TLS through and does not inspect HTTP methods in this policy. The engagement
