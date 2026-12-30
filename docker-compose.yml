@@ -326,6 +326,8 @@ services:
     # Note: $$ escapes compose interpolation so the literal $LANGGRAPH_STRICT_ASYNC
     # reaches the shell — the env var is set on the container via env_file:.env,
     # and the if/else decision happens at container start, not at compose render.
+    # --no-reload: a .py write under /app must not restart the server mid-run.
+    # docker-compose.dev.yml sets DECEPTICON_LANGGRAPH_RELOAD=1 to restore it.
     command:
       - sh
       - -c
@@ -335,10 +337,12 @@ services:
           uv pip install --python /app/.venv/bin/python "bs-autobot>=0.1.0" &&
           export LANGSERVE_GRAPHS="$$(python -m decepticon.graph_registry 2>/dev/null || echo '{}')";
         fi;
+        reload_flag="--no-reload";
+        if [ "$${DECEPTICON_LANGGRAPH_RELOAD:-0}" = "1" ]; then reload_flag=""; fi;
         if [ -z "$${LANGGRAPH_STRICT_ASYNC:-}" ]; then
-          exec langgraph dev --host 0.0.0.0 --port 2024 --no-browser --n-jobs-per-worker 10 --allow-blocking;
+          exec langgraph dev --host 0.0.0.0 --port 2024 --no-browser $$reload_flag --n-jobs-per-worker 10 --allow-blocking;
         else
-          exec langgraph dev --host 0.0.0.0 --port 2024 --no-browser --n-jobs-per-worker 10;
+          exec langgraph dev --host 0.0.0.0 --port 2024 --no-browser $$reload_flag --n-jobs-per-worker 10;
         fi
     build:
       context: .
@@ -424,8 +428,8 @@ services:
       # keeping the sandbox itself isolated from the infra plane.
       - decepticon-net
       - sandbox-net
-    mem_limit: 2g
-    memswap_limit: 4g
+    mem_limit: ${DECEPTICON_LANGGRAPH_MEM_LIMIT:-4g}
+    memswap_limit: ${DECEPTICON_LANGGRAPH_MEMSWAP_LIMIT:-8g}
     restart: unless-stopped
     logging: *default-logging
 
