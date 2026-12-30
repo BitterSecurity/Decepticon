@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed removal of the DuckDuckGo allowance from the Rust engagement OpenShell policy, so it grants only approved RoE destinations as ADR-0020 requires ([PR #2214](https://github.com/BitterSecurity/Decepticon/pull/2214); [issue #2211](https://github.com/BitterSecurity/Decepticon/issues/2211)).
 - Proposed fix so blank OpenShell RoE port and binary overrides, as passed by Compose, select the default allowlists instead of denying all in-scope egress ([PR #2207](https://github.com/BitterSecurity/Decepticon/pull/2207); [issue #2121](https://github.com/BitterSecurity/Decepticon/issues/2121)).
 - Proposed host-only trusted authorization state outside the sandbox-writable workspace for the Python runtime, HITL approvals, launcher/CLI provisioning and Compose, with fail-closed workspace-copy verification when configured ([PR #2116](https://github.com/BitterSecurity/Decepticon/pull/2116); [issue #2115](https://github.com/BitterSecurity/Decepticon/issues/2115)).
 - Merged rebased trusted-state integration with explicit approval of legacy workspace scope, a read-only runtime RoE mount, a writable approvals mount, and host-owned runtime/TUI scope files. Rust time-window parity remains open ([PR #2200](https://github.com/BitterSecurity/Decepticon/pull/2200)).
