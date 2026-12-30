@@ -215,12 +215,12 @@ Recovery contacts  Pending
 
 export function ReportCard({ title, description, onOpen }: {
   title: string;
-  description: string;
+  description?: string;
   onOpen: (trigger: HTMLButtonElement) => void;
 }) {
   return <button className="report-card" type="button" onClick={event => onOpen(event.currentTarget)}>
     <FileText aria-hidden />
-    <span><strong>{title}</strong><small>{description}</small></span>
+    <span><strong>{title}</strong>{description && <small>{description}</small>}</span>
     <ChevronRight size={16} aria-hidden />
   </button>;
 }

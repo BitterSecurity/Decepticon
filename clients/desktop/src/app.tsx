@@ -119,6 +119,7 @@ export function App() {
   const draft = drafts[draftKey] ?? { text: "" };
   const draftProps = { input: composer, draft: draft.text, onChange: (text: string) => updateDraft({ text }) };
   const showingExample = import.meta.env.DEV && browserPreview && !active && panel && view.example;
+  const startingChat = !active && !showingExample;
   const canGoBack = history.index > 0;
   const canGoForward = history.index + 1 < history.entries.length;
   useEffect(() => {
@@ -285,7 +286,7 @@ export function App() {
     return () => { cancelled = true; clearTimeout(timer); };
   }, [selected, page, refreshAttempt]);
 
-  const detached = useChatDock(page === "chat", transcript, content, dock, selected, showingExample);
+  const detached = useChatDock(page === "chat" && !startingChat, transcript, content, dock, selected, showingExample);
 
   useLayoutEffect(() => {
     const input = composer.current;
@@ -318,7 +319,10 @@ export function App() {
     updateView({ open: false, example: false });
     const trigger = reportTrigger.current;
     reportTrigger.current = null;
-    requestAnimationFrame(() => (trigger?.isConnected ? trigger : conversation.current)?.focus());
+    requestAnimationFrame(() => {
+      const sampleEntry = trigger && conversation.current?.querySelector<HTMLButtonElement>(".start-sample button");
+      (trigger?.isConnected ? trigger : sampleEntry ?? conversation.current)?.focus();
+    });
   }
   function openDocument(id: string | null, trigger: HTMLButtonElement) {
     reportTrigger.current = trigger;
@@ -454,10 +458,10 @@ export function App() {
         </section> : <>
           <Group className="engagement-split" orientation="horizontal">
           <Panel id="conversation" minSize="340px">
-          <div className="desktop-chat-pane">
+          <div className="desktop-chat-pane" data-start={startingChat}>
             <header className="desktop-bar">
               <div className="desktop-identity desktop-companion-selector" data-glass-contact="decepticon">
-                {canGoBack && active ? <button type="button" className="identity-back" aria-label="Back" onClick={() => navigateHistory(-1)}>‹</button> : null}
+                {canGoBack && active ? <button type="button" className="identity-back" aria-label="Back" onClick={() => navigateHistory(-1)}><ArrowLeft size={15} aria-hidden /></button> : null}
                 <div className="desktop-companion-slots">
                   <WelcomeSkink size={168} />
                 </div>
@@ -470,13 +474,10 @@ export function App() {
             </header>
             <section ref={conversation} className="desktop-conversation" data-workspace-page="chat" tabIndex={-1} aria-label="Decepticon engagement conversation">
               <h1 className="sr-only">{active?.title ?? "New engagement"}</h1>
-              <div className="desktop-chat" data-dock="true">
-              <div ref={transcript} className="desktop-transcript" role="log" tabIndex={0} aria-live="polite">
+              <div className="desktop-chat" data-dock={!startingChat}>
+              <div ref={transcript} className="desktop-transcript" role="log" tabIndex={startingChat ? -1 : 0} aria-live="polite">
                 <div ref={content} className="transcript-content">
-                  {!active && !showingExample && <>
-                    <WelcomeMessage />
-                    <DraftSuggestions {...draftProps} />
-                  </>}
+                  {startingChat && <WelcomeMessage />}
                   {showingExample && <>
                     <div className="bubble-row user"><div className="bubble">Review staging access. Which controls still need evidence?</div></div>
                     <div className="sample-attachment"><SampleProgress /></div>
@@ -488,12 +489,12 @@ export function App() {
                   {turns.map(turn => <Fragment key={turn.id}>{turn.request_id !== first?.request_id && <div className="bubble-row user"><div className="bubble">{turn.user_content}</div></div>}{turn.assistant_content && <div className="bubble-row assistant"><div className="bubble"><DocumentBody text={turn.assistant_content} />
                     {turn.assistant_content.length > 600 && <ReportCard title="Open in reader" description="Assistant response" onOpen={button => openDocument(turn.id, button)} />}
                   </div></div>}</Fragment>)}
-                  {import.meta.env.DEV && browserPreview && !active && !loading && !loadFailed && <div className="sample-attachment">
+                  {showingExample && <div className="sample-attachment">
                     <ReportCard title="Access review" description="Sample report · 2 findings" onOpen={button => openDocument(null, button)} />
-                    {showingExample && <div className="draft-suggestions" role="group" aria-label="Sample sources">
+                    <div className="draft-suggestions" role="group" aria-label="Sample sources">
                       <button type="button" onClick={() => updateView({ tool: "Report", reportSection: "Evidence" })}>View evidence</button>
                       <button type="button" onClick={() => updateView({ tool: "Browser" })}>Open sample browser</button>
-                    </div>}
+                    </div>
                   </div>}
                   <ExecutionLog key={selected} events={execution} />
                   {runStatus && !pauseShown && <div className="pending-note">Run {runStatus}</div>}
@@ -505,7 +506,7 @@ export function App() {
                 </div>
               </div>
               <div ref={dock} className="desktop-chat-dock">
-                {detached && <JumpToLatest transcript={transcript} />}
+                {!startingChat && detached && <JumpToLatest transcript={transcript} />}
                 {showingExample ? (
                   <div className="example-heading draft-suggestions">
                     <span>Offline sample</span>
@@ -529,6 +530,11 @@ export function App() {
                   <button type="submit" className="desktop-composer-action" data-action="send" aria-label="Send message" disabled={!draft.text.trim() || busy || loading || loadFailed}><IconArrowUp /></button>
                 </ChatComposer>}
                 {error && <p role="alert" className="error">{error}{loadFailed && <button type="button" onClick={() => { setLoading(true); setError(""); setLoadAttempt(value => value + 1); }}>Retry loading works</button>}</p>}
+                {startingChat && <DraftSuggestions {...draftProps} />}
+                {import.meta.env.DEV && browserPreview && startingChat && !loading && !loadFailed &&
+                  <div className="start-sample">
+                    <ReportCard title="Open sample report" onOpen={button => openDocument(null, button)} />
+                  </div>}
               </div>
               </div>
             </section>

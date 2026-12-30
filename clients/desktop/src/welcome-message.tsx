@@ -11,7 +11,7 @@ export function WelcomeMessage() {
       <div data-slot="message-content" className="flex w-full min-w-0 flex-col gap-2.5 wrap-break-word">
         <div className="desktop-chat-message desktop-chat-message-assistant">
           <p>What would you like to assess?</p>
-          <p>Describe the authorized scope or start with a draft below.</p>
+          <p>Describe the scope or choose a starting point.</p>
         </div>
       </div>
     </div>
