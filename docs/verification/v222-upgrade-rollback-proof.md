@@ -744,3 +744,14 @@ The planner runs baseline verification without printing its standalone success
 message: the isolated collision cases returned failure with no success line
 on standard output. The standalone `verify` command still reports its own
 successful receipt check.
+
+The exact remote head `fe611ae1` completed
+[full CI](https://github.com/BitterSecurity/Decepticon/actions/runs/52698374935)
+with 38 successful jobs, one intentional skip and no failures. Its separate
+[installed qualification](https://github.com/BitterSecurity/Decepticon/actions/runs/52698374911)
+reported **62 passed, 3 failed**. Both v2.2.2 rollback installations returned
+404 for the candidate-only conversation. On candidate return, the launcher
+refused the rollback-era v2 SOURCE change with
+`SOURCE differs from migration receipt`. These are the same three functional
+failures as the previous installed run. The non-importing planner was not
+invoked by the installed launcher and cannot make this qualification pass.
