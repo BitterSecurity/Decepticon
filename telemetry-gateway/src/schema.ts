@@ -24,6 +24,8 @@ export const EVENT_TYPES = [
   "tool.result",
   "llm.call",
   "llm.response",
+  // A failed model call: `model` + a coarse `category` (auth, rate-limit, …).
+  "llm.error",
   "finding.created",
   "opplan.update",
   // Research tier: an identifier-masked reasoning/trajectory step.

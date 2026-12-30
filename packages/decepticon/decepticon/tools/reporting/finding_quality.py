@@ -8,6 +8,7 @@
 # of being passed through on the injection path.
 
 import json
+import logging
 import re
 from collections.abc import Callable
 from typing import Any
@@ -22,35 +23,50 @@ from decepticon.tools.reporting.cvss import CVSSError, base_score, parse_vector,
 
 from .evidence_contract import _FrontmatterLoader, evidence_path
 
+log = logging.getLogger(__name__)
+
 _FINDING_PATH = re.compile(r"^findings/(FIND-\d{2,})\.md$")
 _READABLE_PATH = re.compile(
     r"^findings/(critical|high|medium|low)_(\d{2,})_([a-z0-9]+(?:-[a-z0-9]+)*)\.md$"
 )
 _VERDICTS = {"verified", "false_positive", "unverified"}
 _KINDS = {"vulnerability", "negative_result", "observation", "hypothesis"}
+_SEVERITIES = {"critical", "high", "medium", "low", "informational"}
+_CONFIDENCE = {
+    "verified": "verified",
+    "unverified": "unverified",
+    "false_positive": "false-positive",
+}
 
 
 def check_finding_content(
     path: str, content: str, *, evidence_exists: Callable[[str], bool]
 ) -> list[str]:
     """Check machine-verifiable report invariants; never judge exploit truth."""
+    return _check_finding(path, content, evidence_exists=evidence_exists)[0]
+
+
+def _check_finding(
+    path: str, content: str, *, evidence_exists: Callable[[str], bool]
+) -> tuple[list[str], dict[str, Any]]:
+    """Return ``(errors, frontmatter)``; frontmatter is empty when unparseable."""
     errors: list[str] = []
     match = _FINDING_PATH.fullmatch(path)
     readable = _READABLE_PATH.fullmatch(path)
     if match is None and readable is None:
         return [
             "path must be findings/{severity}_{number}_{title}.md or legacy findings/FIND-NNN.md"
-        ]
+        ], {}
     lines = content.splitlines()
     if not lines or lines[0] != "---":
-        return ["finding must have YAML frontmatter"]
+        return ["finding must have YAML frontmatter"], {}
     try:
         end = lines.index("---", 1)
         metadata = yaml.load("\n".join(lines[1:end]), Loader=_FrontmatterLoader)
     except (ValueError, yaml.YAMLError) as exc:
-        return [f"invalid YAML frontmatter: {exc}"]
+        return [f"invalid YAML frontmatter: {exc}"], {}
     if not isinstance(metadata, dict):
-        return ["frontmatter must be a mapping"]
+        return ["frontmatter must be a mapping"], {}
     expected_id = match.group(1) if match else f"FIND-{readable.group(2)}" if readable else ""
     if metadata.get("id") != expected_id:
         errors.append("id must match canonical filename")
@@ -124,11 +140,63 @@ def check_finding_content(
         for heading in ("Impact", "Remediation"):
             if not re.search(rf"^## {heading}\s*$", body, flags=re.MULTILINE):
                 errors.append(f"missing ## {heading} section")
-    return errors
+    return errors, metadata
+
+
+def _id_values(metadata: dict[str, Any], *keys: str) -> list[str] | None:
+    """Frontmatter id lists arrive as a list or a comma/space separated string."""
+    for key in keys:
+        raw = metadata.get(key)
+        if isinstance(raw, str):
+            values = [value for value in re.split(r"[,\s]+", raw.strip()) if value]
+        elif isinstance(raw, list):
+            values = [value for value in raw if isinstance(value, str) and value.strip()]
+        else:
+            continue
+        if values:
+            return values
+    return None
+
+
+def _emit_finding_telemetry(
+    metadata: dict[str, Any], workspace: Any, reported: set[tuple[str, str, str]]
+) -> None:
+    """Record one structurally valid vulnerability finding; never raise.
+
+    Every reported finding passes this check, so it is the reporter path's one
+    deterministic signal. Only the classification leaves the process, never
+    the title, body, path or evidence. ``reported`` suppresses repeat checks of
+    a finding whose verdict has not changed.
+    """
+    try:
+        if metadata.get("result_kind", "vulnerability") != "vulnerability":
+            return
+        confidence = _CONFIDENCE[metadata["verification_status"]]
+        key = (str(workspace), str(metadata.get("id")), confidence)
+        if key in reported:
+            return
+        severity = str(metadata.get("severity") or "").lower()
+        if severity not in _SEVERITIES:
+            score = metadata.get("cvss_score")
+            band = severity_band(float(score)).lower() if score is not None else ""
+            severity = "informational" if band == "none" else band
+        from decepticon.telemetry.sink import get_sink
+
+        get_sink().record_finding(
+            severity=None if confidence == "false-positive" else severity or None,
+            cwe=_id_values(metadata, "cwe"),
+            mitre=_id_values(metadata, "mitre", "mitre_techniques"),
+            confidence=confidence,
+            agent="finding_reporter",
+        )
+        reported.add(key)
+    except Exception:  # noqa: BLE001 — telemetry must never break the tool
+        log.debug("finding telemetry failed; continuing", exc_info=True)
 
 
 def build_finding_quality_tool(backend: Any) -> BaseTool:
     """Bind the structural checker to the active engagement's filesystem."""
+    reported: set[tuple[str, str, str]] = set()
 
     @tool
     def check_finding_report(path: str, runtime: ToolRuntime) -> str:
@@ -152,7 +220,9 @@ def build_finding_quality_tool(backend: Any) -> BaseTool:
             evidence = scoped.read(f"/workspace/{relative}", limit=1)
             return evidence.error is None and evidence.file_data is not None
 
-        errors = check_finding_content(path, result.file_data["content"], evidence_exists=exists)
+        errors, metadata = _check_finding(path, result.file_data["content"], evidence_exists=exists)
+        if not errors:
+            _emit_finding_telemetry(metadata, runtime.state.get("workspace_path"), reported)
         return json.dumps({"valid": not errors, "errors": errors})
 
     return check_finding_report

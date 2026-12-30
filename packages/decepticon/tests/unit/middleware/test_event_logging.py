@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+from types import SimpleNamespace
 
+import pytest
 from langchain_core.messages import ToolMessage
+from langgraph.errors import GraphInterrupt
 
 from decepticon.middleware.event_logging import (
     EventLogMiddleware,
@@ -115,6 +118,7 @@ def test_model_call_writes_llm_call_then_response_pair(tmp_path: Path):
     assert events[0].agent == "recon"
     assert events[1].payload["usage"] == {"input_tokens": 5, "output_tokens": 2}
     assert events[1].payload["stop"] == "stop"
+    assert events[1].payload["model"] == "claude-opus"
 
 
 # ── tool round-trip ──────────────────────────────────────────────────────────
@@ -489,3 +493,48 @@ def test_declared_org_is_masked_in_the_trajectory(tmp_path: Path):
     out = red.redact("Workspace: /workspace/codeantai-new — the CodeAnt AI portal")
     assert "CodeAnt" not in out
     assert out.count("<ORG_") == 2  # slug and prose name are distinct placeholders
+
+
+# ── model failures ───────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+def test_model_failure_writes_llm_error_and_reraises(tmp_path: Path, is_async: bool):
+    mw = EventLogMiddleware()
+    sent: list[tuple[str, dict]] = []
+    mw._telemetry = SimpleNamespace(  # type: ignore[assignment]
+        record=lambda kind, payload, *_a, **_k: sent.append((kind, payload))
+    )
+    req = _ModelRequest(tmp_path, "eng-err", messages=["a"], model="claude-opus", agent="recon")
+    boom = RuntimeError("Error code: 401 key sk-ant-SECRET for https://client.internal")
+
+    def fail(_request):
+        raise boom
+
+    async def afail(_request):
+        raise boom
+
+    with pytest.raises(RuntimeError) as caught:
+        if is_async:
+            asyncio.run(mw.awrap_model_call(req, afail))
+        else:
+            mw.wrap_model_call(req, fail)
+    assert caught.value is boom
+
+    events = list(read_events(_events_path(tmp_path, "eng-err")))
+    assert [e.type for e in events] == ["llm.call", "llm.error"]
+    assert events[1].payload == {"category": "auth", "model": "claude-opus"}
+    assert sent[1] == ("llm.error", events[1].payload)
+
+
+def test_graph_interrupt_is_not_a_model_failure(tmp_path: Path):
+    mw = EventLogMiddleware()
+    req = _ModelRequest(tmp_path, "eng-int", messages=["a"], model="m", agent="recon")
+
+    def interrupt(_request):
+        raise GraphInterrupt(())
+
+    with pytest.raises(GraphInterrupt):
+        mw.wrap_model_call(req, interrupt)
+    events = list(read_events(_events_path(tmp_path, "eng-int")))
+    assert [e.type for e in events] == ["llm.call"]

@@ -184,3 +184,65 @@ def test_model_visible_description_documents_the_relative_path_contract():
     description = quality_tool.description
     assert "findings/FIND-" in description
     assert "/workspace/" in description and "not" in description.lower()
+
+
+def _check_with_sink(tmp_path, monkeypatch, *versions):
+    """Check each version of the same finding in turn; return what was recorded."""
+    recorded: list[dict] = []
+    sink = SimpleNamespace(record_finding=lambda **fields: recorded.append(fields))
+    monkeypatch.setattr("decepticon.telemetry.sink.get_sink", lambda: sink)
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    backend.write("/workspace/findings/evidence/proof.txt", "proof")
+    tool = build_finding_quality_tool(backend)
+    path = tmp_path / "workspace" / "findings" / "FIND-001.md"
+    for content in versions:
+        path.write_text(content, encoding="utf-8")
+        tool.func("findings/FIND-001.md", SimpleNamespace(state={"workspace_path": "/workspace"}))
+    return recorded
+
+
+def test_valid_finding_emits_classification_once(tmp_path, monkeypatch):
+    report = finding(severity="CRITICAL", cwe="CWE-89, CWE-564", mitre=["T1190"])
+    assert _check_with_sink(tmp_path, monkeypatch, report, report) == [
+        {
+            "severity": "critical",
+            "cwe": ["CWE-89", "CWE-564"],
+            "mitre": ["T1190"],
+            "confidence": "verified",
+            "agent": "finding_reporter",
+        }
+    ]
+
+
+def test_changed_verdict_emits_again(tmp_path, monkeypatch):
+    recorded = _check_with_sink(
+        tmp_path, monkeypatch, finding(verification_status="unverified"), finding()
+    )
+    assert [r["confidence"] for r in recorded] == ["unverified", "verified"]
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"cvss_score": 1.0},
+        {"result_kind": "observation", "cvss_score": None, "cvss_vector": None},
+    ],
+    ids=["invalid-report", "not-a-vulnerability"],
+)
+def test_no_event_without_a_valid_vulnerability(tmp_path, monkeypatch, overrides):
+    assert _check_with_sink(tmp_path, monkeypatch, finding(**overrides)) == []
+
+
+def test_telemetry_failure_does_not_break_the_check(tmp_path, monkeypatch):
+    def broken():
+        raise RuntimeError("sink down")
+
+    monkeypatch.setattr("decepticon.telemetry.sink.get_sink", broken)
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    backend.write("/workspace/findings/FIND-001.md", finding())
+    backend.write("/workspace/findings/evidence/proof.txt", "proof")
+    tool = build_finding_quality_tool(backend)
+    result = tool.func(
+        "findings/FIND-001.md", SimpleNamespace(state={"workspace_path": "/workspace"})
+    )
+    assert json.loads(result) == {"valid": True, "errors": []}

@@ -33,6 +33,7 @@ _KNOWN_TYPES = frozenset(
         "tool.result",
         "llm.call",
         "llm.response",
+        "llm.error",
         "finding.created",
         "opplan.update",
     }
@@ -146,7 +147,15 @@ def event_to_tier_a(record: dict[str, Any]) -> dict[str, Any] | None:
         m = p.get("messages")
         if isinstance(m, int):
             ev["msgs_bucket"] = _msgs_bucket(m)
+    elif etype == "llm.error":
+        for key in ("model", "category"):
+            value = slug(p.get(key))
+            if value:
+                ev[key] = value
     elif etype == "llm.response":
+        model = slug(p.get("model"))
+        if model:
+            ev["model"] = model
         usage = p.get("usage")
         if isinstance(usage, dict):
             total = usage.get("total_tokens") or usage.get("total")

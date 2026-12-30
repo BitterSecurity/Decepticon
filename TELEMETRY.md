@@ -46,6 +46,7 @@ Two consent tiers map to the data tiers in the design doc:
   | `finding.created` | `severity`, `cwe`, `mitre_techniques`, `phase`, `confidence`, `detected` (purple-team), `agent` | finding title/description, `affected_target`, evidence, PoC |
   | `opplan.update` | `phase` (recon→…→exfiltration), `status_objective` (pending/blocked/…) | objective title/notes |
   | `tool.result` | `tool`, `status`, `output_bucket` | tool output |
+  | `llm.error` | `model`, `category` (e.g. `auth`, `rate-limit`, `timeout`) | the provider's error message |
 
   This is how maintainers learn **what the tool actually finds and where
   engagements stall** (e.g. CWE/severity distribution = what it detects; `blocked`
