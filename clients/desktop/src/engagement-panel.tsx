@@ -4,11 +4,13 @@ import { DocumentBody } from "./document-body";
 import { Tabs } from "@base-ui/react/tabs";
 import { WorkGlassUnderlay } from "./glass/underlay";
 import { browserPreview } from "./work-api";
-import { Columns2, BookOpen, Pencil, ChevronRight, FileText, Globe, LockKeyhole, ShieldCheck, SquareTerminal, X } from "lucide-react";
+import { NotebookPen, Columns2, BookOpen, Pencil, ChevronRight, FileText, Globe, LockKeyhole, ShieldCheck, SquareTerminal, X } from "lucide-react";
 import { animate } from "motion/mini";
-import { useCallback, useLayoutEffect, useRef, useState, type Ref } from "react";
+import { lazy, Suspense, useId, useCallback, useLayoutEffect, useRef, useState, type Ref } from "react";
 import type { Work } from "./work-api";
 import "./engagement-panel.css";
+
+const NoteToolbar = lazy(() => import("./note-toolbar").catch(() => ({ default: () => null })));
 
 const tools = [
   { name: "Scope", Icon: ShieldCheck },
@@ -26,7 +28,7 @@ type Props = {
   response?: string | null;
   work: Work | null;
   status: string | null;
-  notes: Map<string, string>;
+  notes: Map<string | null, string>;
   closeRef: Ref<HTMLButtonElement>;
   onResize: () => void;
   onClose: () => void;
@@ -35,11 +37,29 @@ type Props = {
 export function EngagementPanel({ view, updateView, response, work, status, notes, positions, loadingDocument, closeRef, onResize, onClose }: Props) {
   const { tool, reading, documentId, reportSection } = view;
   const workId = work?.id;
+  // null is reserved for the dev-only sample. It never maps to an engagement ID.
+  const sample = import.meta.env.DEV && browserPreview && !work && documentId === null;
+  const noteKey = workId ?? null;
+  const field = useId();
   const reportPosition = useReadingPosition(positions,
-    response && workId && documentId ? JSON.stringify(["response", workId, documentId]) : null);
+    response && workId && documentId ? JSON.stringify(["response", workId, documentId])
+      : sample ? JSON.stringify(["sample", reportSection]) : null);
   const notesPosition = useReadingPosition(positions,
-    reading && workId ? JSON.stringify(["notes", workId]) : null);
-  const [text, setText] = useState(() => work ? notes.get(work.id) ?? "" : "");
+    reading ? JSON.stringify(["notes", noteKey]) : null);
+  const [text, setText] = useState(() => notes.get(noteKey) ?? "");
+  const focusEnd = useRef(false);
+
+  function changeNote(value: string) {
+    notes.set(noteKey, value);
+    setText(value);
+  }
+
+  function appendNote(entry: string) {
+    changeNote((text ? text + "\n\n" : "") + entry + "\n\n");
+    focusEnd.current = true;
+    updateView({ tool: "Notes", reading: false });
+  }
+
   const stage = useRef<HTMLDivElement>(null);
   const pendingFinding = useRef<number | null>(null);
 
@@ -52,6 +72,15 @@ export function EngagementPanel({ view, updateView, response, work, status, note
       if (tool === "Report" && pendingFinding.current !== null) {
         panel.querySelector<HTMLElement>(`[data-finding="${pendingFinding.current}"]`)?.focus();
       }
+      if (tool === "Notes" && focusEnd.current) {
+        const editor = panel.querySelector("textarea");
+        if (editor) {
+          editor.focus();
+          editor.setSelectionRange(editor.value.length, editor.value.length);
+          editor.scrollTop = editor.scrollHeight;
+        }
+      }
+      focusEnd.current = false;
       pendingFinding.current = null;
       if (!panel.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       const animation = animate(panel, {
@@ -91,7 +120,7 @@ export function EngagementPanel({ view, updateView, response, work, status, note
         <p>Runs and findings require approved scope and an isolated sandbox.</p>
       </Tabs.Panel>
       {["Browser", "Terminal"].map(name => <Tabs.Panel key={name} value={name}>
-        {browserPreview ? <div className="sample-desktop">
+        {import.meta.env.DEV && browserPreview ? <div className="sample-desktop">
           <SampleWindow terminal={name === "Terminal"} onFinding={work ? undefined : index => {
             pendingFinding.current = index;
             updateView({ tool: "Report", reportSection: "Findings" });
@@ -104,27 +133,34 @@ export function EngagementPanel({ view, updateView, response, work, status, note
       </>}
       </Tabs.Panel>)}
       <Tabs.Panel value="Report" key={documentId} ref={reportPosition}>
-        {response ? <article><span className="eyebrow">ASSISTANT RESPONSE</span><DocumentBody text={response} /></article> :
+        {response && work ? <article>
+          <div className="note-heading">
+            <span className="eyebrow">ASSISTANT RESPONSE</span>
+            <button type="button" onClick={() => appendNote(response)}>
+              <NotebookPen size={15} aria-hidden />Append to notes
+            </button>
+          </div>
+          <DocumentBody text={response} />
+        </article> :
           documentId !== null ? <p role="status">{loadingDocument ? "Opening response…" : "This response is unavailable."}</p> :
-          browserPreview && !work ? <SampleReport section={reportSection} onSectionChange={reportSection => updateView({ reportSection })} /> :
+          sample ? <SampleReport onAppend={appendNote} section={reportSection} onSectionChange={reportSection => updateView({ reportSection })} /> :
           <p>Open a long assistant response in chat to read it here.</p>}
       </Tabs.Panel>
       <Tabs.Panel value="Notes" className="notes-page" ref={notesPosition}>
-        <div className="note-heading"><h2>Field notes</h2>
-          {work && <button type="button" onClick={() => updateView({ reading: !reading })}>
+        <div className="note-heading"><h2>{sample ? "Sample notes" : "Field notes"}</h2>
+          {(work || sample) && <button type="button" onClick={() => updateView({ reading: !reading })}>
             {reading ? <Pencil size={14} aria-hidden /> : <BookOpen size={14} aria-hidden />}
             {reading ? "Edit" : "Read"}
           </button>}
         </div>
-        {!work ? <p>Send the first message to start notes for this engagement.</p> : <>
+        {!work && !sample ? <p>Send the first message to start notes for this engagement.</p> : <>
           <p className="note-notice">Temporary Markdown draft · Clears on reload or exit</p>
-          {reading ? <article><DocumentBody text={text || "No notes yet."} /></article> :
-            <textarea aria-label="Field notes" spellCheck={false} placeholder="Record observations, evidence references and open questions…"
-              value={text} onChange={event => {
-                const value = event.target.value;
-                notes.set(work.id, value);
-                setText(value);
-              }} />}
+          {reading ? <article><DocumentBody text={text || "No notes yet."} /></article> : <>
+            <Suspense fallback={null}><NoteToolbar field={field} /></Suspense>
+            <textarea id={field} aria-label={sample ? "Sample notes" : "Field notes"} spellCheck={false}
+              placeholder="Record observations, evidence references and open questions…"
+              value={text} onInput={event => changeNote(event.currentTarget.value)} />
+          </>}
         </>}
       </Tabs.Panel>
     </Tabs.Root>

@@ -79,7 +79,7 @@ export function App() {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [error, setError] = useState("");
   const toolPane = usePanelRef();
-  const [notes] = useState(() => new Map<string, string>());
+  const [notes] = useState(() => new Map<string | null, string>());
   const [view, updateView] = useWorkspaceView(selected);
   const panel = page === "chat" && view.open;
   const [positions] = useState(() => new Map<string, number>());
@@ -118,7 +118,7 @@ export function App() {
   const draftKey = selected ?? "new";
   const draft = drafts[draftKey] ?? { text: "" };
   const draftProps = { input: composer, draft: draft.text, onChange: (text: string) => updateDraft({ text }) };
-  const showingExample = browserPreview && !active && panel && view.example;
+  const showingExample = import.meta.env.DEV && browserPreview && !active && panel && view.example;
   const canGoBack = history.index > 0;
   const canGoForward = history.index + 1 < history.entries.length;
   useEffect(() => {
@@ -488,7 +488,7 @@ export function App() {
                   {turns.map(turn => <Fragment key={turn.id}>{turn.request_id !== first?.request_id && <div className="bubble-row user"><div className="bubble">{turn.user_content}</div></div>}{turn.assistant_content && <div className="bubble-row assistant"><div className="bubble"><DocumentBody text={turn.assistant_content} />
                     {turn.assistant_content.length > 600 && <ReportCard title="Open in reader" description="Assistant response" onOpen={button => openDocument(turn.id, button)} />}
                   </div></div>}</Fragment>)}
-                  {browserPreview && !active && !loading && !loadFailed && <div className="sample-attachment">
+                  {import.meta.env.DEV && browserPreview && !active && !loading && !loadFailed && <div className="sample-attachment">
                     <ReportCard title="Access review" description="Sample report · 2 findings" onOpen={button => openDocument(null, button)} />
                     {showingExample && <div className="draft-suggestions" role="group" aria-label="Sample sources">
                       <button type="button" onClick={() => updateView({ tool: "Report", reportSection: "Evidence" })}>View evidence</button>

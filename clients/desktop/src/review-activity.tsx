@@ -1,6 +1,6 @@
 import { Collapsible } from "@base-ui/react/collapsible";
 import { Tabs } from "@base-ui/react/tabs";
-import { ChevronDown, CircleCheck, CircleDashed, FileText, ListChecks } from "lucide-react";
+import { ChevronDown, CircleCheck, CircleDashed, FileText, ListChecks, NotebookPen } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { DocumentBody } from "./document-body";
 import "./review-activity.css";
@@ -57,9 +57,10 @@ export function SampleProgress() {
   </ActivityDetails>;
 }
 
-export function SampleReport({ section, onSectionChange }: {
+export function SampleReport({ section, onSectionChange, onAppend }: {
   section: string;
   onSectionChange: (value: string) => void;
+  onAppend: (text: string) => void;
 }) {
   const [source, setSource] = useState(0);
   const target = useRef<HTMLHeadingElement>(null);
@@ -99,7 +100,13 @@ export function SampleReport({ section, onSectionChange }: {
         {findings.map((finding, index) => <section key={finding.name}>
           <h4 tabIndex={-1} ref={index === source ? target : undefined}><span>0{index + 1}</span>{finding.source}</h4>
           <blockquote>{finding.excerpt}</blockquote>
-          <button type="button" onClick={() => jump(index, false)}>View finding 0{index + 1}</button>
+          <div className="evidence-actions">
+            <button type="button" onClick={() => jump(index, false)}>View finding 0{index + 1}</button>
+            <button type="button" aria-label={`Add ${finding.source} to notes`} onClick={() => onAppend([
+              `## ${finding.name}`, "", `**Source** · ${finding.source}`, "",
+              ...finding.excerpt.split("\n").map(line => `> ${line}  `), "", `- ${finding.action}`,
+            ].join("\n"))}><NotebookPen size={15} aria-hidden />Add to notes</button>
+          </div>
         </section>)}
       </Tabs.Panel>
     </Tabs.Root>

@@ -220,3 +220,42 @@
 @container (max-width: 275px) {
   .tool-list [role=tab] { font-size: 0; gap: 0; }
 }
+
+.evidence-actions, .note-heading { flex-wrap: wrap; }
+.evidence-actions { display: flex; gap: 8px; }
+.sample-report .evidence-actions button:last-child {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.sample-report .evidence-actions button:last-child:hover { background: var(--primary-hover); }
+.notes-page markdown-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-bottom: 10px;
+  color: var(--primary);
+}
+.notes-page markdown-toolbar [role=button] {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--ds-radius-control);
+  cursor: pointer;
+}
+.notes-page markdown-toolbar [role=button]:hover { background: var(--accent); }
+.notes-page markdown-toolbar svg { pointer-events: none; }
+.notes-page .document-body blockquote { color: var(--muted-foreground); }
+@container (max-width: 320px) {
+  .notes-page markdown-toolbar [role=button] { width: 30px; }
+}
+
+/* Keep the action reachable at the current paragraph of a long response. */
+.engagement-tools .note-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--card);
+  box-shadow: 0 -24px 0 24px var(--card), 0 6px 0 var(--card);
+}
+.engagement-tools .document-body [tabindex] { scroll-margin-top: 76px; }
