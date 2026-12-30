@@ -825,3 +825,13 @@ A present counter always takes precedence and a conflicting count fails the
 baseline comparison. A changed row or new run without a counter is rejected.
 Standalone preflight, migration and verification still require the source's
 own counts. No files, target rows or receipts are repaired by planning.
+
+### Collection mismatch diagnostics
+
+The installed planner on `63a2cfe6` reached the non-thread comparison in
+both installations. A mismatch still blocks re-entry. For each collection
+the diagnostic reports baseline count, current count and changed common
+rows, followed by fixed field categories. For example, `items=2/2/0[order]`
+means the same two Store entries appeared in a different order. The helper
+compares assistant IDs, Store namespace/key pairs and cron IDs internally.
+No source identifiers, arbitrary field names or payloads are printed here.

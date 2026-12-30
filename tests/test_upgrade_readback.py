@@ -87,7 +87,16 @@ class RollbackReadbackTests(unittest.TestCase):
             b"re-entry plan: 1 independent new thread(s), 0 terminal run(s); no re-entry writes"
         )
         collision = "new SOURCE thread collides with target data"
+        prefix = b"python_checkpoint_migrate: SOURCE changed outside independent threads: "
+        summary = b"assistants=2/2/1[updated_at,versions] items=0/0/0[] crons=0/0/0[]"
         for code, output, error, verdict in (
+            (1, b"", prefix + summary + b"\n", summary.decode()),
+            (
+                1,
+                b"",
+                prefix + summary.replace(b"versions", b"secret"),
+                "invalid collection diagnostic",
+            ),
             (0, expected, b"", "eligible"),
             (0, expected.replace(b"1 independent", b"2 independent"), b"", "unexpected plan"),
             (0, b"", b"", "unexpected plan"),

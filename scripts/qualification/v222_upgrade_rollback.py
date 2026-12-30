@@ -1347,6 +1347,24 @@ class Proof:
         )
         if done.returncode == 0:
             return "eligible" if done.stdout.strip() == expected else "unexpected plan"
+        # Only expose bounded aggregate counts and schema-defined labels.
+        if len(done.stderr) <= 1024:
+            label = rb"(?:created_at|updated_at|versions|history_length|ordinal|version|config|context|metadata|description|value|schedule|other|order|membership|duplicates)"
+            summary = (
+                rb"[0-9]{1,10}/[0-9]{1,10}/[0-9]{1,10}\[(?:"
+                + label
+                + rb"(?:,"
+                + label
+                + rb"){0,15})?\]"
+            )
+            prefix = b"python_checkpoint_migrate: SOURCE changed outside independent threads: "
+            if re.fullmatch(
+                prefix + b"assistants=" + summary + b" items=" + summary + b" crons=" + summary,
+                done.stderr.strip(),
+            ):
+                return done.stderr.strip()[len(prefix) :].decode("ascii")
+            if done.stderr.strip().startswith(prefix):
+                return "invalid collection diagnostic"
         for reason in (
             "SOURCE changed outside independent threads; re-entry is unsupported",
             "baseline thread changed during rollback",

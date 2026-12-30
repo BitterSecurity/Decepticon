@@ -7,6 +7,97 @@ fn same_decoded<T: Serialize>(left: &T, right: &T) -> io::Result<bool> {
         == serde_json::to_value(right).map_err(io::Error::other)?)
 }
 
+/// A closed vocabulary for diagnostics. Never format a source key or value.
+fn changed_fields(a: &Value, b: &Value, fields: &mut BTreeSet<&'static str>) {
+    if a == b {
+        return;
+    }
+    let (Some(left), Some(right)) = (a.as_object(), b.as_object()) else {
+        fields.insert("other");
+        return;
+    };
+    for key in left
+        .keys()
+        .chain(right.keys().filter(|key| !left.contains_key(*key)))
+    {
+        if left.get(key) == right.get(key) {
+            continue;
+        }
+        let label = match key.as_str() {
+            "record" => {
+                changed_fields(&a[key], &b[key], fields);
+                continue;
+            }
+            "versions" => {
+                if let (Some(old), Some(new)) = (a[key].as_array(), b[key].as_array()) {
+                    if old.len() != new.len() {
+                        fields.insert("history_length");
+                    }
+                    for (x, y) in old.iter().zip(new) {
+                        changed_fields(x, y, fields);
+                    }
+                }
+                "versions"
+            }
+            "created_at" => "created_at",
+            "updated_at" => "updated_at",
+            "source_ordinal" => "ordinal",
+            "version" => "version",
+            "config" => "config",
+            "context" => "context",
+            "metadata" => "metadata",
+            "name" | "description" => "description",
+            "value" => "value",
+            "schedule" | "timezone" | "next_run_date" | "end_time" => "schedule",
+            _ => "other",
+        };
+        fields.insert(label);
+    }
+}
+
+fn collection_change<'a, T: Serialize, K: Ord>(
+    old: &'a [T],
+    new: &'a [T],
+    key: impl Fn(&'a T) -> K,
+) -> io::Result<String> {
+    let before = old
+        .iter()
+        .map(|row| (key(row), row))
+        .collect::<BTreeMap<_, _>>();
+    let after = new
+        .iter()
+        .map(|row| (key(row), row))
+        .collect::<BTreeMap<_, _>>();
+    let mut fields = BTreeSet::new();
+    if before.len() != old.len() || after.len() != new.len() {
+        fields.insert("duplicates");
+    }
+    if before.keys().ne(after.keys()) {
+        fields.insert("membership");
+    } else if old.iter().map(&key).ne(new.iter().map(&key)) {
+        fields.insert("order");
+    }
+    let mut changed = 0;
+    for (id, row) in before {
+        if let Some(other) = after.get(&id) {
+            let left = serde_json::to_value(row).map_err(io::Error::other)?;
+            let right = serde_json::to_value(other).map_err(io::Error::other)?;
+            if left != right {
+                changed += 1;
+                changed_fields(&left, &right, &mut fields);
+            }
+        }
+    }
+    let labels = fields.into_iter().collect::<Vec<_>>().join(",");
+    Ok(format!(
+        "{}/{}/{}[{}]",
+        old.len(),
+        new.len(),
+        changed,
+        labels
+    ))
+}
+
 struct ReentryDelta<'a> {
     threads: Vec<&'a DecodedThread>,
     runs: Vec<&'a Run>,
@@ -23,9 +114,12 @@ fn reentry_delta<'a>(
         || !same_decoded(&baseline.items, &current.items)?
         || !same_decoded(&baseline.crons, &current.crons)?
     {
-        return Err(io::Error::other(
-            "SOURCE changed outside independent threads; re-entry is unsupported",
-        ));
+        let assistants = collection_change(&baseline.assistants, &current.assistants, |a| &a.id)?;
+        let items = collection_change(&baseline.items, &current.items, |i| (&i.namespace, &i.key))?;
+        let crons = collection_change(&baseline.crons, &current.crons, |c| &c.cron_id)?;
+        return Err(io::Error::other(format!(
+            "SOURCE changed outside independent threads: assistants={assistants} items={items} crons={crons}"
+        )));
     }
     let old = baseline
         .threads
@@ -374,6 +468,36 @@ mod reentry_tests {
                 .expect("original run mutation must fail")
                 .to_string()
                 .contains("baseline run changed")
+        );
+    }
+}
+
+#[cfg(test)]
+mod diagnostic_tests {
+    use super::*;
+
+    #[test]
+    fn aggregates_changes_without_source_fields_or_values() {
+        let row = |id: &str, time: &str| DecodedAssistant {
+            id: id.to_owned(),
+            record: json!({"updated_at":time, "metadata":{"private-key":time}}),
+            versions: vec![DecodedAssistantVersion {
+                version: 1,
+                source_ordinal: 0,
+                record: json!({"created_at":time,"private-field":time}),
+            }],
+        };
+        let old = [row("private-id", "old"), row("removed", "old")];
+        let new = [row("private-id", "secret"), row("added", "new")];
+        let summary = collection_change(&old, &new, |a| &a.id).unwrap();
+        assert_eq!(
+            summary,
+            "2/2/1[created_at,membership,metadata,other,updated_at,versions]"
+        );
+        let reversed = [row("removed", "old"), row("private-id", "old")];
+        assert_eq!(
+            collection_change(&old, &reversed, |a| &a.id).unwrap(),
+            "2/2/0[order]"
         );
     }
 }
