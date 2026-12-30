@@ -92,11 +92,30 @@ jobs:
       - name: Start default Compose with Blue enabled
         run: |
           smoke_home="$PWD/.blue-runtime-smoke-home"
-          mkdir -p "$smoke_home/workspace"
-          sudo chown -R 10001:10001 "$smoke_home/workspace"
+          # Direct Compose has no launcher to prepare the unbound approvals
+          # bind source. Keep create_host_path=false so Docker cannot silently
+          # manufacture a root-owned source on a scoped user installation.
+          mkdir -p "$smoke_home/workspace" "$smoke_home/trusted/unbound/approvals"
+          printf 'ci-trusted\n' > "$smoke_home/trusted/unbound/mount-probe"
+          chmod 600 "$smoke_home/trusted/unbound/mount-probe"
+          sudo chown -R 10001:10001 "$smoke_home/workspace" "$smoke_home/trusted"
           export DECEPTICON_HOME="$smoke_home"
           export DECEPTICON_ENGAGEMENT_WORKSPACE="$smoke_home/workspace"
+          printf 'DECEPTICON_HOME=%s\nDECEPTICON_ENGAGEMENT_WORKSPACE=%s\n' \
+            "$DECEPTICON_HOME" "$DECEPTICON_ENGAGEMENT_WORKSPACE" >> "$GITHUB_ENV"
           docker compose up -d --build --wait --wait-timeout 720
+      - name: Confirm live trusted-state bind permissions
+        run: |
+          docker compose exec -T langgraph /bin/sh -ec '
+            read -r value < /run/decepticon/trusted/unbound/mount-probe
+            test "$value" = ci-trusted
+            if ( : > /run/decepticon/trusted/unbound/mount-probe ) 2>/dev/null; then
+              echo "trusted root is writable" >&2
+              exit 1
+            fi
+            printf "ci-approval\n" > /run/decepticon/trusted/unbound/approvals/mount-probe
+          '
+          test -f "$PWD/.blue-runtime-smoke-home/trusted/unbound/approvals/mount-probe"
       - name: Confirm live Quantum Blue graph
         run: |
           docker compose exec -T langgraph /bin/sh -ec \

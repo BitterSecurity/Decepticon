@@ -56,6 +56,7 @@ from decepticon.middleware.policy_compiler import (
     sandbox_binding_digest,
     sandbox_name,
 )
+from decepticon_core.utils.trusted_state import TrustedStateError, read_roe_bytes
 
 
 class _CompiledPolicy(Protocol):
@@ -139,8 +140,7 @@ def _client():
 
 
 def _approval_hash(workspace_path: str) -> str:
-    roe_path = Path(workspace_path) / "plan" / "roe.json"
-    return hashlib.sha256(roe_path.read_bytes()).hexdigest()
+    return hashlib.sha256(read_roe_bytes(workspace_path)).hexdigest()
 
 
 def _policy_spec(compiled: _CompiledPolicy):
@@ -421,9 +421,10 @@ def resolve_local_binding(run_config: Any):
 
     cache_key: tuple[str, str, str] | None = None
     cached = None
-    if not (Path(workspace_path) / "plan" / "roe.json").is_file():
-        raise RuntimeError("OpenShell binding requires a materialized plan/roe.json")
-    initial_approval_hash = _approval_hash(workspace_path)
+    try:
+        initial_approval_hash = _approval_hash(workspace_path)
+    except (OSError, TrustedStateError) as exc:
+        raise RuntimeError("OpenShell binding requires a materialized plan/roe.json") from exc
     rules = _load_rules_for_workspace(workspace_path)
     if not rules.configured:
         raise RuntimeError(
@@ -446,12 +447,13 @@ def resolve_local_binding(run_config: Any):
             _backends.pop(cache_key, None)  # stale receipt: re-resolve below
 
     workspace = _openshell_workspace()
-    approval_hash = _approval_hash(workspace_path)
+    try:
+        approved_roe = read_roe_bytes(workspace_path)
+    except (OSError, TrustedStateError) as exc:
+        raise SandboxError("OpenShell approved RoE changed or is unavailable") from exc
+    approval_hash = hashlib.sha256(approved_roe).hexdigest()
     if approval_hash != initial_approval_hash:
         raise SandboxError("OpenShell RoE changed while preparing admission")
-    approved_roe = (Path(workspace_path) / "plan" / "roe.json").read_bytes()
-    if hashlib.sha256(approved_roe).hexdigest() != approval_hash:
-        raise SandboxError("OpenShell RoE changed before startup payload capture")
     name = sandbox_name(workspace_path, compiled.canonical_hash, approval_hash=approval_hash)
     binding_digest = sandbox_binding_digest(
         workspace_path, compiled.canonical_hash, approval_hash=approval_hash

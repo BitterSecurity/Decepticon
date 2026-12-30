@@ -163,6 +163,44 @@ func ComposeProjectName() string {
 	return "decepticon-" + suffix
 }
 
+func nonRootRuntimeUserFor(setting, goos string, uid, gid int, requested string) (string, error) {
+	if requested != "" {
+		parts := strings.Split(requested, ":")
+		if len(parts) != 2 {
+			return "", fmt.Errorf("%s must be a non-root numeric UID:GID", setting)
+		}
+		selectedUID, uidErr := strconv.Atoi(parts[0])
+		selectedGID, gidErr := strconv.Atoi(parts[1])
+		if uidErr != nil || gidErr != nil || selectedUID <= 0 || selectedGID <= 0 {
+			return "", fmt.Errorf("%s must be a non-root numeric UID:GID", setting)
+		}
+		return fmt.Sprintf("%d:%d", selectedUID, selectedGID), nil
+	}
+	if goos == "linux" && uid > 0 && gid > 0 {
+		return fmt.Sprintf("%d:%d", uid, gid), nil
+	}
+	return "10001:10001", nil
+}
+
+func LiteLLMRuntimeUserFor(goos string, uid, gid int, requested string) (string, error) {
+	return nonRootRuntimeUserFor("DECEPTICON_LITELLM_USER", goos, uid, gid, requested)
+}
+
+// AgentRuntimeUserFor selects the owner of the host-only trusted state on
+// Linux. Other hosts keep the image's non-root UID unless explicitly set.
+func AgentRuntimeUserFor(goos string, uid, gid int, requested string) (string, error) {
+	if goos == "linux" && (uid <= 0 || gid <= 0) && requested == "" {
+		return "", fmt.Errorf("Linux launcher requires a non-root host UID:GID for private trusted state; run as a regular user or explicitly configure DECEPTICON_RUNTIME_USER and its file ownership")
+	}
+	if goos == "linux" && uid > 0 && gid > 0 && requested != "" {
+		owner := fmt.Sprintf("%d:%d", uid, gid)
+		if requested != owner {
+			return "", fmt.Errorf("DECEPTICON_RUNTIME_USER must match the launcher UID:GID %s on Linux", owner)
+		}
+	}
+	return nonRootRuntimeUserFor("DECEPTICON_RUNTIME_USER", goos, uid, gid, requested)
+}
+
 // ComposeCommandEnv returns the environment every docker compose call
 // should run with. Both the launcher's Compose wrapper and the
 // daemon's DockerComposeBackend pass this slice to exec.Cmd so the
@@ -183,25 +221,6 @@ func ComposeProjectName() string {
 //     append "VAR=" to the returned env. That forces compose to
 //     interpolate the empty string (not the --env-file value, not
 //     the literal "${VAR}" placeholder).
-func LiteLLMRuntimeUserFor(goos string, uid, gid int, requested string) (string, error) {
-	if requested != "" {
-		parts := strings.Split(requested, ":")
-		if len(parts) != 2 {
-			return "", fmt.Errorf("DECEPTICON_LITELLM_USER must be a non-root numeric UID:GID")
-		}
-		selectedUID, uidErr := strconv.Atoi(parts[0])
-		selectedGID, gidErr := strconv.Atoi(parts[1])
-		if uidErr != nil || gidErr != nil || selectedUID <= 0 || selectedGID <= 0 {
-			return "", fmt.Errorf("DECEPTICON_LITELLM_USER must be a non-root numeric UID:GID")
-		}
-		return fmt.Sprintf("%d:%d", selectedUID, selectedGID), nil
-	}
-	if goos == "linux" && uid > 0 && gid > 0 {
-		return fmt.Sprintf("%d:%d", uid, gid), nil
-	}
-	return "10001:10001", nil
-}
-
 func ComposeCommandEnv() ([]string, error) {
 	env := os.Environ()
 	requested := os.Getenv("DECEPTICON_LITELLM_USER")
@@ -217,6 +236,15 @@ func ComposeCommandEnv() ([]string, error) {
 		return nil, err
 	}
 	env = append(env, "DECEPTICON_LITELLM_USER="+litellmUser)
+	runtimeUser := os.Getenv("DECEPTICON_RUNTIME_USER")
+	if value, found := configured["DECEPTICON_RUNTIME_USER"]; found {
+		runtimeUser = value
+	}
+	runtimeUser, err = AgentRuntimeUserFor(runtime.GOOS, os.Getuid(), os.Getgid(), runtimeUser)
+	if err != nil {
+		return nil, err
+	}
+	env = append(env, "DECEPTICON_RUNTIME_USER="+runtimeUser)
 	for _, key := range []string{
 		"DECEPTICON_STACK_NAME",
 		ComposeProjectEnv,
