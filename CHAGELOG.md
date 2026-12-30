@@ -284,6 +284,7 @@ dated version section and add a comparison link.
 - docs: add a Turkish README aligned with current main ([PR #1862](https://github.com/BitterSecurity/Decepticon/pull/1862)).
 - Proposed disclosure of the text and identifiers that training and quarantine files can retain ([PR #2180](https://github.com/BitterSecurity/Decepticon/pull/2180)).
 - docs: keep telemetry deletion identifiers out of public issues ([PR #1859](https://github.com/BitterSecurity/Decepticon/pull/1859)).
+- Proposed documentation of which private workspace files may remain after uninstall ([PR #2176](https://github.com/BitterSecurity/Decepticon/pull/2176)).
 - docs: describe the actual scope of a Compose volume reset ([PR #1858](https://github.com/BitterSecurity/Decepticon/pull/1858)).
 - feat\(desktop\): add macOS app packaging script ([PR #1855](https://github.com/BitterSecurity/Decepticon/pull/1855)).
 - feat\(quantum\): expose the first A2 /dc/v1 read surface ([PR #1850](https://github.com/BitterSecurity/Decepticon/pull/1850)).
