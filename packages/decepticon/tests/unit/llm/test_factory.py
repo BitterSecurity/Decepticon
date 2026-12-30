@@ -1234,6 +1234,14 @@ class TestResolveCredentials:
         creds = _resolve_credentials()
         assert creds.methods == [AuthMethod.OLLAMA_LOCAL, AuthMethod.ANTHROPIC_API]
 
+    def test_failed_explicit_priority_does_not_fallback_to_ollama(self, monkeypatch):
+        monkeypatch.setenv("DECEPTICON_AUTH_PRIORITY", "bedrock_api")
+        monkeypatch.setenv("AWS_ACCESS_KEY_ID", "AKIA-too-short")
+        monkeypatch.setenv("OLLAMA_API_BASE", "http://host.docker.internal:11434")
+        monkeypatch.setenv("OLLAMA_MODEL", "qwen3-coder:30b")
+        creds = _resolve_credentials()
+        assert creds.methods == Credentials.all_api_methods().methods
+
 
 # ── Temperature handling (issue #107) ───────────────────────────────────
 

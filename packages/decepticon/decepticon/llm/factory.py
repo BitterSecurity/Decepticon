@@ -784,6 +784,16 @@ def _fallback_credentials(*, priority_explicit: bool) -> Credentials:
     module-level agent constructors stay importable; ``priority_explicit``
     only changes the log severity (ERROR vs INFO).
     """
+    # An explicit priority is authoritative. If none of its methods were
+    # detected, do not silently substitute a separately configured local
+    # provider. Report the failed priority below instead.
+    if priority_explicit:
+        log.error(
+            "DECEPTICON_AUTH_PRIORITY=%r set but no listed method has detectable credentials",
+            os.getenv("DECEPTICON_AUTH_PRIORITY", ""),
+        )
+        return Credentials.all_api_methods()
+
     # Local-only or cloud-only OSS path: a user who set Ollama env vars
     # but didn't write a priority list gets a single-method Ollama chain.
     if _ollama_local_configured():
@@ -809,34 +819,10 @@ def _fallback_credentials(*, priority_explicit: bool) -> Credentials:
     if _openai_compat_gateway_configured():
         log.info("Only OPENAI_COMPAT_GATEWAY_* detected; using generic OpenAI-compatible gateway")
         return Credentials(methods=[AuthMethod.OPENAI_COMPAT_GATEWAY_API])
-    if priority_explicit:
-        # User expressed clear intent (set DECEPTICON_AUTH_PRIORITY) but
-        # every listed method failed detection. Surface the root cause
-        # at ERROR level — otherwise the silent fallback to
-        # all_api_methods() runs through providers the user doesn't
-        # have, producing a confusing 401 cascade (often masked as a
-        # downstream "rate limit (429)" once the routed-to provider
-        # cools down). Return behavior preserved so module imports
-        # stay green; real model calls still surface a remediation
-        # hint via _reraise_with_actionable_message.
-        log.error(
-            "DECEPTICON_AUTH_PRIORITY=%r set but no listed method has "
-            "detectable credentials. Verify: (1) API keys are "
-            "non-placeholder (e.g. ANTHROPIC_API_KEY starts with "
-            "'sk-ant-'), (2) OAuth flag matches credential file "
-            "(e.g. DECEPTICON_AUTH_CLAUDE_CODE=true requires "
-            "~/.claude/.credentials.json to exist and contain a valid "
-            "JSON object — a /dev/null mount fails this check). "
-            "Falling back to all-API-methods so module imports "
-            "remain importable; the first model call will refuse "
-            "until the priority chain is fixed.",
-            os.getenv("DECEPTICON_AUTH_PRIORITY", ""),
-        )
-    else:
-        log.info(
-            "No credentials detected in environment; using all-API-methods "
-            "fallback so module-level agent constructors stay importable"
-        )
+    log.info(
+        "No credentials detected in environment; using all-API-methods "
+        "fallback so module-level agent constructors stay importable"
+    )
     return Credentials.all_api_methods()
 
 
