@@ -43,6 +43,9 @@ a step that still looks like an identifier is dropped, and other
 names or details in free text can remain. Your IP is dropped at the
 gateway. If an engagement cannot tolerate that, use off.
 
+The code sets no retention period for events or training exports.
+Turning sharing off does not delete data already sent. See TELEMETRY.md.
+
 Run `decepticon-cli telemetry preview` for a sample of structural events only.
 DO_NOT_TRACK=1 or `telemetry off` disables everything.
 """
@@ -132,16 +135,21 @@ def _enable(arg: str | None) -> int:
         return _off()
     print(_CONSENT_NOTICE, file=sys.stderr)
     set_persisted_mode(mode)
-    print(
-        f"Telemetry enabled at '{mode.value}'. Set DECEPTICON_TELEMETRY_ENDPOINT to start sending.",
-        file=sys.stderr,
+    sys.stderr.write(
+        f"Saved '{mode.value}' as your telemetry preference. "
+        "Run `decepticon-cli telemetry status` to check whether sharing is active.\n"
     )
     return 0
 
 
 def _off() -> int:
     set_persisted_mode(TelemetryMode.OFF)
-    print("Telemetry disabled (persistent opt-out written).", file=sys.stderr)
+    sys.stderr.write(
+        "Telemetry disabled (persistent opt-out written).\n"
+        "Turning sharing off does not delete data already sent.\n"
+        "Any existing install_id stays on this device. Keep it private.\n"
+        "See TELEMETRY.md for deletion requests.\n"
+    )
     return 0
 
 

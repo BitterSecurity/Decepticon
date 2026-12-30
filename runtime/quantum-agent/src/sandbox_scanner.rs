@@ -430,11 +430,8 @@ mod tests {
         let client = OpenShellClient::connect(ClientConfig::new(gateway))
             .await
             .expect("connect to isolated OpenShell gateway");
-        let options = PolicyOptions::from_values(&HashMap::from([(
-            "DECEPTICON_OSINT_EGRESS_HOSTS".into(),
-            String::new(),
-        )]))
-        .expect("local-only policy options");
+        let options =
+            PolicyOptions::from_values(&HashMap::new()).expect("local-only policy options");
         let policy =
             read_workspace_policy(host_workspace, &options).expect("approved fixture policy");
         let name = sandbox_name(

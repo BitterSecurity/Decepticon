@@ -1,5 +1,7 @@
 # Decepticon desktop work shell
 
+For UI development, see the [web-first desktop development and component research guide](../../docs/development/desktop-web-first.md).
+
 This Tauri app attaches to the protected local Rust `work_server` for the same Decepticon home. When no service is running, it starts one and keeps its loopback bootstrap secret in the native host. The screen lists saved works, creates one from the first message, and appends later intake turns. The current OSS runtime does not yet answer intake turns or authorize a run. Pending messages are shown as saved, not as assistant activity.
 
 The native app uses the same absolute `DECEPTICON_HOME` as the CLI and TUI, or `~/.decepticon` when it is unset. The renderer cannot choose another home or access the private service token. `npm run dev -w clients/desktop` opens a clearly labelled browser preview with tab-local test data. It does not read native work.

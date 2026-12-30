@@ -550,3 +550,24 @@ func TestEnsureBHCEForCommandHealsUpgradedEnv(t *testing.T) {
 		}
 	}
 }
+
+// `version` prints an identifier and nothing else, so it must not rewrite an
+// upgraded .env on the way through the pre-run hook.
+func TestEnsureBHCEForCommandSkipsVersion(t *testing.T) {
+	stubBHCEVolumePresence(t, bhceVolumeAbsent)
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	path := filepath.Join(home, ".env")
+	const original = "LITELLM_MASTER_KEY=custom-master\n"
+	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ensureBHCEForCommand(versionCmd)
+	after, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after) != original {
+		t.Fatalf("version rewrote .env:\n%s", after)
+	}
+}

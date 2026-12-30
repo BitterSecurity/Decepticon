@@ -19,6 +19,13 @@ use serde_json::{Map, Value, json};
 
 pub struct EngagementContextMiddleware;
 
+/// The slug the launcher bound this process to. The binding check rejects any other.
+pub(crate) fn bound_engagement() -> Option<String> {
+    std::env::var("DECEPTICON_RUNTIME_ENGAGEMENT")
+        .ok()
+        .filter(|value| !value.is_empty())
+}
+
 const CONTEXT_CHANNELS: [&str; 12] = [
     "engagement_name",
     "workspace_path",
