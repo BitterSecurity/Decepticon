@@ -1015,6 +1015,9 @@ class Proof:
 
         input_projection = message_projection(input_messages)
         output_projection = message_projection(output_messages)
+        shared_fields = (
+            values.keys() & read_values.keys() if isinstance(read_values, dict) else set()
+        )
         self.diagnostic(
             "rollback-from-backup",
             "v2 accepts candidate current state through its public API",
@@ -1025,12 +1028,75 @@ class Proof:
                 "read_status": read_status,
                 "input_fields": len(values),
                 "read_fields": len(read_values) if isinstance(read_values, dict) else 0,
+                "input_only_fields": len(values.keys() - read_values.keys())
+                if isinstance(read_values, dict)
+                else len(values),
+                "read_only_fields": len(read_values.keys() - values.keys())
+                if isinstance(read_values, dict)
+                else 0,
+                "changed_shared_nonmessage_fields": sum(
+                    values[key] != read_values[key] for key in shared_fields if key != "messages"
+                ),
                 "values_equal": read_values == values,
                 "messages_equal": (
                     isinstance(read_values, dict) and output_messages == input_messages
                 ),
                 "message_content_equal": bool(input_projection)
                 and output_projection == input_projection,
+            },
+        )
+        if (
+            status != 200
+            or read_status != 200
+            or not input_projection
+            or output_projection != input_projection
+        ):
+            return
+        search_status, assistants = install.request("POST", "/assistants/search", {"limit": 100})
+        agent = (
+            next(
+                (
+                    item.get("assistant_id")
+                    for item in assistants
+                    if isinstance(item, dict) and item.get("graph_id") == "decepticon"
+                ),
+                None,
+            )
+            if search_status == 200 and isinstance(assistants, list)
+            else None
+        )
+        run_status, _ = (0, None)
+        if agent:
+            run_status, _ = install.request(
+                "POST",
+                f"/threads/{self.candidate_thread}/runs/wait",
+                {"assistant_id": agent, "input": chat_input()},
+            )
+        after_status, after_state = (0, None)
+        if run_status == 200:
+            after_status, after_state = install.request(
+                "GET", f"/threads/{self.candidate_thread}/state"
+            )
+        after_values = after_state.get("values") if isinstance(after_state, dict) else None
+        after_projection = message_projection(
+            after_values.get("messages") if isinstance(after_values, dict) else None
+        )
+        self.diagnostic(
+            "rollback-from-backup",
+            "v2 continues the reverse-probed candidate conversation",
+            {
+                "assistant_status": search_status,
+                "assistant_available": bool(agent),
+                "run_status": run_status,
+                "read_status": after_status,
+                "prior_content_preserved": bool(after_projection)
+                and after_projection[: len(input_projection)] == input_projection,
+                "new_messages_added": bool(after_projection)
+                and len(after_projection) > len(input_projection),
+                "answer_visible": bool(after_projection)
+                and any(
+                    message[1] == ANSWER for message in after_projection[len(input_projection) :]
+                ),
             },
         )
 

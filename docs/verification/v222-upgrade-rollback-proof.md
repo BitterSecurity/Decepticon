@@ -640,6 +640,22 @@ rollback verdict. The report records only HTTP statuses, field counts and
 equality booleans, never the state or messages. Acceptance of current values
 would establish only a possible reverse transfer surface: it would not prove
 historical checkpoints, run records, interrupts or later resume parity. The
-hosted result is pending. The pinned `langgraph-api 0.10.0` creates a thread
+pinned `langgraph-api 0.10.0` creates a thread
 before applying `supersteps` and returns HTTP 201 if the state update fails;
 the probe reads that partial thread too and does not count it as a transfer.
+
+Exact head `df37d94c9c0cc877162b3d637014d9d7c6f03449` passed
+[full CI](https://github.com/BitterSecurity/Decepticon/actions/runs/52679181122)
+with 38 successful jobs, one intentional skip and zero failures. Its
+[installed qualification](https://github.com/BitterSecurity/Decepticon/actions/runs/52679181104)
+again reported **62 passed, 3 failed**. The candidate state was readable and
+had 11 value fields. In the isolated backup restore, v2.2.2 accepted the
+same-ID `supersteps` create request with HTTP 200 and read it back with HTTP
+200. Its state had 24 fields. Message type and content matched, while the
+entire values map and full message objects did not. This is evidence for a
+possible reverse transfer of conversation content, not a complete state or
+checkpoint conversion. Both original rollback 404s and candidate re-entry
+receipt refusal still failed. The next diagnostic counts shared-field
+differences without logging field names or values and asks v2 to continue
+that copied conversation in the isolated restore. Neither probe is a product
+rollback implementation or changes the failing checks.
