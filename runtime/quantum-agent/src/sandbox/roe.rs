@@ -93,7 +93,9 @@ impl PolicyOptions {
     }
 
     pub fn from_values(env: &HashMap<String, String>) -> Result<Self, String> {
-        let ports = if let Some(raw) = env.get("DECEPTICON_OPENSHELL_ROE_PORTS") {
+        // Compose passes `${VAR:-}`: blank means unconfigured, not "allow nothing".
+        let configured = |key| env.get(key).filter(|raw| !raw.trim().is_empty());
+        let ports = if let Some(raw) = configured("DECEPTICON_OPENSHELL_ROE_PORTS") {
             let mut ports = BTreeSet::new();
             for token in raw
                 .split(',')
@@ -114,7 +116,7 @@ impl PolicyOptions {
         } else {
             DEFAULT_PORTS.to_vec()
         };
-        let binaries = if let Some(raw) = env.get("DECEPTICON_OPENSHELL_ROE_BINARIES") {
+        let binaries = if let Some(raw) = configured("DECEPTICON_OPENSHELL_ROE_BINARIES") {
             raw.split(',')
                 .map(str::trim)
                 .filter(|path| !path.is_empty())
@@ -795,6 +797,27 @@ mod tests {
         assert_eq!(policy.approved_roe, raw);
         assert_eq!(policy.approval_hash, format!("{:x}", Sha256::digest(raw)));
         assert!(!policy.compiled.canonical_hash.is_empty());
+    }
+
+    #[test]
+    fn blank_env_values_keep_the_default_ports_and_binaries() {
+        // docker-compose passes `${VAR:-}`, so an unconfigured knob arrives blank.
+        let machine = json!({"in_scope":["example.com"]});
+        for blank in ["", "  \t"] {
+            let env = HashMap::from([
+                ("DECEPTICON_OPENSHELL_ROE_PORTS".into(), blank.into()),
+                ("DECEPTICON_OPENSHELL_ROE_BINARIES".into(), blank.into()),
+            ]);
+            let options = PolicyOptions::from_values(&env).expect("options");
+            let compiled = compile_openshell_policy(&machine, &options);
+            let section = &compiled.policy["network_policies"]["roe_in_scope"];
+            assert_eq!(
+                section["endpoints"][0]["ports"],
+                json!([80, 443, 8000, 8080, 8443]),
+                "{blank:?}"
+            );
+            assert_eq!(section["binaries"], json!([{"path":"**"}]), "{blank:?}");
+        }
     }
 
     #[test]
