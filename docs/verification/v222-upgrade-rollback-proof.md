@@ -710,6 +710,20 @@ and `next` and `tasks` matched in this synthetic case. Neither the meaning of
 `skills_metadata` for custom skills nor the trust boundary for
 `authorization_confirmed` is qualified by that readback.
 
+The pinned QuantumAgent `SkillsMiddleware` registers `skills_metadata` as a
+state channel. Its first agent hook populates that channel from configured
+skill sources, and later model calls use it to render the skills list and
+resolve pinned skills. A nonempty value is therefore execution state, not a
+display-only field that a reverse converter can silently discard. Published
+v2.2.2's different skills middleware does not provide that target channel in
+the measured copy. A downgrade must retain the v3 checkpoint and verify a
+protected preservation/return path for this field, or refuse the downgrade
+before changing the active installation. The v2-only
+`authorization_confirmed` field cannot be promoted into trusted approval from
+checkpoint readback; the current launcher and RoE policy must supply that
+decision. This source-level classification still leaves the actual value,
+custom plugin behavior and interrupted states unqualified.
+
 On 2026-12-30 KST, a local non-importing `plan-reentry BASELINE SOURCE TARGET`
 prototype was exercised against a disposable PostgreSQL 16 database. It
 accepted an unchanged v2 baseline plus one new independent thread and its
