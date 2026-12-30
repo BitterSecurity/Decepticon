@@ -15,6 +15,7 @@
     "@fontsource-variable/geist": "^6.0.0",
     "@github/markdown-toolbar-element": "2.2.3",
     "@tauri-apps/api": "2.12.5",
+    "highlight-words-core": "2.0.0",
     "lucide-react": "^1.96.0",
     "markdown-to-jsx": "9.12.2",
     "motion": "15.0.4",

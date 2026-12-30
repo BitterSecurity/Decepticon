@@ -86,17 +86,27 @@ export function App() {
   const [rail, setRail] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
   const railToggle = useRef<HTMLButtonElement>(null);
+  const focusSearch = useRef(false);
+  useLayoutEffect(() => {
+    if (rail && focusSearch.current) {
+      searchInput.current?.select();
+      focusSearch.current = false;
+    }
+  }, [rail]);
   useEffect(() => {
     function searchShortcut(event: KeyboardEvent) {
       if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey ||
           !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k") return;
       event.preventDefault();
-      setRail(true);
-      requestAnimationFrame(() => searchInput.current?.select());
+      if (rail) searchInput.current?.select();
+      else {
+        focusSearch.current = true;
+        setRail(true);
+      }
     }
     window.addEventListener("keydown", searchShortcut);
     return () => window.removeEventListener("keydown", searchShortcut);
-  }, []);
+  }, [rail]);
   const [notificationHost, setNotificationHost] = useState<HTMLDivElement | null>(null);
   const [habitat, setHabitat] = useState<HabitatAtmosphere>(loadHabitatAtmosphere);
   const atmosphere = useHabitatPhase(habitat);
@@ -440,7 +450,10 @@ export function App() {
             selectWork(id);
             setError("");
             if (window.matchMedia("(max-width: 900px)").matches) setRail(false);
-            requestAnimationFrame(() => composer.current?.focus());
+            const origin = document.activeElement;
+            requestAnimationFrame(() => {
+              if (document.activeElement === origin || document.activeElement === document.body) composer.current?.focus();
+            });
           }} />
         <div className="desktop-rail-atmosphere">
           <AtmosphereSwitch phase={atmosphere} onChange={chooseAtmosphere} />
