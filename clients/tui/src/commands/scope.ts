@@ -57,14 +57,11 @@ export const scope: Command = {
         try {
           await output.writeFile(raw);
           await output.sync();
+          // Trusted authority is published first. A read-only or unavailable
+          // trusted mount cannot strand an untrusted workspace-only scope.
+          await publishTrustedRoe(root, raw);
           await link(temporary, destination);
-          try {
-            await setTrustedHostOwner(destination);
-            await publishTrustedRoe(root, raw);
-          } catch (error) {
-            await unlink(destination).catch(() => undefined);
-            throw error;
-          }
+          await setTrustedHostOwner(destination);
         } finally {
           await output.close();
           await unlink(temporary);

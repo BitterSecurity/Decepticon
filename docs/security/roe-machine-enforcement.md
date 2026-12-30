@@ -90,7 +90,11 @@ engagement. An unbound direct Compose start must create
 no authorization is granted by that empty directory.
 Operator provisioning paths (launcher scope creation/draft edit, ``/scope import``,
 ``decepticon provision-roe``, and engagement materialization) write the trusted
-copy. An existing workspace-only scope is never silently promoted on upgrade:
+copy. New TUI and Python materialization writes publish trusted bytes before
+exclusively creating the workspace copy; launcher direct creation and draft
+edits also publish trusted bytes first. A rejected trusted write leaves no
+new workspace-only scope, and an interrupted workspace write can retry. An existing
+workspace-only scope is never silently promoted on upgrade:
 ``decepticon start`` requires the operator to review its file and confirm its
 SHA-256 before creating the trusted copy. A noninteractive start refuses that
 one-time transition; the operator must run an interactive start first.

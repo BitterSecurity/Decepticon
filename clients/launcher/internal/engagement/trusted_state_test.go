@@ -35,6 +35,23 @@ func TestCreateDirectEngagementWritesTrustedRoE(t *testing.T) {
 	}
 }
 
+func TestDirectScopeDoesNotPublishWorkspaceBeforeTrustedAuthority(t *testing.T) {
+	home := t.TempDir()
+	slug := "trusted-blocked"
+	trusted := trustedRoePath(home, slug)
+	if err := os.MkdirAll(trusted, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := createDirectEngagement(
+		home, slug, scopeLists{InScope: []string{"a.example.com"}}, scopeOptions{}, time.Now(),
+	); err == nil {
+		t.Fatal("direct scope accepted a non-file trusted path")
+	}
+	if _, err := os.Stat(filepath.Join(home, "workspace", slug, "plan", "roe.json")); !os.IsNotExist(err) {
+		t.Fatalf("workspace-only scope remained after trusted refusal: %v", err)
+	}
+}
+
 func TestWriteDraftScopeKeepsTrustedCopyInSync(t *testing.T) {
 	home := t.TempDir()
 	slug := "trusted-draft"
@@ -71,6 +88,37 @@ func TestWriteDraftScopeKeepsTrustedCopyInSync(t *testing.T) {
 	}
 	if !strings.Contains(string(trustedBytes), "b.example.com") {
 		t.Fatalf("trusted RoE did not receive draft scope:\n%s", trustedBytes)
+	}
+}
+
+func TestDraftScopeKeepsPreviousWorkspaceBytesWhenTrustedWriteFails(t *testing.T) {
+	home := t.TempDir()
+	slug := "trusted-draft-blocked"
+	if _, err := createDirectEngagement(
+		home, slug, scopeLists{InScope: []string{"a.example.com"}}, scopeOptions{}, time.Now(),
+	); err != nil {
+		t.Fatal(err)
+	}
+	workspace := filepath.Join(home, "workspace", slug, "plan", "roe.json")
+	before, err := os.ReadFile(workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trusted := trustedRoePath(home, slug)
+	if err := os.Remove(trusted); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(trusted, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeDraftScope(
+		home, slug, scopeLists{InScope: []string{"b.example.com"}}, scopeOptions{}, time.Now(),
+	); err == nil {
+		t.Fatal("draft scope accepted a non-file trusted path")
+	}
+	after, err := os.ReadFile(workspace)
+	if err != nil || !bytes.Equal(after, before) {
+		t.Fatalf("workspace scope changed after trusted refusal: %v", err)
 	}
 }
 
