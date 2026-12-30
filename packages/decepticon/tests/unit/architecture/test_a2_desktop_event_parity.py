@@ -52,9 +52,7 @@ def test_work_readback_and_desktop_expose_execution_content() -> None:
     desktop = (ROOT / "clients/desktop/src-tauri/src/work.rs").read_text(encoding="utf-8")
     work_api = (ROOT / "clients/desktop/src/work-api.ts").read_text(encoding="utf-8")
     app = (ROOT / "clients/desktop/src/app.tsx").read_text(encoding="utf-8")
-    chat_status = (ROOT / "clients/desktop/src/chat-status.tsx").read_text(
-        encoding="utf-8"
-    )
+    chat_status = (ROOT / "clients/desktop/src/chat-status.tsx").read_text(encoding="utf-8")
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     assert "content: execution_content(&event)" in service
     assert "decepticon.time_window" in service
