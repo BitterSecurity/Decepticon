@@ -406,28 +406,36 @@ class HITLApprovalMiddleware(AgentMiddleware):
         # so a long-lived server serving many engagements writes
         # approvals to the correct workspace (see _resolve_transport).
         self._transport = transport
-        self._transport_cache: dict[str, ApprovalTransport] = {}
+        self._transport_cache: dict[tuple[str, str], ApprovalTransport] = {}
         self._engagement_name = engagement_name
         self._agent_name = agent_name
 
     def _resolve_transport(self, request: Any) -> ApprovalTransport:
         if self._transport is not None:
             return self._transport
+        from decepticon_core.utils.trusted_state import trusted_approvals_dir
+
         state = getattr(request, "state", None) or {}
         get = state.get if hasattr(state, "get") else (lambda _k, _d=None: None)
         workspace = get("workspace_path") or os.environ.get(
             "DECEPTICON_WORKSPACE_PATH", "/workspace"
         )
         workspace = str(workspace)
-        cached = self._transport_cache.get(workspace)
+        trusted = trusted_approvals_dir(workspace)
+        if trusted is not None:
+            approvals = trusted
+            approvals.mkdir(parents=True, exist_ok=True, mode=0o700)
+        else:
+            approvals = Path(workspace) / "approvals"
+        cache_key = (workspace, str(approvals))
+        cached = self._transport_cache.get(cache_key)
         if cached is not None:
             return cached
-        approvals = Path(workspace) / "approvals"
         transport = FileBackedApprovalTransport(
             approvals / "requests.jsonl",
             approvals / "decisions.jsonl",
         )
-        self._transport_cache[workspace] = transport
+        self._transport_cache[cache_key] = transport
         return transport
 
     def _match_rule(self, tool_name: str, technique_tag: str | None) -> ApprovalPolicyRule | None:

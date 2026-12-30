@@ -37,6 +37,9 @@ PLAN_ONLY_ERROR = "Plan filesystem access is limited to /workspace/plan."
 LOCKED_ROE_ERROR = (
     "The operator-confirmed RoE is read-only. Change engagement rules outside Plan mode."
 )
+LOCKED_APPROVALS_ERROR = (
+    "Approval records are operator-controlled and cannot be changed by agent file tools."
+)
 
 
 def _download_file_bounded(
@@ -241,6 +244,9 @@ class EngagementFilesystemBackend(BackendProtocol):
     def _roe_locked(self, real_path: str) -> bool:
         return real_path.endswith("/plan/roe.json")
 
+    def _approvals_locked(self, real_path: str) -> bool:
+        return self._root is not None and real_path.startswith(f"{self._root}/approvals/")
+
     def write(self, file_path: str, content: str) -> WriteResult:
         self._ensure_root()
         try:
@@ -249,6 +255,8 @@ class EngagementFilesystemBackend(BackendProtocol):
             return WriteResult(error=str(e))
         if self._roe_locked(real_path):
             return WriteResult(error=LOCKED_ROE_ERROR)
+        if self._approvals_locked(real_path):
+            return WriteResult(error=LOCKED_APPROVALS_ERROR)
         result = self._backend.write(real_path, content)
         if result.error:
             masked = self._mask(result.error, real_path)
@@ -284,6 +292,8 @@ class EngagementFilesystemBackend(BackendProtocol):
             return EditResult(error=str(e))
         if self._roe_locked(real_path):
             return EditResult(error=LOCKED_ROE_ERROR)
+        if self._approvals_locked(real_path):
+            return EditResult(error=LOCKED_APPROVALS_ERROR)
         result = self._backend.edit(real_path, old_string, new_string, replace_all)
         if result.error:
             return replace(result, error=self._mask(result.error, real_path))

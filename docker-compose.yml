@@ -605,6 +605,9 @@ services:
   # reuse that image.
   langgraph:
     image: ghcr.io/bittersecurity/decepticon-quantum-agent:${DECEPTICON_VERSION:-latest}
+    # The launcher selects the host owner on Linux so this non-root service can
+    # read private trusted RoE bytes and write the separate approvals bind.
+    user: "${DECEPTICON_RUNTIME_USER:-10001:10001}"
     build:
       context: .
       dockerfile: containers/quantum-agent.Dockerfile
@@ -709,6 +712,9 @@ services:
       DECEPTICON_RECURSION_LIMIT:
       DECEPTICON_BROWSER_PROVIDER: ${DECEPTICON_BROWSER_PROVIDER:-obscura}
       DECEPTICON_RUNTIME_ENGAGEMENT: ${DECEPTICON_RUNTIME_ENGAGEMENT:-}
+      # Host-only trusted authorization state (RoE + HITL approvals); never
+      # mounted into the sandbox service.
+      DECEPTICON_TRUSTED_STATE_ROOT: /run/decepticon/trusted
       DECEPTICON_ENABLE_BLUE: ${DECEPTICON_ENABLE_BLUE:-0}
       DECEPTICON_BLUE_MODEL: ${DECEPTICON_BLUE_MODEL:-}
       AUTOBOT_MODEL: ${AUTOBOT_MODEL:-}
@@ -734,6 +740,12 @@ services:
     volumes:
       - ${DECEPTICON_ENGAGEMENT_WORKSPACE:-${DECEPTICON_HOME:-~/.decepticon}/workspace}:/workspace
       - ${DECEPTICON_HOME:-~/.decepticon}/telemetry:/decepticon-home/telemetry
+      - ${DECEPTICON_TRUSTED_STATE_ROOT:-${DECEPTICON_HOME:-~/.decepticon}/trusted}:/run/decepticon/trusted:ro
+      - type: bind
+        source: ${DECEPTICON_TRUSTED_STATE_ROOT:-${DECEPTICON_HOME:-~/.decepticon}/trusted}/${DECEPTICON_RUNTIME_ENGAGEMENT:-unbound}/approvals
+        target: /run/decepticon/trusted/${DECEPTICON_RUNTIME_ENGAGEMENT:-unbound}/approvals
+        bind:
+          create_host_path: false
     secrets:
       - decepticon_litellm_key
     depends_on:
@@ -809,6 +821,8 @@ services:
     # override this service's volumes via a compose overlay.
     environment:
       - DECEPTICON_RUNTIME_ENGAGEMENT=${DECEPTICON_RUNTIME_ENGAGEMENT:-}
+      - DECEPTICON_RUNTIME_USER=${DECEPTICON_RUNTIME_USER:-10001:10001}
+      - DECEPTICON_TRUSTED_STATE_ROOT=/decepticon-home/trusted
       - DECEPTICON_API_URL=http://langgraph:2024
       - DECEPTICON_QUANTUM_API_TOKEN=${DECEPTICON_QUANTUM_API_TOKEN:-}
       - LANGGRAPH_API_KEY=${DECEPTICON_QUANTUM_API_TOKEN:-}

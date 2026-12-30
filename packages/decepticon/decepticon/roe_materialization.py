@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import stat
 import tempfile
 from pathlib import Path
 
@@ -77,19 +78,38 @@ def materialize_engagement_roe(
     roe = build_engagement_roe(engagement_name, network, out_of_scope or [])
     plan = Path(workspace_path) / "plan"
     plan.mkdir(parents=True, exist_ok=True)
+    if not stat.S_ISDIR(os.lstat(plan).st_mode):
+        raise ValueError("plan path must be a real directory.")
     destination = plan / "roe.json"
     if destination.is_symlink():
         raise ValueError("plan/roe.json must not be a symlink.")
     if destination.exists():
-        return  # never overwrite an existing (possibly reviewed) authorization
+        if not destination.is_file():
+            raise ValueError("plan/roe.json must be a regular file.")
+        # Creation may reuse an existing scope only when it already matches
+        # host-owned trusted bytes. It must not promote workspace-only data.
+        from decepticon_core.utils.trusted_state import read_roe_bytes, trusted_state_enabled
+
+        if trusted_state_enabled():
+            read_roe_bytes(workspace_path)
+            return
+        return
     payload = json.dumps(roe, indent=2, ensure_ascii=False).encode("utf-8")
-    with tempfile.NamedTemporaryFile(dir=plan, prefix=".roe-", delete=False) as staged:
-        staged_path = Path(staged.name)
-        try:
+    from decepticon_core.utils.trusted_state import publish_trusted_roe
+
+    # Publish host authority before the sandbox-writable workspace copy. If
+    # the trusted mount is read-only or unavailable, leave no stranded scope
+    # file that would block an operator retry. A matching trusted copy makes
+    # a later workspace write retry safe.
+    publish_trusted_roe(workspace_path, payload)
+    staged_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=plan, prefix=".roe-", delete=False) as staged:
+            staged_path = Path(staged.name)
             staged.write(payload)
             staged.flush()
             os.fsync(staged.fileno())
-            os.replace(staged_path, destination)
-        except BaseException:
+        os.link(staged_path, destination)
+    finally:
+        if staged_path is not None:
             staged_path.unlink(missing_ok=True)
-            raise

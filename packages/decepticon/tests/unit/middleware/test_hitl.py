@@ -578,3 +578,14 @@ def test_resolve_transport_falls_back_to_env(tmp_path: Path, monkeypatch):
     mw = HITLApprovalMiddleware(policy=[], transport=None)
     transport = mw._resolve_transport(_Req("x", {}))
     assert transport._requests_path == tmp_path / "approvals" / "requests.jsonl"
+
+
+def test_resolve_transport_uses_trusted_approvals_dir(tmp_path: Path, monkeypatch):
+    trusted = tmp_path / "trusted-engagement"
+    monkeypatch.setenv("DECEPTICON_TRUSTED_STATE_DIR", str(trusted))
+    workspace = tmp_path / "eng-a"
+    mw = HITLApprovalMiddleware(policy=[], transport=None)
+    transport = mw._resolve_transport(_Req("x", {}, state={"workspace_path": str(workspace)}))
+    assert transport._requests_path == trusted / "approvals" / "requests.jsonl"
+    assert transport._decisions_path == trusted / "approvals" / "decisions.jsonl"
+    assert not (workspace / "approvals").exists()
