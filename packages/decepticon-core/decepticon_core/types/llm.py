@@ -18,7 +18,7 @@ Examples
 --------
 User has [anthropic_api, openai_api]. Profile=eco.
   decepticon (HIGH) → primary=anthropic/claude-opus-4-8, fallback=openai/gpt-5.5
-  recon (LOW)       → primary=anthropic/claude-haiku-4-5, fallback=openai/gpt-5-nano
+  recon (LOW)       → primary=anthropic/claude-haiku-4-5, fallback=openai/gpt-6-luna
 
 User has [anthropic_oauth, anthropic_api]. Profile=eco.
   decepticon (HIGH) → primary=auth/claude-opus-4-8, fallback=anthropic/claude-opus-4-8
@@ -29,14 +29,14 @@ User has [anthropic_oauth] only. Profile=eco.
 
 User has [openai_api]. Profile=eco.
   decepticon (HIGH) → primary=openai/gpt-5.5, fallback=None
-  recon (LOW)       → primary=openai/gpt-5-nano, fallback=None
+  recon (LOW)       → primary=openai/gpt-6-luna, fallback=None
 
 Tier × AuthMethod matrix
 ------------------------
                     HIGH                          MID                            LOW
   anthropic_api    claude-opus-4-8               claude-sonnet-4-6              claude-haiku-4-5
   anthropic_oauth  auth/claude-opus-4-8          auth/claude-sonnet-4-6         auth/claude-haiku-4-5
-  openai_api       gpt-5.5                       gpt-5.4                        gpt-5-nano
+  openai_api       gpt-5.5                       gpt-5.4                        gpt-6-luna
   openai_oauth     auth/gpt-6-astra               auth/gpt-6.1-sol               auth/gpt-6-luna
   google_api       gemini-3.8-flash              gemini-3.8-flash               gemini-3.5-flash-lite
   minimax_api      MiniMax-M3                    MiniMax-M2.7-highspeed         MiniMax-M2.7-highspeed
@@ -262,7 +262,7 @@ METHOD_MODELS: dict[AuthMethod, dict[Tier, str]] = {
     AuthMethod.OPENAI_API: {
         Tier.HIGH: "openai/gpt-5.5",
         Tier.MID: "openai/gpt-5.4",
-        Tier.LOW: "openai/gpt-5-nano",
+        Tier.LOW: "openai/gpt-6-luna",
     },
     AuthMethod.GOOGLE_API: {
         # Public 2.5 API access is limited to previously active users. Current
@@ -497,11 +497,11 @@ METHOD_MODELS: dict[AuthMethod, dict[Tier, str]] = {
     },
     AuthMethod.CEREBRAS_API: {
         # Cerebras Inference — OpenAI-compatible at
-        # ``https://api.cerebras.ai/v1``. Single production model SKU
-        # documented as of 2026-05-15.
-        Tier.HIGH: "cerebras/llama3.1-8b",
-        Tier.MID: "cerebras/llama3.1-8b",
-        Tier.LOW: "cerebras/llama3.1-8b",
+        # ``https://api.cerebras.ai/v1``. Shared Inference recommends
+        # GPT OSS 120B after retiring llama3.1-8b.
+        Tier.HIGH: "cerebras/gpt-oss-120b",
+        Tier.MID: "cerebras/gpt-oss-120b",
+        Tier.LOW: "cerebras/gpt-oss-120b",
     },
     AuthMethod.XIAOMI_MIMO_API: {
         # Xiaomi MiMo Open Platform — OpenAI-compatible

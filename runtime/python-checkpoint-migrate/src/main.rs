@@ -23,6 +23,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
+mod target_schema;
+
 // Published Decepticon v2.2.2 image sha256:dfebfd8b01cab108abd66ce83b0ba30c4fbc43d3334b53c3504021f6640811cb,
 // /app/langgraph.json and langgraph_api/graph.py. This is the historical SOURCE roster,
 // not the destination runtime's evolving graph selection.
@@ -965,6 +967,7 @@ fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
             "migration intent is incomplete; preserve the original and partial target",
         ));
     }
+    target_schema::require_meta_schema_current(target)?;
     let recorded = read_receipt(target)?;
     if recorded.files != store.files {
         return Err(io::Error::other("SOURCE differs from migration receipt"));

@@ -51,12 +51,18 @@ requires normal PR review and each product's established release process.
 
 LiteLLM's proxy fetches its latest cost map at startup, but these explicit OSS
 routes and metadata are a reviewed snapshot. The daily/manual Shared model catalog
-workflow fetches an immutable upstream map revision and opens a review PR only
-when a directly matched route or candidate inventory changes. Its upstream
-review report is not a runtime input. Reseller routes are not matched to a
+workflow fetches an immutable upstream map revision and opens a review PR when
+a directly matched route or candidate inventory changes, or when a matched
+model's upstream deprecation date enters a 30-day review window or becomes due.
+The report lists upcoming and past-due dates even when the upstream map has not
+changed. These dates are review signals:
+check each provider's current lifecycle documentation before changing a route.
+The upstream review report is not a runtime input. Reseller routes are not matched to a
 different provider's price, and neither new routes nor billing overrides are
 automatically admitted. Review provider docs, lifecycle, proxy compatibility,
 generated routes and exact-head CI before merging a proposed update.
+Historical public records can remain in `catalog.json` for source review while
+the product overlay excludes a retired route from proxy and terminal outputs.
 
 Tests execute the actual generator CLI with synthetic records in temporary trees:
 one admitted-provider addition flows to routes (and SaaS picker), a new provider

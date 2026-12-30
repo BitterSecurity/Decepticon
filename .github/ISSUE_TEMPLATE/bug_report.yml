@@ -7,6 +7,7 @@ body:
       value: |
         **This form is public.** For vulnerabilities use [private reporting](https://github.com/BitterSecurity/Decepticon/security/policy).
         Do not paste raw logs, prompts, credentials, environment files, private paths, targets or session identifiers.
+        Keep backups, their manifests, and database dumps private. Omit real file and database names.
         Replace sensitive details with synthetic examples, including in screenshots.
 
   - type: textarea

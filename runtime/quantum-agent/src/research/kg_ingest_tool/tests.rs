@@ -623,11 +623,7 @@ async fn live_openshell_ingests_seven_mib_nmap_artifact() {
     )
     .expect("synthetic TEST-NET RoE");
     let path = fixture.path().to_str().expect("UTF-8 workspace path");
-    let options = PolicyOptions::from_values(&HashMap::from([(
-        "DECEPTICON_OSINT_EGRESS_HOSTS".into(),
-        String::new(),
-    )]))
-    .expect("local policy options");
+    let options = PolicyOptions::from_values(&HashMap::new()).expect("local policy options");
     let policy = read_workspace_policy(path, &options).expect("approved fixture policy");
     let name = sandbox_name(path, &policy.compiled.canonical_hash, &policy.approval_hash)
         .expect("sandbox name");

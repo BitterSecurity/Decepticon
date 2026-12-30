@@ -15,6 +15,7 @@ import os
 import shutil
 import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -95,6 +96,82 @@ def test_upstream_review_ignores_unrelated_map_revisions(tmp_path: Path) -> None
     changed["example"]["input_cost_per_token"] = 4e-6
     assert run("c" * 40, changed) != original
     assert json.loads(output.read_text())["upstream_source"]["commit"] == "c" * 40
+
+
+def test_upstream_deprecation_becomes_actionable_on_its_due_date() -> None:
+    catalog = {
+        "models": [
+            {"id": "openai/retired", "info": {}},
+            {"id": "openai/future", "info": {}},
+            {"id": "groq/reseller", "info": {}},
+        ]
+    }
+    upstream = {
+        "retired": {"litellm_provider": "openai", "deprecation_date": "2026-12-11"},
+        "future": {"litellm_provider": "openai", "deprecation_date": "2027-01-01"},
+        "groq/reseller": {"litellm_provider": "openai", "deprecation_date": "2020-01-01"},
+    }
+    before = build_report(catalog, upstream, as_of=date(2026, 12, 10))
+    due = build_report(catalog, upstream, as_of=date(2026, 12, 11))
+    assert before["past_due_deprecations"] == {}
+    assert build_report(catalog, upstream, as_of=date(2026, 11, 10))["upcoming_deprecations"] == {}
+    assert build_report(catalog, upstream, as_of=date(2026, 11, 11))["upcoming_deprecations"] == {
+        "openai/retired": "2026-12-11"
+    }
+    assert before["upcoming_deprecations"] == {
+        "openai/retired": "2026-12-11",
+        "openai/future": "2027-01-01",
+    }
+    assert due["past_due_deprecations"] == {"openai/retired": "2026-12-11"}
+    assert due["upcoming_deprecations"] == {"openai/future": "2027-01-01"}
+    assert "groq/reseller" not in due["records"]
+    assert build_report(catalog, upstream, as_of=date(2027, 1, 1))["past_due_deprecations"] == {
+        "openai/retired": "2026-12-11",
+        "openai/future": "2027-01-01",
+    }
+    assert build_report(catalog, upstream, as_of=date(2027, 1, 1))["upcoming_deprecations"] == {}
+    upstream["retired"]["deprecation_date"] = "not-a-date"
+    with pytest.raises(ValueError, match="Invalid deprecation date for openai/retired"):
+        build_report(catalog, upstream, as_of=date(2026, 12, 11))
+
+
+def test_upstream_review_changes_before_and_on_due_day_without_a_new_map(tmp_path: Path) -> None:
+    catalog = tmp_path / "catalog.json"
+    upstream = tmp_path / "map.json"
+    output = tmp_path / "review.json"
+    catalog.write_text(json.dumps({"models": [{"id": "openai/retired", "info": {}}]}))
+    upstream.write_text(
+        json.dumps({"retired": {"litellm_provider": "openai", "deprecation_date": "2026-12-11"}})
+    )
+
+    def run(as_of: str) -> bytes:
+        subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "model-catalog/audit_upstream.py"),
+                "--map",
+                str(upstream),
+                "--commit",
+                "a" * 40,
+                "--as-of",
+                as_of,
+                "--catalog",
+                str(catalog),
+                "--output",
+                str(output),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        return output.read_bytes()
+
+    before = run("2026-11-10")
+    advance = run("2026-11-11")
+    due = run("2026-12-11")
+    assert before != advance != due
+    assert json.loads(advance)["upcoming_deprecations"] == {"openai/retired": "2026-12-11"}
+    assert json.loads(due)["past_due_deprecations"] == {"openai/retired": "2026-12-11"}
+    assert run("2026-12-12") == due
 
 
 def test_new_public_models_are_optional_until_proxy_qualified() -> None:
@@ -212,6 +289,54 @@ def test_embedding_routes_remain_available_but_not_in_agent_picker(tmp_path: Pat
     ):
         assert identity not in picker
         assert identity in available
+
+
+def test_retired_direct_openai_route_is_not_served_or_offered() -> None:
+    historical = json.loads((ROOT / "model-catalog/catalog.json").read_text())
+    assert any(model["id"] == "openai/gpt-5-nano" for model in historical["models"])
+    config = yaml.safe_load((ROOT / "config/litellm.yaml").read_text())
+    active = {row["model_name"] for row in config["model_list"]}
+    optional = {
+        row["model_name"]
+        for row in json.loads((ROOT / "config/litellm_prod_catalog.json").read_text())["routes"]
+    }
+    assert "openai/gpt-5-nano" not in active | optional
+    assert "openai/gpt-6-luna" in active
+    assert {"openai/gpt-5.4": ["openai/gpt-6-luna"]} in config["router_settings"]["fallbacks"]
+    for path in (
+        "clients/tui/src/commands/currentProdModels.ts",
+        "clients/tui/src/commands/configuredModelRoutes.ts",
+        "clients/tui/src/commands/model.ts",
+    ):
+        assert "openai/gpt-5-nano" not in (ROOT / path).read_text()
+
+
+def test_cerebras_current_shared_model_replaces_retired_default() -> None:
+    catalog = json.loads((ROOT / "model-catalog/catalog.json").read_text())
+    current = next(m for m in catalog["models"] if m["id"] == "cerebras/gpt-oss-120b")
+    assert current["info"]["input_cost_per_token"] == 0.35 / 1_000_000
+    assert current["info"]["output_cost_per_token"] == 0.75 / 1_000_000
+    config = yaml.safe_load((ROOT / "config/litellm.yaml").read_text())
+    active = {row["model_name"]: row for row in config["model_list"]}
+    optional = {
+        row["model_name"]
+        for row in json.loads((ROOT / "config/litellm_prod_catalog.json").read_text())["routes"]
+    }
+    assert "cerebras/llama3.1-8b" not in set(active) | optional
+    assert "cerebras/gpt-oss-120b" in active and "cerebras/gpt-oss-120b" not in optional
+    assert active["cerebras/gpt-oss-120b"]["litellm_params"]["api_key"] == (
+        "os.environ/CEREBRAS_API_KEY"
+    )
+    assert (
+        "cerebras/llama3.1-8b"
+        not in (ROOT / "clients/tui/src/commands/currentProdModels.ts").read_text()
+    )
+    for path in (
+        "clients/launcher/internal/config/role_model_catalog.json",
+        "runtime/quantum-agent/role_model_catalog.json",
+    ):
+        roles = json.loads((ROOT / path).read_text())["methods"]["cerebras_api"]["models"]
+        assert set(roles.values()) == {"cerebras/gpt-oss-120b"}
 
 
 def test_mimo_routes_use_inference_host_and_preserve_model_ids(tmp_path: Path) -> None:

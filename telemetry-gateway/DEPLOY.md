@@ -1,7 +1,8 @@
 # Deploying the Telemetry Gateway (maintainer runbook)
 
 One-time setup. The gateway is persistent infra — deploy it **once**, then bake
-its URL into the OSS release. After that, every opted-in user sends to it.
+its URL into the OSS release. After that, clients with telemetry enabled and
+that endpoint configured can send to it.
 
 Cost: Cloudflare Workers free tier (100k req/day, scale-to-zero) + PostHog free
 tier (1M events/mo) = **$0**.
@@ -59,17 +60,24 @@ Then open the PostHog project — the `tool.call` event should appear.
 
 ## 4. Ship it in the OSS release
 
-Set the deployed URL as the default endpoint so the next release collects from
-opted-in users. In `clients/launcher/internal/config/env.example`:
+Set the deployed URL as the default endpoint for installations with telemetry
+enabled. In `clients/launcher/internal/config/env.example`, the current CLI
+launcher template uses:
 
 ```ini
+DECEPTICON_TELEMETRY=basic
 DECEPTICON_TELEMETRY_ENDPOINT=https://decepticon-telemetry-gateway.<account>.workers.dev/v1/telemetry
 ```
 
-(Leave `DECEPTICON_TELEMETRY=off` — users opt in via the onboard wizard.) Commit,
-then tag the release as usual. From that release on, users who pick `basic` at
-onboard will send identifier-masked telemetry to your gateway. A stored
-`research` value is treated as `basic`.
+Interactive CLI onboarding preselects `basic` (opt-out), and declining writes
+`off`. Fresh Desktop bootstrap writes `off` when no installation `.env` exists;
+the repository-root `.env.example` also defaults to `off` and has no endpoint.
+Existing install settings and explicit opt-outs must be respected. `basic`
+includes identifier-masked reasoning trajectories, not just structural usage
+statistics. A stored `research` value is treated as `basic` in current source.
+See [TELEMETRY.md](../TELEMETRY.md) for version-specific defaults, the data
+collected, masking limitations, and opt-out controls. Commit, then follow the
+normal release process.
 
 ## Migrating to the Bitter Security hub project (552299)
 

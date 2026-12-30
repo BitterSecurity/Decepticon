@@ -11,12 +11,18 @@
     "tauri:dev": "node ../../scripts/desktop/dev-tauri.mjs"
   },
   "dependencies": {
+    "@base-ui/react": "1.10.0",
     "@fontsource-variable/geist": "^6.0.0",
+    "@github/markdown-toolbar-element": "2.2.3",
     "@tauri-apps/api": "2.12.5",
+    "highlight-words-core": "2.0.0",
     "lucide-react": "^1.96.0",
+    "markdown-to-jsx": "9.12.2",
+    "motion": "15.0.4",
     "open-bot-avatar": "0.5.2",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "react-resizable-panels": "4.28.2"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.12.6",

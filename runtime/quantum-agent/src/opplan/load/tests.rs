@@ -160,3 +160,69 @@ async fn missing_or_invalid_plan_does_not_replace_state() {
         serde_json::from_str(&std::fs::read_to_string(plan_path(root.path())).unwrap()).unwrap();
     assert_eq!(saved["revision"], 0);
 }
+
+#[test]
+fn bound_runtime_keeps_its_slug_when_the_saved_plan_has_a_title() {
+    let module = module_path!().split_once("::").expect("crate path").1;
+    let output = std::process::Command::new(std::env::current_exe().expect("test binary"))
+        .args([
+            "--exact",
+            "--ignored",
+            &format!("{module}::bound_runtime_load_child"),
+        ])
+        .env("DECEPTICON_RUNTIME_ENGAGEMENT", "demo-eng")
+        .output()
+        .expect("run child test");
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success() && text.contains("1 passed"),
+        "{text}"
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs a launcher-bound process; run by bound_runtime_keeps_its_slug_when_the_saved_plan_has_a_title"]
+async fn bound_runtime_load_child() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("workspace/plan/opplan.json");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(
+        &path,
+        serde_json::to_vec(&json!({
+            "engagement_name":"Demo web assessment", "threat_profile":"apt-x", "revision":2,
+            "objectives":[objective()], "facts":[]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let backend: BackendRef = Arc::new(EngagementBackend::new(
+        Arc::new(FilesystemBackend::new(root.path(), true)),
+        false,
+    ));
+    let graph = build_agent(AgentBuild {
+        model: Arc::new(LoadingModel(AtomicUsize::new(0))),
+        role: "decepticon".into(),
+        system_prompt: "Coordinator".into(),
+        backend,
+        subagents: vec![],
+        tools: vec![],
+        model_info: ModelInfo::default(),
+        step_budget: None,
+        budget: None,
+        sandbox_notification: None,
+        model_override: None,
+        run_controls: None,
+    })
+    .unwrap();
+    let state = Arc::new(graph)
+        .invoke(json!({
+            "messages":[{"role":"user","content":"load"}],
+            "engagement_name":"demo-eng",
+            "workspace_path":"/workspace"
+        }))
+        .await
+        .unwrap()
+        .value;
+    assert_eq!(reply(&state)["status"], "success");
+    assert_eq!(state["engagement_name"], "demo-eng");
+}
