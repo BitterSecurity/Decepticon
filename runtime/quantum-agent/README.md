@@ -155,16 +155,20 @@ cap leaves calls unchanged. Source tests were added for the mock proxy, graph,
 and real `ChatOpenAi` request body, but they have not run for this branch;
 the current image and live CLI/TUI are not yet measured.
 `sandbox::roe` compiles the local RoE machine block into the deterministic
-OpenShell network and filesystem policy, including deny-overlap checks,
-OSINT allowance, pinned ports and binaries. It hashes the canonical policy
-and binds the workspace, policy and operator-approved RoE bytes into the
-sandbox identity. Twenty-eight recorded Python cases match the Rust output
-and hash. The optional Rust server path initializes the trusted host resolver.
+OpenShell network and filesystem policy, including deny-overlap checks and
+pinned ports and binaries. Network destinations come only from the RoE. It
+hashes the canonical policy and binds the workspace, policy and
+operator-approved RoE bytes into the sandbox identity. Twenty-five recorded
+Python cases match the Rust output and hash. The optional Rust server path
+initializes the trusted host resolver.
 The gateway health and API registration were verified with v0.1.11; live
 RoE provisioning and admitted file/Bash execution still require validation.
 The cases in `fixtures/policy_compiler.jsonl` were recorded from OSS
 `6b15092d` using `policy_compiler.py` and `MachineEnforcement.from_dict`;
 each record carries its RoE input, environment overrides and Python result.
+The records omit the `osint_allowance` section that
+[ADR-0020](../../docs/adr/0020-public-web-openshell-boundary.md) removed, with
+hashes recomputed to match.
 `sandbox::policy` converts only the compiled policy's known fields into the
 official SDK protobuf and rejects a changed policy hash. Its effective-policy
 comparison allows only the supervisor's documented proxy baseline paths;

@@ -473,11 +473,7 @@ async fn live_openshell_workspace_verifier() {
     )
     .expect("approved TEST-NET RoE");
     let path = fixture.path().to_str().expect("UTF-8 host workspace");
-    let options = PolicyOptions::from_values(&HashMap::from([(
-        "DECEPTICON_OSINT_EGRESS_HOSTS".into(),
-        String::new(),
-    )]))
-    .expect("local policy options");
+    let options = PolicyOptions::from_values(&HashMap::new()).expect("local policy options");
     let policy = read_workspace_policy(path, &options).expect("approved RoE");
     let name = sandbox_name(path, &policy.compiled.canonical_hash, &policy.approval_hash)
         .expect("unique sandbox name");
