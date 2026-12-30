@@ -1,17 +1,19 @@
 # Decepticon Telemetry
 
 Decepticon can send usage telemetry to help maintainers improve the OSS
-product. Fresh launcher installs default to **basic telemetry**, including
+product. Fresh interactive CLI launcher setups preselect **basic telemetry**, including
 identifier-masked objectives, reasoning, commands, and observations. You can
 turn it off during setup or anytime afterward. Sensitive context can remain
 even after identifier masking.
 
 ## TL;DR
 
-- **Basic by default in launcher setup.** Accepting the default writes
+- **Basic preselected in interactive CLI launcher setup (opt-out).** Accepting the default writes
   `DECEPTICON_TELEMETRY=basic`; declining writes `off`.
   Reopening setup preserves existing opt-outs, kill switches, and endpoint
   policy, including an intentionally empty endpoint.
+- **Fresh Desktop bootstrap:** when no installation `.env` exists, Desktop
+  writes `DECEPTICON_TELEMETRY=off`. It does not overwrite an existing `.env`.
 - **Turn it off anytime:** set `DECEPTICON_TELEMETRY=off` in
   `~/.decepticon/.env`, run `decepticon-cli telemetry off`, or set
   `DO_NOT_TRACK=1`.
@@ -37,11 +39,27 @@ even after identifier masking.
   omits the objectives and messages that `basic` can include. Keep the
   output private because it can contain your `install_id`.
 
+## Version-specific defaults
+
+The defaults above describe the current source, not every published release.
+In [v2.2.2](https://github.com/BitterSecurity/Decepticon/tree/v2.2.2), the
+interactive CLI onboarding wizard preselected Yes and wrote `research` when
+accepted; choosing No wrote `off`. Its launcher template also set `research`
+and configured the gateway endpoint. The v2.2.2 telemetry document incorrectly
+described that path as opt-in with No preselected. Fresh Desktop bootstrap
+wrote `off` when no installation `.env` existed. In current source, the CLI
+preselects `basic`, which includes identifier-masked trajectories; `research`
+is a legacy alias for `basic` rather than a separate current mode.
+
+To check an existing installation, run `decepticon-cli telemetry status`.
+Do not infer its effective setting from the install method alone. For
+sensitive engagements, turn sharing off before starting.
+
 ## Controls
 
 | Variable / command | Effect |
 |---|---|
-| `DECEPTICON_TELEMETRY=off\|basic` | launcher template defaults to `basic`, repository template to `off`. Legacy `research` resolves to `basic`. |
+| `DECEPTICON_TELEMETRY=off\|basic` | CLI launcher template defaults to `basic`; fresh Desktop bootstrap and repository template default to `off`. Legacy `research` resolves to `basic` in current source. |
 | `DO_NOT_TRACK=1` | standard kill switch — forces `off` |
 | `BENCHMARK_MODE=1` | forces `off` — benchmark prompts are harness-generated, not user activity |
 | `DECEPTICON_TELEMETRY_ENDPOINT=<url>` | gateway URL; unset ⇒ nothing is sent |
