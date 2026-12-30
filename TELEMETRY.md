@@ -232,10 +232,14 @@ anonymization.
   repository expires those events. There is no fixed expiry here, and
   there is no self-service deletion.
 - **Separate copies.** `telemetry-gateway/export_corpus.py` can write
-  training JSONL reconstructed from PostHog.
-  `telemetry-gateway/redact_corpus.py` can write a training set and a
-  quarantine file from that export. This repository sets no retention
-  period for those files.
+  a JSONL export from PostHog. `telemetry-gateway/redact_corpus.py` can
+  write a training set and an optional quarantine file. Both can retain
+  the `install_id` and `session_id` from the original export.
+  Quarantine can keep the text of a record excluded from training
+  alongside the reason for exclusion. A processing error can leave the
+  original exported text in that file. These scripts do not update
+  existing copies when an event is deleted from PostHog. The repository
+  sets no retention period for any of these files.
 - **Stop future sharing.** Set `DECEPTICON_TELEMETRY=off` or `DO_NOT_TRACK=1`,
   or run `decepticon-cli telemetry off`. Turning sharing off does not delete
   data already sent.

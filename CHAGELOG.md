@@ -280,6 +280,7 @@ dated version section and add a comparison link.
 - fix\(runtime\): honor operator LLM timeouts on the Rust client ([PR #1846](https://github.com/BitterSecurity/Decepticon/pull/1846)).
 - fix\(runtime\): disable langgraph hot-reload in the shipped stack ([PR #1857](https://github.com/BitterSecurity/Decepticon/pull/1857)).
 - docs: add a Turkish README aligned with current main ([PR #1862](https://github.com/BitterSecurity/Decepticon/pull/1862)).
+- Proposed disclosure of the text and identifiers that training and quarantine files can retain ([PR #2180](https://github.com/BitterSecurity/Decepticon/pull/2180)).
 - docs: keep telemetry deletion identifiers out of public issues ([PR #1859](https://github.com/BitterSecurity/Decepticon/pull/1859)).
 - docs: describe the actual scope of a Compose volume reset ([PR #1858](https://github.com/BitterSecurity/Decepticon/pull/1858)).
 - feat\(desktop\): add macOS app packaging script ([PR #1855](https://github.com/BitterSecurity/Decepticon/pull/1855)).
