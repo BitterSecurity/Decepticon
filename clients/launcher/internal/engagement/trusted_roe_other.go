@@ -14,6 +14,9 @@ import (
 // the bytes promoted after operator confirmation.
 func readLegacyRoe(workspacePath string) ([]byte, error) {
 	root, err := os.OpenRoot(workspacePath)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}

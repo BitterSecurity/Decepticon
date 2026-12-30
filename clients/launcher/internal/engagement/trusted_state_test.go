@@ -190,6 +190,14 @@ func TestSyncTrustedRoeSkipsEngagementWithoutScope(t *testing.T) {
 	}
 }
 
+func TestLegacyRoeDigestTreatsMissingWorkspaceAsNoScope(t *testing.T) {
+	home := t.TempDir()
+	digest, err := LegacyRoeDigest(home, "new-eng", filepath.Join(home, "workspace", "new-eng"))
+	if err != nil || digest != "" {
+		t.Fatalf("missing workspace digest = %q, %v; want empty", digest, err)
+	}
+}
+
 func TestTrustedStartedLocksDraftEvenAfterWorkspaceMarkerDeletion(t *testing.T) {
 	home := t.TempDir()
 	slug := "trusted-lock"

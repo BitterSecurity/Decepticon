@@ -16,6 +16,9 @@ import (
 // O_NONBLOCK prevents a swapped FIFO from hanging an operator start.
 func readLegacyRoe(workspacePath string) ([]byte, error) {
 	workspace, err := unix.Open(workspacePath, unix.O_RDONLY|unix.O_CLOEXEC|unix.O_DIRECTORY|unix.O_NOFOLLOW, 0)
+	if err == unix.ENOENT {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
