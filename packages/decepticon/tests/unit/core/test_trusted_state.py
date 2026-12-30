@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -86,3 +87,27 @@ def test_unconfigured_trusted_state_preserves_workspace_read(tmp_path, monkeypat
     raw = _write_workspace_roe(workspace, {"machine_enforcement": {"in_scope": ["a.test"]}})
     assert read_roe_bytes(str(workspace)) == raw
     assert trusted_state_dir(str(workspace)) is None
+
+
+@pytest.mark.parametrize("value", ["", "  ", "relative/trusted"])
+def test_configured_trusted_location_never_falls_back_to_workspace(tmp_path, monkeypatch, value):
+    workspace = tmp_path / "engagement"
+    _write_workspace_roe(workspace, {"machine_enforcement": {"in_scope": ["a.test"]}})
+    monkeypatch.delenv("DECEPTICON_TRUSTED_STATE_DIR", raising=False)
+    monkeypatch.setenv("DECEPTICON_TRUSTED_STATE_ROOT", value)
+    with pytest.raises(TrustedStateError, match="nonempty absolute path"):
+        read_roe_bytes(str(workspace))
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="requires Unix FIFO")
+def test_workspace_fifo_is_refused_without_waiting_for_writer(tmp_path, monkeypatch):
+    workspace = tmp_path / "engagement"
+    trusted = tmp_path / "trusted"
+    monkeypatch.setenv("DECEPTICON_TRUSTED_STATE_DIR", str(trusted))
+    raw = _write_workspace_roe(workspace, {"machine_enforcement": {"in_scope": ["a.test"]}})
+    publish_trusted_roe(str(workspace), raw)
+    path = workspace / "plan" / "roe.json"
+    path.unlink()
+    os.mkfifo(path)
+    with pytest.raises(TrustedStateError, match="missing or unreadable"):
+        read_roe_bytes(str(workspace))

@@ -24,6 +24,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import stat
 import tempfile
 from pathlib import Path
 
@@ -40,10 +41,17 @@ class TrustedStateError(RuntimeError):
 
 def trusted_state_enabled() -> bool:
     """True when a trusted-state location is configured."""
-    return bool(
-        os.environ.get(TRUSTED_STATE_ROOT_ENV, "").strip()
-        or os.environ.get(TRUSTED_STATE_DIR_ENV, "").strip()
-    )
+    return TRUSTED_STATE_ROOT_ENV in os.environ or TRUSTED_STATE_DIR_ENV in os.environ
+
+
+def _configured_location(key: str) -> str | None:
+    value = os.environ.get(key)
+    if value is None:
+        return None
+    value = value.strip()
+    if not value or not Path(value).is_absolute():
+        raise TrustedStateError(f"{key} must be a nonempty absolute path")
+    return value
 
 
 def _valid_label(value: str) -> bool:
@@ -75,11 +83,11 @@ def _workspace_key(workspace_path: str) -> str:
 
 def trusted_state_dir(workspace_path: str | None) -> Path | None:
     """Return this engagement's trusted directory, or None when not configured."""
-    explicit = os.environ.get(TRUSTED_STATE_DIR_ENV, "").strip()
-    if explicit:
+    explicit = _configured_location(TRUSTED_STATE_DIR_ENV)
+    root = _configured_location(TRUSTED_STATE_ROOT_ENV)
+    if explicit is not None:
         return Path(explicit)
-    root = os.environ.get(TRUSTED_STATE_ROOT_ENV, "").strip()
-    if not root:
+    if root is None:
         return None
     if not workspace_path:
         raise TrustedStateError("Trusted state requires an engagement workspace path")
@@ -105,9 +113,12 @@ def _workspace_roe_path(workspace_path: str | None) -> Path:
 
 
 def _read_regular_bytes(path: Path) -> bytes:
-    if path.is_symlink():
-        raise TrustedStateError(f"Refusing symlinked RoE path: {path}")
-    return path.read_bytes()
+    flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(path, flags)
+    with os.fdopen(descriptor, "rb") as opened:
+        if not stat.S_ISREG(os.fstat(opened.fileno()).st_mode):
+            raise TrustedStateError(f"Refusing non-regular RoE path: {path}")
+        return opened.read()
 
 
 def read_roe_bytes(workspace_path: str | None) -> bytes:
