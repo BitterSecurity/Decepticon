@@ -1,4 +1,4 @@
-//! Read-only eligibility checks for a stopped v2 rollback generation.
+//! Eligibility checks for a stopped v2 rollback generation.
 
 use super::*;
 
@@ -10,6 +10,39 @@ fn same_decoded<T: Serialize>(left: &T, right: &T) -> io::Result<bool> {
 struct ReentryDelta<'a> {
     threads: Vec<&'a DecodedThread>,
     runs: Vec<&'a Run>,
+}
+
+// QuantumAgent 5df85b17 has 41 PgMeta migrations, numbered 0 through 40.
+// PgMeta::connect applies pending migrations even on verification reads. Refuse
+// an older target before calling it, so planning cannot upgrade the schema.
+const PINNED_META_MIGRATION_COUNT: i32 = 41;
+
+fn require_meta_schema_current(target: &TargetDb) -> io::Result<()> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
+            .await
+            .map_err(io::Error::other)?;
+        tokio::spawn(async move {
+            let _ = connection.await;
+        });
+        let version_count: i64 = client
+            .query_one(
+                "SELECT count(*) FROM public.lgs_migrations WHERE v >= 0 AND v < $1",
+                &[&PINNED_META_MIGRATION_COUNT],
+            )
+            .await
+            .map_err(io::Error::other)?
+            .get(0);
+        if version_count != i64::from(PINNED_META_MIGRATION_COUNT) {
+            return Err(io::Error::other(
+                "target schema is older than the pinned verifier; planning cannot upgrade it",
+            ));
+        }
+        Ok(())
+    })
 }
 
 /// Only independent, newly created v2 threads and their terminal runs are
@@ -150,7 +183,7 @@ fn target_has_run_data(target: &TargetDb, id: &str) -> io::Result<bool> {
     })
 }
 
-/// Read-only eligibility check. Applying a delta needs its own durable intent,
+/// Eligibility check without import. Applying a delta needs its own durable intent,
 /// target snapshot, collision recheck, import, and generation-linked receipt.
 pub(super) fn plan_reentry(baseline: &Path, source: &Path, target: &TargetDb) -> io::Result<()> {
     let original = prepare_source(baseline)?;
@@ -160,6 +193,7 @@ pub(super) fn plan_reentry(baseline: &Path, source: &Path, target: &TargetDb) ->
     }
     require_public_search_path(&target.uri)?;
     require_stopped(&target.uri, "target")?;
+    require_meta_schema_current(target)?;
     verify(baseline, target)?;
     let added = reentry_delta(&original.decoded, &current.decoded)?;
     for thread in &added.threads {
@@ -181,7 +215,7 @@ pub(super) fn plan_reentry(baseline: &Path, source: &Path, target: &TargetDb) ->
     }
     require_stopped(&target.uri, "target")?;
     println!(
-        "re-entry plan: {} independent new thread(s), {} terminal run(s); read-only, no target writes",
+        "re-entry plan: {} independent new thread(s), {} terminal run(s); no re-entry writes",
         added.threads.len(),
         added.runs.len()
     );

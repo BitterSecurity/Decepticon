@@ -710,12 +710,15 @@ and `next` and `tasks` matched in this synthetic case. Neither the meaning of
 `skills_metadata` for custom skills nor the trust boundary for
 `authorization_confirmed` is qualified by that readback.
 
-On 2026-12-30 KST, a local read-only `plan-reentry BASELINE SOURCE TARGET`
+On 2026-12-30 KST, a local non-importing `plan-reentry BASELINE SOURCE TARGET`
 prototype was exercised against a disposable PostgreSQL 16 database. It
 accepted an unchanged v2 baseline plus one new independent thread and its
 terminal run, preserved baseline `verify`, and rejected a colliding target
 thread and a colliding run ID. The helper's 35 non-ignored unit tests and 15
 non-ignored CLI integration tests also passed locally. This is eligibility
-only: it neither imports new rows nor updates a generation-linked receipt. It
-does not change the installed **62 passed, 3 failed** result or qualify
-rollback, merge, or RC publication.
+only: it neither imports new rows nor updates a generation-linked receipt.
+The pinned QuantumAgent verifier opens `PgMeta`, whose connection path can
+apply schema migrations; the planner first requires all 41 pinned migration
+versions so an older target is refused before that connection. This does not
+change the installed **62 passed, 3 failed** result or qualify rollback,
+merge, or RC publication.

@@ -162,7 +162,7 @@ path.write_bytes(pickle.dumps(ops, protocol=2))
         "{}",
         String::from_utf8_lossy(&eligible.stderr)
     );
-    assert!(String::from_utf8_lossy(&eligible.stdout).contains("read-only, no target writes"));
+    assert!(String::from_utf8_lossy(&eligible.stdout).contains("no re-entry writes"));
     assert!(String::from_utf8_lossy(&eligible.stdout).contains("1 terminal run(s)"));
     let verified = cli(&["verify", baseline.to_str().unwrap(), &uri]);
     assert!(verified.status.success(), "planner changed target");
@@ -217,6 +217,25 @@ path.write_bytes(pickle.dumps(ops, protocol=2))
         String::from_utf8_lossy(&collision.stderr)
             .contains("new SOURCE thread collides with target data")
     );
+
+    runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(&uri, tokio_postgres::NoTls)
+            .await
+            .unwrap();
+        let connection = tokio::spawn(async move { connection.await.unwrap() });
+        assert_eq!(
+            client
+                .execute("DELETE FROM lgs_migrations WHERE v=40", &[])
+                .await
+                .unwrap(),
+            1
+        );
+        drop(client);
+        connection.await.unwrap();
+    });
+    let older_schema = cli(&args);
+    assert!(!older_schema.status.success());
+    assert!(String::from_utf8_lossy(&older_schema.stderr).contains("planning cannot upgrade it"));
 }
 
 #[cfg(target_os = "linux")]
