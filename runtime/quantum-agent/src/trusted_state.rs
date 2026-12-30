@@ -8,6 +8,7 @@ use sha2::{Digest, Sha256};
 const ROOT_ENV: &str = "DECEPTICON_TRUSTED_STATE_ROOT";
 const DIR_ENV: &str = "DECEPTICON_TRUSTED_STATE_DIR";
 const BOUND_ENV: &str = "DECEPTICON_RUNTIME_ENGAGEMENT";
+const MAX_ROE_BYTES: u64 = 1024 * 1024;
 
 fn environment_value(key: &str) -> Result<String, String> {
     match std::env::var(key) {
@@ -132,7 +133,7 @@ pub(crate) fn approvals_dir(workspace: &Path) -> Result<PathBuf, String> {
 
 pub(crate) fn read_regular(path: &Path) -> io::Result<Vec<u8>> {
     #[cfg(unix)]
-    let mut file = {
+    let file = {
         use rustix::fs::{Mode, OFlags};
         let descriptor = rustix::fs::open(
             path,
@@ -142,17 +143,30 @@ pub(crate) fn read_regular(path: &Path) -> io::Result<Vec<u8>> {
         std::fs::File::from(descriptor)
     };
     #[cfg(not(unix))]
-    let mut file = {
+    let file = {
         if path.symlink_metadata()?.file_type().is_symlink() {
             return Err(io::Error::other("refusing a symlinked RoE"));
         }
         std::fs::File::open(path)?
     };
-    if !file.metadata()?.is_file() {
+    let info = file.metadata()?;
+    if !info.is_file() {
         return Err(io::Error::other("refusing a non-regular RoE"));
     }
+    if info.len() > MAX_ROE_BYTES {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "RoE exceeds the 1 MiB limit; reduce plan/roe.json",
+        ));
+    }
     let mut bytes = Vec::new();
-    file.read_to_end(&mut bytes)?;
+    file.take(MAX_ROE_BYTES + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_ROE_BYTES {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "RoE exceeds the 1 MiB limit; reduce plan/roe.json",
+        ));
+    }
     Ok(bytes)
 }
 
@@ -297,5 +311,14 @@ mod tests {
                 .success()
         );
         assert!(read_regular(&fifo).is_err());
+    }
+
+    #[test]
+    fn roe_reader_refuses_oversized_workspace_copy() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("roe.json");
+        std::fs::write(&path, vec![b'x'; MAX_ROE_BYTES as usize + 1]).unwrap();
+        let error = read_regular(&path).unwrap_err();
+        assert!(error.to_string().contains("1 MiB limit"));
     }
 }
