@@ -181,7 +181,7 @@ Her Kırmızı angajman, operatörün onayladığı bir hedef ve RoE ile başlar
 
 **Gerçekten etkileşimli kabuklar.** Gerçek saldırı araçları etkileşimlidir (`msfconsole`, `sliver-client`, `evil-winrm`). Decepticon her komutu kalıcı tmux oturumlarında otomatik istem algılama ile çalıştırır — böylece bir araç etkileşimli bir isteme düştüğünde ajan ek komutları geçici çözüm olmadan gönderir.
 
-**Sıkılaştırılmış sandbox izolasyonu.** Tüm komutlar, yönetim düzleminden (`decepticon-net`) ayrı bir özel operasyonel ağda (`sandbox-net`) Kali Linux sandbox içinde çalışır. LangGraph sandbox'ı Docker soketi üzerinden yönetir. → **[Mimari](docs/architecture.md)**
+**Sıkılaştırılmış sandbox izolasyonu.** Tüm komutlar, OpenShell ağ geçidinin her angajman için oluşturduğu bir Kali Linux sandbox içinde çalışır. Sandbox, angajman kurallarından (RoE) derlenen ağ politikasına tabidir ve yönetim ağının (`decepticon-net`) dışındadır. → **[Mimari](docs/architecture.md)**
 
 **Saldırı savunmaya hizmet eder.** Planlanan [Offensive Vaccine](docs/offensive-vaccine.md) döngüsü, bulguları saldırı → savun → doğrula döngüsüyle savunma iyileştirmelerine dönüştürür. Bu döngüyü kapatan Decepticon ve AutoBot sistemi, Rust taşıması, Quantum Agent çalışma zamanı, masaüstü uygulaması ve mobil uygulamadan sonra 5. önceliktir.
 
@@ -191,7 +191,7 @@ Her Kırmızı angajman, operatörün onayladığı bir hedef ve RoE ile başlar
   <img src="assets/decepticon_infra.svg" alt="Decepticon Altyapısı" width="680">
 </div>
 
-İki ağlı tasarım. **Sürekli açık** yönetim düzlemi (LiteLLM, PostgreSQL, Skillogy, LangGraph) ve sürekli açık sandbox düzlemi angajman boyunca ayakta kalır; diğer her şey **dinamik olarak başlatılır** — uzman iş yükleri (BloodHound CE, Sliver C2, REA/Ghidra, …) yalnızca orkestratör `ops_start(...)` çağırdığında açılır ([ADR-0006](docs/adr/0006-agent-driven-container-lifecycle.md)). Ağlar: yönetim `decepticon-net` üzerinde; sandbox + C2 sunucusu + hedefler `sandbox-net` üzerinde. Neo4j çift bağlantılıdır, böylece (yönetim tarafındaki) ajan sandbox içinden yazılan bulguları kalıcı hale getirebilir.
+**Sürekli açık** yönetim düzlemi (LiteLLM, PostgreSQL, Neo4j, Skillogy, LangGraph) ve OpenShell ağ geçidi angajman boyunca ayakta kalır; diğer her şey **dinamik olarak başlatılır** — uzman iş yükleri (BloodHound CE, Sliver C2, REA/Ghidra, …) yalnızca orkestratör `ops_start(...)` çağırdığında açılır ([ADR-0006](docs/adr/0006-agent-driven-container-lifecycle.md)). Ağlar: yönetim `decepticon-net` üzerinde; C2 sunucusu ve tersine mühendislik servisleri `sandbox-net` üzerinde; angajman sandbox'ları ikisinde de değildir.
 
 → **[Mimariye derinlemesine bakış](docs/architecture.md)** · **[Bilgi grafiği](docs/knowledge-graph.md)**
 

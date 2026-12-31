@@ -92,6 +92,9 @@ func networkRecoveryProcess(args []string) int {
 		return 0
 	}
 	for _, arg := range args {
+		if arg == "down" {
+			return 0
+		}
 		if arg == "config" {
 			external := scenario == "external"
 			fmt.Printf(`{"networks":{"decepticon-net":{"name":"fixture-main","external":%t},"sandbox-net":{"name":"fixture-sandbox"}}}`+"\n", external)

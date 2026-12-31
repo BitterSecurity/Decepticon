@@ -39,12 +39,9 @@ func TestPrepareGatewayDocker(t *testing.T) {
 	clearOpenshellEnv(t)
 	home := t.TempDir()
 
-	profile, label, err := PrepareGateway(home, runtime.Runtime{Name: "docker"})
+	label, err := PrepareGateway(home, runtime.Runtime{Name: "docker"})
 	if err != nil {
 		t.Fatalf("PrepareGateway(docker) error: %v", err)
-	}
-	if profile != "openshell" {
-		t.Errorf("profile = %q, want openshell", profile)
 	}
 	if label != "Docker" {
 		t.Errorf("label = %q, want Docker", label)
@@ -100,15 +97,12 @@ func TestPrepareGatewayPodman(t *testing.T) {
 	home := t.TempDir()
 	sockPath := filepath.Join(t.TempDir(), "podman.sock")
 
-	profile, label, err := PrepareGateway(home, runtime.Runtime{
+	label, err := PrepareGateway(home, runtime.Runtime{
 		Name:       "podman",
 		DockerHost: "unix://" + sockPath,
 	})
 	if err != nil {
 		t.Fatalf("PrepareGateway(podman) error: %v", err)
-	}
-	if profile != "openshell" {
-		t.Errorf("profile = %q, want openshell", profile)
 	}
 	if label != "Podman rootless (recommended)" {
 		t.Errorf("label = %q, want Podman rootless (recommended)", label)

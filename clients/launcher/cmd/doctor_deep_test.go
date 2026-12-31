@@ -32,7 +32,6 @@ func TestDoctorDeepUsesHostProbesAndKeepsOptionalFailures(t *testing.T) {
 	}
 	t.Setenv("DECEPTICON_HOME", home)
 	unsetHealthPorts(t)
-	t.Setenv("SANDBOX_URL", "http://sandbox:9999")
 
 	report := doctorReport{OK: true}
 	addDeepRuntimeChecksForEngagement(context.Background(), &report, "example-engagement")
@@ -51,9 +50,6 @@ func TestDoctorDeepUsesHostProbesAndKeepsOptionalFailures(t *testing.T) {
 		if !ok || !check.OK {
 			t.Fatalf("missing healthy deep check %s: %+v", name, report.Checks)
 		}
-	}
-	if _, probed := got["runtime_sandbox"]; probed {
-		t.Fatal("unpublished sandbox URL was probed from the host")
 	}
 	if !strings.Contains(got["runtime_engagement"].Detail, "unavailable") {
 		t.Fatalf("engagement report claimed scoped counts: %s", got["runtime_engagement"].Detail)
