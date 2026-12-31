@@ -18,6 +18,8 @@ dated version section and add a comparison link.
 ## [Unreleased]
 
 - Proposed OpenShell 0.1.15 runtime: a Decepticon gateway image adds the Docker and Podman drivers that OpenShell no longer publishes, SDKs move to 0.1.15, and the exact-build Docker identity fallback moves from 0.1.12 to 0.1.15; Podman admission and installed upgrade remain to qualify ([PR #2208](https://github.com/BitterSecurity/Decepticon/pull/2208); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).
+- Proposed `model` attribution on `llm.response` telemetry events in the Python and Rust runtimes ([PR #2213](https://github.com/BitterSecurity/Decepticon/pull/2213); [issue #2093](https://github.com/BitterSecurity/Decepticon/issues/2093)).
+- Proposed dark-terminal theming for the launcher engagement picker forms ([PR #2206](https://github.com/BitterSecurity/Decepticon/pull/2206); [issue #1998](https://github.com/BitterSecurity/Decepticon/issues/1998)).
 - Proposed recapture of the three site preview screenshots so the fictional sample target uses the reserved `.example` domain ([PR #2245](https://github.com/BitterSecurity/Decepticon/pull/2245)).
 - Proposed correction of the README and three guides: published `v2.2.2` includes the optional web dashboard started with `/web`, while current `main` has removed it ([PR #2244](https://github.com/BitterSecurity/Decepticon/pull/2244)).
 - The telemetry gateway accepts `llm.error` events, which carry a model id and a coarse failure category but no error text. The gateway must be deployed before the first client release that sends them ([PR #2239](https://github.com/BitterSecurity/Decepticon/pull/2239)).

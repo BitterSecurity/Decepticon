@@ -501,7 +501,7 @@ class EventLogMiddleware(AgentMiddleware):
         event_log, agent, sid = self._context(request)
         if event_log is None:
             return
-        payload: dict[str, Any] = {}
+        payload: dict[str, Any] = {"model": _model_name(request)}
         message = _ai_message(response)
         usage = getattr(message, "usage_metadata", None) or {}
         if isinstance(usage, dict) and usage:
