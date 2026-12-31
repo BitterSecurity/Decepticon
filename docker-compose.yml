@@ -523,8 +523,10 @@ services:
       dockerfile: containers/openshell-gateway.Dockerfile
     image: ghcr.io/bittersecurity/decepticon-openshell-gateway:${DECEPTICON_VERSION:-latest}
     container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-openshell-init
-    # One-shot: generate the sandbox JWT signing keys (idempotent; kept if present).
-    command: ["generate-certs", "--output-dir", "${OPENSHELL_DATA_DIR:-/var/lib/openshell}/tls"]
+    # One-shot: generate the CA, server and client certificates, and the sandbox
+    # JWT signing keys. Keeps what exists; reissues the server certificate when
+    # it lacks a requested SAN. The server dials the compose service name.
+    command: ["generate-certs", "--output-dir", "${OPENSHELL_DATA_DIR:-/var/lib/openshell}/tls", "--server-san", "openshell-gateway"]
     user: "${OPENSHELL_GATEWAY_USER:-0}"
     userns_mode: "${OPENSHELL_GATEWAY_USERNS:-host}"
     environment:
@@ -539,6 +541,33 @@ services:
     profiles:
       - openshell
 
+  # One-shot: hand the server the gateway client bundle, and nothing else from
+  # the data dir (no CA key, server key or JWT key). generate-certs writes the
+  # client key owner-only as the gateway user, so copy it for the server's user.
+  openshell-client-bundle:
+    image: postgres:17-alpine
+    container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-openshell-client-bundle
+    depends_on:
+      openshell-gateway-init:
+        condition: service_completed_successfully
+    user: "0"
+    network_mode: none
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |-
+        install -m 0400 /tls/ca.crt /tls/client/tls.crt /tls/client/tls.key /bundle/
+        chown "$${BUNDLE_OWNER}" /bundle/ca.crt /bundle/tls.crt /bundle/tls.key
+    environment:
+      BUNDLE_OWNER: ${DECEPTICON_RUNTIME_USER:-10001:10001}
+    volumes:
+      - ${OPENSHELL_DATA_DIR:-/var/lib/openshell}/tls:/tls:ro
+      - openshell_client_tls:/bundle
+    # The image declares a data volume; a tmpfs keeps runs from leaving one behind.
+    tmpfs: ["/var/lib/postgresql/data"]
+    restart: "no"
+    profiles:
+      - openshell
+
   openshell-gateway:
     build: *openshell-gateway-build
     image: ghcr.io/bittersecurity/decepticon-openshell-gateway:${DECEPTICON_VERSION:-latest}
@@ -548,7 +577,7 @@ services:
         condition: service_completed_successfully
     command: ["--config", "/etc/openshell/gateway.toml"]
     # The gateway joins decepticon-net (no host networking): langgraph
-    # reaches it by service DNS at openshell-gateway:8080, and the host-net
+    # reaches it by service DNS at https://openshell-gateway:8080, and the host-net
     # sandbox supervisor reaches it via the loopback-published ports below
     # (127.0.0.1:8080 on the host forwards into this container, so the
     # supervisor's hardcoded 127.0.0.1 callback still lands here). Host
@@ -730,6 +759,7 @@ services:
       DECEPTICON_NEO4J_USER: neo4j
       DECEPTICON_NEO4J_PASSWORD: ${NEO4J_PASSWORD:?NEO4J_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}
       DECEPTICON_OPENSHELL_ENDPOINT: ${DECEPTICON_OPENSHELL_ENDPOINT:-}
+      DECEPTICON_OPENSHELL_TLS_DIR: /run/decepticon/openshell-mtls
       DECEPTICON_OPENSHELL_WORKSPACE: ${DECEPTICON_OPENSHELL_WORKSPACE:-default}
       DECEPTICON_OPENSHELL_IMAGE: ${DECEPTICON_OPENSHELL_IMAGE:-ghcr.io/bittersecurity/decepticon-sandbox:${DECEPTICON_VERSION:-latest}}
       DECEPTICON_PUBLIC_WEB_IMAGE: ${DECEPTICON_PUBLIC_WEB_IMAGE:-${DECEPTICON_OPENSHELL_IMAGE:-ghcr.io/bittersecurity/decepticon-sandbox:${DECEPTICON_VERSION:-latest}}}
@@ -752,6 +782,7 @@ services:
         target: /run/decepticon/trusted/${DECEPTICON_RUNTIME_ENGAGEMENT:-unbound}/approvals
         bind:
           create_host_path: false
+      - openshell_client_tls:/run/decepticon/openshell-mtls:ro
     secrets:
       - decepticon_litellm_key
     depends_on:
@@ -765,6 +796,9 @@ services:
         condition: service_started
       neo4j:
         condition: service_healthy
+      openshell-client-bundle:
+        condition: service_completed_successfully
+        required: false
     healthcheck:
       test: ["CMD", "decepticon-quantum-server", "healthcheck"]
       interval: 5s
@@ -1195,6 +1229,7 @@ volumes:
   neo4j_logs:
   bhce_neo4j_data:
   bhce_neo4j_logs:
+  openshell_client_tls:
 
 networks:
   decepticon-net:

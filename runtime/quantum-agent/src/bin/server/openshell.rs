@@ -6,14 +6,14 @@ use decepticon_quantum_runtime::{
     bash::admitted_bash_tools,
     browser::admitted_browser_tools,
     sandbox::{
-        backend::admitted_engagement_backend, local::LocalBindingResolver,
+        backend::admitted_engagement_backend, gateway::client_config, local::LocalBindingResolver,
         public_web::PublicWebSandbox, roe::PolicyOptions,
     },
     sandbox_notification::SandboxNotificationMiddleware,
     verification,
     web::public_web_tools,
 };
-use openshell_sdk::{ClientConfig, OpenShellClient, ServiceStatus};
+use openshell_sdk::{OpenShellClient, ServiceStatus};
 use quantum_agent_harness::agents::MiddlewareRef;
 use quantum_agent_harness::prelude::{BackendRef, ToolRef};
 
@@ -35,12 +35,7 @@ pub(super) fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, Str
     if endpoint.is_empty() {
         return Ok(None);
     }
-    let gateway = if endpoint.contains("://") {
-        endpoint
-    } else {
-        format!("http://{endpoint}")
-    };
-    let config = ClientConfig::new(gateway);
+    let config = client_config(&endpoint)?;
     // `main_with` calls graph setup inside its multithreaded Tokio runtime.
     let client = tokio::task::block_in_place(|| {
         tokio::runtime::Handle::current().block_on(async move {

@@ -336,7 +336,10 @@ migrated. Source Compose starting Quantum is not A5 completion.
 Set `DECEPTICON_OPENSHELL_ENDPOINT` to the local gateway host and port, such as
 `openshell-gateway:8080` (compose service DNS) or `127.0.0.1:8080` (the
 gateway's loopback-published host port), to opt into the admitted OpenShell file and Bash
-tools. The server accepts a full `http://` or `https://` URL as well. It uses
+tools. A bare `host:port` means `https://`, and `DECEPTICON_OPENSHELL_TLS_DIR`
+must then name a directory holding `ca.crt`, `tls.crt` and `tls.key` for the
+gateway's mTLS. Compose sets both. A full `http://` URL is still accepted for a
+plaintext gateway you run yourself; the shipped gateway refuses it. It uses
 `DECEPTICON_OPENSHELL_WORKSPACE` (default `default`), optional
 `DECEPTICON_OPENSHELL_IMAGE`, and the same RoE policy environment options as
 the Python host. An invalid or unavailable configured gateway stops startup.

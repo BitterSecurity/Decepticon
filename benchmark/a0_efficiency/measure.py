@@ -138,9 +138,7 @@ def render_openshell(run_dir: Path) -> tuple[Path, Path]:
     data_dir = run_dir / "openshell"
     data_dir.mkdir(parents=True, exist_ok=True)
     text = (run_dir / "source-gateway.docker.toml").read_text(encoding="utf-8")
-    text = text.replace("/var/lib/openshell", str(data_dir)).replace(
-        "allow_unauthenticated_users = false", "allow_unauthenticated_users = true"
-    )
+    text = text.replace("/var/lib/openshell", str(data_dir))
     toml_path = run_dir / "openshell-gateway.toml"
     toml_path.write_text(text, encoding="utf-8")
     os.chmod(toml_path, 0o600)
@@ -272,7 +270,6 @@ def measure(args: argparse.Namespace) -> int:
             "DECEPTICON_HOME": str(home),
             "DECEPTICON_TELEMETRY": "off",
             "DO_NOT_TRACK": "1",
-            "DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED": "1",
             "DECEPTICON_OPENSHELL_ENDPOINT": "openshell-gateway:8080",
             "DECEPTICON_COMPUTE_ENGINE": "docker",
             "OPENSHELL_DATA_DIR": str(data_dir),

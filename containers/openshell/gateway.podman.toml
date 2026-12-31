@@ -31,10 +31,20 @@ bind_address        = "0.0.0.0:8080"
 health_bind_address = "0.0.0.0:8081"
 log_level           = "info"
 compute_driver      = "podman"
-disable_tls         = true
+guest_tls_ca        = "@DATA@/tls/ca.crt"
 
-# Authenticated by default; local-dev opt-in via
-# DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1 (see gateway.docker.toml).
+# TLS and mTLS user auth from the bundle openshell-gateway-init generates. A
+# caller needs a client certificate from this CA. guest_tls_ca above is what the
+# sandbox supervisor verifies on its https callback.
+[openshell.gateway.tls]
+cert_path      = "@DATA@/tls/server/tls.crt"
+key_path       = "@DATA@/tls/server/tls.key"
+client_ca_path = "@DATA@/tls/ca.crt"
+
+[openshell.gateway.mtls_auth]
+enabled = true
+
+# Every user call must be authenticated. Supervisors use the JWT keys below.
 [openshell.gateway.auth]
 allow_unauthenticated_users = false
 
@@ -50,8 +60,6 @@ default_image         = "ghcr.io/bittersecurity/decepticon-sandbox:latest"
 sandbox_runtime_path  = "/usr/local/libexec/openshell/openshell-sandbox"
 supervisor_image      = "quay.io/ai-openshell/supervisor:0.1.15"
 image_pull_policy     = "if_not_present"
-# Empty -> the driver auto-selects loopback on Linux using the gateway port.
-grpc_endpoint         = ""
 ssh_socket_path       = "/run/openshell/ssh.sock"
 # Podman bridge network the driver manages for sandbox resources.
 network_name          = "decepticon-openshell"

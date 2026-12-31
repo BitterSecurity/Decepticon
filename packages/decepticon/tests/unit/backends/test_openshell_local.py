@@ -594,8 +594,7 @@ def test_actual_sdk_authenticated_loopback_policy_rpc(tmp_path, corrupt):
 
 def test_client_passes_bearer_token_when_env_set(monkeypatch: pytest.MonkeyPatch) -> None:
     """A gateway configured with user auth (e.g. OIDC) is reachable by
-    passing DECEPTICON_OPENSHELL_BEARER_TOKEN through to SandboxClient;
-    without the env var the client stays tokenless (loopback opt-in)."""
+    passing DECEPTICON_OPENSHELL_BEARER_TOKEN through to SandboxClient."""
     import sys
     import types
 
@@ -610,6 +609,7 @@ def test_client_passes_bearer_token_when_env_set(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setitem(sys.modules, "openshell", fake)
     monkeypatch.setenv("DECEPTICON_OPENSHELL_ENDPOINT", "openshell-gateway:8080")
     monkeypatch.setenv("DECEPTICON_OPENSHELL_BEARER_TOKEN", "test-token-123")
+    monkeypatch.delenv("DECEPTICON_OPENSHELL_TLS_DIR", raising=False)
 
     openshell_local._client()
     assert calls == [
@@ -620,6 +620,36 @@ def test_client_passes_bearer_token_when_env_set(monkeypatch: pytest.MonkeyPatch
     monkeypatch.delenv("DECEPTICON_OPENSHELL_BEARER_TOKEN")
     openshell_local._client()
     assert calls == [(("openshell-gateway:8080",), {"timeout": 30.0})]
+
+
+def test_client_presents_the_gateway_bundle_when_tls_dir_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The shipped gateway requires mTLS, so the SDK client gets the bundle."""
+    import sys
+    import types
+
+    calls: list[dict] = []
+
+    class _RecordingClient:
+        def __init__(self, *args, **kwargs) -> None:  # noqa: ANN002, ANN003
+            calls.append(kwargs)
+
+    fake = types.ModuleType("openshell")
+    fake.SandboxClient = _RecordingClient  # type: ignore[attr-defined]
+    fake.TlsConfig = lambda **paths: paths  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "openshell", fake)
+    monkeypatch.setenv("DECEPTICON_OPENSHELL_ENDPOINT", "openshell-gateway:8080")
+    monkeypatch.delenv("DECEPTICON_OPENSHELL_BEARER_TOKEN", raising=False)
+    monkeypatch.setenv("DECEPTICON_OPENSHELL_TLS_DIR", "/bundle")
+
+    openshell_local._client()
+
+    assert calls[0]["tls"] == {
+        "ca_path": Path("/bundle/ca.crt"),
+        "cert_path": Path("/bundle/tls.crt"),
+        "key_path": Path("/bundle/tls.key"),
+    }
 
 
 def test_approval_hash_prefers_trusted_state_and_rejects_workspace_tamper(

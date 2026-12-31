@@ -47,6 +47,7 @@ services:
         target: /run/decepticon/trusted/${DECEPTICON_RUNTIME_ENGAGEMENT:-unbound}/approvals
         bind:
           create_host_path: false
+      - openshell_client_tls:/run/decepticon/openshell-mtls:ro
     networks: !override
       - decepticon-net
     entrypoint: ["/bin/sh", "-ec"]
@@ -125,6 +126,7 @@ services:
       DECEPTICON_NEO4J_USER: neo4j
       DECEPTICON_NEO4J_PASSWORD: ${NEO4J_PASSWORD:?NEO4J_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}
       DECEPTICON_OPENSHELL_ENDPOINT: ${DECEPTICON_OPENSHELL_ENDPOINT:-}
+      DECEPTICON_OPENSHELL_TLS_DIR: /run/decepticon/openshell-mtls
       DECEPTICON_OPENSHELL_WORKSPACE: ${DECEPTICON_OPENSHELL_WORKSPACE:-default}
       DECEPTICON_OPENSHELL_IMAGE: ${DECEPTICON_OPENSHELL_IMAGE:-ghcr.io/bittersecurity/decepticon-sandbox:${DECEPTICON_VERSION:-latest}}
       DECEPTICON_PUBLIC_WEB_IMAGE: ${DECEPTICON_PUBLIC_WEB_IMAGE:-${DECEPTICON_OPENSHELL_IMAGE:-ghcr.io/bittersecurity/decepticon-sandbox:${DECEPTICON_VERSION:-latest}}}
@@ -147,12 +149,19 @@ services:
         condition: service_healthy
       neo4j:
         condition: service_healthy
+      openshell-client-bundle:
+        condition: service_completed_successfully
+        required: false
     healthcheck:
       test: ["CMD", "decepticon-quantum-server", "healthcheck"]
       interval: 5s
       timeout: 3s
       retries: 12
       start_period: ${DECEPTICON_STARTUP_TIMEOUT_SECONDS:-600}s
+
+  openshell-client-bundle:
+    environment:
+      BUNDLE_OWNER: ${DECEPTICON_QUANTUM_UID:?set the host UID}:${DECEPTICON_QUANTUM_GID:?set the host GID}
 
   time-window-resumer:
     image: decepticon-quantum-agent:local

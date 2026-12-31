@@ -3,11 +3,12 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
+use decepticon_quantum_runtime::sandbox::gateway::client_config;
 use decepticon_quantum_runtime::sandbox::local::LocalBindingResolver;
 use decepticon_quantum_runtime::sandbox::roe::{
     PolicyOptions, read_workspace_policy, sandbox_name,
 };
-use openshell_sdk::{ClientConfig, DeleteOptions, OpenShellClient};
+use openshell_sdk::{DeleteOptions, OpenShellClient};
 
 /// Run with an isolated OpenShell gateway and a current-source sandbox image.
 /// The artifact is larger than the ordinary 8 MiB JSON response ceiling after
@@ -20,7 +21,7 @@ async fn live_openshell_downloads_seven_mib_artifact() {
         std::env::var("DECEPTICON_OPENSHELL_ENDPOINT").expect("set DECEPTICON_OPENSHELL_ENDPOINT");
     let image =
         std::env::var("DECEPTICON_OPENSHELL_IMAGE").expect("set DECEPTICON_OPENSHELL_IMAGE");
-    let client = OpenShellClient::connect(ClientConfig::new(endpoint))
+    let client = OpenShellClient::connect(client_config(&endpoint).expect("gateway TLS"))
         .await
         .expect("connect to isolated OpenShell gateway");
     let fixture = tempfile::tempdir().expect("unique host workspace");
