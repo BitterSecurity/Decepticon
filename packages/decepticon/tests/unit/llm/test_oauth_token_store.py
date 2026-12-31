@@ -8,6 +8,7 @@ the same way ``test_litellm_dynamic_config.py`` does.
 
 from __future__ import annotations
 
+import errno
 import importlib.util
 import json
 import os
@@ -85,6 +86,57 @@ def test_read_json_file_returns_none_on_invalid_json(tmp_path: Path) -> None:
     path = tmp_path / "bad.json"
     path.write_text("{not-json")
     assert read_json_file(path) is None
+
+
+@pytest.mark.parametrize("contents", [b"{private-json", b"private-encoding\xff"])
+def test_invalid_document_warning_omits_private_data(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, contents: bytes
+) -> None:
+    path = tmp_path / "private-account.json"
+    path.write_bytes(contents)
+    assert read_json_file(path) is None
+    assert "JSON" in caplog.text
+    assert "private-" not in caplog.text
+
+
+def test_read_warning_omits_private_data(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    path = tmp_path / "private-account.json"
+    with patch.object(
+        Path, "read_text", side_effect=PermissionError(errno.EACCES, "private-detail", str(path))
+    ):
+        assert read_json_file(path) is None
+    assert "EACCES" in caplog.text
+    assert "private-" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("operation", "error_number", "expected"),
+    [
+        ("pathlib.Path.mkdir", errno.EACCES, "EACCES"),
+        ("tempfile.mkstemp", errno.EROFS, "EROFS"),
+        ("os.fsync", errno.ENOSPC, "ENOSPC"),
+        ("os.replace", errno.EBUSY, "EBUSY"),
+        ("os.replace", None, "unknown"),
+    ],
+)
+def test_failed_save_preserves_original_and_warns_without_private_data(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    operation: str,
+    error_number: int | None,
+    expected: str,
+) -> None:
+    path = tmp_path / "private-account.json"
+    path.write_bytes(b'{"value":"private-before"}')
+    failure = OSError(error_number, "private-detail", str(path))
+    with patch(operation, side_effect=failure):
+        assert write_json_atomic(path, {"value": "private-after"}) is False
+    assert path.read_bytes() == b'{"value":"private-before"}'
+    assert list(tmp_path.iterdir()) == [path]
+    assert expected in caplog.text
+    assert "not saved" in caplog.text
+    assert "private-" not in caplog.text
+    assert str(tmp_path) not in caplog.text
 
 
 def test_read_json_file_returns_none_when_top_level_is_not_dict(tmp_path: Path) -> None:
