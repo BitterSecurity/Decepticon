@@ -59,8 +59,10 @@ def test_compose_image_versions(tmp_path: Path, version: str, expected: str) -> 
         for image in completed.stdout.splitlines()
         if image.startswith("ghcr.io/bittersecurity/decepticon-")
     ]
-    assert len(images) == 8  # Quantum server and resumer share one image.
-    assert len(set(images)) == 7
+    # The Quantum server and resumer share one image, as do the OpenShell
+    # gateway and its init job.
+    assert len(images) == 10
+    assert len(set(images)) == 8
     assert not any("decepticon-public-web:" in image for image in images)
     assert all(image.endswith(f":{expected}") for image in images), images
 
