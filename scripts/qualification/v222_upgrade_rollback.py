@@ -1836,7 +1836,7 @@ class Proof:
                 recovery = self.run_reentry_plan(recovery=True)
                 self.check(
                     phase,
-                    "temporary rollback copy passes ordinary preflight with one verified baseline counter",
+                    "temporary and staged rollback copies pass ordinary preflight with one verified baseline counter",
                     recovery == "temporary counter recovery verified",
                     recovery,
                 )
@@ -1958,11 +1958,18 @@ class Proof:
                 "--mount",
                 f"type=volume,src={self.project}_langgraph_data,dst=/source,readonly",
             ]
-        command = (
-            f"exec python_checkpoint_migrate {action} "
+        target = (
             '"postgresql://decepticon:${POSTGRES_PASSWORD}@127.0.0.1:5432/'
             'decepticon_quantum?options=-cdefault_transaction_read_only%3Don"'
         )
+        command = f"exec python_checkpoint_migrate {action} {target}"
+        if recovery:
+            inputs.extend(["--tmpfs", "/output:rw,noexec,nosuid,nodev,mode=0700"])
+            command = (
+                f"set -e; python_checkpoint_migrate {action} {target}; "
+                f"copy=$(python_checkpoint_migrate stage-retry-recovery /baseline /source {target} /output); "
+                'exec python_checkpoint_migrate preflight "/output/$copy"'
+            )
         try:
             done = subprocess.run(
                 [
@@ -2016,6 +2023,7 @@ class Proof:
             if (
                 done.stdout
                 == b"temporary copy passed preflight with 1 baseline counter(s); no source or target writes\n"
+                b"SOURCE is decodable and eligible; target was not contacted\n"
                 and not done.stderr
             ):
                 return "temporary counter recovery verified"

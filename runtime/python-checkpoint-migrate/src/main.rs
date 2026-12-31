@@ -141,7 +141,7 @@ impl Ord for HashableValue {
     }
 }
 
-const USAGE: &str = "usage: python_checkpoint_migrate [-h] {inspect,catalog,run-catalog,preflight,migrate,verify} SOURCE [TARGET]\n       python_checkpoint_migrate {plan-reentry,check-retry-recovery} BASELINE SOURCE TARGET\n       python_checkpoint_migrate check-retained-chat TARGET < REFERENCE.json";
+const USAGE: &str = "usage: python_checkpoint_migrate [-h] {inspect,catalog,run-catalog,preflight,migrate,verify} SOURCE [TARGET]\n       python_checkpoint_migrate {plan-reentry,check-retry-recovery} BASELINE SOURCE TARGET\n       python_checkpoint_migrate stage-retry-recovery BASELINE SOURCE TARGET OUTPUT_PARENT\n       python_checkpoint_migrate check-retained-chat TARGET < REFERENCE.json";
 const OPS: &str = ".langgraph_ops.pckl";
 
 const QUANTUM_KEYS: &[&str] = &[
@@ -215,7 +215,7 @@ enum Action {
     RetainedChat(OsString),
     Migrate(OsString, OsString),
     Verify(OsString, OsString),
-    CheckRetryRecovery(OsString, OsString, OsString),
+    CheckRetryRecovery(OsString, OsString, OsString, Option<OsString>),
     PlanReentry(OsString, OsString, OsString),
 }
 
@@ -410,7 +410,11 @@ fn parse_args() -> Result<Option<Action>, String> {
             b.clone(),
             s.clone(),
             t.clone(),
+            None,
         ))),
+        [a, b, s, t, parent] if a == "stage-retry-recovery" => Ok(Some(
+            Action::CheckRetryRecovery(b.clone(), s.clone(), t.clone(), Some(parent.clone())),
+        )),
         [a, b, s, t] if a == "plan-reentry" => {
             Ok(Some(Action::PlanReentry(b.clone(), s.clone(), t.clone())))
         }
@@ -434,8 +438,13 @@ fn run(action: Action) -> io::Result<()> {
         Action::Preflight(source) => preflight(Path::new(&source)),
         Action::Migrate(source, target) => migrate(Path::new(&source), &uri(&target)?),
         Action::Verify(source, target) => verify(Path::new(&source), &uri(&target)?),
-        Action::CheckRetryRecovery(baseline, source, target) => {
-            reentry::check_retry_recovery(Path::new(&baseline), Path::new(&source), &uri(&target)?)
+        Action::CheckRetryRecovery(baseline, source, target, parent) => {
+            reentry::check_retry_recovery(
+                Path::new(&baseline),
+                Path::new(&source),
+                &uri(&target)?,
+                parent.as_deref().map(Path::new),
+            )
         }
         Action::PlanReentry(baseline, source, target) => {
             reentry::plan_reentry(Path::new(&baseline), Path::new(&source), &uri(&target)?)

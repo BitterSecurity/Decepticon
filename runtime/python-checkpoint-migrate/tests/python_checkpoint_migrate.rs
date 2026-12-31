@@ -311,6 +311,23 @@ path.write_bytes(pickle.dumps(ops, protocol=2))
     ];
     let retry_path = current.join(".langgraph_retry_counter.pckl");
     let saved_counts = fs::read(&retry_path).unwrap();
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    let output = tempfile::tempdir().unwrap();
+    fs::set_permissions(output.path(), fs::Permissions::from_mode(0o700)).unwrap();
+    let stage = |parent: &std::path::Path| {
+        cli(&[
+            "stage-retry-recovery",
+            recovery[1],
+            recovery[2],
+            recovery[3],
+            parent.to_str().unwrap(),
+        ])
+    };
+    let refused = |parent: &std::path::Path| {
+        let result = stage(parent);
+        assert!(!result.status.success() && result.stdout.is_empty());
+    };
+    refused(output.path());
     let present = cli(&recovery);
     assert!(!present.status.success());
     assert!(present.stdout.is_empty());
@@ -338,6 +355,7 @@ p.write_bytes(pickle.dumps(counts,protocol=2))
             .unwrap()
             .success()
     );
+    refused(output.path());
     let wrong_backup = cli(&recovery);
     assert!(!wrong_backup.status.success() && wrong_backup.stdout.is_empty());
     assert!(
@@ -345,6 +363,62 @@ p.write_bytes(pickle.dumps(counts,protocol=2))
             .contains("SOURCE differs from migration receipt")
     );
     fs::write(&baseline_retry, &saved_counts).unwrap();
+    let alias = dir.path().join("alias");
+    symlink(output.path(), &alias).unwrap();
+    refused(&alias);
+    for parent in [&baseline, &current] {
+        fs::set_permissions(parent, fs::Permissions::from_mode(0o700)).unwrap();
+        refused(parent);
+    }
+    fs::set_permissions(output.path(), fs::Permissions::from_mode(0o755)).unwrap();
+    refused(output.path());
+    fs::set_permissions(output.path(), fs::Permissions::from_mode(0o700)).unwrap();
+    assert_eq!(fs::read_dir(output.path()).unwrap().count(), 0);
+    let mut copies = Vec::new();
+    for _ in 0..2 {
+        let result = stage(output.path());
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let relative = String::from_utf8(result.stdout).unwrap();
+        assert!(
+            relative.starts_with("python-checkpoint-migrate-")
+                && relative.ends_with("/recovered\n")
+        );
+        let copy = output.path().join(relative.trim());
+        assert!(cli(&["preflight", copy.to_str().unwrap()]).status.success());
+        copies.push(copy);
+    }
+    assert_ne!(copies[0], copies[1]);
+    for copy in &copies {
+        assert_eq!(
+            fs::metadata(copy).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
+        assert_eq!(
+            fs::read_dir(copy).unwrap().count(),
+            fs::read_dir(&current).unwrap().count()
+        );
+        for entry in fs::read_dir(&current).unwrap() {
+            let entry = entry.unwrap();
+            let expected = if entry.path() == retry_path {
+                &baseline
+            } else {
+                &current
+            };
+            let file = copy.join(entry.file_name());
+            assert_eq!(
+                fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+                0o600
+            );
+            assert_eq!(
+                fs::read(file).unwrap(),
+                fs::read(expected.join(entry.file_name())).unwrap()
+            );
+        }
+    }
     let recovered = cli(&recovery);
     assert!(
         recovered.status.success(),
@@ -399,6 +473,8 @@ p.write_bytes(pickle.dumps(counts, protocol=2))
     assert!(!standalone.status.success());
     assert!(String::from_utf8_lossy(&standalone.stderr).contains("no saved claim counter"));
     fs::write(&retry, b"\x80\x02}.").unwrap();
+    refused(output.path());
+    assert_eq!(fs::read_dir(output.path()).unwrap().count(), 2);
     let unrecoverable = cli(&recovery);
     assert!(!unrecoverable.status.success() && unrecoverable.stdout.is_empty());
     let missing_new = cli(&args);

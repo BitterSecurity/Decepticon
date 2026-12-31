@@ -644,20 +644,44 @@ fn verified_pair(
     Ok((original, current))
 }
 
-/// Rehearse only a complete counter-file loss. Never overwrite a nonempty
+/// Recover only a complete counter-file loss. Never overwrite a nonempty
 /// counter set or infer attempts for a new run. The two source directories
 /// stay read-only. This says nothing about merging histories into the target.
 pub(super) fn check_retry_recovery(
     baseline: &Path,
     source: &Path,
     target: &TargetDb,
+    output_parent: Option<&Path>,
 ) -> io::Result<()> {
     const RETRY: &str = ".langgraph_retry_counter.pckl";
     let (original, current) = verified_pair(baseline, source, target)?;
     let count = original.decoded.runs.len();
     // With an empty retry dict, prepare_with_baseline already required an
     // exact match of every full pickle run by ID before borrowing any count.
-    let work = WorkDir::create()?;
+    let work = if let Some(parent) = output_parent {
+        #[cfg(unix)]
+        use std::os::unix::fs::PermissionsExt;
+        let path = std::path::absolute(parent)?;
+        let parent = fs::canonicalize(&path)?;
+        let metadata = fs::metadata(&parent)?;
+        #[cfg(unix)]
+        let private = metadata.permissions().mode() & 0o777 == 0o700;
+        #[cfg(not(unix))]
+        let private = false;
+        if path != parent
+            || !metadata.is_dir()
+            || !private
+            || parent.starts_with(fs::canonicalize(baseline)?)
+            || parent.starts_with(fs::canonicalize(source)?)
+        {
+            return Err(io::Error::other(
+                "OUTPUT_PARENT must be a private directory outside both inputs; use a fresh mode 0700 directory without symlinks",
+            ));
+        }
+        WorkDir::create_in(&parent)?
+    } else {
+        WorkDir::create()?
+    };
     copy_store(&current.store.dir, &work.source)?;
     if open_source(&work.source)?.files != current.store.files {
         return Err(io::Error::other("rollback copy differs from SOURCE"));
@@ -677,22 +701,44 @@ pub(super) fn check_retry_recovery(
             "baseline retry file changed during recovery",
         ));
     }
-    fs::write(&retry, bytes)?;
+    fs::write(&retry, &bytes)?;
     // Ordinary preparation has no baseline fallback. Compare every decoded
     // collection, including the exact attempt count, to the verified pair.
     let recovered = prepare_source(&work.source)?;
-    if !same_decoded(&recovered.decoded, &current.decoded)? {
+    let mut expected = current.before.clone();
+    expected.insert(RETRY.to_owned(), hex(&Sha256::digest(&bytes)));
+    if recovered.before != expected || !same_decoded(&recovered.decoded, &current.decoded)? {
         return Err(io::Error::other(
             "recovered copy differs from the verified rollback data",
         ));
     }
-    work._root.close()?;
+
     if open_source(baseline)?.files != original.store.files
         || open_source(source)?.files != current.store.files
     {
         return Err(io::Error::other("SOURCE changed during retry recovery"));
     }
     require_stopped(&target.uri, "target")?;
+    if output_parent.is_some() {
+        // Publish only after both inputs and the stopped target have been rechecked.
+        // A process interrupted before this point leaves no named recovery copy.
+        if open_source(&work.source)?.files != recovered.store.files {
+            return Err(io::Error::other(
+                "staged files changed during retry recovery",
+            ));
+        }
+        let root = work._root.path();
+        let name = root
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| io::Error::other("invalid generated directory name"))?
+            .to_owned();
+        fs::rename(&work.source, root.join("recovered"))?;
+        let _ = work._root.keep();
+        println!("{name}/recovered");
+        return Ok(());
+    }
+    work._root.close()?;
     println!(
         "temporary copy passed preflight with {count} baseline counter(s); no source or target writes"
     );

@@ -417,8 +417,10 @@ class RollbackReadbackTests(unittest.TestCase):
                     proof.run_reentry_plan() == "registration history identified", passed
                 )
         proof.args.workspace = "legacy"
-        recovered = b"temporary copy passed preflight with 1 baseline counter(s); no source or target writes\n"
+        temporary = b"temporary copy passed preflight with 1 baseline counter(s); no source or target writes\n"
+        recovered = temporary + b"SOURCE is decodable and eligible; target was not contacted\n"
         for code, output, error, passed in (
+            (0, temporary, b"", False),
             (0, recovered, b"", True),
             (1, recovered, b"synthetic-private-value", False),
             (0, recovered, b"unexpected", False),
@@ -433,6 +435,9 @@ class RollbackReadbackTests(unittest.TestCase):
                 args = run.call_args.args[0]
                 self.assertNotIn("synthetic-private-value", str(args))
                 self.assertIn("check-retry-recovery /baseline /source", args[-1])
+                self.assertIn("stage-retry-recovery /baseline /source", args[-1])
+                self.assertIn('preflight "/output/$copy"', args[-1])
+                self.assertIn("/output:rw,noexec,nosuid,nodev,mode=0700", args)
                 self.assertIn("default_transaction_read_only%3Don", args[-1])
                 self.assertEqual(sum(item.endswith(",readonly") for item in args), 2)
         collision = "new SOURCE thread collides with target data"

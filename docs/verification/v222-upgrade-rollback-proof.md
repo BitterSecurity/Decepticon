@@ -914,6 +914,30 @@ reporting success. The standalone source check still runs and reports its
 own failure. This rehearsal neither repairs the live source nor authorizes
 database re-entry, assistant history reconciliation or rollback.
 
+### Keeping a verified recovery copy
+
+On Linux, stop both installations and preserve the original stores. Use
+the same receipt, journal keys and read-only PostgreSQL connection as
+`check-retry-recovery`. Choose a private mode 0700 directory outside both
+inputs, with no symlink components. Treat the output as sensitive chat data.
+
+```sh
+parent=$(mktemp -d) || exit 1
+copy=$(python_checkpoint_migrate stage-retry-recovery \
+  "$BASELINE" "$SOURCE" "$TARGET" "$parent") || exit 1
+python_checkpoint_migrate preflight "$parent/$copy"
+```
+
+Each successful call prints only a generated relative path ending in
+`/recovered`. Only use that path after a zero exit status. A process
+interruption can leave partial temporary files. Keep those separate.
+The helper checks the full file hashes against the stopped source with
+only the verified backup counter file substituted. It also compares the
+decoded data and rechecks both input stores and the stopped target before
+naming the output. The installed test uses a private tmpfs and runs preflight
+in a fresh process. The original standalone preflight remains independent.
+No command here installs the copy, updates a receipt or starts a service.
+
 ### Planning separate assistant histories
 
 In [run 52867877784](https://github.com/BitterSecurity/Decepticon/actions/runs/52867877784)
