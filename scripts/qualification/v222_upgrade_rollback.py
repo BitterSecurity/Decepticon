@@ -416,14 +416,16 @@ class Install:
             [str(self.launcher), "serve", "--engagement", ENGAGEMENT, "--no-update"],
         )
 
-    def stop(self, label: str) -> None:
-        self.run(label, [str(self.launcher), "stop"])
+    def stop(self, label: str) -> int:
+        code, _ = self.run(label, [str(self.launcher), "stop"])
+        return code
 
 
 class Proof:
     def __init__(self, args: argparse.Namespace) -> None:
         self.args = args
-        suffix = secrets.token_hex(3)
+        suffix = secrets.token_hex(8)
+        self.prepared: dict[str, Install] = {}
         self.project = f"dcrollback{suffix}"
         self.report_dir = Path(args.report_dir).resolve()
         self.report_dir.mkdir(parents=True, exist_ok=True)
@@ -2395,6 +2397,7 @@ class Proof:
         return f"unclassified planner failure (exit {code})"
 
     def rollback_from_backup(self, before: dict[str, object]) -> None:
+        self.prepare_project(self.restored_project, self.restored)
         code, output = self.install.run(
             "restore",
             [
@@ -2497,25 +2500,106 @@ class Proof:
             == self.source_sha256["before-candidate-return"],
         )
 
+    @staticmethod
+    def project_resources(project: str) -> dict[str, list[str]]:
+        """Only query a generated Compose namespace, never the host inventory."""
+        if not re.fullmatch(r"dcrollback[0-9a-f]{16}b?", project):
+            raise ValueError("expected a disposable project name")
+        resources = {}
+        for kind, args in (
+            ("containers", ["ps", "-aq", "--no-trunc"]),
+            ("volumes", ["volume", "ls", "-q"]),
+            ("networks", ["network", "ls", "-q", "--no-trunc"]),
+        ):
+            resources[kind] = subprocess.check_output(
+                ["docker", *args, "--filter", f"label=com.docker.compose.project={project}"],
+                stderr=subprocess.DEVNULL,
+                text=True,
+                timeout=30,
+            ).split()
+        return resources
+
+    def prepare_project(self, project: str, install: Install) -> None:
+        if (project, install) not in (
+            (self.project, self.install),
+            (self.restored_project, self.restored),
+        ):
+            raise ValueError("unexpected project binding")
+        self.require(
+            "preflight",
+            "disposable project and install path are unused",
+            not os.path.lexists(install.root) and not any(self.project_resources(project).values()),
+            "choose a fresh disposable project before installation",
+        )
+        if install is self.install:
+            install.root.mkdir(mode=0o700)
+        self.prepared[project] = install
+
     def cleanup(self) -> None:
-        for project in (self.project, self.restored_project):
-            label = f"label=com.docker.compose.project={project}"
-            for list_args, remove_args in (
-                (["ps", "-aq"], ["rm", "-f"]),
-                (["volume", "ls", "-q"], ["volume", "rm"]),
-                (["network", "ls", "-q"], ["network", "rm"]),
-            ):
-                ids = subprocess.check_output(
-                    ["docker", *list_args, "--filter", label], text=True
-                ).split()
-                if ids:
-                    subprocess.run(["docker", *remove_args, *ids], stdout=subprocess.DEVNULL)
+        for project, install in self.prepared.items():
+            try:
+                if install.launcher.exists() and (install.home / ".env").exists():
+                    env = install.env
+                    if any(
+                        env.get(key) != project
+                        for key in ("DECEPTICON_COMPOSE_PROJECT", "DECEPTICON_STACK_NAME")
+                    ):
+                        self.check(
+                            "cleanup",
+                            "launcher belongs to disposable project",
+                            False,
+                            "project binding changed, refusing launcher stop",
+                        )
+                    else:
+                        code = install.stop("final-stop")
+                        if code:
+                            self.check(
+                                "cleanup", "stop disposable installation", False, {"exit": code}
+                            )
+            except (OSError, subprocess.SubprocessError, ValueError) as error:
+                self.check("cleanup", "stop disposable installation", False, type(error).__name__)
+            if self.args.keep:
+                continue
+            try:
+                resources = self.project_resources(project)
+                for kind, command in (
+                    ("containers", ["rm", "-f"]),
+                    ("volumes", ["volume", "rm"]),
+                    ("networks", ["network", "rm"]),
+                ):
+                    if resources[kind]:
+                        result = subprocess.run(
+                            ["docker", *command, *resources[kind]],
+                            stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL,
+                            timeout=120,
+                        )
+                        if result.returncode:
+                            self.check(
+                                "cleanup",
+                                f"remove disposable {kind}",
+                                False,
+                                {
+                                    "exit": result.returncode,
+                                    "next": "inspect remaining project resources locally",
+                                },
+                            )
+                remaining = self.project_resources(project)
+                self.check(
+                    "cleanup",
+                    "no disposable project resources remain",
+                    not any(remaining.values()),
+                    {k: len(v) for k, v in remaining.items()},
+                )
+            except (OSError, subprocess.SubprocessError, ValueError) as error:
+                self.check("cleanup", "verify project cleanup", False, type(error).__name__)
 
     def run(self) -> int:
         stub = None
         try:
             self.candidate_image_ids = self.inspect_candidate_images()
             stub = self.start_stub()
+            self.prepare_project(self.project, self.install)
             self.install_old()
             before = self.seed()
             code, output = self.install.run("old-stop", [str(self.install.launcher), "stop"])
@@ -2552,11 +2636,7 @@ class Proof:
             if not isinstance(error, (RuntimeError, subprocess.SubprocessError, OSError)):
                 raise
         finally:
-            for install in (self.install, self.restored):
-                if install.launcher.exists() and (install.home / ".env").exists():
-                    install.stop("final-stop")
-            if not self.args.keep:
-                self.cleanup()
+            self.cleanup()
             if stub is not None:
                 stub.shutdown()
             outcome, exit_code = self.outcome()

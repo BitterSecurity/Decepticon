@@ -9,6 +9,87 @@ from unittest.mock import Mock
 from scripts.qualification.v222_upgrade_rollback import Proof
 
 
+class CleanupTests(unittest.TestCase):
+    def test_collision_or_failed_inventory_never_authorizes_cleanup(self):
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        for case in ("path", "volume", "daemon"):
+            with self.subTest(case=case), TemporaryDirectory() as root, redirect_stdout(StringIO()):
+                proof = Proof(Mock(report_dir=root, keep=False))
+                proof.install.root = Path(root) / "disposable"
+                if case == "path":
+                    proof.install.root.mkdir()
+                with patch("subprocess.check_output") as query, patch("subprocess.run") as remove:
+                    query.side_effect = (
+                        OSError("private-value") if case == "daemon" else ["", "old", ""]
+                    )
+                    with self.assertRaises((OSError, RuntimeError)):
+                        proof.prepare_project(proof.project, proof.install)
+                    proof.cleanup()
+                    remove.assert_not_called()
+                    self.assertEqual(proof.prepared, {})
+
+    def test_cleanup_requires_successful_deletion_and_empty_recheck(self):
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        for case in ("ok", "keep", "remove-failed", "residue", "daemon", "changed", "stop-failed"):
+            with (
+                self.subTest(case=case),
+                TemporaryDirectory() as root,
+                redirect_stdout(StringIO()) as log,
+            ):
+                proof = Proof(Mock(report_dir=root, keep=case == "keep"))
+                proof.install.root = Path(root) / "disposable"
+                with (
+                    patch("subprocess.check_output", return_value="") as query,
+                    patch("subprocess.run") as remove,
+                ):
+                    proof.prepare_project(proof.project, proof.install)
+                    query.reset_mock()
+                    query.side_effect = [
+                        "",
+                        "private-volume",
+                        "",
+                        "",
+                        "private-volume" if case == "residue" else "",
+                        "",
+                    ]
+                    if case == "daemon":
+                        query.side_effect = OSError("private-value")
+                    if case in ("changed", "stop-failed"):
+                        proof.install.launcher = proof.install.root / "launcher"
+                        proof.install.launcher.touch()
+                        proof.install.home = proof.install.root
+                        stack = "private-value" if case == "changed" else proof.project
+                        (proof.install.home / ".env").write_text(
+                            f"DECEPTICON_STACK_NAME={stack}\nDECEPTICON_COMPOSE_PROJECT={proof.project}\n"
+                        )
+                        proof.install.stop = Mock(return_value=1)
+                    remove.return_value.returncode = int(case == "remove-failed")
+                    proof.cleanup()
+                    if case == "changed":
+                        proof.install.stop.assert_not_called()
+                    if case == "stop-failed":
+                        proof.install.stop.assert_called_once_with("final-stop")
+                    if case in ("keep", "daemon"):
+                        remove.assert_not_called()
+                    else:
+                        self.assertEqual(remove.call_count, 1)
+                        self.assertEqual(
+                            remove.call_args.args[0], ["docker", "volume", "rm", "private-volume"]
+                        )
+                    for call in query.call_args_list:
+                        self.assertEqual(
+                            call.args[0][-1], f"label=com.docker.compose.project={proof.project}"
+                        )
+                    self.assertEqual(
+                        proof.outcome()[0], "passed" if case in ("ok", "keep") else "failed"
+                    )
+                    self.assertNotIn("private-", log.getvalue() + str(proof.checks))
+
+
 class LegacyDecisionTests(unittest.TestCase):
     def test_only_measured_refusal_blocks_instead_of_failing(self):
         from tempfile import TemporaryDirectory

@@ -185,8 +185,16 @@ Add `--dataset state-only` or `--restart-before-upgrade` for the other two cases
 The script writes `report.json` with an `outcome` and a log per launcher command.
 Only `passed` exits 0. A failed check exits 1 even when other checks are blocked.
 When the only outstanding checks are blocked, the result is `blocked` and
-the exit code is 2. Blocked checks carry `passed: false` and `blocked: true`. It removes its containers and volumes unless `--keep` is given,
-and leaves its `/tmp/decepticon-rollback-*` directories, which hold the backup.
+the exit code is 2. Blocked checks carry `passed: false` and `blocked: true`.
+Before installation the harness requires an unused directory and checks for
+existing containers, volumes and networks with its generated Compose project
+label. A collision stops the test before it can manage that project. By
+default it removes resources bearing the prepared project label and checks
+again. A failed removal or an incomplete check fails qualification. Use a
+dedicated Docker host and keep other workloads out of the generated project.
+`--keep` skips resource removal and its verification. The local
+`/tmp/decepticon-rollback-*` directories contain private test data and
+backups and remain after the run.
 
 The current script has no local public-web image workaround: the candidate
 must start from the versioned `decepticon-sandbox` image shipped with its web
