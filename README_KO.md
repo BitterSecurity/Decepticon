@@ -105,7 +105,7 @@ pip install "decepticon[neo4j]"     # + 지식그래프 공격체인 도구
 
 ## 벤치마크
 
-[Bitter Security의 XBOW 검증 결과](benchmark/results/README.md)에서 Decepticon은 23개 웹 공격 유형에 걸쳐 **104개 과제 중 102개(98.08%)**를 해결했습니다. 소스 코드 없이 과제별 취약점 태그를 힌트로 제공한 블랙박스 평가입니다.
+[Bitter Security의 XBOW 검증 결과](benchmark/results/README.md)에서 Decepticon은 23개 웹 공격 유형에 걸쳐 104개 과제 중 **102개**를 해결했습니다. 통과율은 <strong>98.08%</strong>입니다. 소스 코드 없이 과제별 취약점 태그를 힌트로 제공한 블랙박스 평가입니다.
 
 <div align="center">
   <picture>
