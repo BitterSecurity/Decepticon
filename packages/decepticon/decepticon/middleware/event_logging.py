@@ -12,6 +12,7 @@ prompts or tool output:
 
 * before a model call  → :attr:`EventType.LLM_CALL`     (message count, model)
 * after a model call   → :attr:`EventType.LLM_RESPONSE` (token/stop info if cheap)
+* on a model failure   → :attr:`EventType.LLM_ERROR`    (model, failure category only)
 * before a tool call   → :attr:`EventType.TOOL_CALL`    (tool name + redacted args)
 * after a tool call    → :attr:`EventType.TOOL_RESULT`  (status + output length)
 
@@ -44,6 +45,7 @@ from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware
 from langchain_core.messages import ToolMessage
+from langgraph.errors import GraphBubbleUp
 from langgraph.types import Command
 from typing_extensions import override
 
@@ -513,6 +515,21 @@ class EventLogMiddleware(AgentMiddleware):
                 payload["stop"] = stop
         self._safe_append(event_log, EventType.LLM_RESPONSE, payload, agent, sid)
 
+    def _emit_llm_error(self, request: Any, exc: Exception) -> None:
+        """Record that a call failed and its class — never the provider's text,
+        which can echo prompts, endpoints, or credentials."""
+        event_log, agent, sid = self._context(request)
+        if event_log is None:
+            return
+        try:
+            from decepticon.llm.factory import llm_error_category
+
+            category = llm_error_category(exc)
+        except Exception:  # noqa: BLE001 — must not mask the provider error
+            category = "other"
+        payload = {"category": category, "model": _model_name(request)}
+        self._safe_append(event_log, EventType.LLM_ERROR, payload, agent, sid)
+
     def _emit_tool_call(self, request: Any) -> None:
         event_log, agent, sid = self._context(request)
         if event_log is None:
@@ -679,7 +696,13 @@ class EventLogMiddleware(AgentMiddleware):
     def wrap_model_call(self, request, handler):
         self._admit_model_call(request)
         self._emit_llm_call(request)
-        response = handler(request)
+        try:
+            response = handler(request)
+        except GraphBubbleUp:  # interrupts are control flow, not failures
+            raise
+        except Exception as exc:
+            self._emit_llm_error(request, exc)
+            raise
         self._emit_llm_response(request, response)
         self._emit_trajectory_model(request, response)
         return response
@@ -688,7 +711,13 @@ class EventLogMiddleware(AgentMiddleware):
     async def awrap_model_call(self, request, handler):
         self._admit_model_call(request)
         self._emit_llm_call(request)
-        response = await handler(request)
+        try:
+            response = await handler(request)
+        except GraphBubbleUp:  # interrupts are control flow, not failures
+            raise
+        except Exception as exc:
+            self._emit_llm_error(request, exc)
+            raise
         self._emit_llm_response(request, response)
         self._emit_trajectory_model(request, response)
         return response
