@@ -987,9 +987,17 @@ rebuild the seven files in tmpfs, substitute only the verified pre-upgrade
 counter file and check both input manifests and the staged file hashes.
 
 The first helper migrates both v2 conversations into the empty scratch
-database. After stopping and starting PostgreSQL, the second helper verifies
-the new receipt and journals under a read-only session. A separate query
-checks the rollback thread's stored message roles, order and content. The
-test removes its own database container and anonymous volume. It leaves
-the candidate receipt and both input stores unchanged. This is a rehearsal
-of a separate v2 recovery, not a combined database or a startup switch.
+database. For the unscoped fixture, a read-only snapshot exports one idle
+candidate thread from `lgs_thread` with its `checkpoints`, `checkpoint_blobs`
+and `checkpoint_writes`. A single transaction inserts these rows only into
+the disposable database. It assigns a local thread sequence, compares every
+other projected field and aborts on a mismatch. A second attempt must fail
+with a thread collision. Run and approval tables stay outside this copy.
+
+After restarting PostgreSQL, the second helper verifies the recovery receipt
+and journals under a read-only session. A separate query checks the rollback
+thread's message roles, order and content. For the combined fixture, the test
+also compares the candidate rows again and decodes messages and skill metadata
+against the original API response. It removes its own container and anonymous
+volume and leaves both input stores and the candidate receipt unchanged.
+This rehearsal does not switch startup databases or prove run resumption.

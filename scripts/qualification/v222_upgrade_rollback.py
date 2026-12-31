@@ -203,6 +203,82 @@ def command_names(help_text: str) -> set[str]:
     return {line.split()[0] for line in listing.splitlines() if line.strip()}
 
 
+# Only the synthetic conversation and its checkpoint lineage are in scope.
+# Keep the destination-local sequence and every execution/approval table out.
+CHAT_TABLES = {
+    "lgs_thread": "thread_id",
+    "checkpoints": "checkpoint_ns, checkpoint_id",
+    "checkpoint_blobs": "checkpoint_ns, channel, version",
+    "checkpoint_writes": "checkpoint_ns, checkpoint_id, task_id, idx",
+}
+
+
+def chat_projection(thread: str) -> str:
+    """Stable PostgreSQL projection for the two isolated installations."""
+    thread = str(uuid.UUID(thread))
+    fields = []
+    for table, order in CHAT_TABLES.items():
+        value = "(to_jsonb(t) - 'seq')" if table == "lgs_thread" else "to_jsonb(t)"
+        fields.append(
+            f"'{table}', (SELECT coalesce(jsonb_agg({value} ORDER BY {order}),'[]'::jsonb) FROM public.{table} t WHERE thread_id='{thread}')"
+        )
+    return "jsonb_build_object(" + ", ".join(fields) + ")"
+
+
+def chat_export(thread: str) -> bytes:
+    # One statement gives a consistent snapshot. Keep even the encoded
+    # projection out of argv, shell expansion, diagnostics and artifacts.
+    return f"BEGIN READ ONLY; SELECT encode(convert_to(({chat_projection(thread)})::text,'UTF8'),'hex'); COMMIT;".encode()
+
+
+def chat_import(thread: str, payload: bytes) -> bytes:
+    """Return an insert-only transaction for the disposable recovery database."""
+    thread = str(uuid.UUID(thread))
+    if (
+        not 0 < len(payload) <= 32 * 1024 * 1024
+        or len(payload) % 2
+        or not re.fullmatch(rb"[0-9a-f]+", payload)
+    ):
+        raise ValueError("invalid candidate chat envelope")
+    conflicts = " OR ".join(
+        f"EXISTS(SELECT FROM public.{table} WHERE thread_id='{thread}')" for table in CHAT_TABLES
+    )
+    inserts = []
+    for table in CHAT_TABLES:
+        columns = "(thread_id, data, doc, vals)" if table == "lgs_thread" else ""
+        selection = "thread_id, data, doc, vals" if table == "lgs_thread" else "*"
+        inserts.append(f"""INSERT INTO public.{table} {columns}
+            SELECT {selection} FROM jsonb_populate_recordset(NULL::public.{table}, bundle->'{table}')
+            WHERE thread_id='{thread}';""")
+    return (
+        b"""BEGIN;
+CREATE TEMP TABLE envelope (body text NOT NULL) ON COMMIT DROP;
+COPY envelope FROM STDIN;
+"""
+        + payload
+        + b"\n\\.\n"
+        + f"""
+LOCK TABLE {", ".join("public." + table for table in CHAT_TABLES)} IN SHARE ROW EXCLUSIVE MODE;
+DO $check$
+DECLARE bundle jsonb;
+BEGIN
+    IF current_database() <> 'rollback_copy' THEN RAISE EXCEPTION 'unexpected destination'; END IF;
+    IF {conflicts} THEN RAISE EXCEPTION 'candidate thread collision'; END IF;
+    SELECT convert_from(decode(body,'hex'),'UTF8')::jsonb INTO STRICT bundle FROM envelope;
+    IF jsonb_array_length(bundle->'lgs_thread') IS DISTINCT FROM 1
+       OR coalesce(jsonb_array_length(bundle->'checkpoints'),0) < 1
+       OR bundle#>>'{{lgs_thread,0,data,status}}' IS DISTINCT FROM 'idle'
+    THEN RAISE EXCEPTION 'invalid candidate chat'; END IF;
+    {" ".join(inserts)}
+    IF {chat_projection(thread)} IS DISTINCT FROM bundle THEN
+        RAISE EXCEPTION 'candidate projection mismatch';
+    END IF;
+END $check$;
+COMMIT;
+""".encode()
+    )
+
+
 class Install:
     commands = itertools.count(1)
 
@@ -1428,6 +1504,67 @@ class Proof:
         self.check("rollback-in-place", ".env keeps every operator value", not changed, changed)
         self.verify_old("rollback-in-place", self.install, before)
 
+    def combine_chat(self, docker, container: str) -> bytes | None:
+        phase = "rollback-import"
+        if not self.check(
+            phase,
+            "candidate and rollback threads are distinct",
+            bool(self.candidate_thread) and self.candidate_thread != self.rollback_thread,
+        ):
+            return None
+        source = docker(
+            "exec",
+            "-i",
+            f"decepticon-{self.project}-postgres",
+            "sh",
+            "-ec",
+            'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -XAtq -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d decepticon_quantum',
+            data=chat_export(self.candidate_thread),
+        )
+        if not self.check(
+            phase,
+            "candidate chat exported in a single read-only snapshot",
+            source.returncode == 0 and not source.stderr,
+        ):
+            return None
+        payload = source.stdout.strip()
+        try:
+            transaction = chat_import(self.candidate_thread, payload)
+        except ValueError:
+            self.check(phase, "bounded candidate projection", False)
+            return None
+        args = (
+            "exec",
+            "-i",
+            container,
+            "psql",
+            "-XAtq",
+            "-v",
+            "ON_ERROR_STOP=1",
+            "-U",
+            "postgres",
+            "-d",
+            "rollback_copy",
+        )
+        written = docker(*args, data=transaction)
+        if not self.check(
+            phase,
+            "candidate thread and checkpoint rows copied atomically to the isolated database",
+            written.returncode == 0 and not written.stderr,
+        ):
+            return None
+        duplicate = docker(*args, data=transaction)
+        if not self.check(
+            phase,
+            "duplicate candidate import refused",
+            duplicate.returncode == 3
+            and bool(
+                re.search(rb"^ERROR:\s+candidate thread collision\r?$", duplicate.stderr, re.M)
+            ),
+        ):
+            return None
+        return payload
+
     def rehearse_rollback_import(self, current: dict[str, str]) -> None:
         """Migrate the recovered v2 generation to a private, disposable database."""
         phase = "rollback-import"
@@ -1492,6 +1629,7 @@ class Proof:
         ):
             return
         container = created.stdout.strip().decode("ascii")
+        combined = None
         try:
             for operation in ("migrate", "verify"):
                 # Start a new PostgreSQL process against the same private volume.
@@ -1575,6 +1713,10 @@ class Proof:
                 ):
                     return
                 if operation == "migrate":
+                    if self.args.workspace == "unscoped":
+                        combined = self.combine_chat(docker, container)
+                        if combined is None:
+                            return
                     stopped = docker("stop", container)
                     if not self.check(
                         phase,
@@ -1582,6 +1724,52 @@ class Proof:
                         stopped.returncode == 0,
                     ):
                         return
+            if combined is not None:
+                saved = docker(
+                    "exec",
+                    "-i",
+                    container,
+                    "psql",
+                    "-XAtq",
+                    "-v",
+                    "ON_ERROR_STOP=1",
+                    "-U",
+                    "postgres",
+                    "-d",
+                    "rollback_copy",
+                    data=chat_export(self.candidate_thread),
+                )
+                self.check(
+                    phase,
+                    "restarted recovery database retains every projected candidate row",
+                    saved.returncode == 0 and not saved.stderr and saved.stdout.strip() == combined,
+                )
+                reference = self.retained_reference()
+                if not self.check(
+                    phase, "original candidate API reference available", reference is not None
+                ):
+                    return
+                readback = docker(
+                    "run",
+                    "--rm",
+                    "--interactive",
+                    "--pull=never",
+                    "--network",
+                    f"container:{container}",
+                    "--env",
+                    "POSTGRES_PASSWORD",
+                    "--entrypoint",
+                    "/bin/sh",
+                    image,
+                    "-ec",
+                    'exec python_checkpoint_migrate check-retained-chat "postgresql://postgres:${POSTGRES_PASSWORD}@127.0.0.1:5432/rollback_copy?options=-cdefault_transaction_read_only%3Don"',
+                    data=reference,
+                )
+                self.check(
+                    phase,
+                    "combined copy decodes original candidate messages and skills after restart",
+                    self.retained_match(readback),
+                )
             result = docker(
                 "exec",
                 "-i",
@@ -1702,6 +1890,42 @@ class Proof:
                 self.source_hashes(project, phase) == expected,
             )
 
+    def retained_reference(self) -> bytes | None:
+        cp = self.candidate_state.get("checkpoint")
+        values = self.candidate_state.get("values")
+        if (
+            not self.candidate_thread
+            or not isinstance(cp, dict)
+            or cp.get("thread_id") != self.candidate_thread
+            or cp.get("checkpoint_ns") != ""
+            or not cp.get("checkpoint_id")
+            or not isinstance(values, dict)
+            or not values.get("messages")
+            or not values.get("skills_metadata")
+        ):
+            return None
+        reference = json.dumps(
+            {
+                "thread_id": self.candidate_thread,
+                "checkpoint_id": cp["checkpoint_id"],
+                "messages": values["messages"],
+                "skills_metadata": values["skills_metadata"],
+            },
+            ensure_ascii=False,
+        ).encode()
+        if len(reference) > 4 * 1024 * 1024:
+            return None
+        return reference
+
+    @staticmethod
+    def retained_match(done) -> bool:
+        return (
+            done.returncode == 0
+            and not done.stderr
+            and done.stdout
+            == b"retained root checkpoint matches candidate messages and skill metadata\n"
+        )
+
     def run_reentry_plan(self, *, recovery: bool = False, retained: bool = False) -> str:
         keys = (
             "QUANTUM_ASSISTANT_JOURNAL_KEY_HEX",
@@ -1712,31 +1936,9 @@ class Proof:
         reference = None
         if retained:
             keys = ("POSTGRES_PASSWORD",)
-            cp = self.candidate_state.get("checkpoint")
-            values = self.candidate_state.get("values")
-            if (
-                recovery
-                or not self.candidate_thread
-                or not isinstance(cp, dict)
-                or cp.get("thread_id") != self.candidate_thread
-                or cp.get("checkpoint_ns") != ""
-                or not cp.get("checkpoint_id")
-                or not isinstance(values, dict)
-                or not values.get("messages")
-                or not values.get("skills_metadata")
-            ):
+            reference = self.retained_reference()
+            if recovery or reference is None:
                 return "missing candidate checkpoint reference"
-            reference = json.dumps(
-                {
-                    "thread_id": self.candidate_thread,
-                    "checkpoint_id": cp["checkpoint_id"],
-                    "messages": values["messages"],
-                    "skills_metadata": values["skills_metadata"],
-                },
-                ensure_ascii=False,
-            ).encode()
-            if len(reference) > 4 * 1024 * 1024:
-                return "candidate checkpoint reference exceeds limit"
         settings = self.install.env
         if not all(settings.get(key) for key in keys):
             return "missing planner configuration"
@@ -1791,12 +1993,7 @@ class Proof:
         except subprocess.TimeoutExpired:
             return "planner timed out"
         if retained:
-            if (
-                done.returncode == 0
-                and not done.stderr
-                and done.stdout
-                == b"retained root checkpoint matches candidate messages and skill metadata\n"
-            ):
+            if self.retained_match(done):
                 return "retained chat verified"
             for reason in (
                 "invalid retained chat reference",

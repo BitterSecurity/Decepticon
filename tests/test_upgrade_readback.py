@@ -189,6 +189,52 @@ class RollbackReadbackTests(unittest.TestCase):
                     with self.assertRaisesRegex(RuntimeError, "exact seeded conversation"):
                         proof.seed()
 
+    def test_combined_import_requires_exact_collision_and_stdin_only(self):
+        proof = Proof.__new__(Proof)
+        proof.project = "test"
+        proof.candidate_thread = "00000000-0000-4000-8000-000000000001"
+        proof.rollback_thread = "00000000-0000-4000-8000-000000000002"
+        container = "a" * 64
+        payload = b"7b7d"
+        for envelope, write, replay, error, expected in [
+            (payload, 0, 3, b"ERROR:  candidate thread collision\nCONTEXT: test", payload),
+            (payload, 0, 3, b"ERROR:  unexpected destination", None),
+            (payload, 0, 0, b"", None),
+            (payload, 3, 3, b"ERROR:  candidate thread collision", None),
+            (b"abc", 0, 3, b"", None),
+            (b"aa\n\\.\nCOMMIT;", 0, 3, b"", None),
+        ]:
+            with self.subTest(envelope=envelope, write=write, replay=replay, error=error):
+                proof.checks = []
+                docker = Mock(
+                    side_effect=[
+                        Mock(returncode=0, stdout=envelope + b"\n", stderr=b""),
+                        Mock(returncode=write, stderr=b""),
+                        Mock(returncode=replay, stderr=error),
+                    ]
+                )
+                with redirect_stdout(StringIO()) as output:
+                    self.assertEqual(proof.combine_chat(docker, container), expected)
+                self.assertNotIn(payload.decode(), output.getvalue() + str(proof.checks))
+                source, *writes = docker.call_args_list
+                self.assertIn("decepticon-test-postgres", source.args)
+                self.assertTrue(source.kwargs["data"].startswith(b"BEGIN READ ONLY;"))
+                self.assertEqual(len(writes), 0 if envelope != payload else 1 if write else 2)
+                for call in writes:
+                    self.assertIn(container, call.args)
+                    self.assertEqual(call.args[-1], "rollback_copy")
+                    self.assertNotIn(payload.decode(), str(call.args))
+                    sql = call.kwargs["data"]
+                    self.assertEqual(sql, writes[0].kwargs["data"])
+                    self.assertIn(payload, sql)
+                    self.assertIn(proof.candidate_thread.encode(), sql)
+                    self.assertTrue(sql.strip().endswith(b"COMMIT;"))
+        proof.rollback_thread = proof.candidate_thread
+        docker = Mock()
+        with redirect_stdout(StringIO()):
+            self.assertIsNone(proof.combine_chat(docker, container))
+        docker.assert_not_called()
+
     def test_recovery_import_requires_two_receipts_and_own_database(self):
         import json
         from unittest.mock import patch
@@ -201,7 +247,7 @@ class RollbackReadbackTests(unittest.TestCase):
 
         cid = "b" * 64
         proof = Proof.__new__(Proof)
-        proof.args = Mock(tag="test")
+        proof.args = Mock(tag="test", workspace="legacy")
         proof.project = "dcrollback123"
         proof.restored_project = proof.project + "b"
         proof.install = Mock()
