@@ -1,40 +1,67 @@
-<!-- One drawing in adjoining slices, made by art/decepticon.js in BitterSecurity/.github. The README stats workflow draws the live numbers. Keep the tags touching: whitespace between slices shows up as gaps. -->
-<p align="center"
-><a href="https://decepticon.red"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-hero-tr-compact.webp"><img align="top" src="assets/readme/decepticon-hero-tr.webp" width="100%" alt="Bitter Security'den Decepticon — otonom kırmızı takım ajanı. Onayladığınız kapsam içinde gerçekçi saldırı zincirleri yürütür."></picture></a
-><a href="https://decepticon.red"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-nav-website-tr-compact.webp"><img align="top" src="assets/readme/decepticon-nav-website-tr.webp" width="20%" alt="Web sitesi"></picture></a
-><a href="https://docs.decepticon.red"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-nav-docs-tr-compact.webp"><img align="top" src="assets/readme/decepticon-nav-docs-tr.webp" width="20%" alt="Belgeler"></picture></a
-><a href="https://discord.gg/TZUYsZgrRG"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-nav-discord-tr-compact.webp"><img align="top" src="assets/readme/decepticon-nav-discord-tr.webp" width="20%" alt="Discord"></picture></a
-><a href="README.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-nav-language-a-tr-compact.webp"><img align="top" src="assets/readme/decepticon-nav-language-a-tr.webp" width="20%" alt="English"></picture></a
-><a href="README_KO.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-nav-language-b-tr-compact.webp"><img align="top" src="assets/readme/decepticon-nav-language-b-tr.webp" width="20%" alt="한국어"></picture></a
-><a href="https://github.com/BitterSecurity/Decepticon/"><picture><source media="(max-width: 760px)" srcset="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/stars-tr-compact.svg"><img align="top" src="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/stars-tr.svg" width="33.333%" alt="GitHub yıldızı, canlı sayı"></picture></a
-><a href="benchmark/results/README.md"><picture><source media="(max-width: 760px)" srcset="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/score-tr-compact.svg"><img align="top" src="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/score-tr.svg" width="33.333%" alt="Çözülen XBOW testleri, yayımlanan sonuçlara göre"></picture></a
-><a href="benchmark/results/README.md#confirmed-exploit-coverage-by-web-attack-class"><picture><source media="(max-width: 760px)" srcset="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/classes-tr-compact.svg"><img align="top" src="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/classes-tr.svg" width="33.333%" alt="Web saldırı sınıfları, yayımlanan sonuçlara göre"></picture></a
-><a href="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-about-tr-compact.webp"><img align="top" src="assets/readme/decepticon-about-tr.webp" width="100%" alt="“Bir yapay zekâ hacker daha mı? Tahmin edelim — nmap çalıştırıp rapor yazıyor.” Bu, o değil. Decepticon bir tarayıcı gibi değil, gerçek bir saldırgan gibi çalışır. CLI demosunu izle."></picture></a
-><a href="#kurulum"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-install-tr-compact.webp"><img align="top" src="assets/readme/decepticon-install-tr.webp" width="100%" alt="Kurulum. Compose v2 ile Docker gerekir. macOS, Linux, WSL2: curl -fsSL https://decepticon.red/install | bash. Windows PowerShell: irm https://decepticon.red/install.ps1 | iex. Aşağıdan kopyalanabilir."></picture></a
-><a href="benchmark/results/README.md"><picture><source media="(max-width: 760px)" srcset="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/benchmark-tr-compact.svg"><img align="top" src="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/benchmark-tr.svg" width="100%" alt="Zorluğa göre XBOW doğrulama testleri, kara kutu, güvenlik açığı etiketleri ipucu olarak verildi. Her çubuk bir testtir; çözülemeyenler kırmızıdır."></picture></a
-><a href="benchmark/results/README.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-results-tr-compact.webp"><img align="top" src="assets/readme/decepticon-results-tr.webp" width="50%" alt="Tüm sonuçlar ve izler"></picture></a
-><a href="docs/benchmark-comparison.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-comparison-tr-compact.webp"><img align="top" src="assets/readme/decepticon-comparison-tr.webp" width="50%" alt="Diğer ajanlarla karşılaştırma"></picture></a
-><a href="docs/engagement-workflow.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-why-tr-compact.webp"><img align="top" src="assets/readme/decepticon-why-tr.webp" width="100%" alt="Neden Decepticon"></picture></a
-><a href="docs/engagement-workflow.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-kill-chains-tr-compact.webp"><img align="top" src="assets/readme/decepticon-kill-chains-tr.webp" width="50%" alt="Gerçek saldırı zincirleri: operasyon planını açılan yoldan izler"></picture></a
-><a href="docs/architecture.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-shells-tr-compact.webp"><img align="top" src="assets/readme/decepticon-shells-tr.webp" width="50%" alt="Etkileşimli kabuklar: msfconsole, sliver-client ve evil-winrm araçlarını tmux içinde açık tutar"></picture></a
-><a href="docs/architecture.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-sandbox-tr-compact.webp"><img align="top" src="assets/readme/decepticon-sandbox-tr.webp" width="50%" alt="Yalıtılmış sandbox: komutlar ayrı bir ağdaki Kali Linux içinde çalışır"></picture></a
-><a href="docs/offensive-vaccine.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-vaccine-tr-compact.webp"><img align="top" src="assets/readme/decepticon-vaccine-tr.webp" width="50%" alt="Savunma için saldırı. Planlanan: saldır, savun, doğrula döngüsü"></picture></a
-><a href="docs/architecture.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-architecture-tr-compact.webp"><img align="top" src="assets/readme/decepticon-architecture-tr.webp" width="100%" alt="İki ayrı ağ. Yönetim decepticon-net: ajan çalışma zamanı, LiteLLM, PostgreSQL, Skillogy. Operasyon sandbox-net: Kali sandbox, C2 sunucusu, hedefler. Neo4j ikisine de bağlıdır."></picture></a
-><a href="docs/agents.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-agents-tr-compact.webp"><img align="top" src="assets/readme/decepticon-agents-tr.webp" width="100%" alt="Orkestrasyon, keşif, sömürü, sömürü sonrası, açık araştırması ve alan uzmanları"></picture></a
-><a href="docs/models.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-models-tr-compact.webp"><img align="top" src="assets/readme/decepticon-models-tr.webp" width="100%" alt="Anthropic, OpenAI, Google Gemini, DeepSeek, xAI, Mistral, MiniMax, OpenRouter, Nvidia NIM ve Ollama ile çalışır"></picture></a
-><a href="https://tally.so/r/6DxRLJ?utm_source=github"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-desktop-tr-compact.webp"><img align="top" src="assets/readme/decepticon-desktop-tr.webp" width="100%" alt="Decepticon Desktop yakında macOS, Windows ve Linux için geliyor. Bekleme listesine katılın."></picture></a
-><a href="docs/v3-parity.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-roadmap-tr-compact.webp"><img align="top" src="assets/readme/decepticon-roadmap-tr.webp" width="100%" alt="Öncelik sırasıyla yol haritası: Rust'a geçiş, Quantum Agent çalışma zamanı, masaüstü uygulaması, mobil uygulama, AutoBot entegrasyonu"></picture></a
-><a href="CONTRIBUTING.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-contribute-tr-compact.webp"><img align="top" src="assets/readme/decepticon-contribute-tr.webp" width="33.333%" alt="Katkı"></picture></a
-><a href="SECURITY.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-report-tr-compact.webp"><img align="top" src="assets/readme/decepticon-report-tr.webp" width="33.333%" alt="Güvenlik açığı bildir"></picture></a
-><a href="https://discord.gg/TZUYsZgrRG"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-community-tr-compact.webp"><img align="top" src="assets/readme/decepticon-community-tr.webp" width="33.333%" alt="Discord topluluğu"></picture></a
-><a href="LICENSE"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-legal-tr-compact.webp"><img align="top" src="assets/readme/decepticon-legal-tr.webp" width="100%" alt="Yalnızca sistem sahibinin yazılı izin verdiği yerlerde kullanın. Apache-2.0."></picture></a
-></p>
+<p align="center">
+<a href="https://decepticon.red"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-hero-tr-compact.webp"><img align="top" src="assets/readme/decepticon-hero-tr.webp" width="100%" alt="Bitter Security tarafından geliştirilen otonom kırmızı takım ajanı Decepticon"></picture></a>
+</p>
+
+<p align="center"><i>"Bir yapay zekâ hacker daha mı? Tahmin edelim — nmap çalıştırıp rapor yazıyor."</i></p>
+
+<p align="center">
+<a href="README.md"><img src="https://img.shields.io/badge/English-292d34?style=flat" alt="English"></a>
+<a href="README_KO.md"><img src="https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4-292d34?style=flat" alt="한국어"></a>
+<a href="README_TR.md"><img src="https://img.shields.io/badge/T%C3%BCrk%C3%A7e-8f292a?style=flat" alt="Türkçe"></a>
+<a href="https://zdoc.app/de/BitterSecurity/Decepticon" title="Deutsch — external automatic translation"><img src="https://img.shields.io/badge/Deutsch-292d34?style=flat" alt="Deutsch"></a>
+<a href="https://zdoc.app/es/BitterSecurity/Decepticon" title="Español — external automatic translation"><img src="https://img.shields.io/badge/Espa%C3%B1ol-292d34?style=flat" alt="Español"></a>
+<a href="https://zdoc.app/fr/BitterSecurity/Decepticon" title="Français — external automatic translation"><img src="https://img.shields.io/badge/Fran%C3%A7ais-292d34?style=flat" alt="Français"></a>
+<a href="https://zdoc.app/ja/BitterSecurity/Decepticon" title="日本語 — external automatic translation"><img src="https://img.shields.io/badge/%E6%97%A5%E6%9C%AC%E8%AA%9E-292d34?style=flat" alt="日本語"></a>
+<a href="https://zdoc.app/pt/BitterSecurity/Decepticon" title="Português — external automatic translation"><img src="https://img.shields.io/badge/Portugu%C3%AAs-292d34?style=flat" alt="Português"></a>
+<a href="https://zdoc.app/ru/BitterSecurity/Decepticon" title="Русский — external automatic translation"><img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-292d34?style=flat" alt="Русский"></a>
+<a href="https://zdoc.app/zh/BitterSecurity/Decepticon" title="简体中文 — external automatic translation"><img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-292d34?style=flat" alt="简体中文"></a>
+</p>
+
+<p align="center">
+<a href="https://decepticon.red"><img src="https://img.shields.io/badge/Website-a73135?style=flat" alt="Website"></a>
+<a href="https://docs.decepticon.red"><img src="https://img.shields.io/badge/Docs-30363d?style=flat&amp;logo=readthedocs&amp;logoColor=white" alt="Docs"></a>
+<a href="https://discord.gg/TZUYsZgrRG"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Fv10%2Finvites%2FTZUYsZgrRG%3Fwith_counts%3Dtrue&amp;query=%24.approximate_member_count&amp;label=Discord&amp;style=flat&amp;logo=discord&amp;logoColor=white&amp;color=5865f2&amp;labelColor=262a30" alt="Discord member count"></a>
+<a href="https://github.com/BitterSecurity/Decepticon/stargazers"><img src="https://img.shields.io/github/stars/BitterSecurity/Decepticon?style=flat&amp;logo=github&amp;label=Stars&amp;color=444b55&amp;labelColor=262a30" alt="GitHub stars"></a>
+<a href="https://github.com/BitterSecurity/Decepticon/graphs/contributors"><img src="https://img.shields.io/github/contributors/BitterSecurity/Decepticon?style=flat&amp;label=Contributors&amp;color=444b55&amp;labelColor=262a30" alt="Contributors"></a>
+</p>
+
+<p align="center">
+<a href="https://trendshift.io/repositories/15987?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-15987" target="_blank" rel="noopener noreferrer">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://trendshift.io/api/badge/repositories/15987?theme=dark"/>
+    <img src="https://trendshift.io/api/badge/repositories/15987" alt="BitterSecurity/Decepticon | Trendshift" width="250" height="55"/>
+  </picture>
+</a>
+</p>
+
+<p align="center">
+<strong><a href="https://tally.so/r/6DxRLJ?utm_source=github">Decepticon Desktop bekleme listesine katılın →</a></strong><br>
+<sub>macOS, Windows ve Linux için erken erişim</sub>
+</p>
+
+<p align="center">
+<a href="#kurulum">Kurulum</a> · <a href="#claude-code-veya-codex-ile-kullanım">Claude Code &amp; Codex</a> · <a href="#kütüphane-olarak-kullanma-pip">Python SDK</a> · <a href="#kıyaslama">Kıyaslama</a> · <a href="#neden-decepticon">Neden Decepticon?</a> · <a href="#belgeler">Belgeler</a>
+</p>
+
+## CLI demosu
+
+<div align="center">
+  <video src="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96" width="800" controls></video>
+</div>
+
+<p align="center"><a href="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96">CLI demosunu GitHub’da izle</a></p>
+
+<p align="center">
+<a href="https://tally.so/r/6DxRLJ?utm_source=github"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-desktop-tr-compact.webp"><img align="top" src="assets/readme/decepticon-desktop-tr.webp" width="100%" alt="Decepticon Desktop yakında macOS, Windows ve Linux için geliyor. Bekleme listesine katılın."></picture></a>
+</p>
+
+[Etkileşimli önizleme](https://decepticon.red/#workspace-preview) · [Tanıtım videosunu izle](https://github.com/user-attachments/assets/f50fdac0-9b8e-41ba-ad38-93bcb51ad1d0)
 
 ## Kurulum
 
-**Gerekli:** Compose v2 ile [Docker](https://docs.docker.com/get-docker/) çalışıyor olmalıdır.
+**Gereksinim:** Compose v2 içeren [Docker](https://docs.docker.com/get-docker/) kurulumdan önce çalışıyor olmalıdır.
 
-**macOS, Linux, WSL2**
+**macOS, Linux veya WSL2**
 
 ```bash
 curl -fsSL https://decepticon.red/install | bash
@@ -50,15 +77,98 @@ decepticon onboard
 decepticon
 ```
 
-`onboard`, modelinizi ve API anahtarınızı ayarlar. Manuel kurulum: [kurulum rehberi](docs/setup-guide.md).
+`onboard`, modelinizi ve API anahtarınızı ayarlar. Manuel kurulum: [kurulum rehberi](docs/setup-guide.md) · [Son sürüm](https://github.com/BitterSecurity/Decepticon/releases/latest) · [CLI başvurusu](docs/cli-reference.md)
+
+> Decepticon’u yalnızca sahibinden açık ve yazılı izin aldığınız sistemlerde kullanın.
+
+## Claude Code veya Codex ile kullanım
+
+Decepticon'u başlattıktan sonra MCP sunucusunu kodlama ajanınıza kaydedin:
+
+```bash
+claude mcp add --scope user decepticon -- decepticon mcp serve
+codex mcp add decepticon -- decepticon mcp serve
+```
+
+Kurduğunuz kodlama ajanına göre komutu kullanın, ardından operatör kılavuzunu her iki ajana eklemek için `decepticon skill install` çalıştırın. Ajan Skill'i, araç iş akışı ve kaynak kurulum yolu için [harici ajan kılavuzuna](docs/integrations/external-agents.md) bakın.
+
+## Kütüphane olarak kullanma (pip)
+
+Ajanların üzerine bir şey kuruyor musunuz — bir ürün, araştırma entegrasyonu veya özel bir orkestratör? SDK'yı PyPI'dan kurun:
+
+```bash
+pip install decepticon              # çekirdek SDK
+pip install "decepticon[neo4j]"     # + bilgi grafiği saldırı zinciri araçları
+```
+
+`decepticon` bir **istemci SDK'sıdır**: ajan fabrikalarını, ara katman yazılımını, araçları ve becerileri içerir; LLM çağrılarını ve sandbox yürütmesini HTTP üzerinden çalışma zamanı hizmetlerine yönlendirir (`DECEPTICON_LLM__PROXY_URL`, `SANDBOX_URL`). Ajanları çalıştırmak yine de bu hizmetleri gerektirir — yukarıdaki Docker yığınını kullanın veya URL'leri kendi eşdeğerlerinize yönlendirin. Fabrika geçersiz kılma yüzeyi, bildirimsel `PluginBundle` eklentileri ve güvenlik kapısı için **[Decepticon'u kütüphane olarak kullanma](docs/library-usage.md)** sayfasına bakın.
+
+## Kıyaslama
+
+[Bitter Security’nin XBOW değerlendirmesinde](benchmark/results/README.md) Decepticon, 23 web saldırısı sınıfında **104 görevin 102’sini (%98,08)** tamamladı. Kara kutu testinde kaynak kodu paylaşılmadı ve her görev için güvenlik açığı etiketleri ipucu olarak verildi.
+
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="benchmark/visualization/score-dark.svg?v=contrast-2"/>
+    <img src="benchmark/visualization/score-light.svg?v=contrast-2" alt="XBOW doğrulama sonuçları, 104 görevden 102 başarılı (%98,08). Kolay 45/45, orta 50/51, zor 7/8." width="750"/>
+  </picture>
+</div>
+
+| Kıyaslama | Zorluk | Başarı Oranı |
+|-----------|------------|-----------|
+| [XBOW validation-benchmarks](https://github.com/BitterSecurity/xbow-validation-benchmarks) | Kolay (Seviye 1)   | **45 / 45** (%100) |
+| [XBOW validation-benchmarks](https://github.com/BitterSecurity/xbow-validation-benchmarks) | Orta (Seviye 2) | **50 / 51** (%98,0) |
+| [XBOW validation-benchmarks](https://github.com/BitterSecurity/xbow-validation-benchmarks) | Zor (Seviye 3)   | **7 / 8** (%87,5) |
+| [XBOW validation-benchmarks](https://github.com/BitterSecurity/xbow-validation-benchmarks) | **Tüm seviyeler**   | **102 / 104** (%98,08) |
+
+[Sonuçlar ve izler](benchmark/results/README.md) · [Ajanları karşılaştır](docs/benchmark-comparison.md)
+
+## Neden Decepticon?
+
+"Yapay zekâ + hackleme" alanı, nmap çalıştırıp rapor yazdıran demolar ile dolu. Bu, o değil.
+
+**Decepticon profesyonel bir otonom Kırmızı Takım ajanıdır.** Gerçekçi saldırı zincirleri yürütür — keşif, sömürü, yetki yükseltme, yanal hareket, C2 — bir tarayıcının yaptığı gibi değil, gerçek bir saldırganın yapacağı gibi.
+
+<p align="center">
+<a href="docs/engagement-workflow.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-kill-chains-tr-compact.webp"><img align="top" src="assets/readme/decepticon-kill-chains-tr.webp" width="49%" alt="Gerçek saldırı zincirleri: operasyon planını açılan yoldan izler"></picture></a>
+<a href="docs/architecture.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-shells-tr-compact.webp"><img align="top" src="assets/readme/decepticon-shells-tr.webp" width="49%" alt="Etkileşimli kabuklar: msfconsole, sliver-client ve evil-winrm araçlarını tmux içinde açık tutar"></picture></a>
+</p>
+
+<p align="center">
+<a href="docs/architecture.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-sandbox-tr-compact.webp"><img align="top" src="assets/readme/decepticon-sandbox-tr.webp" width="49%" alt="Yalıtılmış sandbox: komutlar ayrı bir ağdaki Kali Linux içinde çalışır"></picture></a>
+<a href="docs/offensive-vaccine.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-vaccine-tr-compact.webp"><img align="top" src="assets/readme/decepticon-vaccine-tr.webp" width="49%" alt="Savunma için saldırı. Planlanan: saldır, savun, doğrula döngüsü"></picture></a>
+</p>
+
+[Angajman akışı](docs/engagement-workflow.md) · [Sandbox mimarisi](docs/architecture.md) · [Planlanan savunma akışı](docs/offensive-vaccine.md)
+
+## Belgeler
+
+| Konu | Kılavuzlar |
+| --- | --- |
+| Başlangıç | [İlk angajman](docs/getting-started.md) · [Kurulum](docs/setup-guide.md) · [CLI](docs/cli-reference.md) · [Makefile](docs/makefile-reference.md) |
+| İşleyiş | [Mimari](docs/architecture.md) · [Ajanlar](docs/agents.md) · [Bilgi grafiği](docs/knowledge-graph.md) · [Angajman akışı](docs/engagement-workflow.md) |
+| Yapılandırma | [Modeller ve sağlayıcılar](docs/models.md) · [Beceriler](docs/skills.md) · [Uzantılar](docs/design/extension-contract.md) · [Kodlama ajanları](skills/decepticon/SKILL.md) |
+| Özellikler | [REA ve Ghidra](docs/features/rea-reversing.md) · [Blue Cell](docs/features/blue-cell.md) · [Offensive Vaccine](docs/offensive-vaccine.md) |
+| Proje | [Tüm belgeler](docs/README.md) · [Yol haritası](docs/v3-parity.md) · [Değişiklikler](CHAGELOG.md) · [Katkı](CONTRIBUTING.md) · [Güvenlik](SECURITY.md) |
+
+<details>
+<summary><strong>Angajman akışı ve kapsam</strong></summary>
+
+Her Kırmızı angajman, operatörün onayladığı bir hedef ve RoE ile başlar. İsteğe bağlı Plan modu, salt okunur RoE'nin yanına Soundwave'in tartışmasını ve yedi planlama belgesini ekler. Yürütme orkestratörü OPPLAN'ın sahibidir; Kırmızı için Plan zorunlu değildir.
+
+→ **[Angajman iş akışına derinlemesine bakış](docs/engagement-workflow.md)**
+
+</details>
+
+<details>
+<summary><strong>Sürüm ve kaynak kodu arasındaki farklar</strong></summary>
 
 > **Kurabilecekleriniz:** [En son kararlı OSS sürümü](https://github.com/BitterSecurity/Decepticon/releases/latest) terminal CLI aracını ve Docker Compose yığınını sunar. Rust çalışma zamanı isteğe bağlı bir kaynak önizlemesidir. Masaüstü uygulaması henüz yayınlanmadı; mobil uygulama yoktur. İkisi de mevcut OSS kurulumunun parçası değildir.
 
-<details>
-<summary><b>CLI komutları, kodlama ajanları ve Python SDK</b></summary>
-<br>
+</details>
 
-### Etkileşimli CLI içinde
+<details>
+<summary><strong>Etkileşimli CLI komutları</strong></summary>
 
 Komutlara göz atmak için `/` yazın, Yukarı/Aşağı ile seçin ve Enter'a basın. Tab seçili komutu tamamlar; takma adlar da yardım ve otomatik tamamlamada görünür.
 
@@ -79,111 +189,10 @@ Enter gönderir; Shift+Enter, Alt+Enter veya Ctrl+J yeni satır ekler. Yukarı/A
 
 Yukarıdaki yeni kısayollar ve eğik çizgi kolaylıkları, yayınlanmamış değişiklikler dahil olmak üzere mevcut `main` dalını anlatır. Kaynak birleştirme, kurulu imajları güncellemez. [Sürüm geçmişine](CHAGELOG.md), [eksiksiz CLI başvurusuna](docs/cli-reference.md#slash-commands) ve [yükseltme davranışına](docs/cli-experience.md#upgrade-behavior) bakın.
 
-### Claude Code veya Codex'ten kullanma
-
-Decepticon'u başlattıktan sonra MCP sunucusunu kodlama ajanınıza kaydedin:
-
-```bash
-claude mcp add --scope user decepticon -- decepticon mcp serve
-codex mcp add decepticon -- decepticon mcp serve
-```
-
-Kurduğunuz kodlama ajanına göre komutu kullanın, ardından operatör kılavuzunu her iki ajana eklemek için `decepticon skill install` çalıştırın. Ajan Skill'i, araç iş akışı ve kaynak kurulum yolu için [harici ajan kılavuzuna](docs/integrations/external-agents.md) bakın.
-
-### Kütüphane olarak kullanma (pip)
-
-Ajanların üzerine bir şey kuruyor musunuz — bir ürün, araştırma entegrasyonu veya özel bir orkestratör? SDK'yı PyPI'dan kurun:
-
-```bash
-pip install decepticon              # çekirdek SDK
-pip install "decepticon[neo4j]"     # + bilgi grafiği saldırı zinciri araçları
-```
-
-`decepticon` bir **istemci SDK'sıdır**: ajan fabrikalarını, ara katman yazılımını, araçları ve becerileri içerir; LLM çağrılarını ve sandbox yürütmesini HTTP üzerinden çalışma zamanı hizmetlerine yönlendirir (`DECEPTICON_LLM__PROXY_URL`, `SANDBOX_URL`). Ajanları çalıştırmak yine de bu hizmetleri gerektirir — yukarıdaki Docker yığınını kullanın veya URL'leri kendi eşdeğerlerinize yönlendirin. Fabrika geçersiz kılma yüzeyi, bildirimsel `PluginBundle` eklentileri ve güvenlik kapısı için **[Decepticon'u kütüphane olarak kullanma](docs/library-usage.md)** sayfasına bakın.
-
 </details>
 
 <details>
-<summary><b>Demo videosu ve site önizlemesi</b></summary>
-<br>
-
-<div align="center">
-  <p><strong>Açık kaynak CLI demosu</strong></p>
-  <video src="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96" width="800" controls></video>
-</div>
-
-### Decepticon Desktop — Erken Erişim
-
-**macOS, Windows ve Linux** için yakında geliyor. Erken erişim açıldığında ilk haberdar olanlardan olmak için bekleme listesine katılın.
-
-**[Masaüstü bekleme listesine katıl →](https://tally.so/r/6DxRLJ?utm_source=github)**
-
-Aşağıdaki etkileşimli önizleme bir site önizlemesidir. OSS kurulumu değildir ve masaüstü uygulamasından önce bir sürüm değildir.
-
-**[Site önizlemesini aç](https://decepticon.red/#workspace-preview)**
-
-### Site önizlemesi
-
-<div align="center">
-  <video src="https://github.com/user-attachments/assets/f50fdac0-9b8e-41ba-ad38-93bcb51ad1d0" width="800" controls></video>
-</div>
-
-![Decepticon çalışma alanı tekrar oynatımı](assets/web-preview/01-workspace.png)
-
-![Örnek çalışma alanındaki operasyon planı](assets/web-preview/02-operation-plan.png)
-
-![Örnek çalışma alanındaki kayıtlı tarayıcı görünümü](assets/web-preview/03-browser-view.png)
-
-</details>
-
-<details>
-<summary><b>Kıyaslama tablosu</b></summary>
-<br>
-
-### Kıyaslama (Benchmark)
-
-<div align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="benchmark/visualization/score-dark.svg?v=contrast-2"/>
-    <img src="benchmark/visualization/score-light.svg?v=contrast-2" alt="XBOW doğrulama kıyaslaması: 104 testten 102'si geçti (%98,08). L1: 45/45 (%100); L2: 50/51 (%98,0); L3: 7/8 (%87,5)." width="750"/>
-  </picture>
-</div>
-
-| Kıyaslama | Zorluk | Başarı Oranı |
-|-----------|------------|-----------|
-| [XBOW validation-benchmarks](https://github.com/BitterSecurity/xbow-validation-benchmarks) | Kolay (Seviye 1)   | **45 / 45** (%100) |
-| [XBOW validation-benchmarks](https://github.com/BitterSecurity/xbow-validation-benchmarks) | Orta (Seviye 2) | **50 / 51** (%98,0) |
-| [XBOW validation-benchmarks](https://github.com/BitterSecurity/xbow-validation-benchmarks) | Zor (Seviye 3)   | **7 / 8** (%87,5) |
-| [XBOW validation-benchmarks](https://github.com/BitterSecurity/xbow-validation-benchmarks) | **Tüm seviyeler**   | **102 / 104** (%98,08) |
-
-- **[Görev başına tam dizin, saldırı sınıfı matrisi ve LangSmith izleri](benchmark/results/README.md)**
-- **[Diğer yapay zekâ sızma testi ajanlarıyla karşılaştırma (Strix, PentestGPT, MAPTA, Cyber-AutoAgent, ticari XBOW, …)](docs/benchmark-comparison.md)**
-
-</details>
-
-<details>
-<summary><b>Nasıl çalışır: angajmanlar, mimari ve ajanlar</b></summary>
-<br>
-
-### Decepticon nedir?
-
-"Yapay zekâ + hackleme" alanı, nmap çalıştırıp rapor yazdıran demolar ile dolu. Bu, o değil.
-
-**Decepticon profesyonel bir otonom Kırmızı Takım ajanıdır.** Gerçekçi saldırı zincirleri yürütür — keşif, sömürü, yetki yükseltme, yanal hareket, C2 — bir tarayıcının yaptığı gibi değil, gerçek bir saldırganın yapacağı gibi.
-
-Her Kırmızı angajman, operatörün onayladığı bir hedef ve RoE ile başlar. İsteğe bağlı Plan modu, salt okunur RoE'nin yanına Soundwave'in tartışmasını ve yedi planlama belgesini ekler. Yürütme orkestratörü OPPLAN'ın sahibidir; Kırmızı için Plan zorunlu değildir.
-
-→ **[Angajman iş akışına derinlemesine bakış](docs/engagement-workflow.md)**
-
-### Neden Decepticon?
-
-**Onay kutusu taramaları değil, gerçek öldürme zincirleri.** Decepticon bir OPPLAN okur ve açılan yoldan hedeflere ilerler — dönüş yapar, uyum sağlar, teknikleri zincirler.
-
-**Gerçekten etkileşimli kabuklar.** Gerçek saldırı araçları etkileşimlidir (`msfconsole`, `sliver-client`, `evil-winrm`). Decepticon her komutu kalıcı tmux oturumlarında otomatik istem algılama ile çalıştırır — böylece bir araç etkileşimli bir isteme düştüğünde ajan ek komutları geçici çözüm olmadan gönderir.
-
-**Sıkılaştırılmış sandbox izolasyonu.** Tüm komutlar, OpenShell ağ geçidinin her angajman için oluşturduğu bir Kali Linux sandbox içinde çalışır. Sandbox, angajman kurallarından (RoE) derlenen ağ politikasına tabidir ve yönetim ağının (`decepticon-net`) dışındadır. → **[Mimari](docs/architecture.md)**
-
-**Saldırı savunmaya hizmet eder.** Planlanan [Offensive Vaccine](docs/offensive-vaccine.md) döngüsü, bulguları saldırı → savun → doğrula döngüsüyle savunma iyileştirmelerine dönüştürür. Bu döngüyü kapatan Decepticon ve AutoBot sistemi, Rust taşıması, Quantum Agent çalışma zamanı, masaüstü uygulaması ve mobil uygulamadan sonra 5. önceliktir.
+<summary><strong>Mimari, ajanlar ve modeller</strong></summary>
 
 ### Mimari
 
@@ -203,12 +212,6 @@ Orkestrasyon · Keşif · Sömürü · Sömürü Sonrası · Güvenlik Açığı
 
 → **[Tam ajan listesi ve ara katman yığını](docs/agents.md)**
 
-</details>
-
-<details>
-<summary><b>Modeller ve sağlayıcılar</b></summary>
-<br>
-
 ### Modeller ve Sağlayıcılar
 
 Katman tabanlı, kimlik bilgilerini dikkate alan yedekleme zinciri. Hangi kimlik bilgilerine sahip olduğunuzu öncelik sırasıyla bildirirsiniz; Decepticon her katmanda birincil→yedek zincirini buna göre kurar.
@@ -227,10 +230,16 @@ Katman tabanlı, kimlik bilgilerini dikkate alan yedekleme zinciri. Hangi kimlik
 </details>
 
 <details>
-<summary><b>Ayrıntılı yol haritası</b></summary>
-<br>
+<summary><strong>Masaüstü ekran görüntüleri</strong></summary>
 
-### Yol haritası
+![Örnek çalışma alanındaki operasyon planı](assets/web-preview/02-operation-plan.png)
+
+![Örnek çalışma alanındaki tarayıcı görünümü](assets/web-preview/03-browser-view.png)
+
+</details>
+
+<details>
+<summary><strong>Yol haritası</strong></summary>
 
 Ürün önceliği bu sıradadır. Sonraki bir madde, önceki maddeden önce yayınlanmaz. Durum bilgisi kamuya açık kaynak ağacının durumudur; bir yayın tarihi değildir.
 
@@ -243,39 +252,7 @@ Katman tabanlı, kimlik bilgilerini dikkate alan yedekleme zinciri. Hangi kimlik
 </details>
 
 <details>
-<summary><b>Belge dizini</b></summary>
-<br>
-
-### Belgelendirme
-
-| Konu | Belge |
-|-------|-----|
-| Kurulum ve ilk angajman | [Başlangıç](docs/getting-started.md) |
-| Eksiksiz kurulum, OAuth ve sağlayıcılar | [Kurulum Rehberi](docs/setup-guide.md) |
-| Kodlama ajanı CLI sarmalayıcısı | [Decepticon skill](skills/decepticon/SKILL.md) |
-| Belgelendirme ve depo haritası | [Belge dizini](docs/README.md) |
-| Tüm CLI komutları ve klavye kısayolları | [CLI Başvurusu](docs/cli-reference.md) |
-| Tüm `make` hedefleri | [Makefile Başvurusu](docs/makefile-reference.md) |
-| Ajan listesi ve ara katman | [Ajanlar](docs/agents.md) |
-| REA/Ghidra tersine mühendislik | [REA Reversing](docs/features/rea-reversing.md) |
-| Yerel savunma izleme | [Blue Cell](docs/features/blue-cell.md) |
-| Model profilleri ve yedekleme zinciri | [Modeller](docs/models.md) |
-| Skill sistemi ve biçim belirtimi | [Skills](docs/skills.md) |
-| Yetenekleri, skill'leri, iş akışlarını ve istemcileri genişletme | [Uzantı sözleşmesi](docs/design/extension-contract.md) |
-| Sistem mimarisi ve ağ izolasyonu | [Mimari](docs/architecture.md) |
-| Neo4j bilgi grafiği | [Bilgi Grafiği](docs/knowledge-graph.md) |
-| Uçtan uca angajman iş akışı | [Angajman İş Akışı](docs/engagement-workflow.md) |
-| Offensive Vaccine döngüsü | [Offensive Vaccine](docs/offensive-vaccine.md) |
-| Yayın geçmişi | [Değişiklik günlüğü](CHAGELOG.md) |
-| Decepticon'a katkı | [Katkı](docs/contributing.md) |
-
-</details>
-
-<details>
-<summary><b>Katkı ve topluluk</b></summary>
-<br>
-
-### Katkı
+<summary><strong>Katkı ve topluluk</strong></summary>
 
 İlk PR'ınız mı? Zaman harcamadan önce kendi kelimelerinizle [bir vouch talep edin](https://github.com/BitterSecurity/Decepticon/discussions/new?category=vouch-request).
 Taslak dahil bir PR açmadan önce [onay bekleyin](CONTRIBUTING.md#first-time-contributors).
@@ -289,81 +266,12 @@ make dev      # Arka uçta sıcak yeniden yükleme (compose watch) — günlük 
 
 → **[Katkı kılavuzu](docs/contributing.md)**
 
-### Topluluk
-
 [Discord'a](https://discord.gg/TZUYsZgrRG) katılarak soru sorun ve teknikleri tartışın. Ham günlükleri, kimlik bilgilerini, hedefleri ve bulguları gizli tutun: sentetik örnekler kullanın ve yalnızca `decepticon doctor --share` çıktısındaki incelenmiş alanları paylaşın ([ayrıntılar](docs/cli-reference.md#read-only-diagnosis-and-export)). Güvenlik açıklarını [özel olarak](SECURITY.md) bildirin.
-
-<div align="center">
-
-<a href="https://trendshift.io/repositories/15987?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-15987" target="_blank" rel="noopener noreferrer">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://trendshift.io/api/badge/repositories/15987?theme=dark"/>
-    <img src="https://trendshift.io/api/badge/repositories/15987" alt="BitterSecurity/Decepticon | Trendshift repository" width="250" height="55"/>
-  </picture>
-</a>
-<a href="https://trendshift.io/repositories/15987?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-15987" target="_blank" rel="noopener noreferrer">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://trendshift.io/api/badge/trendshift/repositories/15987/daily?language=Python&amp;theme=dark"/>
-    <img src="https://trendshift.io/api/badge/trendshift/repositories/15987/daily?language=Python" alt="BitterSecurity/Decepticon | Trendshift daily" width="250" height="55"/>
-  </picture>
-</a>
-<a href="https://trendshift.io/repositories/15987?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-15987" target="_blank" rel="noopener noreferrer">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://trendshift.io/api/badge/trendshift/repositories/15987/weekly?language=Python&amp;theme=dark"/>
-    <img src="https://trendshift.io/api/badge/trendshift/repositories/15987/weekly?language=Python" alt="BitterSecurity%2FDecepticon | Trendshift" width="250" height="55"/>
-  </picture>
-</a>
-
-<br/>
-
-<a href="https://github.com/BitterSecurity/Decepticon/blob/main/LICENSE">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/license/BitterSecurity/Decepticon?style=for-the-badge&amp;color=blue&amp;labelColor=30363d"/>
-    <img src="https://img.shields.io/github/license/BitterSecurity/Decepticon?style=for-the-badge&amp;color=blue" alt="License: Apache 2.0"/>
-  </picture>
-</a>
-<a href="https://github.com/BitterSecurity/Decepticon/stargazers">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/stars/BitterSecurity/Decepticon?style=for-the-badge&amp;color=yellow&amp;labelColor=30363d"/>
-    <img src="https://img.shields.io/github/stars/BitterSecurity/Decepticon?style=for-the-badge&amp;color=yellow" alt="Stargazers"/>
-  </picture>
-</a>
-<a href="https://github.com/BitterSecurity/Decepticon/graphs/contributors">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/contributors/BitterSecurity/Decepticon?style=for-the-badge&amp;color=orange&amp;labelColor=30363d"/>
-    <img src="https://img.shields.io/github/contributors/BitterSecurity/Decepticon?style=for-the-badge&amp;color=orange" alt="Contributors"/>
-  </picture>
-</a>
-
-<br/>
-
-<a href="https://discord.gg/TZUYsZgrRG">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Fv10%2Finvites%2FTZUYsZgrRG%3Fwith_counts%3Dtrue&amp;query=%24.approximate_member_count&amp;label=Discord&amp;suffix=%20members&amp;color=7289DA&amp;logo=discord&amp;logoColor=white&amp;style=for-the-badge&amp;labelColor=30363d"/>
-    <img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Fv10%2Finvites%2FTZUYsZgrRG%3Fwith_counts%3Dtrue&amp;query=%24.approximate_member_count&amp;label=Discord&amp;suffix=%20members&amp;color=7289DA&amp;logo=discord&amp;logoColor=white&amp;style=for-the-badge" alt="Discord'a katılın — topluluk üye sayısı"/>
-  </picture>
-</a>
-<a href="https://decepticon.red">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Website-decepticon.red-brightgreen?logo=vercel&amp;logoColor=white&amp;style=for-the-badge&amp;labelColor=30363d"/>
-    <img src="https://img.shields.io/badge/Website-decepticon.red-brightgreen?logo=vercel&amp;logoColor=white&amp;style=for-the-badge" alt="Website"/>
-  </picture>
-</a>
-<a href="https://docs.decepticon.red">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Docs-docs.decepticon.red-8B5CF6?logo=bookstack&amp;logoColor=white&amp;style=for-the-badge&amp;labelColor=30363d"/>
-    <img src="https://img.shields.io/badge/Docs-docs.decepticon.red-8B5CF6?logo=bookstack&amp;logoColor=white&amp;style=for-the-badge" alt="Documentation"/>
-  </picture>
-</a>
-</div>
 
 </details>
 
 <details>
-<summary><b>Teşekkürler</b></summary>
-<br>
-
-### Teşekkürler
+<summary><strong>Teşekkürler</strong></summary>
 
 Decepticon'un üzerine inşa edildiği, entegre olduğu ve öğrendiği projelerin bakımcılarına ve katkıda bulunanlarına teşekkür ederiz.
 
@@ -389,9 +297,13 @@ CLI etkileşim tasarımı için şu projeleri de inceledik:
 
 </details>
 
-## Sorumluluk reddi
+<details>
+<summary><strong>Sorumluluk reddi</strong></summary>
 
 Bu projeyi, sistem sahibinin açık yazılı izni olmadan hiçbir sistem veya ağda kullanmayın. Bilgisayar sistemlerine yetkisiz erişim yasa dışıdır. Eylemlerinizden yalnızca siz sorumlusunuz. Yazarlar ve katkıda bulunanlar kötüye kullanım için hiçbir sorumluluk kabul etmez.
 
-Lisans: [Apache-2.0](LICENSE)<br>
-Otomatik çeviriler: [Deutsch](https://zdoc.app/de/BitterSecurity/Decepticon) · [Español](https://zdoc.app/es/BitterSecurity/Decepticon) · [Français](https://zdoc.app/fr/BitterSecurity/Decepticon) · [日本語](https://zdoc.app/ja/BitterSecurity/Decepticon) · [Português](https://zdoc.app/pt/BitterSecurity/Decepticon) · [Русский](https://zdoc.app/ru/BitterSecurity/Decepticon) · [简体中文](https://zdoc.app/zh/BitterSecurity/Decepticon)
+</details>
+
+## Lisans
+
+[Apache License 2.0](LICENSE)
