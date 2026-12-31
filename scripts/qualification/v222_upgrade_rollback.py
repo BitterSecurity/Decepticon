@@ -1472,6 +1472,14 @@ class Proof:
                 result == "registration history identified",
                 result,
             )
+            if self.args.workspace == "unscoped":
+                retained = self.run_reentry_plan(retained=True)
+                self.check(
+                    phase,
+                    "latest candidate root checkpoint still decodes to the original messages and skill metadata",
+                    retained == "retained chat verified",
+                    retained,
+                )
             if self.candidate_target_fingerprint:
                 self.check(
                     phase,
@@ -1495,13 +1503,41 @@ class Proof:
                 self.source_hashes(project, phase) == expected,
             )
 
-    def run_reentry_plan(self, *, recovery: bool = False) -> str:
+    def run_reentry_plan(self, *, recovery: bool = False, retained: bool = False) -> str:
         keys = (
             "QUANTUM_ASSISTANT_JOURNAL_KEY_HEX",
             "QUANTUM_STORE_JOURNAL_KEY_HEX",
             "QUANTUM_CRON_AUTH_KEY_HEX",
             "POSTGRES_PASSWORD",
         )
+        reference = None
+        if retained:
+            keys = ("POSTGRES_PASSWORD",)
+            cp = self.candidate_state.get("checkpoint")
+            values = self.candidate_state.get("values")
+            if (
+                recovery
+                or not self.candidate_thread
+                or not isinstance(cp, dict)
+                or cp.get("thread_id") != self.candidate_thread
+                or cp.get("checkpoint_ns") != ""
+                or not cp.get("checkpoint_id")
+                or not isinstance(values, dict)
+                or not values.get("messages")
+                or not values.get("skills_metadata")
+            ):
+                return "missing candidate checkpoint reference"
+            reference = json.dumps(
+                {
+                    "thread_id": self.candidate_thread,
+                    "checkpoint_id": cp["checkpoint_id"],
+                    "messages": values["messages"],
+                    "skills_metadata": values["skills_metadata"],
+                },
+                ensure_ascii=False,
+            ).encode()
+            if len(reference) > 4 * 1024 * 1024:
+                return "candidate checkpoint reference exceeds limit"
         settings = self.install.env
         if not all(settings.get(key) for key in keys):
             return "missing planner configuration"
@@ -1510,8 +1546,19 @@ class Proof:
         # The harness generates a hex password. Expand it only inside the helper
         # container, never in host process arguments or the uploaded report.
         action = "check-retry-recovery" if recovery else "plan-reentry"
+        if retained:
+            action = "check-retained-chat"
+            inputs = ["--interactive"]
+        else:
+            action += " /baseline /source"
+            inputs = [
+                "--mount",
+                f"type=volume,src={self.restored_project}_langgraph_data,dst=/baseline,readonly",
+                "--mount",
+                f"type=volume,src={self.project}_langgraph_data,dst=/source,readonly",
+            ]
         command = (
-            f"exec python_checkpoint_migrate {action} /baseline /source "
+            f"exec python_checkpoint_migrate {action} "
             '"postgresql://decepticon:${POSTGRES_PASSWORD}@127.0.0.1:5432/'
             'decepticon_quantum?options=-cdefault_transaction_read_only%3Don"'
         )
@@ -1526,10 +1573,7 @@ class Proof:
                     "0:0",
                     "--network",
                     f"container:decepticon-{self.project}-postgres",
-                    "--mount",
-                    f"type=volume,src={self.restored_project}_langgraph_data,dst=/baseline,readonly",
-                    "--mount",
-                    f"type=volume,src={self.project}_langgraph_data,dst=/source,readonly",
+                    *inputs,
                     *(arg for key in keys for arg in ("--env", key)),
                     "--entrypoint",
                     "/bin/sh",
@@ -1539,13 +1583,37 @@ class Proof:
                 ],
                 env=env,
                 cwd=self.install.root,
-                stdin=subprocess.DEVNULL,
+                stdin=None if retained else subprocess.DEVNULL,
+                input=reference,
                 capture_output=True,
                 timeout=120,
                 check=False,
             )
         except subprocess.TimeoutExpired:
             return "planner timed out"
+        if retained:
+            if (
+                done.returncode == 0
+                and not done.stderr
+                and done.stdout
+                == b"retained root checkpoint matches candidate messages and skill metadata\n"
+            ):
+                return "retained chat verified"
+            for reason in (
+                "invalid retained chat reference",
+                "retained root checkpoint identity differs",
+                "retained messages differ",
+                "retained skill metadata differs",
+                "cannot open retained checkpoint store",
+                "cannot read retained checkpoint",
+                "retained root checkpoint is missing",
+            ):
+                if (
+                    done.returncode != 0
+                    and done.stderr.strip() == f"python_checkpoint_migrate: {reason}".encode()
+                ):
+                    return reason
+            return "retained chat verification failed"
         if recovery:
             if done.returncode != 0:
                 return self.planner_failure(done.stderr, done.returncode)

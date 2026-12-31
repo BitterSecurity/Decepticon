@@ -670,6 +670,83 @@ p.write_bytes(pickle.dumps(ops, protocol=2))
         "target journal must remain valid"
     );
 
+    // Use the framework writer and a separate read-only CLI process so a
+    // stale catalog row cannot substitute for the actual checkpoint blobs.
+    let chat = "22222222-2222-4222-8222-333333333333";
+    let messages = serde_json::json!([{"type":"human","content":"private-probe"}]);
+    let skills = serde_json::json!([{"name":"private-skill"}]);
+    let id = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(async {
+            use quantum_agent_checkpoint::base::{CheckpointConfig, Saver, empty_checkpoint};
+            use quantum_agent_checkpoint::serde::Typed;
+            use quantum_agent_checkpoint::value::CVal;
+            use quantum_agent_checkpoint_postgres::PgSaver;
+            let saver = Saver::new(PgSaver::connect(&uri, 1).await.unwrap());
+            let mut cp = empty_checkpoint();
+            for (key, val) in [("messages", &messages), ("skills_metadata", &skills)] {
+                cp.channel_values
+                    .insert(key.into(), Typed::channel(key, &CVal::json(val.clone())));
+                cp.channel_versions
+                    .insert(key.into(), serde_json::json!("1"));
+            }
+            let versions = cp.channel_versions.clone();
+            saver
+                .put_checkpoint(
+                    &CheckpointConfig::new(chat, "", None),
+                    cp,
+                    &serde_json::json!({}),
+                    &versions,
+                )
+                .await
+                .unwrap()
+                .checkpoint_id
+                .unwrap()
+        });
+    let reference = serde_json::json!({"thread_id":chat,"checkpoint_id":id,"messages":quantum_agent_api::jsonfmt::lc(messages),"skills_metadata":skills});
+    let check = |value: &serde_json::Value| {
+        use std::io::Write;
+        use std::process::Stdio;
+        let mut child = Command::new(binary())
+            .args(["check-retained-chat", &read_only])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(value.to_string().as_bytes())
+            .unwrap();
+        child.wait_with_output().unwrap()
+    };
+    let retained = check(&reference);
+    assert!(
+        retained.status.success(),
+        "{}",
+        String::from_utf8_lossy(&retained.stderr)
+    );
+    assert_eq!(
+        retained.stdout,
+        b"retained root checkpoint matches candidate messages and skill metadata\n"
+    );
+    for (pointer, value) in [
+        ("/messages/0/content", "private-edited"),
+        ("/skills_metadata/0/name", "private-edited"),
+        ("/checkpoint_id", original_id),
+        ("/thread_id", new_id),
+    ] {
+        let mut changed = reference.clone();
+        *changed.pointer_mut(pointer).unwrap() = serde_json::json!(value);
+        let refused = check(&changed);
+        assert!(!refused.status.success() && refused.stdout.is_empty());
+        assert!(!String::from_utf8_lossy(&refused.stderr).contains("private-"));
+    }
+
     runtime.block_on(async {
         let (client, connection) = tokio_postgres::connect(&uri, tokio_postgres::NoTls)
             .await

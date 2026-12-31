@@ -958,3 +958,19 @@ These checks measure persistence of the v2 representation. They do not
 establish equivalence to the candidate state, preserve omitted skill metadata
 or restore the candidate checkpoint history. Only fixed field categories
 and aggregate outcomes are reported.
+
+### Reading the retained candidate checkpoint
+
+In the unscoped fixture, after v2 has written to its own store and stopped,
+the harness opens only PostgreSQL. It runs `check-retained-chat TARGET`
+with a read-only session and no mounted source volumes. The API reference
+travels on stdin (maximum 4 MiB). The check requires the original thread
+and latest root checkpoint IDs, full messages and nonempty skill metadata.
+It uses the pinned PostgreSQL saver and the same message expansion as the
+state API. A different latest checkpoint, missing channel or changed value
+fails. The check never prints the supplied IDs, messages or skills.
+
+This measures whether the selected channels are still decodable after
+rollback. The pre-existing row fingerprint comparison covers other stored
+rows. Neither check starts the candidate server, changes a migration
+receipt, imports a rollback-era conversation or proves graph resumption.

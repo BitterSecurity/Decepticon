@@ -189,6 +189,65 @@ class RollbackReadbackTests(unittest.TestCase):
                     with self.assertRaisesRegex(RuntimeError, "exact seeded conversation"):
                         proof.seed()
 
+    def test_retained_checkpoint_uses_only_stdin_and_exact_receipt(self):
+        import json
+        from unittest.mock import patch
+
+        proof = Proof.__new__(Proof)
+        proof.install = Mock(root=Path("."))
+        proof.install.process_env.return_value = {}
+        proof.install.env = {"POSTGRES_PASSWORD": "test-password"}
+        proof.project = "dcrollback123456"
+        proof.args = Mock(tag="dev")
+        proof.candidate_thread = "synthetic-thread"
+        proof.candidate_state = {
+            "checkpoint": {
+                "thread_id": proof.candidate_thread,
+                "checkpoint_id": "synthetic-id",
+                "checkpoint_ns": "",
+            },
+            "values": {
+                "messages": [{"type": "ai", "content": "private-message"}],
+                "skills_metadata": [{"name": "private-skill"}],
+                "other": "excluded",
+            },
+        }
+        expected = b"retained root checkpoint matches candidate messages and skill metadata\n"
+        for code, out, err, verdict in (
+            (0, expected, b"", "retained chat verified"),
+            (0, expected + b"other", b"", "retained chat verification failed"),
+            (0, expected, b"warning", "retained chat verification failed"),
+            (1, expected, b"private-message", "retained chat verification failed"),
+            (
+                1,
+                b"",
+                b"python_checkpoint_migrate: retained skill metadata differs",
+                "retained skill metadata differs",
+            ),
+        ):
+            with self.subTest(code=code, verdict=verdict), patch("subprocess.run") as run:
+                run.return_value = Mock(returncode=code, stdout=out, stderr=err)
+                self.assertEqual(proof.run_reentry_plan(retained=True), verdict)
+                args = run.call_args.args[0]
+                self.assertIn("--interactive", args)
+                self.assertNotIn("--mount", args)
+                self.assertIn("default_transaction_read_only%3Don", args[-1])
+                for marker in ("private-", "synthetic-", "test-password", "JOURNAL_KEY"):
+                    self.assertNotIn(marker, str(args))
+                payload = json.loads(run.call_args.kwargs["input"])
+                self.assertEqual(
+                    set(payload), {"thread_id", "checkpoint_id", "messages", "skills_metadata"}
+                )
+                self.assertEqual(
+                    payload["skills_metadata"], proof.candidate_state["values"]["skills_metadata"]
+                )
+        proof.candidate_state["checkpoint"]["thread_id"] = "other"
+        with patch("subprocess.run") as run:
+            self.assertEqual(
+                proof.run_reentry_plan(retained=True), "missing candidate checkpoint reference"
+            )
+            run.assert_not_called()
+
     def test_plan_requires_exact_counts_and_keeps_secrets_out_of_arguments(self):
         from unittest.mock import patch
 
