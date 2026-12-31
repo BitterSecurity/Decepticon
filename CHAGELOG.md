@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed recapture of the three site preview screenshots so the fictional sample target uses the reserved `.example` domain ([PR #2245](https://github.com/BitterSecurity/Decepticon/pull/2245)).
 - Proposed correction of the README and three guides: published `v2.2.2` includes the optional web dashboard started with `/web`, while current `main` has removed it ([PR #2244](https://github.com/BitterSecurity/Decepticon/pull/2244)).
 - The telemetry gateway accepts `llm.error` events, which carry a model id and a coarse failure category but no error text. The gateway must be deployed before the first client release that sends them ([PR #2239](https://github.com/BitterSecurity/Decepticon/pull/2239)).
 - Proposed updating ws to 8.23.4 in the client and telemetry gateway locks to address two denial-of-service advisories ([PR #2235](https://github.com/BitterSecurity/Decepticon/pull/2235)).
