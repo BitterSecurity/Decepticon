@@ -22,6 +22,8 @@ interface Props {
   onInterrupt: () => void;
   /** Called when ctrl+c should hard cancel (double press, or from paused). */
   onCancel: () => void;
+  /** Consume idle Ctrl+C while a rollback is pending or unconfirmed. */
+  onRetryCancel?: () => boolean;
   /** Called when ctrl+c should exit the app (idle, no queue). */
   onExit: () => void;
   /** Called to clear a queued message. */
@@ -43,6 +45,7 @@ const DOUBLE_PRESS_MS = 500;
 export function useGlobalKeybindings({
   onInterrupt,
   onCancel,
+  onRetryCancel,
   onExit,
   onClearQueue,
   addSystemEvent,
@@ -139,8 +142,8 @@ export function useGlobalKeybindings({
           exitTranscript();
         } else if (modalActive) {
           return;
-        } else {
-          // Truly idle, no queue → exit app
+        } else if (!onRetryCancel?.()) {
+          // Truly idle, no queue or pending server cancellation → exit app
           onExit();
         }
       }

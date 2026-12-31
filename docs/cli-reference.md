@@ -288,7 +288,7 @@ The interactive CLI is built with React 19 + [Ink](https://github.com/vadimdemed
 | `?` on empty input | Toggle keyboard help; `?` inside a prompt stays literal |
 | Ctrl+D on empty idle input | Press twice within 800 ms to exit; with text, delete forward |
 | Ctrl+O | Toggle compact output and transcript detail |
-| Ctrl+C | Pause a run; press again within 500 ms to cancel. When idle, clear the draft before exiting |
+| Ctrl+C | Pause a run and press again within 500 ms to cancel. When idle, Ctrl+C clears a draft first. If cancellation fails after a run ID arrives, press Ctrl+C with an empty prompt to retry before starting another run. Press Ctrl+D twice to exit without retrying |
 | Esc | Close the focused menu/search first; otherwise pause an active run without discarding queued messages. Return from transcript before pausing; idle Esc can clear waiting messages |
 
 Shift+Enter needs a distinct terminal key sequence. Compatible Kitty/WezTerm/Ghostty terminals negotiate enhanced keys automatically; unsupported terminals keep their existing input mode. If a terminal sends ordinary Enter for Shift+Enter, use `\` then Enter or Ctrl+J. Decepticon does not rewrite terminal settings.
