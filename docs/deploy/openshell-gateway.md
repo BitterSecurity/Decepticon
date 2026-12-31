@@ -193,23 +193,46 @@ from the workspace path when the process is not bound to an engagement. The
 `decepticon-binding` and `decepticon-approval` annotations record which approved
 `plan/roe.json` the sandbox carries.
 
-After the approved RoE changes, the next tool call applies it.
+The runtime creates that sandbox once and never deletes or replaces it. An empty
+`.openshell-sandbox.<sandbox name>` file in the engagement workspace records
+that the engagement has had it.
 
-- When only network rules differ, the gateway writes a new policy revision to
-  the same sandbox. Tool calls resume after the sandbox reports that revision
-  as loaded. A revision that fails to load keeps them refused until a new
-  approval or until you delete the sandbox.
-- When filesystem, Landlock or process rules differ, the runtime deletes the
-  sandbox, waits for the deletion, and then creates the replacement. Files
-  written inside the old sandbox, including its `/workspace`, are lost.
-- Tool calls running under the previous approval are refused in both cases.
-- A rebuilt sandbox image reaches an engagement only after you delete its
-  sandbox.
+After the approved RoE changes, the next tool call applies it, and tool calls
+running under the previous approval are refused. When only network rules differ,
+the gateway writes a new policy revision to the same sandbox. Tool calls resume
+after the sandbox reports that revision as loaded. A revision that fails to load
+keeps them refused until a new approval.
+
+The engagement is refused, and its sandbox left as it is, in these cases.
+
+- Filesystem, Landlock or process rules differ from the approved policy.
+- The configured sandbox image differs from the one the sandbox was created
+  with. The default image tag follows the Decepticon version, so an upgrade
+  refuses existing engagements. Set `DECEPTICON_OPENSHELL_IMAGE` to the image
+  named in the error to keep using the sandbox. A rebuilt image under the same
+  tag is not detected.
+- The sandbox is in the `Error`, `Stopped`, `Completed` or `Deleting` phase.
+- The sandbox is gone, because it was deleted or because the gateway no longer
+  has it, for example after its data directory was removed.
+
+A stopped sandbox does not need a reset. `openshell sandbox start NAME` brings
+back the same sandbox, and the next tool call is admitted. For a sandbox in
+`Error`, try `openshell sandbox stop NAME` and then `start` first, which
+OpenShell documents for infrastructure failures. A gateway restart keeps the
+sandbox, and tool calls are refused until it reports `Ready` again.
+
+Otherwise a refused engagement needs a new engagement (a new engagement name, or
+a new workspace path when the process is not bound to a name) or an operator
+reset.
+There is no reset command. To reset, delete the sandbox if it still exists
+(`openshell sandbox delete NAME`), then remove the `.openshell-sandbox.NAME` file
+from the engagement workspace. The next tool call creates a new sandbox. Files
+written inside the old one, including its `/workspace`, are lost.
 
 Earlier builds of `main` named `dcpt-*` sandboxes after the policy hash, and no
-tagged release did. One whose binding matches the current RoE is deleted and
-replaced. One that does not match could belong to any engagement, so every
-engagement on the gateway is refused and the error names it. Delete it with
+tagged release did. Nothing proves which engagement such a sandbox belongs to,
+so while one exists every engagement on the gateway is refused and the error
+names it. The runtime does not delete it. Delete it with
 `openshell sandbox delete NAME`.
 
 The Python provider still names sandboxes after the policy hash. Do not point

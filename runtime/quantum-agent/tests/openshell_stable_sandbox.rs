@@ -3,7 +3,8 @@
 //! Needs a dedicated gateway with no sandboxes and a Decepticon sandbox image.
 //! Each check sends a GET to example.com or example.org from inside a sandbox.
 //!
-//! DECEPTICON_OPENSHELL_ENDPOINT=http://127.0.0.1:8080 \
+//! DECEPTICON_OPENSHELL_ENDPOINT=127.0.0.1:8080 \
+//! DECEPTICON_OPENSHELL_TLS_DIR=/path/to/mtls \
 //! DECEPTICON_OPENSHELL_IMAGE=decepticon-sandbox:current-source \
 //! cargo test --locked --test openshell_stable_sandbox -- --ignored --nocapture
 
@@ -12,13 +13,14 @@ use std::future::Future;
 use std::path::Path;
 use std::time::Duration;
 
+use decepticon_quantum_runtime::sandbox::gateway::client_config;
 use decepticon_quantum_runtime::sandbox::local::{LocalBinding, LocalBindingResolver};
 use decepticon_quantum_runtime::sandbox::policy::compiled_to_proto;
 use decepticon_quantum_runtime::sandbox::roe::{
     PolicyOptions, read_workspace_policy, sandbox_binding_digest,
 };
 use openshell_sdk::raw::proto::{self, sandbox::v1::SandboxPolicy};
-use openshell_sdk::{ClientConfig, DeleteOptions, ListOptions, OpenShellClient};
+use openshell_sdk::{DeleteOptions, ListOptions, OpenShellClient};
 
 const WORKSPACE: &str = "default";
 const WAIT: Duration = Duration::from_secs(120);
@@ -32,11 +34,10 @@ fn environment(name: &str) -> String {
 }
 
 async fn dedicated_gateway() -> OpenShellClient {
-    let client = OpenShellClient::connect(ClientConfig::new(environment(
-        "DECEPTICON_OPENSHELL_ENDPOINT",
-    )))
-    .await
-    .expect("connect to the OpenShell gateway");
+    let config = client_config(&environment("DECEPTICON_OPENSHELL_ENDPOINT")).expect("gateway TLS");
+    let client = OpenShellClient::connect(config)
+        .await
+        .expect("connect to the OpenShell gateway");
     assert!(
         inventory(&client).await.is_empty(),
         "these checks delete every sandbox and need an empty gateway"
@@ -97,13 +98,12 @@ fn options() -> PolicyOptions {
 }
 
 fn resolver(client: &OpenShellClient) -> LocalBindingResolver {
-    LocalBindingResolver::new(
-        client.clone(),
-        WORKSPACE.into(),
-        Some(environment("DECEPTICON_OPENSHELL_IMAGE")),
-        options(),
-    )
-    .expect("binding resolver")
+    resolver_for(client, environment("DECEPTICON_OPENSHELL_IMAGE"))
+}
+
+fn resolver_for(client: &OpenShellClient, image: String) -> LocalBindingResolver {
+    LocalBindingResolver::new(client.clone(), WORKSPACE.into(), Some(image), options())
+        .expect("binding resolver")
 }
 
 async fn effective(client: &OpenShellClient, name: &str) -> (u32, SandboxPolicy) {
@@ -314,7 +314,7 @@ async fn live_concurrent_resolves_keep_one_sandbox() {
 
 #[tokio::test]
 #[ignore = "requires a dedicated OpenShell gateway and a Decepticon sandbox image"]
-async fn live_filesystem_difference_replaces_the_sandbox() {
+async fn live_filesystem_difference_is_refused_and_keeps_the_sandbox() {
     let _serial = GATEWAY.lock().await;
     let client = dedicated_gateway().await;
     let workspace = tempfile::tempdir().expect("engagement workspace");
@@ -336,29 +336,126 @@ async fn live_filesystem_difference_replaces_the_sandbox() {
             .push("/opt".into());
         write_policy(&client, &name, policy).await;
         let drifted = resolver.resolve(path).await.err();
+        let version = effective(&client, &name).await.0;
         eprintln!("before approval: {created:?}\n  drifted filesystem: {drifted:?}");
 
         approve(workspace.path(), TWO_HOSTS);
-        let (most, second) = peak(&client, resolver.resolve(path)).await;
-        let updated = inventory(&client).await;
-        eprintln!("after approval: {updated:?}, most at once {most}");
-        second?;
+        let refused = resolver.resolve(path).await.err();
+        let kept = inventory(&client).await;
+        let written = effective(&client, &name).await.0;
+        eprintln!("after approval: {kept:?} policy version {version} to {written}");
+        eprintln!("  refused: {refused:?}");
 
         check(drifted.is_some(), "the drifted filesystem was admitted")?;
-        let replacement = only(&updated)?;
         check(
-            updated.values().ne(created.values()) && most == 1,
-            "the old sandbox was not deleted first",
+            refused.is_some_and(|error| error.contains("outside its network rules")),
+            "the approval was not refused",
         )?;
-        let filesystem = effective(&client, &replacement).await.1.filesystem;
         check(
-            filesystem.is_some_and(|rules| !rules.read_only.contains(&"/opt".to_string())),
-            "the replacement kept the unapproved path",
+            kept == created && written == version,
+            "the sandbox was changed",
         )
     }
     .await;
     cleanup(&client).await;
     result.expect("startup-only difference");
+}
+
+#[tokio::test]
+#[ignore = "requires a dedicated OpenShell gateway and a Decepticon sandbox image"]
+async fn live_different_image_is_refused_and_keeps_the_sandbox() {
+    let _serial = GATEWAY.lock().await;
+    let client = dedicated_gateway().await;
+    let workspace = tempfile::tempdir().expect("engagement workspace");
+    let path = workspace.path().to_str().expect("UTF-8 workspace");
+    let result: Result<(), String> = async {
+        approve(workspace.path(), ONE_HOST);
+        resolver(&client).resolve(path).await?;
+        let created = inventory(&client).await;
+        let other = format!("{}-next", environment("DECEPTICON_OPENSHELL_IMAGE"));
+        let refused = resolver_for(&client, other).resolve(path).await.err();
+        let kept = inventory(&client).await;
+        eprintln!("other image: {refused:?}\n  {created:?}\n  {kept:?}");
+
+        check(
+            refused.is_some_and(|error| error.contains("runs image")),
+            "the other image was not refused",
+        )?;
+        check(kept == created, "the sandbox was changed")?;
+        resolver(&client).resolve(path).await.map(drop)
+    }
+    .await;
+    cleanup(&client).await;
+    result.expect("image difference");
+}
+
+#[tokio::test]
+#[ignore = "requires a dedicated OpenShell gateway and a Decepticon sandbox image"]
+async fn live_deleted_sandbox_is_not_created_again() {
+    let _serial = GATEWAY.lock().await;
+    let client = dedicated_gateway().await;
+    let workspace = tempfile::tempdir().expect("engagement workspace");
+    let path = workspace.path().to_str().expect("UTF-8 workspace");
+    let result: Result<(), String> = async {
+        let original = resolver(&client);
+        approve(workspace.path(), ONE_HOST);
+        let binding = original.resolve(path).await?;
+        let name = only(&inventory(&client).await)?;
+        delete(&client, &name).await;
+
+        let operation = binding.daemon.execute("true", Some(30)).await.err();
+        let again = original.resolve(path).await.err();
+        let restarted = resolver(&client).resolve(path).await.err();
+        approve(workspace.path(), TWO_HOSTS);
+        let approved = original.resolve(path).await.err();
+        let after = inventory(&client).await;
+        eprintln!("deleted {name}\n  operation: {operation:?}\n  resolve: {again:?}");
+        eprintln!("  restart: {restarted:?}\n  new approval: {approved:?}\n  {after:?}");
+
+        check(operation.is_some(), "the deleted sandbox ran an operation")?;
+        check(
+            [again, restarted, approved].iter().all(|error| {
+                error
+                    .as_ref()
+                    .is_some_and(|error| error.contains("is gone"))
+            }),
+            "a missing sandbox was not refused",
+        )?;
+        check(after.is_empty(), "the sandbox was created again")
+    }
+    .await;
+    cleanup(&client).await;
+    result.expect("deleted sandbox");
+}
+
+#[tokio::test]
+#[ignore = "requires a dedicated OpenShell gateway and a Decepticon sandbox image"]
+async fn live_operator_reset_takes_effect_without_a_restart() {
+    let _serial = GATEWAY.lock().await;
+    let client = dedicated_gateway().await;
+    let workspace = tempfile::tempdir().expect("engagement workspace");
+    let path = workspace.path().to_str().expect("UTF-8 workspace");
+    let result: Result<(), String> = async {
+        let running = resolver(&client);
+        approve(workspace.path(), ONE_HOST);
+        running.resolve(path).await?;
+        let before = inventory(&client).await;
+        let name = only(&before)?;
+        delete(&client, &name).await;
+        std::fs::remove_file(workspace.path().join(format!(".openshell-sandbox.{name}")))
+            .map_err(|error| format!("remove the sandbox record: {error}"))?;
+
+        let binding = running.resolve(path).await?;
+        let after = inventory(&client).await;
+        let reached = get(&binding, "example.com").await;
+        eprintln!("reset {name}: {before:?} to {after:?}\n  example.com: {reached}");
+
+        check(only(&after)? == name && after != before, "no new sandbox")?;
+        check(reached.contains("http=200"), "the new sandbox cannot run")
+    }
+    .await;
+    cleanup(&client).await;
+    result.expect("operator reset");
 }
 
 #[tokio::test]
@@ -443,7 +540,7 @@ async fn create_policy_hash_sandbox(client: &OpenShellClient, path: &str) -> Str
 
 #[tokio::test]
 #[ignore = "requires a dedicated OpenShell gateway and a Decepticon sandbox image"]
-async fn live_restart_retires_the_policy_hash_sandbox() {
+async fn live_restart_refuses_the_policy_hash_sandbox_and_leaves_it() {
     let _serial = GATEWAY.lock().await;
     let client = dedicated_gateway().await;
     let workspace = tempfile::tempdir().expect("engagement workspace");
@@ -452,43 +549,18 @@ async fn live_restart_retires_the_policy_hash_sandbox() {
         approve(workspace.path(), ONE_HOST);
         let legacy = create_policy_hash_sandbox(&client, path).await;
         let before = inventory(&client).await;
-        let resolver = resolver(&client);
-        let (most, binding) = peak(&client, resolver.resolve(path)).await;
-        let after = inventory(&client).await;
-        eprintln!("before restart: {before:?}\nafter restart: {after:?}, most at once {most}");
-        binding?;
-
-        only(&after)?;
-        check(
-            !after.contains_key(&legacy) && most == 1,
-            "the policy-hash sandbox was not deleted first",
-        )
-    }
-    .await;
-    cleanup(&client).await;
-    result.expect("policy-hash reconciliation");
-}
-
-#[tokio::test]
-#[ignore = "requires a dedicated OpenShell gateway and a Decepticon sandbox image"]
-async fn live_unprovable_policy_hash_sandbox_blocks_admission() {
-    let _serial = GATEWAY.lock().await;
-    let client = dedicated_gateway().await;
-    let workspace = tempfile::tempdir().expect("engagement workspace");
-    let path = workspace.path().to_str().expect("UTF-8 workspace");
-    let result: Result<(), String> = async {
-        approve(workspace.path(), ONE_HOST);
-        let legacy = create_policy_hash_sandbox(&client, path).await;
-        let before = inventory(&client).await;
-        // The label now matches no RoE that this process can read.
-        approve(workspace.path(), TWO_HOSTS);
-        let refused = resolver(&client).resolve(path).await.err();
-        let after = inventory(&client).await;
-        eprintln!("refused: {refused:?}\n  before {before:?}\n  after {after:?}");
-        check(
-            refused.is_some_and(|error| error.contains(&legacy)) && after == before,
-            "an unproven sandbox was not kept and named",
-        )?;
+        // First with a binding that matches the approved RoE, then one that
+        // matches no RoE this process can read.
+        for hosts in [ONE_HOST, TWO_HOSTS] {
+            approve(workspace.path(), hosts);
+            let refused = resolver(&client).resolve(path).await.err();
+            let after = inventory(&client).await;
+            eprintln!("refused: {refused:?}\n  before {before:?}\n  after {after:?}");
+            check(
+                refused.is_some_and(|error| error.contains(&legacy)) && after == before,
+                "the policy-hash sandbox was not kept and named",
+            )?;
+        }
 
         delete(&client, &legacy).await;
         resolver(&client).resolve(path).await?;
@@ -496,7 +568,7 @@ async fn live_unprovable_policy_hash_sandbox_blocks_admission() {
     }
     .await;
     cleanup(&client).await;
-    result.expect("unproven ownership");
+    result.expect("policy-hash sandbox");
 }
 
 #[tokio::test]

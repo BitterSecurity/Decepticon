@@ -76,27 +76,28 @@ impl LocalBindingResolver {
             policy_hash: policy.compiled.canonical_hash.clone(),
             approval_hash: policy.approval_hash.clone(),
         };
-        let binding = match held.as_ref() {
-            Some((current, binding)) if *current == key => binding.clone(),
-            _ => {
-                // Revoke first, so a failed change leaves nothing admitted.
-                if let Some((_, old)) = held.take() {
-                    old.transport.close();
-                }
-                let binding = Arc::new(
-                    bind_policy(
-                        self.client.clone(),
-                        policy,
-                        &self.openshell_workspace,
-                        self.image.as_deref(),
-                        None,
-                    )
-                    .await?,
-                );
-                *held = Some((key, binding.clone()));
-                binding
-            }
-        };
+        if let Some((current, binding)) = held.as_ref()
+            && *current == key
+            && binding.source.verify_current().await.is_ok()
+        {
+            return Ok(binding.clone());
+        }
+        // Revoke first, so a failed change leaves nothing admitted. Binding
+        // again also says why a cached binding stopped verifying.
+        if let Some((_, old)) = held.take() {
+            old.transport.close();
+        }
+        let binding = Arc::new(
+            bind_policy(
+                self.client.clone(),
+                policy,
+                &self.openshell_workspace,
+                self.image.as_deref(),
+                None,
+            )
+            .await?,
+        );
+        *held = Some((key, binding.clone()));
         drop(held);
         binding.source.verify_current().await?;
         Ok(binding)

@@ -1,7 +1,10 @@
 use std::collections::{HashMap, VecDeque};
+use std::path::PathBuf;
 use std::sync::Mutex;
 
-use openshell_sdk::raw::proto::{ObjectMeta, SandboxPolicyRevision, SandboxSpec, SandboxStatus};
+use openshell_sdk::raw::proto::{
+    ObjectMeta, SandboxPolicyRevision, SandboxSpec, SandboxStatus, SandboxTemplate,
+};
 use serde_json::json;
 
 use super::*;
@@ -10,6 +13,7 @@ use crate::sandbox::roe::{PolicyOptions, compile_openshell_policy};
 
 const NAME: &str = "dcpt-engagement";
 const OWNER: &str = "engagement-digest";
+const IMAGE: &str = "registry.example/decepticon:tag";
 
 #[derive(Clone, Copy)]
 enum Update {
@@ -20,23 +24,33 @@ enum Update {
     Diverge,
 }
 
+#[derive(Clone, Copy)]
+enum Create {
+    Ready,
+    Refused,
+    /// The sandbox exists but never becomes ready.
+    Unready,
+}
+
 #[derive(Default)]
 struct State {
     sandboxes: Vec<Sandbox>,
     live: HashMap<String, SandboxPolicy>,
     calls: Vec<String>,
     requests: Vec<UpdateConfigRequest>,
-    delete_fails: bool,
+    /// Listed, then deleted before it is read.
+    vanishes: bool,
+    creates: VecDeque<Create>,
     updates: VecDeque<Update>,
     loads: VecDeque<PolicyStatus>,
     created: u32,
 }
 
 /// An in-memory gateway. `calls` records every mutation in order.
-#[derive(Default)]
 struct Fake {
     state: Mutex<State>,
     timeout: Duration,
+    workspace: tempfile::TempDir,
 }
 
 impl Fake {
@@ -44,7 +58,22 @@ impl Fake {
         Self {
             state: Mutex::default(),
             timeout: Duration::from_secs(5),
+            workspace: tempfile::tempdir().expect("engagement workspace"),
         }
+    }
+
+    fn record(&self) -> PathBuf {
+        self.workspace.path().join("record")
+    }
+
+    /// Deletion by anything other than reconciliation, which never deletes.
+    fn remove(&self, name: &str) {
+        self.state().sandboxes.retain(|sandbox| {
+            sandbox
+                .metadata
+                .as_ref()
+                .is_none_or(|metadata| metadata.name != name)
+        });
     }
 
     fn state(&self) -> std::sync::MutexGuard<'_, State> {
@@ -68,7 +97,13 @@ impl Fake {
                 resource_version: 1,
                 ..Default::default()
             }),
-            spec: Some(SandboxSpec::default()),
+            spec: Some(SandboxSpec {
+                template: Some(SandboxTemplate {
+                    image: IMAGE.into(),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
             status: Some(SandboxStatus {
                 phase: SandboxPhase::Ready as i32,
                 current_policy_version: 1,
@@ -110,15 +145,17 @@ impl Gateway for Fake {
             .filter_map(|sandbox| sandbox.metadata.as_ref())
             .map(|metadata| Listed {
                 name: metadata.name.clone(),
-                id: metadata.id.clone(),
                 labels: metadata.labels.clone(),
             })
             .collect())
     }
 
     async fn get(&self, name: &str) -> Result<Option<Sandbox>, String> {
-        Ok(self
-            .state()
+        let state = self.state();
+        if state.vanishes {
+            return Ok(None);
+        }
+        Ok(state
             .sandboxes
             .iter()
             .find(|sandbox| {
@@ -130,24 +167,13 @@ impl Gateway for Fake {
             .cloned())
     }
 
-    async fn delete(&self, name: &str, id: &str) -> Result<(), String> {
-        let mut state = self.state();
-        state.calls.push(format!("delete {name}"));
-        if state.delete_fails {
-            return Err("OpenShell sandbox deletion is unconfirmed".into());
-        }
-        state.sandboxes.retain(|sandbox| {
-            sandbox
-                .metadata
-                .as_ref()
-                .is_none_or(|metadata| metadata.id != id)
-        });
-        Ok(())
-    }
-
     async fn create(&self, request: raw::CreateSandboxRequest) -> Result<(), String> {
         let policy = request.spec.and_then(|spec| spec.policy).expect("policy");
         self.state().calls.push(format!("create {}", request.name));
+        let outcome = self.state().creates.pop_front().unwrap_or(Create::Ready);
+        if matches!(outcome, Create::Refused) {
+            return Err("gateway refused".into());
+        }
         self.add(&request.name, &[], policy);
         let mut state = self.state();
         let metadata = state
@@ -157,7 +183,10 @@ impl Gateway for Fake {
             .expect("created sandbox");
         metadata.labels = request.labels;
         metadata.annotations = request.annotations;
-        Ok(())
+        match outcome {
+            Create::Unready => Err("did not become ready".into()),
+            _ => Ok(()),
+        }
     }
 
     async fn effective_policy(&self, name: &str) -> Result<SandboxPolicy, String> {
@@ -235,14 +264,25 @@ fn policy(host: &str) -> SandboxPolicy {
 }
 
 async fn apply(gateway: &Fake, binding: &str, policy: &SandboxPolicy) -> Result<(), String> {
+    apply_image(gateway, binding, policy, IMAGE).await
+}
+
+async fn apply_image(
+    gateway: &Fake,
+    binding: &str,
+    policy: &SandboxPolicy,
+    image: &str,
+) -> Result<(), String> {
+    let record = gateway.record();
     let approved = Approved {
         workspace: "default",
         name: NAME,
         engagement: OWNER,
         binding,
         approval: binding,
-        image: "registry.example/decepticon:tag",
+        image,
         policy,
+        record: &record,
     };
     reconcile(gateway, &approved).await
 }
@@ -254,7 +294,16 @@ async fn running(first: &SandboxPolicy) -> Fake {
         .await
         .expect("first sandbox");
     assert_eq!(gateway.calls(), [format!("create {NAME}")]);
+    assert!(gateway.record().exists());
     gateway
+}
+
+fn set_phase(gateway: &Fake, phase: SandboxPhase) {
+    gateway.state().sandboxes[0]
+        .status
+        .as_mut()
+        .expect("status")
+        .phase = phase as i32;
 }
 
 #[tokio::test]
@@ -279,34 +328,44 @@ async fn a_network_change_updates_the_running_sandbox() {
 }
 
 #[tokio::test]
-async fn a_static_change_deletes_before_it_creates() {
+async fn a_difference_outside_the_network_rules_is_refused_and_the_sandbox_kept() {
     let gateway = running(&policy("example.com")).await;
     let before = gateway.metadata(NAME);
     let mut second = policy("example.com");
     second.process.as_mut().expect("process").run_as_user = "1001".into();
 
-    apply(&gateway, "second", &second).await.expect("replaced");
-
-    assert_eq!(
-        gateway.calls(),
-        [format!("delete {NAME}"), format!("create {NAME}")]
-    );
-    assert_eq!(gateway.names(), [NAME]);
-    assert_ne!(gateway.metadata(NAME).id, before.id);
-}
-
-#[tokio::test]
-async fn an_unconfirmed_deletion_creates_nothing() {
-    let gateway = running(&policy("example.com")).await;
-    gateway.state().delete_fails = true;
-    let mut second = policy("example.com");
-    second.process.as_mut().expect("process").run_as_user = "1001".into();
-
     let error = apply(&gateway, "second", &second).await.unwrap_err();
 
-    assert!(error.contains("unconfirmed"), "{error}");
-    assert_eq!(gateway.calls(), [format!("delete {NAME}")]);
-    assert_eq!(gateway.metadata(NAME).annotations[BINDING_LABEL], "first");
+    assert!(error.contains("outside its network rules"), "{error}");
+    assert!(error.contains("explicit operator reset"), "{error}");
+    assert!(gateway.calls().is_empty());
+    let after = gateway.metadata(NAME);
+    assert_eq!(after.id, before.id);
+    assert_eq!(after.annotations, before.annotations);
+}
+
+/// The unchanged approval matters too, since an upgrade changes only the image.
+#[tokio::test]
+async fn a_different_image_is_refused_and_the_sandbox_kept() {
+    let first = policy("example.com");
+    let gateway = running(&first).await;
+    let before = gateway.metadata(NAME);
+
+    for binding in ["first", "second"] {
+        let error = apply_image(
+            &gateway,
+            binding,
+            &first,
+            "registry.example/decepticon:next",
+        )
+        .await
+        .unwrap_err();
+
+        assert!(error.contains("runs image"), "{error}");
+    }
+
+    assert!(gateway.calls().is_empty());
+    assert_eq!(gateway.metadata(NAME).id, before.id);
 }
 
 #[tokio::test]
@@ -359,24 +418,115 @@ async fn a_loaded_revision_with_another_hash_is_an_error() {
 }
 
 #[tokio::test]
-async fn a_dead_sandbox_is_replaced_and_a_starting_one_is_left_alone() {
-    let replaced = vec![format!("delete {NAME}"), format!("create {NAME}")];
-    for (phase, expected) in [
-        (SandboxPhase::Error, replaced),
-        (SandboxPhase::Provisioning, Vec::new()),
+async fn a_dead_sandbox_is_refused_and_kept() {
+    for phase in [
+        SandboxPhase::Error,
+        SandboxPhase::Deleting,
+        SandboxPhase::Stopped,
+        SandboxPhase::Completed,
     ] {
         let gateway = running(&policy("example.com")).await;
-        gateway.state().sandboxes[0]
-            .status
-            .as_mut()
-            .expect("status")
-            .phase = phase as i32;
+        set_phase(&gateway, phase);
 
-        let outcome = apply(&gateway, "second", &policy("example.org")).await;
+        for (binding, host) in [("first", "example.com"), ("second", "example.org")] {
+            let error = apply(&gateway, binding, &policy(host)).await.unwrap_err();
 
-        assert_eq!(outcome.is_err(), expected.is_empty(), "{outcome:?}");
-        assert_eq!(gateway.calls(), expected);
+            assert!(error.contains(&format!("{phase:?} phase")), "{error}");
+        }
+
+        assert!(gateway.calls().is_empty(), "{phase:?}");
+        assert_eq!(gateway.names(), [NAME]);
     }
+}
+
+#[tokio::test]
+async fn a_starting_sandbox_is_left_alone() {
+    let gateway = running(&policy("example.com")).await;
+    set_phase(&gateway, SandboxPhase::Provisioning);
+
+    let error = apply(&gateway, "second", &policy("example.org"))
+        .await
+        .unwrap_err();
+
+    assert!(error.contains("not ready"), "{error}");
+    assert!(gateway.calls().is_empty());
+}
+
+#[tokio::test]
+async fn a_missing_sandbox_is_not_created_again() {
+    let gateway = running(&policy("example.com")).await;
+    gateway.remove(NAME);
+
+    for (binding, host) in [("first", "example.com"), ("second", "example.org")] {
+        let error = apply(&gateway, binding, &policy(host)).await.unwrap_err();
+
+        assert!(error.contains("is gone"), "{error}");
+    }
+
+    assert!(gateway.calls().is_empty());
+    assert!(gateway.names().is_empty());
+}
+
+#[tokio::test]
+async fn a_sandbox_deleted_while_being_revised_is_not_created_again() {
+    let gateway = running(&policy("example.com")).await;
+    gateway.state().vanishes = true;
+
+    let error = apply(&gateway, "second", &policy("example.org"))
+        .await
+        .unwrap_err();
+
+    assert!(error.contains("is gone"), "{error}");
+    assert!(gateway.calls().is_empty());
+}
+
+/// The process stopped before it recorded the sandbox it had created.
+#[tokio::test]
+async fn an_unrecorded_sandbox_is_recorded_when_seen() {
+    let first = policy("example.com");
+    let gateway = Fake::new();
+    gateway.add(NAME, &[(ENGAGEMENT_LABEL, OWNER)], first.clone());
+    gateway.add("dcpt-older", &[(BINDING_LABEL, "first")], first.clone());
+
+    apply(&gateway, "first", &first).await.unwrap_err();
+    gateway.remove(NAME);
+    gateway.remove("dcpt-older");
+    let error = apply(&gateway, "first", &first).await.unwrap_err();
+
+    assert!(error.contains("is gone"), "{error}");
+    assert!(gateway.calls().is_empty());
+}
+
+#[tokio::test]
+async fn only_a_sandbox_that_exists_stops_the_next_creation() {
+    let first = policy("example.com");
+    let gateway = Fake::new();
+    gateway
+        .state()
+        .creates
+        .extend([Create::Refused, Create::Unready]);
+
+    apply(&gateway, "first", &first).await.unwrap_err();
+    assert!(!gateway.record().exists());
+    let error = apply(&gateway, "first", &first).await.unwrap_err();
+    assert!(error.contains("did not become ready"), "{error}");
+    gateway.remove(NAME);
+    let error = apply(&gateway, "first", &first).await.unwrap_err();
+
+    assert!(error.contains("is gone"), "{error}");
+    assert_eq!(gateway.calls().len(), 2);
+}
+
+#[tokio::test]
+async fn an_unwritable_record_is_an_error() {
+    let gateway = Fake::new();
+    std::fs::remove_dir(gateway.workspace.path()).expect("remove workspace");
+
+    let error = apply(&gateway, "first", &policy("example.com"))
+        .await
+        .unwrap_err();
+
+    assert!(error.contains("cannot be written"), "{error}");
 }
 
 /// A process that stopped between the write and the acknowledgement.
@@ -431,31 +581,13 @@ async fn endless_conflicts_give_up() {
 }
 
 #[tokio::test]
-async fn provably_stale_sandboxes_are_retired_first() {
-    let first = policy("example.com");
-    for labels in [
-        // Named after the policy hash, before engagement ownership.
-        [(BINDING_LABEL, "first")],
-        [(ENGAGEMENT_LABEL, OWNER)],
-    ] {
-        let gateway = Fake::new();
-        gateway.add("dcpt-older", &labels, first.clone());
-
-        apply(&gateway, "first", &first).await.expect("reconciled");
-
-        assert_eq!(
-            gateway.calls(),
-            ["delete dcpt-older".to_string(), format!("create {NAME}")]
-        );
-        assert_eq!(gateway.names(), [NAME]);
-    }
-}
-
-#[tokio::test]
 async fn unproven_ownership_blocks_the_engagement() {
     let first = policy("example.com");
     for (name, labels) in [
+        // Named after the policy hash, whether or not the binding is current.
+        ("dcpt-older", vec![(BINDING_LABEL, "first")]),
         ("dcpt-older", vec![(BINDING_LABEL, "another")]),
+        ("dcpt-older", vec![(ENGAGEMENT_LABEL, OWNER)]),
         (NAME, vec![(BINDING_LABEL, "first")]),
         (NAME, vec![(ENGAGEMENT_LABEL, "another-engagement")]),
         (NAME, vec![]),
@@ -466,7 +598,9 @@ async fn unproven_ownership_blocks_the_engagement() {
         let error = apply(&gateway, "first", &first).await.unwrap_err();
 
         assert!(error.contains(name), "{error}");
+        assert!(error.contains("cannot be proven"), "{error}");
         assert!(gateway.calls().is_empty(), "{name}");
+        assert_eq!(gateway.names(), [name]);
     }
 }
 

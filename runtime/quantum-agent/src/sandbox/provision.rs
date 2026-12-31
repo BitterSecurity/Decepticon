@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use openshell_sdk::{OpenShellClient, raw};
 use raw::proto::sandbox::v1::SandboxPolicy;
-use raw::proto::{Sandbox, SandboxPhase};
+use raw::proto::{Sandbox, SandboxPhase, SandboxStatus};
 
 use super::admission::{VerifiedRuntime, check_approval_hash, verify_live_runtime};
 use super::policy::compiled_to_proto;
@@ -74,22 +74,24 @@ pub(crate) async fn get_sandbox(
     }
 }
 
+/// `Ready` can precede the supervisor's report of the loaded policy, and
+/// admission needs that report.
+fn started(status: &SandboxStatus) -> bool {
+    status.phase == SandboxPhase::Ready as i32 && status.current_policy_version != 0
+}
+
 async fn await_ready(client: &OpenShellClient, name: &str, workspace: &str) -> Result<(), String> {
     let deadline = tokio::time::Instant::now() + READY_TIMEOUT;
     loop {
         let sandbox = get_sandbox(client, name, workspace)
             .await?
             .ok_or("OpenShell sandbox disappeared during provisioning")?;
-        let phase = sandbox
-            .status
-            .as_ref()
-            .map(|status| status.phase)
-            .unwrap_or_default();
-        if phase == SandboxPhase::Ready as i32 {
+        let status = sandbox.status.unwrap_or_default();
+        if started(&status) {
             return Ok(());
         }
         if matches!(
-            SandboxPhase::try_from(phase),
+            SandboxPhase::try_from(status.phase),
             Ok(SandboxPhase::Error
                 | SandboxPhase::Deleting
                 | SandboxPhase::Stopped
@@ -128,8 +130,7 @@ pub(super) async fn create_and_await_ready(
     await_ready(client, &name, workspace).await
 }
 
-/// Leave the engagement with one sandbox that carries this approved RoE, then
-/// verify it.
+/// Put the approved RoE on the engagement's one sandbox, then verify it.
 pub async fn ensure_policy_sandbox(
     client: &OpenShellClient,
     workspace: &str,
@@ -154,6 +155,7 @@ pub async fn ensure_policy_sandbox(
     let compiled = compiled_to_proto(&policy.compiled)?;
     let roe_path = policy.workspace.join("plan/roe.json");
     check_approval_hash(&roe_path, &policy.approval_hash)?;
+    let record = policy.workspace.join(format!(".openshell-sandbox.{name}"));
     let approved = Approved {
         workspace,
         name: &name,
@@ -162,6 +164,7 @@ pub async fn ensure_policy_sandbox(
         approval: &policy.approval_hash,
         image: image_or_default(image),
         policy: &compiled,
+        record: &record,
     };
     reconcile(&LiveGateway { client, workspace }, &approved).await?;
     let verified = verify_live_runtime(client, &name, workspace, &digest, &compiled).await?;
@@ -196,6 +199,19 @@ pub(crate) async fn ensure_bound_sandbox(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_ready_sandbox_without_a_loaded_policy_has_not_started() {
+        let mut status = SandboxStatus {
+            phase: SandboxPhase::Ready as i32,
+            ..Default::default()
+        };
+        assert!(!started(&status));
+        status.current_policy_version = 2;
+        assert!(started(&status));
+        status.phase = SandboxPhase::Provisioning as i32;
+        assert!(!started(&status));
+    }
 
     #[test]
     fn create_request_has_policy_and_full_binding_from_birth() {

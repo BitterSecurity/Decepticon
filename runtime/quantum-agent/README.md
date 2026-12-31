@@ -174,9 +174,9 @@ official SDK protobuf and rejects a changed policy hash. Its effective-policy
 comparison allows only the supervisor's documented proxy baseline paths;
 network, process, landlock and all other policy fields must match exactly.
 `sandbox::provision` keeps one sandbox per engagement, named after the
-engagement and not the policy. `sandbox::reconcile` creates it with the
-compiled policy, an engagement label and binding annotations, or moves the
-existing one to a newly approved RoE as described in the
+engagement and not the policy. `sandbox::reconcile` creates it once, with the
+compiled policy, an engagement label and binding annotations, and afterwards
+only writes approved network rules to it, as described in the
 [sandbox lifecycle](../../docs/deploy/openshell-gateway.md#engagement-sandbox-lifecycle).
 `sandbox::provision` then verifies the effective policy before returning it.
 `sandbox::admission`
@@ -198,8 +198,8 @@ image; replacing that daemon and
 registering the per-run binding in the default server remain.
 The Rust engagement policy now asks OpenShell v0.1.12 to fail startup if
 Landlock cannot enforce the filesystem rules and selects workload UID:GID
-1000:1000. Both settings are part of the canonical policy hash, so a change
-to either replaces the engagement's sandbox. Admission checks the gateway's
+1000:1000. Both settings are fixed at sandbox start, so a change to either
+is refused for an engagement that already has a sandbox. Admission checks the gateway's
 effective policy, loaded acknowledgment, and resolved workload identity.
 The sandbox image provides a writable `/workspace` for that nonroot process;
 the default Python Compose service keeps its existing root-run behavior.

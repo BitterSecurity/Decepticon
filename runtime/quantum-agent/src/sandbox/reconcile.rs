@@ -1,14 +1,18 @@
 //! Keep one OpenShell sandbox per engagement, at the approved RoE revision.
 //!
-//! Network rules can change in a running sandbox, so an approval that differs
-//! only there is written as a new policy revision. Everything else is fixed at
-//! sandbox start, so the old sandbox is deleted before its replacement exists.
+//! The sandbox is created once and never replaced. Network rules can change in a
+//! running sandbox, so an approval that differs only there is written as a new
+//! policy revision. Any other difference, and a sandbox that is gone or dead, is
+//! refused until an operator acts.
 
 use std::collections::HashMap;
+use std::fs::OpenOptions;
 use std::future::Future;
+use std::io::ErrorKind;
+use std::path::Path;
 use std::time::Duration;
 
-use openshell_sdk::{DeleteOptions, ListOptions, OpenShellClient, raw};
+use openshell_sdk::{ListOptions, OpenShellClient, raw};
 use raw::proto::sandbox::v1::{GetSandboxConfigRequest, SandboxPolicy};
 use raw::proto::{
     GetSandboxPolicyStatusRequest, GetSandboxPolicyStatusResponse, PolicyStatus, Sandbox,
@@ -24,7 +28,6 @@ use super::provision::{
 pub(super) const ENGAGEMENT_LABEL: &str = "decepticon-engagement";
 /// Hash of the approved RoE bytes whose revision the sandbox carries.
 const APPROVAL_ANNOTATION: &str = "decepticon-approval";
-const DELETE_TIMEOUT: Duration = Duration::from_secs(120);
 const LOAD_TIMEOUT: Duration = Duration::from_secs(120);
 const LOAD_POLL: Duration = Duration::from_millis(500);
 const UPDATE_ATTEMPTS: usize = 3;
@@ -38,6 +41,9 @@ pub(super) struct Approved<'a> {
     pub approval: &'a str,
     pub image: &'a str,
     pub policy: &'a SandboxPolicy,
+    /// Exists once the engagement has had its sandbox, which the gateway cannot
+    /// say after that sandbox is gone.
+    pub record: &'a Path,
 }
 
 impl Approved<'_> {
@@ -53,7 +59,6 @@ impl Approved<'_> {
 
 pub(super) struct Listed {
     name: String,
-    id: String,
     labels: HashMap<String, String>,
 }
 
@@ -72,8 +77,6 @@ pub(super) enum UpdateError {
 pub(super) trait Gateway {
     fn list(&self) -> impl Future<Output = Result<Vec<Listed>, String>> + Send;
     fn get(&self, name: &str) -> impl Future<Output = Result<Option<Sandbox>, String>> + Send;
-    /// Returns only once the sandbox with this ID is gone.
-    fn delete(&self, name: &str, id: &str) -> impl Future<Output = Result<(), String>> + Send;
     /// Returns only once the new sandbox is ready.
     fn create(
         &self,
@@ -100,10 +103,8 @@ pub(super) trait Gateway {
 enum Claim {
     /// The engagement's sandbox, under its stable name.
     Current,
-    /// Provably this engagement's, under another name.
-    Stale,
-    /// May be this engagement's, so it is neither touched nor ignored.
-    Unknown,
+    /// May be this engagement's, so it is neither used nor ignored.
+    Unproven,
     Foreign,
 }
 
@@ -111,44 +112,80 @@ fn claim(sandbox: &Listed, approved: &Approved<'_>) -> Claim {
     let named = sandbox.name == approved.name;
     match sandbox.labels.get(ENGAGEMENT_LABEL) {
         Some(owner) if owner == approved.engagement && named => Claim::Current,
-        Some(owner) if owner == approved.engagement => Claim::Stale,
-        _ if named => Claim::Unknown,
+        Some(owner) if owner == approved.engagement => Claim::Unproven,
+        _ if named => Claim::Unproven,
         Some(_) => Claim::Foreign,
-        // Sandboxes named after the policy hash carry only the binding, which
-        // proves ownership when it is the binding being approved now.
-        None if sandbox.name.starts_with("dcpt-") => match sandbox.labels.get(BINDING_LABEL) {
-            Some(binding) if binding == approved.binding => Claim::Stale,
-            Some(_) => Claim::Unknown,
-            None => Claim::Foreign,
-        },
+        // Sandboxes named after the policy hash carry only a binding, which
+        // names no engagement.
+        None if sandbox.name.starts_with("dcpt-") && sandbox.labels.contains_key(BINDING_LABEL) => {
+            Claim::Unproven
+        }
         None => Claim::Foreign,
     }
 }
 
-/// Leave exactly one sandbox for the engagement, carrying the approved
-/// revision. The caller still verifies the live runtime before admitting it.
+/// Every state that could only be resolved by replacing the sandbox ends here.
+fn refused(name: &str, problem: &str) -> String {
+    format!(
+        "OpenShell sandbox {name} {problem}; this engagement needs a new engagement or an explicit operator reset"
+    )
+}
+
+fn gone(name: &str) -> String {
+    refused(name, "is gone and is not recreated")
+}
+
+fn is_recorded(record: &Path) -> Result<bool, String> {
+    match std::fs::symlink_metadata(record) {
+        Ok(_) => Ok(true),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(format!("OpenShell sandbox record cannot be read: {error}")),
+    }
+}
+
+/// `create_new` never follows a link, and an existing record already says enough.
+fn write_record(record: &Path) -> Result<(), String> {
+    match OpenOptions::new().write(true).create_new(true).open(record) {
+        Ok(_) => Ok(()),
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(()),
+        Err(error) => Err(format!(
+            "OpenShell sandbox record cannot be written: {error}"
+        )),
+    }
+}
+
+/// Bring the engagement's one sandbox to the approved revision, creating it only
+/// if the engagement never had one. The caller still verifies the live runtime
+/// before admitting it.
 pub(super) async fn reconcile<G: Gateway>(
     gateway: &G,
     approved: &Approved<'_>,
 ) -> Result<(), String> {
+    // Read before listing, so a sandbox created meanwhile cannot look missing.
+    let recorded = is_recorded(approved.record)?;
     let mut current = false;
-    let mut unknown = Vec::new();
+    let mut unproven = Vec::new();
     for sandbox in gateway.list().await? {
         match claim(&sandbox, approved) {
             Claim::Current => current = true,
-            Claim::Stale => gateway.delete(&sandbox.name, &sandbox.id).await?,
-            Claim::Unknown => unknown.push(sandbox.name),
+            Claim::Unproven => unproven.push(sandbox.name),
             Claim::Foreign => {}
         }
     }
-    if !unknown.is_empty() {
+    if current {
+        write_record(approved.record)?;
+    }
+    if !unproven.is_empty() {
         return Err(format!(
-            "OpenShell sandbox ownership cannot be proven for {}; delete it before this engagement can run",
-            unknown.join(", ")
+            "OpenShell sandbox ownership cannot be proven for {}; nothing was deleted, and an operator has to remove it before this engagement can run",
+            unproven.join(", ")
         ));
     }
-    if current && revise(gateway, approved).await? {
-        return Ok(());
+    if current {
+        return revise(gateway, approved).await;
+    }
+    if recorded {
+        return Err(gone(approved.name));
     }
     let mut request = create_request(
         approved.name,
@@ -159,20 +196,47 @@ pub(super) async fn reconcile<G: Gateway>(
     )?;
     request.labels = HashMap::from([(ENGAGEMENT_LABEL.into(), approved.engagement.into())]);
     request.annotations = approved.annotations();
-    gateway.create(request).await
+    let created = gateway.create(request).await;
+    // A sandbox that never became ready still exists, so it is not replaced.
+    if created.is_ok() || matches!(gateway.get(approved.name).await, Ok(Some(_))) {
+        write_record(approved.record)?;
+    }
+    created
 }
 
-/// Move the existing sandbox to the approved revision. `Ok(false)` means it was
-/// deleted, because it cannot take the change while running.
-async fn revise<G: Gateway>(gateway: &G, approved: &Approved<'_>) -> Result<bool, String> {
+/// Move the existing sandbox to the approved revision, which only its network
+/// rules can follow while it runs.
+async fn revise<G: Gateway>(gateway: &G, approved: &Approved<'_>) -> Result<(), String> {
     for _ in 0..UPDATE_ATTEMPTS {
         let Some(sandbox) = gateway.get(approved.name).await? else {
-            return Ok(false);
+            return Err(gone(approved.name));
         };
         let metadata = sandbox
             .metadata
             .as_ref()
             .ok_or("OpenShell sandbox has no metadata")?;
+        let phase =
+            SandboxPhase::try_from(sandbox.status.as_ref().map_or(0, |status| status.phase));
+        if let Ok(
+            dead @ (SandboxPhase::Error
+            | SandboxPhase::Deleting
+            | SandboxPhase::Stopped
+            | SandboxPhase::Completed),
+        ) = phase
+        {
+            return Err(refused(approved.name, &format!("is in the {dead:?} phase")));
+        }
+        let image = sandbox
+            .spec
+            .as_ref()
+            .and_then(|spec| spec.template.as_ref())
+            .map_or("", |template| template.image.as_str());
+        if image != approved.image {
+            return Err(refused(
+                approved.name,
+                &format!("runs image {image}, not {}", approved.image),
+            ));
+        }
         // An earlier call wrote this revision, which may still be loading.
         if metadata
             .annotations
@@ -189,31 +253,20 @@ async fn revise<G: Gateway>(gateway: &G, approved: &Approved<'_>) -> Result<bool
                 version: latest.version,
                 hash: latest.policy_hash,
             };
-            await_loaded(gateway, approved.name, &latest).await?;
-            return Ok(true);
+            return await_loaded(gateway, approved.name, &latest).await;
         }
-        let phase = sandbox.status.as_ref().map_or(0, |status| status.phase);
-        let next = match SandboxPhase::try_from(phase) {
-            Ok(SandboxPhase::Ready) => {
-                let mut next = gateway.effective_policy(approved.name).await?;
-                next.network_policies = approved.policy.network_policies.clone();
-                next.network_middlewares = approved.policy.network_middlewares.clone();
-                effective_policy_matches(&next, approved.policy)
-                    .is_ok()
-                    .then_some(next)
-            }
-            Ok(
-                SandboxPhase::Error
-                | SandboxPhase::Deleting
-                | SandboxPhase::Stopped
-                | SandboxPhase::Completed,
-            ) => None,
-            _ => return Err("OpenShell sandbox is not ready for the approved policy".into()),
-        };
-        let Some(policy) = next else {
-            gateway.delete(approved.name, &metadata.id).await?;
-            return Ok(false);
-        };
+        if phase != Ok(SandboxPhase::Ready) {
+            return Err("OpenShell sandbox is not ready for the approved policy".into());
+        }
+        let mut policy = gateway.effective_policy(approved.name).await?;
+        policy.network_policies = approved.policy.network_policies.clone();
+        policy.network_middlewares = approved.policy.network_middlewares.clone();
+        if effective_policy_matches(&policy, approved.policy).is_err() {
+            return Err(refused(
+                approved.name,
+                "differs from the approved policy outside its network rules",
+            ));
+        }
         let request = UpdateConfigRequest {
             workspace_scope: Some(raw::proto::workspace_selector(approved.workspace)),
             sandbox: approved.name.into(),
@@ -226,10 +279,7 @@ async fn revise<G: Gateway>(gateway: &G, approved: &Approved<'_>) -> Result<bool
             ..Default::default()
         };
         match gateway.update(request).await {
-            Ok(revision) => {
-                await_loaded(gateway, approved.name, &revision).await?;
-                return Ok(true);
-            }
+            Ok(revision) => return await_loaded(gateway, approved.name, &revision).await,
             Err(UpdateError::Conflict) => {}
             Err(UpdateError::Failed(error)) => return Err(error),
         }
@@ -308,7 +358,6 @@ impl Gateway for LiveGateway<'_> {
             .into_iter()
             .map(|sandbox| Listed {
                 name: sandbox.name,
-                id: sandbox.id,
                 labels: sandbox.labels,
             })
             .collect())
@@ -316,18 +365,6 @@ impl Gateway for LiveGateway<'_> {
 
     async fn get(&self, name: &str) -> Result<Option<Sandbox>, String> {
         get_sandbox(self.client, name, self.workspace).await
-    }
-
-    async fn delete(&self, name: &str, id: &str) -> Result<(), String> {
-        let scoped = self.client.workspace(self.workspace);
-        let options = DeleteOptions {
-            allow_missing: true,
-        };
-        rpc("sandbox deletion", scoped.delete_sandbox(name, options)).await?;
-        scoped
-            .wait_deleted(name, DELETE_TIMEOUT, Some(id))
-            .await
-            .map_err(|error| format!("OpenShell sandbox deletion is unconfirmed: {error}"))
     }
 
     async fn create(&self, request: raw::CreateSandboxRequest) -> Result<(), String> {
