@@ -471,7 +471,7 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 			Title("Trust this existing workspace scope?").
 			Description(fmt.Sprintf("Review %s before continuing. Its SHA-256 is %s. A sandbox may have changed this legacy file before trusted state was installed.", filepath.Join(choice.WorkspacePath, "plan", "roe.json"), legacyDigest)).
 			Affirmative("Trust these bytes").Negative("Cancel").Value(&confirmed))).
-			WithTheme(huh.ThemeFunc(ui.DecepticonTheme))
+			WithTheme(ui.FormTheme())
 		if err := prompt.Run(); err != nil || !confirmed {
 			return fmt.Errorf("existing workspace scope needs explicit operator approval")
 		}
