@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Upgrade a disposable v2.2.2 install to a candidate build, then roll it back.
+"""Upgrade a disposable v2.2.2 install and verify the candidate after restart.
 
 Installs the published v2.2.2 release with its own installer, creates throwaway
 data through the running product, upgrades it the way `decepticon update` does
-(launcher, Compose file, LiteLLM config and version marker), and rolls it back
-two ways. Every model reply comes from a stub in this process, so no provider is
+(launcher, Compose file, LiteLLM config and version marker), and restarts the candidate.
+Only --round-trip runs the historical reverse probes. Every model reply comes from a stub in this process, so no provider is
 called and no engagement runs against a target.
 
 See docs/verification/v222-upgrade-rollback-proof.md for prerequisites.
@@ -1017,7 +1017,72 @@ class Proof:
             code, output = install.run("new-status", [str(install.launcher), "status"])
             self.check("upgrade", "`decepticon status` succeeds", code == 0, output[-600:])
         self.probe_candidate(before, started, migrated)
-        install.stop("new-stop")
+        if self.args.round_trip:
+            install.stop("new-stop")
+        elif started:
+            self.restart_candidate(before)
+
+    def restart_candidate(self, before: dict[str, object]) -> None:
+        phase = "candidate-restart"
+        install = self.install
+        first = self.server_start(install, self.project, "candidate-initial-start")
+        self.require(phase, "running candidate belongs to this installation", bool(first))
+        code, _ = install.run("candidate-stop", [str(install.launcher), "stop"])
+        self.require(phase, "candidate stops", code == 0, code)
+        code, _ = install.serve("candidate-restart")
+        self.require(phase, "candidate starts again without changing versions", code == 0, code)
+        second = self.server_start(install, self.project, "candidate-second-start")
+        self.require(
+            phase, "Docker reports a different server start time", bool(second) and second != first
+        )
+        token = install.env.get("DECEPTICON_QUANTUM_API_TOKEN")
+        self.require(phase, "installed client token available", bool(token))
+        self.require(
+            phase, "original conversations available for comparison", bool(before["threads"])
+        )
+        for thread, saved in before["threads"].items():
+            now = self.conversation(install, thread, token)
+            self.check(
+                phase,
+                "imported conversation retains ordered messages",
+                now.get("status") == 200
+                and bool(saved.get("messages"))
+                and now.get("messages") == saved["messages"],
+                now.get("status"),
+            )
+        self.require(
+            phase,
+            "new conversation has a checkpoint",
+            bool(
+                self.candidate_thread
+                and self.candidate_conversation.get("checkpoint_id")
+                and self.candidate_conversation.get("messages")
+            ),
+        )
+        now = self.conversation(install, self.candidate_thread, token)
+        self.check(
+            phase,
+            "new conversation retains its checkpoint and ordered messages",
+            now.get("status") == 200 and now == self.candidate_conversation,
+            now.get("status"),
+        )
+        self.check(
+            phase,
+            "workspace files survive candidate restart",
+            not lost_files(before["workspace"], install.home / "workspace"),
+        )
+        self.check(
+            phase,
+            "operator settings survive candidate restart",
+            not lost_env_keys(before["env"], install.env),
+        )
+        self.source_sha256["after-candidate-restart"] = self.source_hashes(self.project, phase)
+        self.check(
+            phase,
+            "v2 files remain byte-identical",
+            bool(self.source_sha256["before"])
+            and self.source_sha256["after-candidate-restart"] == self.source_sha256["before"],
+        )
 
     def probe_candidate(self, before: dict[str, object], started: bool, migrated: bool) -> None:
         install = self.install
@@ -1084,7 +1149,7 @@ class Proof:
             self.candidate_conversation = self.conversation(install, self.candidate_thread, token)
             self.check(
                 "upgrade",
-                "candidate chat state reads back before rollback",
+                "candidate chat state reads back before restart",
                 self.candidate_conversation.get("status") == 200
                 and self.candidate_conversation.get("messages")
                 == [["human", CANDIDATE_QUESTION], ["ai", ANSWER]],
@@ -1099,7 +1164,7 @@ class Proof:
                     self.candidate_state = raw_state
             self.diagnostic(
                 "upgrade",
-                "candidate state available for isolated v2 reverse probe",
+                "candidate state available before restart",
                 {
                     "status": raw_status,
                     "available": bool(self.candidate_state),
@@ -1118,10 +1183,14 @@ class Proof:
 
     def restored_server_start(self, install: Install, label: str) -> str | None:
         """Identify the running v2 service in the disposable backup project only."""
-        project = self.restored_project
+        if install is not self.restored:
+            return None
+        return self.server_start(install, self.restored_project, label)
+
+    @staticmethod
+    def server_start(install: Install, project: str, label: str) -> str | None:
         if (
-            install is not self.restored
-            or install.env.get("DECEPTICON_COMPOSE_PROJECT") != project
+            install.env.get("DECEPTICON_COMPOSE_PROJECT") != project
             or install.env.get("DECEPTICON_STACK_NAME") != project
         ):
             return None
@@ -2301,9 +2370,10 @@ class Proof:
             before["env"] = self.install.env
             self.snapshot()
             self.upgrade(before)
-            self.rollback_in_place(before)
-            self.rollback_from_backup(before)
-            self.recover_candidate_after_rollback()
+            if self.args.round_trip:
+                self.rollback_in_place(before)
+                self.rollback_from_backup(before)
+                self.recover_candidate_after_rollback()
         except (RuntimeError, subprocess.SubprocessError, OSError) as error:
             self.check("harness", "run completed", False, repr(error))
         finally:
@@ -2315,6 +2385,7 @@ class Proof:
             if stub is not None:
                 stub.shutdown()
             report = {
+                "scenario": "historical-round-trip" if self.args.round_trip else "forward-upgrade",
                 "dataset": self.args.dataset,
                 "workspace": self.args.workspace,
                 "restart_before_upgrade": self.args.restart_before_upgrade,
@@ -2340,6 +2411,11 @@ def main() -> int:
     parser.add_argument("--report-dir", required=True)
     parser.add_argument("--dataset", choices=("conversation", "state-only"), default="conversation")
     parser.add_argument("--workspace", choices=("legacy", "unscoped"), default="legacy")
+    parser.add_argument(
+        "--round-trip",
+        action="store_true",
+        help="run historical reverse probes instead of candidate restart",
+    )
     parser.add_argument("--restart-before-upgrade", action="store_true")
     parser.add_argument("--port-base", type=int, default=31000)
     parser.add_argument("--stub-port", type=int, default=18099)

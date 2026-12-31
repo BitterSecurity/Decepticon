@@ -9,6 +9,67 @@ from unittest.mock import Mock
 from scripts.qualification.v222_upgrade_rollback import Proof
 
 
+class CandidateRestartTests(unittest.TestCase):
+    def test_restart_requires_both_generations_and_different_start(self):
+        from tempfile import TemporaryDirectory
+
+        for problem in (
+            "none",
+            "same-start",
+            "missing-old",
+            "changed-checkpoint",
+            "changed-source",
+        ):
+            with (
+                self.subTest(problem=problem),
+                TemporaryDirectory() as root,
+                redirect_stdout(StringIO()),
+            ):
+                proof = Proof.__new__(Proof)
+                proof.checks = []
+                proof.project = "test"
+                proof.candidate_thread = "new"
+                proof.candidate_conversation = {
+                    "status": 200,
+                    "messages": [["ai", "second"]],
+                    "checkpoint_id": "v3",
+                }
+                original = {"status": 200, "messages": [["ai", "first"]]}
+                before = {"env": {}, "workspace": {}, "threads": {"old": original}}
+                install = proof.install = Mock(
+                    home=Path(root),
+                    env={
+                        "DECEPTICON_QUANTUM_API_TOKEN": "stub",
+                        "DECEPTICON_COMPOSE_PROJECT": "test",
+                        "DECEPTICON_STACK_NAME": "test",
+                    },
+                )
+                first = "test langgraph true 2026-12-31T00:01:00Z"
+                second = first if problem == "same-start" else first.replace("01:", "02:")
+                install.run.side_effect = [(0, first), (0, ""), (0, second)]
+                install.serve.return_value = (0, "")
+                proof.source_sha256 = {"before": {"file": "same"}}
+                proof.source_hashes = Mock(
+                    return_value={"file": "other" if problem == "changed-source" else "same"}
+                )
+                proof.conversation = Mock(
+                    side_effect=[
+                        {"status": 404} if problem == "missing-old" else original,
+                        dict(
+                            proof.candidate_conversation,
+                            checkpoint_id="different" if problem == "changed-checkpoint" else "v3",
+                        ),
+                    ]
+                )
+                if problem == "same-start":
+                    with self.assertRaises(RuntimeError):
+                        proof.restart_candidate(before)
+                else:
+                    proof.restart_candidate(before)
+                self.assertEqual(all(c["passed"] for c in proof.checks), problem == "none")
+                install.serve.assert_called_once_with("candidate-restart")
+
+
 class RollbackReadbackTests(unittest.TestCase):
     def test_replay_requires_fresh_server_and_exact_unapproved_checkpoint(self):
         from copy import deepcopy

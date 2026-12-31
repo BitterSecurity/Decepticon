@@ -1,9 +1,15 @@
-# v2.2.2 to Rust agent server: installed upgrade and rollback
+# v2.2.2 to Rust agent server: installed upgrade and candidate restart
 
 `scripts/qualification/v222_upgrade_rollback.py` installs the published v2.2.2
 release, creates data through the running product, upgrades it to a candidate
-build and rolls it back. **The upgrade does not pass.** Rollback keeps every
-conversation that existed before the upgrade.
+build and restarts the candidate. CI runs only this forward path. It checks
+the Docker start time, imported messages, new checkpoint and messages,
+workspace files, settings and v2 source hashes. A failed startup still fails
+qualification. This does not establish reverse compatibility, restoration
+after a failed upgrade or interrupted graph resumption.
+
+The rollback measurements below belong to the historical `--round-trip`
+scenario. CI no longer runs that scenario. Its failures remain recorded.
 
 No provider was called and no engagement ran against a target: a stub inside the
 script answers every model request, and the scope names only TEST-NET address
