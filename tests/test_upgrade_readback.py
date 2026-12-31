@@ -78,6 +78,37 @@ class LegacyDecisionTests(unittest.TestCase):
                 )
                 self.assertNotIn("private", str(proof.checks))
 
+    def test_unexpected_exception_cannot_publish_a_partial_success(self):
+        import json
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        with (
+            TemporaryDirectory() as root,
+            patch("scripts.qualification.v222_upgrade_rollback.Install") as install,
+            redirect_stdout(StringIO()) as log,
+        ):
+            install.return_value.launcher.exists.return_value = False
+            proof = Proof(
+                Mock(
+                    report_dir=root,
+                    keep=True,
+                    round_trip=False,
+                    start_fresh=False,
+                    dataset="conversation",
+                    workspace="unscoped",
+                    restart_before_upgrade=False,
+                    tag="test",
+                )
+            )
+            proof.check("seed", "initial check", True)
+            proof.inspect_candidate_images = Mock(side_effect=KeyError("private-value"))
+            with self.assertRaises(KeyError):
+                proof.run()
+            raw = (Path(root) / "report.json").read_text()
+            self.assertNotIn("private-value", raw + log.getvalue())
+            self.assertEqual(json.loads(raw)["outcome"], "failed")
+
     def test_unknown_or_empty_evidence_never_passes(self):
         proof = Proof.__new__(Proof)
         for checks in (
@@ -98,6 +129,52 @@ class LegacyDecisionTests(unittest.TestCase):
 
 
 class CandidateRestartTests(unittest.TestCase):
+    def test_candidate_requires_a_listed_assistant_and_exact_reply(self):
+        from scripts.qualification.v222_upgrade_rollback import ANSWER, CANDIDATE_QUESTION
+
+        agent = {"graph_id": "decepticon", "assistant_id": "listed"}
+        question = {"type": "human", "content": CANDIDATE_QUESTION}
+        reply = {"type": "ai", "content": ANSWER}
+        valid = {"messages": [question, reply]}
+        for inventory, result, expected in [
+            ([agent], valid, True),
+            ([], valid, False),
+            ([{}], valid, False),
+            ({"error": "private-value"}, valid, False),
+            ([agent], {"error": "private-value " + ANSWER}, False),
+            ([agent], {"metadata": {"answer": ANSWER}}, False),
+            ([agent], {**valid, "__error__": "private-value"}, False),
+            ([agent], {**valid, "__interrupt__": [1]}, False),
+            ([agent], {"messages": [question, dict(reply, type="human")]}, False),
+            ([agent], {"messages": [dict(question, content="other"), reply]}, False),
+            ([agent], {"messages": [question, dict(reply, content=ANSWER + " other")]}, False),
+            ([agent], {"messages": [question, reply, reply]}, False),
+        ]:
+            with (
+                self.subTest(inventory=inventory, result=result),
+                redirect_stdout(StringIO()) as log,
+            ):
+                proof = Proof.__new__(Proof)
+                proof.checks, proof.diagnostics, proof.candidate_state = [], [], {}
+                proof.install = Mock(
+                    home=Path("/nonexistent"), env={"DECEPTICON_QUANTUM_API_TOKEN": "test"}
+                )
+                proof.install.request.side_effect = [
+                    (200, {}),
+                    (401, {}),
+                    (200, inventory),
+                    (200, {"thread_id": "new"}),
+                    (200, result),
+                    (200, {"values": valid}),
+                    (200, {"values": valid}),
+                ]
+                proof.target_thread_fingerprint = Mock(return_value={})
+                proof.probe_candidate({"env": {}, "workspace": {}, "threads": {}}, True, True)
+                self.assertEqual(proof.outcome()[0], "passed" if expected else "failed")
+                if inventory != [agent]:
+                    self.assertEqual(proof.install.request.call_count, 3)
+                self.assertNotIn("private-value", log.getvalue() + str(proof.checks))
+
     def test_decline_requires_authenticated_absence_and_all_four_tables(self):
         for status, missing, count, expected in [
             (404, False, 0, True),
@@ -360,7 +437,7 @@ class RollbackReadbackTests(unittest.TestCase):
                 proof.install.request.side_effect = [
                     (200, [{"graph_id": "decepticon", "assistant_id": "assistant"}]),
                     (200, {"thread_id": "original"}),
-                    (200, {"answer": ANSWER}),
+                    (200, {"messages": expected}),
                     (200, {"values": {"messages": messages}}),
                 ]
                 if messages == expected:

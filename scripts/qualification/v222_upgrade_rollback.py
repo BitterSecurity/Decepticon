@@ -113,6 +113,32 @@ class Stub(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
 
+def listed_assistant(rows: object) -> str | None:
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        return None
+    for row in rows:
+        key = row.get("assistant_id")
+        if row.get("graph_id") == "decepticon" and isinstance(key, str) and key.strip():
+            return key
+    return None
+
+
+def exact_chat_reply(result: object, question: str) -> bool:
+    """Check the wait response independently of the later checkpoint readback."""
+    if not isinstance(result, dict) or any(
+        result.get(key) for key in ("error", "__error__", "__interrupt__")
+    ):
+        return False
+    messages = result.get("messages")
+    return (
+        isinstance(messages, list)
+        and len(messages) == 2
+        and all(isinstance(row, dict) for row in messages)
+        and [(row.get("type"), row.get("content")) for row in messages]
+        == [("human", question), ("ai", ANSWER)]
+    )
+
+
 def assistant_inventory(seed: object, candidate: object) -> dict[str, object]:
     """Compare public API rows before any candidate chat. Return counts only."""
 
@@ -886,8 +912,13 @@ class Proof:
         code, _ = install.serve("old-serve")
         self.require("seed", "v2.2.2 `serve` starts the stack", code == 0)
         status, assistants = install.request("POST", "/assistants/search", {"limit": 100})
-        self.require("seed", "v2.2.2 lists assistants", status == 200, status)
-        main_agent = next(a for a in assistants if a["graph_id"] == "decepticon")
+        assistant_id = listed_assistant(assistants)
+        self.require(
+            "seed",
+            "v2.2.2 lists a Decepticon assistant with an ID",
+            status == 200 and assistant_id is not None,
+            status,
+        )
 
         def new_thread() -> str:
             status, thread = install.request(
@@ -902,15 +933,15 @@ class Proof:
                 "POST",
                 f"/threads/{thread}/runs/wait",
                 {
-                    "assistant_id": main_agent["assistant_id"],
+                    "assistant_id": assistant_id,
                     "input": chat_input(),
                 },
             )
             self.require(
                 "seed",
                 "v2.2.2 completes a chat run",
-                status == 200 and ANSWER in json.dumps(result),
-                str(result)[:600],
+                status == 200 and exact_chat_reply(result, QUESTION),
+                {"status": status, "expected": "one human question followed by the exact AI reply"},
             )
         else:
             thread = new_thread()
@@ -1219,7 +1250,14 @@ class Proof:
         status, assistants = install.request(
             "POST", "/assistants/search", {"limit": 100}, token=token
         )
-        self.check("upgrade", "POST /assistants/search lists assistants", status == 200, status)
+        assistant_id = listed_assistant(assistants)
+        if not self.check(
+            "upgrade",
+            "POST /assistants/search lists a Decepticon assistant with an ID",
+            status == 200 and assistant_id is not None,
+            status,
+        ):
+            return
         self.diagnostic(
             "upgrade",
             "assistant inventory before candidate chat",
@@ -1244,12 +1282,11 @@ class Proof:
         if not self.check("upgrade", "POST /threads creates a thread", status == 200, status):
             return
         self.candidate_thread = thread["thread_id"]
-        agent = next((a for a in assistants if a.get("graph_id") == "decepticon"), {})
         status, result = install.request(
             "POST",
             f"/threads/{thread['thread_id']}/runs/wait",
             {
-                "assistant_id": agent.get("assistant_id", "decepticon"),
+                "assistant_id": assistant_id,
                 "input": chat_input(CANDIDATE_QUESTION),
             },
             token=token,
@@ -1257,8 +1294,8 @@ class Proof:
         self.check(
             "upgrade",
             "a new chat run completes",
-            status == 200 and ANSWER in json.dumps(result),
-            f"{status} {str(result)[:600]}",
+            status == 200 and exact_chat_reply(result, CANDIDATE_QUESTION),
+            {"status": status, "expected": "one human question followed by the exact AI reply"},
         )
         if status == 200:
             self.candidate_conversation = self.conversation(install, self.candidate_thread, token)
@@ -2489,8 +2526,12 @@ class Proof:
                 self.rollback_in_place(before)
                 self.rollback_from_backup(before)
                 self.recover_candidate_after_rollback()
-        except (RuntimeError, subprocess.SubprocessError, OSError) as error:
+        except BaseException as error:
+            # The report is written in finally even if an unexpected exception
+            # interrupts the run after a successful prefix of checks.
             self.check("harness", "run completed", False, {"error_type": type(error).__name__})
+            if not isinstance(error, (RuntimeError, subprocess.SubprocessError, OSError)):
+                raise
         finally:
             for install in (self.install, self.restored):
                 if install.launcher.exists() and (install.home / ".env").exists():
