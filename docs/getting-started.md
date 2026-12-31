@@ -99,7 +99,9 @@ Starts the core management and sandbox services, then opens the interactive term
 
 The CLI accepts network targets such as domains, URLs, IPs/CIDRs and supported
 globs, normalizes them to host-level scope, and previews dropped or expanded
-entries. The OSS installer does not ship a web dashboard. See
+entries. Published `v2.2.2` includes an optional
+[web dashboard](https://github.com/BitterSecurity/Decepticon/blob/v2.2.2/docs/web-dashboard.md),
+started with `/web`; current `main` has removed it. See
 [engagement workflow](engagement-workflow.md) and [RoE provisioning](roe-provisioning.md).
 
 > **Important**: Only run Decepticon against systems you own or have explicit written authorization to test. See the disclaimer in the main README.

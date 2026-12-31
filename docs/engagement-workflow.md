@@ -22,9 +22,11 @@ rewritten by creation. For an existing workspace with missing scope, use the
 create-only [operator importer](roe-provisioning.md). Changing an existing
 scope remains a separate operator task; switching mode does not broaden it.
 
-The OSS installer does not ship a web dashboard. Scope creation for the
-installed product goes through the CLI and launcher. The runtime refuses
-missing machine configuration.
+On current `main`, scope creation goes through the CLI and launcher. Published
+`v2.2.2` also includes an optional
+[web dashboard](https://github.com/BitterSecurity/Decepticon/blob/v2.2.2/docs/web-dashboard.md)
+with its own engagement setup form, started with `/web`; `main` has removed it.
+The runtime refuses missing machine configuration.
 
 ## Optional Plan
 

@@ -24,6 +24,8 @@ export const EVENT_TYPES = [
   "tool.result",
   "llm.call",
   "llm.response",
+  // A failed model call: `model` + a coarse `category` (auth, rate-limit, …).
+  "llm.error",
   "finding.created",
   "opplan.update",
   "trajectory.step",
@@ -45,6 +47,7 @@ const DROPPED_EVENT_TYPES = [
   "tool.result",
   "llm.call",
   "llm.response",
+  "llm.error",
   "finding.created",
   "opplan.update",
 ] as const;
