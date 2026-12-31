@@ -43,17 +43,15 @@
 <a href="#kurulum">Kurulum</a> · <a href="#claude-code-veya-codex-ile-kullanım">Claude Code &amp; Codex</a> · <a href="#kütüphane-olarak-kullanma-pip">Python SDK</a> · <a href="#kıyaslama">Kıyaslama</a> · <a href="#neden-decepticon">Neden Decepticon?</a> · <a href="#belgeler">Belgeler</a>
 </p>
 
-## CLI demosu
+## Demo
 
 <div align="center">
+  <p><strong>CLI</strong></p>
   <video src="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96" width="800" controls></video>
 </div>
 
-## Web demosu · SaaS
-
-Bu video, önceki ticari sürümün web arayüzünü gösterir. Açık kaynak kurulum paketi yukarıdaki CLI aracını sunar.
-
 <div align="center">
+  <p><strong>Web</strong></p>
   <video src="https://github.com/user-attachments/assets/7a9b233c-fd72-4633-a408-03953c345a15" width="800" controls></video>
 </div>
 
