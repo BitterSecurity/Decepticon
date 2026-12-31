@@ -20,9 +20,6 @@ workspace data are kept; only the running services are stopped.`,
 		c := compose.New()
 		ui.Info("Stopping Decepticon services...")
 		c.RemoveOrphanedCLI()
-		// Clear legacy root-level scratch/session buffers before tearing the
-		// stack down. Current runs keep these under engagement workspaces.
-		c.CleanScratch()
 		if err := c.Down(); err != nil {
 			return err
 		}

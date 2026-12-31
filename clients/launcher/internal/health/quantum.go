@@ -172,29 +172,6 @@ func ProbeSkillogy(ctx context.Context, env map[string]string) ProbeResult {
 	return ProbeResult{OK: true, Detail: fmt.Sprintf("Skillogy healthy at %s", endpoint)}
 }
 
-// ProbeHostSandbox runs only when SANDBOX_URL points at a loopback host.
-func ProbeHostSandbox(ctx context.Context, env map[string]string) (ProbeResult, bool) {
-	raw := strings.TrimSpace(config.Get(env, "SANDBOX_URL", ""))
-	if process, set := os.LookupEnv("SANDBOX_URL"); set {
-		raw = strings.TrimSpace(process)
-	}
-	if raw == "" {
-		return ProbeResult{}, false
-	}
-	if !strings.HasPrefix(raw, "http://127.0.0.1:") && !strings.HasPrefix(raw, "http://localhost:") {
-		return ProbeResult{}, false
-	}
-	endpoint := strings.TrimRight(raw, "/") + "/healthz"
-	_, status, err := hostGET(ctx, endpoint)
-	if err != nil {
-		return ProbeResult{Detail: fmt.Sprintf("sandbox request failed (%s): %v", endpoint, err)}, true
-	}
-	if status < 200 || status > 299 {
-		return ProbeResult{Detail: fmt.Sprintf("sandbox returned HTTP %d (%s)", status, endpoint)}, true
-	}
-	return ProbeResult{OK: true, Detail: fmt.Sprintf("sandbox healthy at %s", endpoint)}, true
-}
-
 func publishedPort(env map[string]string, key, fallback string) (int, error) {
 	port := config.Get(env, key, fallback)
 	if processPort, set := os.LookupEnv(key); set {

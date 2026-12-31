@@ -5,19 +5,17 @@
 
 ## TL;DR
 
-The Decepticon `neo4j` container hosts the engagement knowledge graph
-and is **dual-homed across `sandbox-net` and `decepticon-net`** so the
-orchestrator on the management plane can read findings written by
-agents from inside the sandbox. That bridge is by design - but it also
-means Neo4j is the **shortest path** from a compromised sandbox into
-the management plane.
+The Decepticon `neo4j` container hosts the engagement knowledge graph on
+`decepticon-net`. OpenShell sandboxes have no route to it. The agent still
+writes graph data derived from hostile target output, so injected Cypher is
+the path from a target to the management plane.
 
 This document explains the procedure-level controls that close that
 path and the defense-in-depth checks layered on top of them.
 
 ## Threat model
 
-| Asset | Why it matters | Reachable from sandbox via Neo4j? |
+| Asset | Why it matters | Reachable through injected Cypher? |
 |-------|----------------|-----------------------------------|
 | Neo4j container filesystem (`/var/lib/neo4j/conf/neo4j.conf`, `/proc/self/environ`) | Reveals Neo4j auth, container env, mounted secrets | Yes, via `apoc.cypher.runFile` / `apoc.export.csv.query(..., 'file:///...')` if unrestricted |
 | LiteLLM container (holds Anthropic / OpenAI / Codex tokens) | Full LLM-provider compromise | Indirect - via Neo4j filesystem -> env leak -> credentials lateral move |
@@ -58,7 +56,7 @@ NEO4J_dbms_security_http__access__control__allow__origin: ""
 ### What was removed
 
 Prior versions of `docker-compose.yml` shipped three settings that
-together opened the sandbox->management bridge:
+together let Cypher reach the container's files and network:
 
 ```yaml
 # REMOVED - do NOT re-add.
@@ -156,23 +154,6 @@ preferred to false negatives.
 
 These are **NOT** in this commit but are documented here so future PRs
 have a target:
-
-### Per-engagement Cypher user (next)
-
-Today, every agent uses the single `neo4j` user with `${NEO4J_PASSWORD}`
-on both `decepticon-net` and `sandbox-net`. A sandbox compromise
-extracts the same credentials the orchestrator uses.
-
-Plan:
-- Create a `decepticon-mgmt` user with full read/write access for the
-  orchestrator.
-- Create a `decepticon-sandbox-<engagement>` user on engagement open
-  with write access to only that engagement's nodes (via label predicate
-  or - on Enterprise - a dedicated database).
-- The `Neo4jConfig.from_env()` factory at
-  `packages/decepticon/decepticon/tools/research/neo4j_store.py` already
-  takes a configurable user, so the wiring is in place.
-- Rotate the sandbox token on engagement close.
 
 ### Per-engagement database (Enterprise)
 

@@ -48,11 +48,11 @@ func TestLivePrepareGatewayPodman(t *testing.T) {
 	}
 
 	// THE CODE UNDER TEST: render config + export OPENSHELL_* env.
-	profile, label, err := PrepareGateway(home, rt)
+	label, err := PrepareGateway(home, rt)
 	if err != nil {
 		t.Fatalf("PrepareGateway: %v", err)
 	}
-	t.Logf("engine label=%q profile=%q", label, profile)
+	t.Logf("engine label=%q", label)
 
 	// Bring up only the gateway service via the docker CLI pointed at the
 	// podman socket (the proven compose-on-podman path). This verifies the
@@ -70,14 +70,14 @@ func TestLivePrepareGatewayPodman(t *testing.T) {
 		"BHCE_DEFAULT_ADMIN_PASSWORD=live-test-fixture-bhce-admin",
 		"BHCE_JWT_SIGNING_KEY=live-test-fixture-bhce-jwt")
 	up := exec.Command("docker", "compose", "-p", project,
-		"--profile", profile, "up", "-d", "openshell-gateway")
+		"up", "-d", "openshell-gateway")
 	up.Dir = home
 	up.Env = composeEnv
 	if out, err := up.CombinedOutput(); err != nil {
 		t.Fatalf("compose up gateway failed: %v\n%s", err, out)
 	}
 	t.Cleanup(func() {
-		down := exec.Command("docker", "compose", "-p", project, "--profile", profile, "down")
+		down := exec.Command("docker", "compose", "-p", project, "down")
 		down.Dir = home
 		down.Env = composeEnv
 		_ = down.Run()

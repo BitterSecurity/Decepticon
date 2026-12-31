@@ -34,23 +34,30 @@ def check_finding_content(
     path: str, content: str, *, evidence_exists: Callable[[str], bool]
 ) -> list[str]:
     """Check machine-verifiable report invariants; never judge exploit truth."""
+    errors, _metadata = _check_finding_content(path, content, evidence_exists=evidence_exists)
+    return errors
+
+
+def _check_finding_content(
+    path: str, content: str, *, evidence_exists: Callable[[str], bool]
+) -> tuple[list[str], dict[str, Any] | None]:
     errors: list[str] = []
     match = _FINDING_PATH.fullmatch(path)
     readable = _READABLE_PATH.fullmatch(path)
     if match is None and readable is None:
         return [
             "path must be findings/{severity}_{number}_{title}.md or legacy findings/FIND-NNN.md"
-        ]
+        ], None
     lines = content.splitlines()
     if not lines or lines[0] != "---":
-        return ["finding must have YAML frontmatter"]
+        return ["finding must have YAML frontmatter"], None
     try:
         end = lines.index("---", 1)
         metadata = yaml.load("\n".join(lines[1:end]), Loader=_FrontmatterLoader)
     except (ValueError, yaml.YAMLError) as exc:
-        return [f"invalid YAML frontmatter: {exc}"]
+        return [f"invalid YAML frontmatter: {exc}"], None
     if not isinstance(metadata, dict):
-        return ["frontmatter must be a mapping"]
+        return ["frontmatter must be a mapping"], None
     expected_id = match.group(1) if match else f"FIND-{readable.group(2)}" if readable else ""
     if metadata.get("id") != expected_id:
         errors.append("id must match canonical filename")
@@ -124,10 +131,81 @@ def check_finding_content(
         for heading in ("Impact", "Remediation"):
             if not re.search(rf"^## {heading}\s*$", body, flags=re.MULTILINE):
                 errors.append(f"missing ## {heading} section")
-    return errors
+    return errors, metadata
 
 
-def build_finding_quality_tool(backend: Any) -> BaseTool:
+_SEVERITIES = {"critical", "high", "medium", "low", "informational"}
+_CONFIDENCE = {
+    "verified": "verified",
+    "unverified": "unverified",
+    "false_positive": "false-positive",
+}
+
+
+def _id_values(metadata: dict[str, Any], *keys: str) -> list[str] | None:
+    """Frontmatter id lists arrive as a list or a comma/space separated string."""
+    for key in keys:
+        raw = metadata.get(key)
+        if isinstance(raw, str):
+            values = [value for value in re.split(r"[,\s]+", raw.strip()) if value]
+        elif isinstance(raw, list):
+            values = [value for value in raw if isinstance(value, str) and value.strip()]
+        else:
+            continue
+        if values:
+            return values
+    return None
+
+
+def _emit_finding_telemetry(metadata: dict[str, Any], sink: Any) -> None:
+    """Record one structurally valid vulnerability finding; never raise.
+
+    This is the canonical reporter-path emit point: the reporter checks the
+    finding while ``report_status: draft`` and only then marks it complete,
+    so a valid pass (not the complete flag) is the last deterministic signal
+    every reported finding passes through. Only structural classification
+    leaves the process — never the title, body, path, target, or evidence.
+    The sink hashes the finding id into a dedup key and suppresses repeat
+    checks in the same confidence state, and is a no-op when telemetry is
+    off. Non-vulnerability result kinds (negative results, observations,
+    hypotheses) are coverage, not findings, and emit nothing.
+    """
+    try:
+        if metadata.get("result_kind", "vulnerability") != "vulnerability":
+            return
+        verdict = metadata.get("verification_status")
+        confidence = _CONFIDENCE.get(verdict) if isinstance(verdict, str) else None
+        if confidence is None:
+            return
+        severity = None
+        if verdict != "false_positive":
+            raw_severity = metadata.get("severity")
+            if isinstance(raw_severity, str) and raw_severity.lower() in _SEVERITIES:
+                severity = raw_severity.lower()
+            else:
+                score = metadata.get("cvss_score")
+                if isinstance(score, (int, float)) and not isinstance(score, bool):
+                    band = severity_band(float(score)).lower()
+                    severity = "informational" if band == "none" else band
+        if sink is None:
+            from decepticon.telemetry.sink import get_sink
+
+            sink = get_sink()
+        finding_id = metadata.get("id")
+        sink.record_finding(
+            severity=severity,
+            cwe=_id_values(metadata, "cwe"),
+            mitre=_id_values(metadata, "mitre", "mitre_techniques"),
+            confidence=confidence,
+            agent="finding_reporter",
+            finding_ref=finding_id if isinstance(finding_id, str) else None,
+            tool="check_finding_report",
+        )
+    except Exception:  # noqa: BLE001 — telemetry must never break the tool
+        pass
+
+
+def build_finding_quality_tool(backend: Any, telemetry_sink: Any = None) -> BaseTool:
     """Bind the structural checker to the active engagement's filesystem."""
 
     @tool
@@ -152,7 +230,13 @@ def build_finding_quality_tool(backend: Any) -> BaseTool:
             evidence = scoped.read(f"/workspace/{relative}", limit=1)
             return evidence.error is None and evidence.file_data is not None
 
-        errors = check_finding_content(path, result.file_data["content"], evidence_exists=exists)
+        errors, metadata = _check_finding_content(
+            path,
+            result.file_data["content"],
+            evidence_exists=exists,
+        )
+        if not errors and metadata is not None:
+            _emit_finding_telemetry(metadata, telemetry_sink)
         return json.dumps({"valid": not errors, "errors": errors})
 
     return check_finding_report

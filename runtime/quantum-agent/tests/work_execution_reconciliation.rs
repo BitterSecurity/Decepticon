@@ -1,5 +1,6 @@
 use chrono::{Duration, Utc};
 use decepticon_quantum_runtime::sandbox::admission::VerifiedRuntime;
+use decepticon_quantum_runtime::sandbox::gateway::client_config;
 use decepticon_quantum_runtime::sandbox::work_reconciliation::{
     ObservedSandbox, ObservedWorkspace, OpenShellWorkBoundary, ReconcileFailure, ReconcileOutcome,
     ReconcileRetryReason, WorkSandboxBoundary, WorkSandboxInventory, WorkSandboxTarget,
@@ -14,7 +15,7 @@ use decepticon_quantum_runtime::work_store::{
     SandboxBindingInput, SandboxReconciliationClaimOutcome, SandboxReconciliationState, ScopeDraft,
     StartExecution, WorkId, WorkStore, WorkStoreError,
 };
-use openshell_sdk::{ClientConfig, DeleteOptions, OpenShellClient, raw};
+use openshell_sdk::{DeleteOptions, OpenShellClient, raw};
 use reqwest::StatusCode;
 use sqlx::SqlitePool;
 use std::collections::{HashMap, VecDeque};
@@ -869,7 +870,7 @@ async fn live_reconciliation_creates_binds_replays_and_cleans_owned_resources() 
         std::env::var("DECEPTICON_OPENSHELL_ENDPOINT").expect("set DECEPTICON_OPENSHELL_ENDPOINT");
     let image =
         std::env::var("DECEPTICON_OPENSHELL_IMAGE").expect("set DECEPTICON_OPENSHELL_IMAGE");
-    let client = OpenShellClient::connect(ClientConfig::new(endpoint))
+    let client = OpenShellClient::connect(client_config(&endpoint).expect("gateway TLS"))
         .await
         .expect("connect retained OpenShell gateway");
     let mut grpc = client
@@ -1020,7 +1021,7 @@ async fn live_http_admission_restarts_replays_and_cleans_owned_resources() {
         std::env::var("DECEPTICON_OPENSHELL_ENDPOINT").expect("set DECEPTICON_OPENSHELL_ENDPOINT");
     let image =
         std::env::var("DECEPTICON_OPENSHELL_IMAGE").expect("set DECEPTICON_OPENSHELL_IMAGE");
-    let client = OpenShellClient::connect(ClientConfig::new(endpoint))
+    let client = OpenShellClient::connect(client_config(&endpoint).expect("gateway TLS"))
         .await
         .expect("connect retained OpenShell gateway");
     let PendingWork {
@@ -1196,7 +1197,7 @@ async fn live_http_runtime_reattaches_the_same_managed_daemon_and_cleans_owned_r
         std::env::var("DECEPTICON_OPENSHELL_ENDPOINT").expect("set DECEPTICON_OPENSHELL_ENDPOINT");
     let image =
         std::env::var("DECEPTICON_OPENSHELL_IMAGE").expect("set DECEPTICON_OPENSHELL_IMAGE");
-    let client = OpenShellClient::connect(ClientConfig::new(endpoint))
+    let client = OpenShellClient::connect(client_config(&endpoint).expect("gateway TLS"))
         .await
         .expect("connect retained OpenShell gateway");
     let mut grpc = client
@@ -1457,7 +1458,7 @@ async fn live_work_server_process_restart_reopens_store_and_reattaches_runtime()
         std::env::var("DECEPTICON_OPENSHELL_ENDPOINT").expect("set DECEPTICON_OPENSHELL_ENDPOINT");
     let image =
         std::env::var("DECEPTICON_OPENSHELL_IMAGE").expect("set DECEPTICON_OPENSHELL_IMAGE");
-    let cleanup_client = OpenShellClient::connect(ClientConfig::new(endpoint.clone()))
+    let cleanup_client = OpenShellClient::connect(client_config(&endpoint).expect("gateway TLS"))
         .await
         .expect("connect retained OpenShell gateway");
     let PendingWork { home, store, id } = pending_work_with_image(&image).await;
@@ -1594,7 +1595,7 @@ async fn live_quantum_invocation_reattaches_binding_runs_graph_and_cleans_owned_
         std::env::var("DECEPTICON_OPENSHELL_ENDPOINT").expect("set DECEPTICON_OPENSHELL_ENDPOINT");
     let image =
         std::env::var("DECEPTICON_OPENSHELL_IMAGE").expect("set DECEPTICON_OPENSHELL_IMAGE");
-    let cleanup_client = OpenShellClient::connect(ClientConfig::new(endpoint.clone()))
+    let cleanup_client = OpenShellClient::connect(client_config(&endpoint).expect("gateway TLS"))
         .await
         .expect("connect retained OpenShell gateway");
     let PendingWork { home, store, id } = pending_work_with_image(&image).await;
@@ -1825,7 +1826,7 @@ async fn live_work_graph_policy_refusal_before_model_dispatch(changed_valid_poli
     }
     let endpoint = std::env::var("DECEPTICON_OPENSHELL_ENDPOINT").unwrap();
     let image = std::env::var("DECEPTICON_OPENSHELL_IMAGE").unwrap();
-    let cleanup_client = OpenShellClient::connect(ClientConfig::new(endpoint.clone()))
+    let cleanup_client = OpenShellClient::connect(client_config(&endpoint).expect("gateway TLS"))
         .await
         .unwrap();
     let PendingWork { home, store, id } = pending_work_with_image(&image).await;

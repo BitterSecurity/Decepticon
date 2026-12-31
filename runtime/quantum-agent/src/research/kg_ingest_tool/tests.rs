@@ -603,7 +603,8 @@ async fn live_openshell_ingests_seven_mib_nmap_artifact() {
     use std::collections::HashMap;
     use std::time::Duration;
 
-    use openshell_sdk::{ClientConfig, DeleteOptions, OpenShellClient};
+    use crate::sandbox::gateway::client_config;
+    use openshell_sdk::{DeleteOptions, OpenShellClient};
 
     use crate::sandbox::local::LocalBindingResolver;
     use crate::sandbox::roe::{PolicyOptions, read_workspace_policy, sandbox_name};
@@ -612,7 +613,7 @@ async fn live_openshell_ingests_seven_mib_nmap_artifact() {
         std::env::var("DECEPTICON_OPENSHELL_ENDPOINT").expect("set DECEPTICON_OPENSHELL_ENDPOINT");
     let image =
         std::env::var("DECEPTICON_OPENSHELL_IMAGE").expect("set DECEPTICON_OPENSHELL_IMAGE");
-    let client = OpenShellClient::connect(ClientConfig::new(endpoint))
+    let client = OpenShellClient::connect(client_config(&endpoint).expect("gateway TLS"))
         .await
         .expect("connect to isolated OpenShell gateway");
     let fixture = tempfile::tempdir().expect("unique host workspace");
@@ -623,11 +624,7 @@ async fn live_openshell_ingests_seven_mib_nmap_artifact() {
     )
     .expect("synthetic TEST-NET RoE");
     let path = fixture.path().to_str().expect("UTF-8 workspace path");
-    let options = PolicyOptions::from_values(&HashMap::from([(
-        "DECEPTICON_OSINT_EGRESS_HOSTS".into(),
-        String::new(),
-    )]))
-    .expect("local policy options");
+    let options = PolicyOptions::from_values(&HashMap::new()).expect("local policy options");
     let policy = read_workspace_policy(path, &options).expect("approved fixture policy");
     let name = sandbox_name(path, &policy.compiled.canonical_hash, &policy.approval_hash)
         .expect("sandbox name");

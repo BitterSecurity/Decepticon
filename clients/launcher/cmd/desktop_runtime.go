@@ -88,8 +88,11 @@ func parseDesktopRuntime(serve bool) (*desktopModelRuntime, error) {
 	if provider == "" && model == "" && key == "" && authFile == "" {
 		return nil, nil
 	}
-	if !validDesktopModel(model) {
-		return nil, fmt.Errorf("select a valid Desktop model before starting the service")
+	if !validDesktopModel(model) || config.IsPlaceholder(model) || config.IsPlaceholder(model[strings.Index(model, "/")+1:]) {
+		return nil, fmt.Errorf("Desktop model is missing or still a placeholder — enter at least one real model API key or select a model that is actually loaded in a local server before starting the service")
+	}
+	if key != "" && config.IsPlaceholder(key) {
+		return nil, fmt.Errorf("Desktop API key is still a placeholder — enter at least one real model API key before starting the service")
 	}
 	if authFile != "" {
 		if provider != "chatgpt" && provider != "claude_code" && provider != "grok" {

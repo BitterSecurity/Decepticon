@@ -1297,7 +1297,9 @@ mod tests {
         assert_eq!(text, dump_ok(ALICE));
         let missing = invoke_tool(json!({})).await;
         assert!(
-            missing.contains("ValidationError") || missing.contains("Field required"),
+            missing.contains("Error invoking tool 'jwt_parse'")
+                && missing.contains("token")
+                && missing.to_lowercase().contains("required"),
             "{missing}"
         );
         let raised = invoke_tool(json!({"token": token(br#"[1]"#, br#"{"sub":"x"}"#, "")})).await;

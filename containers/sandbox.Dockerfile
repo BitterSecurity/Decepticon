@@ -105,8 +105,9 @@ FROM rust:1-slim-bookworm@sha256:f2c004e3d2d8b547e8cf7ffbc29205385f4e71d23e53e4e
 ARG INSTALL_OBSCURA=true
 ARG OBSCURA_REPO=https://github.com/h4ckf0r0day/obscura.git
 ARG OBSCURA_COMMIT=3bae60909615ed5a2ca263a12c300a4a545ed3ce
+# Keep downloaded crates cached; compiled outputs belong to this source layer.
+# A shared target cache can reuse a binary built for a different Obscura commit.
 RUN --mount=type=cache,target=/usr/local/cargo/registry,id=obscura-cargo-registry \
-    --mount=type=cache,target=/build/target,id=obscura-target \
     set -eu; \
     mkdir -p /out; \
     if [ "$INSTALL_OBSCURA" != "true" ]; then \
@@ -123,16 +124,31 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,id=obscura-cargo-registr
     CARGO_TARGET_DIR=/build/target cargo build --release --locked \
         --features render --bin obscura; \
     install -m 0755 /build/target/release/obscura /out/obscura; \
+    (cd /out && sha256sum obscura > obscura.sha256); \
     /out/obscura --version
 
 FROM rust:1.100-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS sandbox-scanner-build
 WORKDIR /build/scanner
-COPY runtime/sandbox-scanner/Cargo.toml runtime/sandbox-scanner/Cargo.lock ./
-COPY runtime/sandbox-scanner/src/ ./src/
+COPY sandbox/tools/scanner/Cargo.toml sandbox/tools/scanner/Cargo.lock ./
+COPY sandbox/tools/scanner/src/ ./src/
+# Keep compiled scanner outputs in the layer that copied its exact source.
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked,id=sandbox-scanner-cargo-registry \
-    --mount=type=cache,target=/build/target,sharing=locked,id=sandbox-scanner-target \
     CARGO_TARGET_DIR=/build/target cargo build --release --locked --bin decepticon-sandbox-scanner && \
-    install -Dm0755 /build/target/release/decepticon-sandbox-scanner /out/decepticon-sandbox-scanner
+    install -Dm0755 /build/target/release/decepticon-sandbox-scanner /out/decepticon-sandbox-scanner && \
+    (cd /out && sha256sum decepticon-sandbox-scanner > decepticon-sandbox-scanner.sha256)
+
+# The public-web CLI runs in a separately policy-bound OpenShell sandbox,
+# using the same released image as engagement tools.
+FROM rust:1.100-slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea254483aebf9e93fbac6f3bc AS sandbox-web-build
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates clang libclang-dev cmake g++ git make perl pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /build/web
+COPY sandbox/tools/web/ ./
+RUN --mount=type=cache,target=/usr/local/cargo/registry,id=sandbox-web-cargo-registry \
+    --mount=type=cache,target=/build/web/target,id=sandbox-web-target \
+    cargo build --release --locked --bin decepticon-sandbox-web \
+    && install -Dm755 target/release/decepticon-sandbox-web /out/decepticon-sandbox-web
 
 FROM kalilinux/kali-rolling@sha256:ab7f9873e9d976d62f59e172350604dd980339f567bfb2eaa5c2bdfaa2dc42b7
 
@@ -246,9 +262,12 @@ COPY --from=go-tools --chmod=0755 /out/gobuster /usr/local/bin/gobuster
 # Obscura browser provider (empty when INSTALL_OBSCURA=false).
 COPY --from=obscura-build /out/ /usr/local/bin/
 
-COPY --from=sandbox-scanner-build --chmod=0755 /out/decepticon-sandbox-scanner /usr/local/bin/decepticon-sandbox-scanner
+COPY --from=sandbox-scanner-build /out/ /usr/local/bin/
 RUN test -x /usr/local/bin/decepticon-sandbox-scanner \
     && /usr/local/bin/decepticon-sandbox-scanner --help >/dev/null
+COPY --from=sandbox-web-build --chmod=0755 /out/decepticon-sandbox-web /usr/local/bin/decepticon-sandbox-web
+RUN test -x /usr/local/bin/decepticon-sandbox-web \
+    && /usr/local/bin/decepticon-sandbox-web --help >/dev/null
 
 # ── Tools NOT yet wired into apt-install ──
 # Deliberately deferred to follow-up PRs because they need either a
@@ -431,6 +450,21 @@ COPY containers/sandbox-entrypoint.sh /entrypoint.sh
 # Strip any CR so the image builds correctly even from a Windows host
 # whose checkout introduced CRLF line endings.
 RUN sed -i 's/\r$//' /entrypoint.sh && chmod +x /entrypoint.sh
+# Each source stage emits the binary and its checksum in one output snapshot.
+# COPY brings the pair together; verification here checks the installed bytes
+# without resolving a second, potentially different BuildKit cache result.
+RUN cd /usr/local/bin && \
+    if [ -f obscura.sha256 ]; then \
+        sha256sum -c obscura.sha256; \
+    else \
+        test ! -e obscura; \
+    fi && \
+    sha256sum -c decepticon-sandbox-scanner.sha256 && \
+    mkdir -p /usr/local/share/decepticon/source-checksums && \
+    if [ -f obscura.sha256 ]; then \
+        mv obscura.sha256 /usr/local/share/decepticon/source-checksums/; \
+    fi && \
+    mv decepticon-sandbox-scanner.sha256 /usr/local/share/decepticon/source-checksums/
 ENTRYPOINT ["/entrypoint.sh"]
 
 # Healthcheck: verify the sandbox is alive and tmux is usable.

@@ -23,6 +23,7 @@ package because LiteLLM mounts only the handler files into ``/app``.
 from __future__ import annotations
 
 import base64
+import errno
 import json
 import logging
 import os
@@ -46,6 +47,18 @@ DEFAULT_JWT_SKEW_SECONDS = 60
 # ── File I/O ─────────────────────────────────────────────────────────────
 
 
+def _warn_save_failure(stage: str, error: OSError) -> None:
+    # Filenames and OS error text may include account identifiers.
+    code = errno.errorcode.get(error.errno, "unknown")
+    log.warning(
+        "oauth_token_store: credentials not saved (%s, %s). "
+        "Check storage space, file permissions and mount settings. "
+        "You may need to sign in again after restart.",
+        stage,
+        code,
+    )
+
+
 def read_json_file(path: Path) -> dict[str, Any] | None:
     """Read and parse a JSON file. Returns None on any I/O error.
 
@@ -54,16 +67,21 @@ def read_json_file(path: Path) -> dict[str, Any] | None:
     call works for "best-effort load" semantics.
     """
     try:
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
+        result = json.loads(text)
     except FileNotFoundError:
         return None
     except OSError as exc:
-        log.warning("oauth_token_store: read failed for %s: %s", path, exc)
+        log.warning(
+            "oauth_token_store: credential read failed (%s). Check file permissions and mount settings.",
+            errno.errorcode.get(exc.errno, "unknown"),
+        )
         return None
-    try:
-        result = json.loads(text)
-    except json.JSONDecodeError as exc:
-        log.warning("oauth_token_store: invalid JSON in %s: %s", path, exc)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        log.warning(
+            "oauth_token_store: invalid credential file. Expected UTF-8 JSON. "
+            "Check the file or sign in again."
+        )
         return None
     return result if isinstance(result, dict) else None
 
@@ -87,7 +105,7 @@ def write_json_atomic(
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
-        log.warning("oauth_token_store: mkdir failed for %s: %s", path.parent, exc)
+        _warn_save_failure("mkdir", exc)
         return False
     payload = (json.dumps(data, indent=2) + "\n").encode("utf-8")
     # Unique temp file in the same directory. Two LiteLLM workers may refresh
@@ -100,7 +118,7 @@ def write_json_atomic(
             dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp"
         )
     except OSError as exc:
-        log.warning("oauth_token_store: mkstemp failed for %s: %s", path, exc)
+        _warn_save_failure("mkstemp", exc)
         return False
     tmp = Path(tmp_name)
     try:
@@ -119,7 +137,7 @@ def write_json_atomic(
             written += n
         os.fsync(fd)
     except OSError as exc:
-        log.warning("oauth_token_store: write failed for %s: %s", path, exc)
+        _warn_save_failure("write", exc)
         try:
             os.close(fd)
         except OSError:
@@ -136,7 +154,7 @@ def write_json_atomic(
         os.close(fd)
         os.replace(tmp, path)
     except OSError as exc:
-        log.warning("oauth_token_store: replace failed for %s: %s", path, exc)
+        _warn_save_failure("replace", exc)
         try:
             tmp.unlink()
         except OSError:

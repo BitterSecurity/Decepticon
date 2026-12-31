@@ -1612,9 +1612,9 @@ dependencies = [
 
 [[package]]
 name = "hyper"
-version = "1.13.0"
+version = "1.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "229c6ff5584df4c6becbfe00567128bac768c8cd32ebc8a8366bd81ed072e8f3"
+checksum = "0b4103e2402359816f712c8d94e2258d6a1af36030e67bdec27448b22526eb0c"
 dependencies = [
  "atomic-waker",
  "bytes",
@@ -2770,7 +2770,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 [[package]]
 name = "openshell-core"
 version = "0.0.0"
-source = "git+https://github.com/ai-openshell/openshell?rev=2b9b535669d7348d109ca3193a8114eb30d53435#2b9b535669d7348d109ca3193a8114eb30d53435"
+source = "git+https://github.com/ai-openshell/openshell?rev=8805a42d91ce1eb1f11c4a5ec88f86d38c96e0bf#8805a42d91ce1eb1f11c4a5ec88f86d38c96e0bf"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -2810,7 +2810,7 @@ dependencies = [
 [[package]]
 name = "openshell-crypto"
 version = "0.0.0"
-source = "git+https://github.com/ai-openshell/openshell?rev=2b9b535669d7348d109ca3193a8114eb30d53435#2b9b535669d7348d109ca3193a8114eb30d53435"
+source = "git+https://github.com/ai-openshell/openshell?rev=8805a42d91ce1eb1f11c4a5ec88f86d38c96e0bf#8805a42d91ce1eb1f11c4a5ec88f86d38c96e0bf"
 dependencies = [
  "aws-lc-rs",
  "jsonwebtoken",
@@ -2828,7 +2828,7 @@ dependencies = [
 [[package]]
 name = "openshell-extension-core"
 version = "0.0.0"
-source = "git+https://github.com/ai-openshell/openshell?rev=2b9b535669d7348d109ca3193a8114eb30d53435#2b9b535669d7348d109ca3193a8114eb30d53435"
+source = "git+https://github.com/ai-openshell/openshell?rev=8805a42d91ce1eb1f11c4a5ec88f86d38c96e0bf#8805a42d91ce1eb1f11c4a5ec88f86d38c96e0bf"
 dependencies = [
  "h2",
  "hyper",
@@ -2843,7 +2843,7 @@ dependencies = [
 [[package]]
 name = "openshell-policy-schema"
 version = "0.0.0"
-source = "git+https://github.com/ai-openshell/openshell?rev=2b9b535669d7348d109ca3193a8114eb30d53435#2b9b535669d7348d109ca3193a8114eb30d53435"
+source = "git+https://github.com/ai-openshell/openshell?rev=8805a42d91ce1eb1f11c4a5ec88f86d38c96e0bf#8805a42d91ce1eb1f11c4a5ec88f86d38c96e0bf"
 dependencies = [
  "miette",
  "noyalib",
@@ -2856,11 +2856,13 @@ dependencies = [
 [[package]]
 name = "openshell-sdk"
 version = "0.0.0"
-source = "git+https://github.com/ai-openshell/openshell?rev=2b9b535669d7348d109ca3193a8114eb30d53435#2b9b535669d7348d109ca3193a8114eb30d53435"
+source = "git+https://github.com/ai-openshell/openshell?rev=8805a42d91ce1eb1f11c4a5ec88f86d38c96e0bf#8805a42d91ce1eb1f11c4a5ec88f86d38c96e0bf"
 dependencies = [
  "async-stream",
  "async-trait",
  "futures",
+ "http",
+ "http-body-util",
  "hyper",
  "hyper-util",
  "miette",
@@ -2882,9 +2884,8 @@ dependencies = [
 [[package]]
 name = "openshell-spiffe"
 version = "0.0.0"
-source = "git+https://github.com/ai-openshell/openshell?rev=2b9b535669d7348d109ca3193a8114eb30d53435#2b9b535669d7348d109ca3193a8114eb30d53435"
+source = "git+https://github.com/ai-openshell/openshell?rev=8805a42d91ce1eb1f11c4a5ec88f86d38c96e0bf#8805a42d91ce1eb1f11c4a5ec88f86d38c96e0bf"
 dependencies = [
- "async-trait",
  "base64 0.22.1",
  "serde",
  "serde_json",
@@ -3466,7 +3467,7 @@ dependencies = [
 [[package]]
 name = "quantum-agent"
 version = "0.0.5"
-source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=99b31c2fd208fe1a0698f0816fdffe507bca2af3#99b31c2fd208fe1a0698f0816fdffe507bca2af3"
+source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=5df85b1707a9eada56995a9799741969d754faec#5df85b1707a9eada56995a9799741969d754faec"
 dependencies = [
  "indexmap",
  "libc",
@@ -3483,7 +3484,7 @@ dependencies = [
 [[package]]
 name = "quantum-agent-api"
 version = "0.0.5"
-source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=99b31c2fd208fe1a0698f0816fdffe507bca2af3#99b31c2fd208fe1a0698f0816fdffe507bca2af3"
+source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=5df85b1707a9eada56995a9799741969d754faec#5df85b1707a9eada56995a9799741969d754faec"
 dependencies = [
  "async-trait",
  "axum",
@@ -3520,7 +3521,7 @@ dependencies = [
 [[package]]
 name = "quantum-agent-checkpoint"
 version = "0.0.5"
-source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=99b31c2fd208fe1a0698f0816fdffe507bca2af3#99b31c2fd208fe1a0698f0816fdffe507bca2af3"
+source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=5df85b1707a9eada56995a9799741969d754faec#5df85b1707a9eada56995a9799741969d754faec"
 dependencies = [
  "aes",
  "eax",
@@ -3537,15 +3538,17 @@ dependencies = [
 [[package]]
 name = "quantum-agent-checkpoint-postgres"
 version = "0.0.5"
-source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=99b31c2fd208fe1a0698f0816fdffe507bca2af3#99b31c2fd208fe1a0698f0816fdffe507bca2af3"
+source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=5df85b1707a9eada56995a9799741969d754faec#5df85b1707a9eada56995a9799741969d754faec"
 dependencies = [
  "futures",
+ "hmac 0.13.0",
  "indexmap",
  "postgres_array",
  "quantum-agent-checkpoint",
  "rmp-serde",
  "rustc-hash",
  "serde_json",
+ "sha2 0.11.3",
  "tokio",
  "tokio-postgres",
 ]
@@ -3553,7 +3556,7 @@ dependencies = [
 [[package]]
 name = "quantum-agent-checkpoint-sqlite"
 version = "0.0.5"
-source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=99b31c2fd208fe1a0698f0816fdffe507bca2af3#99b31c2fd208fe1a0698f0816fdffe507bca2af3"
+source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=5df85b1707a9eada56995a9799741969d754faec#5df85b1707a9eada56995a9799741969d754faec"
 dependencies = [
  "indexmap",
  "quantum-agent-checkpoint",
@@ -3568,7 +3571,7 @@ dependencies = [
 [[package]]
 name = "quantum-agent-derive"
 version = "0.0.5"
-source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=99b31c2fd208fe1a0698f0816fdffe507bca2af3#99b31c2fd208fe1a0698f0816fdffe507bca2af3"
+source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=5df85b1707a9eada56995a9799741969d754faec#5df85b1707a9eada56995a9799741969d754faec"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3578,7 +3581,7 @@ dependencies = [
 [[package]]
 name = "quantum-agent-harness"
 version = "0.0.5"
-source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=99b31c2fd208fe1a0698f0816fdffe507bca2af3#99b31c2fd208fe1a0698f0816fdffe507bca2af3"
+source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=5df85b1707a9eada56995a9799741969d754faec#5df85b1707a9eada56995a9799741969d754faec"
 dependencies = [
  "base64 0.23.1",
  "futures-util",
@@ -3597,7 +3600,7 @@ dependencies = [
 [[package]]
 name = "quantum-agent-llm"
 version = "0.0.5"
-source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=99b31c2fd208fe1a0698f0816fdffe507bca2af3#99b31c2fd208fe1a0698f0816fdffe507bca2af3"
+source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=5df85b1707a9eada56995a9799741969d754faec#5df85b1707a9eada56995a9799741969d754faec"
 dependencies = [
  "futures",
  "indexmap",
@@ -3615,7 +3618,7 @@ dependencies = [
 [[package]]
 name = "quantum-agent-sdk"
 version = "0.0.5"
-source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=99b31c2fd208fe1a0698f0816fdffe507bca2af3#99b31c2fd208fe1a0698f0816fdffe507bca2af3"
+source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=5df85b1707a9eada56995a9799741969d754faec#5df85b1707a9eada56995a9799741969d754faec"
 dependencies = [
  "async-stream",
  "bytes",

@@ -759,7 +759,7 @@ requires-dist = [
     { name = "langgraph-sdk", specifier = ">=0.1.0" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.30.0,<2" },
     { name = "neo4j", marker = "extra == 'neo4j'", specifier = ">=6,<7" },
-    { name = "openshell", marker = "extra == 'openshell'", specifier = "==0.1.11" },
+    { name = "openshell", marker = "extra == 'openshell'", specifier = "==0.1.15" },
     { name = "opentelemetry-api", specifier = ">=1.45.2" },
     { name = "opentelemetry-exporter-otlp", marker = "extra == 'telemetry'", specifier = ">=1.27" },
     { name = "opentelemetry-sdk", marker = "extra == 'telemetry'", specifier = ">=1.27" },
@@ -2453,7 +2453,7 @@ wheels = [
 
 [[package]]
 name = "openshell"
-version = "0.1.11"
+version = "0.1.15"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cloudpickle" },
@@ -2462,9 +2462,9 @@ dependencies = [
     { name = "httpx" },
     { name = "protobuf" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/1c/16/4699504d533fecf9f7813cf4a873e0bdae02b5de342e6359c03a656ee17e/openshell-0.1.11.tar.gz", hash = "sha256:7b0015c46564e4f3c218a8c101a9da871c8b6ad2ad07144dd05a0e3470cb969b", size = 237383, upload-time = "2026-12-01T20:35:44.036Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/46/c2/563727a0b7ae103b4d54d72fd3d7c5a36c847b101381e931179b4555a855/openshell-0.1.15.tar.gz", hash = "sha256:3cb13139d2c891a7af540fcbead960ee0505f1938ca81ca4215f0a1ee1c873db", size = 250264, upload-time = "2026-12-30T05:07:41.881Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/02/43/1709bc15a1796b23f1503c131215d9de6c5abbd69d71aaf20e9481310be3/openshell-0.1.11-py3-none-any.whl", hash = "sha256:d1812c7ad08b496c441f71c8c1dec5d516978a96fc496c7e954e679e792e013b", size = 140707, upload-time = "2026-12-01T20:35:42.508Z" },
+    { url = "https://files.pythonhosted.org/packages/c9/7f/f12f9f2fe77c7b5a076ec6945b76f3f136324a61c8c979d260901d5f2934/openshell-0.1.15-py3-none-any.whl", hash = "sha256:c8df2d40237c183c8711739ded4dc406368e968c004c39e3ef0bf99deb6de1d8", size = 146041, upload-time = "2026-12-30T05:07:40.708Z" },
 ]
 
 [[package]]

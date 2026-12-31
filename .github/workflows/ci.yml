@@ -20,15 +20,18 @@ on:
   # The workflow therefore always starts.  Per-scope cost gating lives
   # in the `changes` job below (dorny/paths-filter) and the
   # `if: needs.changes.outputs.<scope> == 'true'` guard on every
-  # expensive job, so docs-only PRs hit the cheap `changes` step,
-  # every expensive job ends in `skipped`, and the required-check
-  # ruleset clears.  Each scope still runs only when its lane is
-  # actually touched — the original "don't run unnecessary lanes"
-  # intent is preserved by the job-level guards, not by the trigger.
+  # expensive job, so docs-only PRs run the `changes` job and the
+  # required secret scan while unrelated jobs skip.  The required-check
+  # ruleset clears only after the selected jobs succeed. Each scope runs
+  # only when its lane is actually touched. Job guards preserve the
+  # original intent to avoid unnecessary lanes.
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  # Re-run every qualification lane on an exact candidate commit. A normal
+  # main push remains path-gated and cannot stand in for this release check.
+  workflow_dispatch:
   # Merge-queue ready: when the repo enables a merge queue, the same
   # required checks run on the queued merge commit. No-op until then.
   merge_group:
@@ -45,22 +48,41 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      python: ${{ steps.app.outputs.python }}
-      cli: ${{ steps.app.outputs.cli }}
-      desktop: ${{ steps.app.outputs.desktop }}
-      windows-store: ${{ steps.app.outputs.windows-store }}
-      windows-attach: ${{ steps.app.outputs.windows-attach }}
-      security-qualification: ${{ steps.qualifications.outputs.security }}
-      launcher: ${{ steps.app.outputs.launcher }}
-      compose: ${{ steps.app.outputs.compose }}
-      telemetry: ${{ steps.app.outputs.telemetry }}
-      rust: ${{ steps.app.outputs.rust }}
-      scanner: ${{ steps.app.outputs.scanner }}
-      docker-images: ${{ steps.docker.outputs.changes }}
+      python: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.python }}
+      cli: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.cli }}
+      desktop: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.desktop }}
+      windows-store: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.windows-store }}
+      windows-attach: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.windows-attach }}
+      security-qualification: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.qualifications.outputs.security }}
+      launcher: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.launcher }}
+      compose: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.compose }}
+      telemetry: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.telemetry }}
+      rust: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.rust }}
+      scanner: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.scanner }}
+      docker-images: ${{ github.event_name == 'workflow_dispatch' && '["langgraph","litellm","sandbox","cli","c2-sliver","skillogy","c2-havoc","quantum-agent","rea","openshell-gateway"]' || steps.docker.outputs.changes }}
+      workflows: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.workflows }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      # The full Python lane is path-gated. Keep this source inventory check
+      # outside that lane so launcher-only changes cannot omit new commands.
+      - name: Check A1 system map against shipped entry points
+        run: |
+          python3 - <<'PY'
+          import runpy
+
+          checks = runpy.run_path(
+              "packages/decepticon/tests/unit/architecture/test_a1_system_map.py"
+          )
+          count = 0
+          for name in sorted(checks):
+              if name.startswith("test_"):
+                  checks[name]()
+                  count += 1
+          print(f"Validated {count} A1 system-map checks")
+          PY
       - uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590 # v3.0.3
         id: app
+        if: github.event_name != 'workflow_dispatch'
         with:
           filters: |
             telemetry:
@@ -73,7 +95,7 @@ jobs:
               - 'containers/quantum-agent.Dockerfile'
               - '.github/workflows/ci.yml'
             scanner:
-              - 'runtime/sandbox-scanner/**'
+              - 'sandbox/tools/scanner/**'
               - '.github/workflows/ci.yml'
             python:
               - 'packages/decepticon/**'
@@ -99,7 +121,7 @@ jobs:
               - '.github/workflows/discord-contribute.yml'
               - '.github/workflows/vouch-command.yml'
             cli:
-              - 'clients/cli/**'
+              - 'clients/tui/**'
               - 'clients/shared/**'
               - 'package.json'
               - 'package-lock.json'
@@ -126,13 +148,22 @@ jobs:
               - '.github/workflows/ci.yml'
             launcher:
               - 'clients/launcher/**'
+              - 'scripts/install.sh'
+              - 'scripts/install.ps1'
+              - 'tests/test_install_transaction.sh'
+              - 'tests/test_install_transaction.ps1'
+              - 'tests/test_install_render_only.ps1'
               - 'skills/**'
               - '.github/workflows/ci.yml'
             compose:
               - 'docker-compose*.yml'
               - '.github/workflows/ci.yml'
+            workflows:
+              - '.github/workflows/**'
+              - '.github/actions/**'
       - uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590 # v3.0.3
         id: qualifications
+        if: github.event_name != 'workflow_dispatch'
         with:
           predicate-quantifier: every
           filters: |
@@ -147,6 +178,7 @@ jobs:
       # `outputs.changes` directly as the list of images to build.
       - uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590 # v3.0.3
         id: docker
+        if: github.event_name != 'workflow_dispatch'
         with:
           filters: |
             langgraph:
@@ -167,9 +199,11 @@ jobs:
               - '.github/workflows/ci.yml'
             sandbox:
               - 'containers/sandbox.Dockerfile'
-              - 'runtime/sandbox-scanner/Cargo.toml'
-              - 'runtime/sandbox-scanner/Cargo.lock'
-              - 'runtime/sandbox-scanner/src/**'
+              - 'sandbox/tools/web/**'
+              - '.github/workflows/release.yml'
+              - 'sandbox/tools/scanner/Cargo.toml'
+              - 'sandbox/tools/scanner/Cargo.lock'
+              - 'sandbox/tools/scanner/src/**'
               # Skills no longer ship in the sandbox image — they live under
               # packages/decepticon/src/decepticon/skills and are read
               # in-process by the langgraph service (see
@@ -179,7 +213,7 @@ jobs:
               - '.github/workflows/ci.yml'
             cli:
               - 'containers/cli.Dockerfile'
-              - 'clients/cli/**'
+              - 'clients/tui/**'
               - 'clients/shared/**'
               - 'package.json'
               - 'package-lock.json'
@@ -207,9 +241,10 @@ jobs:
               - 'containers/rea.Dockerfile'
               - 'containers/rea_service.py'
               - '.github/workflows/ci.yml'
-            public-web:
-              - 'containers/public-web.Dockerfile'
-              - 'runtime/sandbox-web/**'
+            openshell-gateway:
+              - 'containers/openshell-gateway.Dockerfile'
+              - 'containers/openshell/**'
+              - 'clients/launcher/internal/openshell/*.tmpl'
               - '.github/workflows/ci.yml'
 
   rust:
@@ -252,7 +287,7 @@ jobs:
     timeout-minutes: 30
     defaults:
       run:
-        working-directory: runtime/sandbox-scanner
+        working-directory: sandbox/tools/scanner
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - name: Install pinned Rust toolchain
@@ -284,6 +319,8 @@ jobs:
       LITELLM_MASTER_KEY: ci-fixture-master-key
       LITELLM_SALT_KEY: ci-fixture-salt-key
       POSTGRES_PASSWORD: ci-fixture-postgres
+      QUANTUM_ASSISTANT_JOURNAL_KEY_HEX: "1111111111111111111111111111111111111111111111111111111111111111"
+      QUANTUM_CRON_AUTH_KEY_HEX: "3333333333333333333333333333333333333333333333333333333333333333"
       NEO4J_PASSWORD: ci-fixture-neo4j
       BHCE_POSTGRES_PASSWORD: ci-fixture-bhce-postgres
       BHCE_NEO4J_PASSWORD: ci-fixture-bhce-neo4j
@@ -394,10 +431,10 @@ jobs:
         # lane below still runs them.
         run: make ci-test
       - name: Pytest with coverage (main — mirrors `make ci-test-coverage`)
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: make ci-test-coverage
       - name: Upload coverage artifact
-        if: github.event_name == 'push' && always()
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: coverage-xml
@@ -551,9 +588,9 @@ jobs:
       # the downstream build runs.
       - name: Build shared streaming workspace
         run: npm run build --workspace=@decepticon/streaming
-      - run: cd clients/cli && npm run typecheck
+      - run: cd clients/tui && npm run typecheck
       - name: Run CLI tests
-        run: cd clients/cli && npm test --if-present
+        run: cd clients/tui && npm test --if-present
 
   # Go launcher: vet + test. Mirrors what release.yml runs before GoReleaser
   # builds the binaries on tag push, so a broken `go test ./...` is caught
@@ -591,6 +628,26 @@ jobs:
       - name: go test
         working-directory: clients/launcher
         run: go test ./...
+      - name: Python checkpoint preflight with disposable PostgreSQL 16
+        if: runner.os == 'Linux'
+        working-directory: clients/launcher
+        env:
+          DECEPTICON_DATA_GUARD_ISOLATED: "YES"
+        run: >-
+          go test ./internal/migrate -count=1 -v
+          -run '^(TestPythonCheckpointFailurePreservesTargetAndSource|TestFailedPreflightDoesNotCreateQuantumTarget|TestMissingJournalKeyDoesNotCreateQuantumTarget)$'
+      - name: POSIX installer regression
+        if: runner.os != 'Windows'
+        run: bash tests/test_install_transaction.sh
+      - name: Containerized cosign live verification
+        if: runner.os == 'Linux'
+        run: bash tests/test_install_cosign_container_live.sh
+      - name: Windows installer regression
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./tests/test_install_transaction.ps1
+          ./tests/test_install_render_only.ps1
 
   docker-build:
     name: Docker build (${{ matrix.image }})
@@ -614,6 +671,47 @@ jobs:
           tags: decepticon-${{ matrix.image }}:ci
           cache-from: type=gha
           cache-to: type=gha,mode=${{ github.event_name == 'push' && 'max' || 'min' }}
+      - name: OpenShell gateway image preflights the Docker and Podman configs
+        if: matrix.image == 'openshell-gateway'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The official gateway image fails this check: it ships no drivers.
+          for engine in docker podman; do
+            sed -e 's#@DATA@#/tmp/osdata#' \
+              "clients/launcher/internal/openshell/gateway.${engine}.toml.tmpl" > "$RUNNER_TEMP/gateway.${engine}.toml"
+            chmod 0644 "$RUNNER_TEMP/gateway.${engine}.toml"
+            docker run --rm --network none \
+              -v "$RUNNER_TEMP/gateway.${engine}.toml:/etc/gateway.toml:ro" \
+              --tmpfs /tmp/osdata:uid=1000 -e HOME=/tmp/osdata \
+              decepticon-openshell-gateway:ci config preflight --config /etc/gateway.toml
+          done
+      - name: Sandbox image includes restricted public-web CLI
+        if: matrix.image == 'sandbox'
+        run: |
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges:true --user 1000:1000 \
+            --entrypoint /usr/local/bin/decepticon-sandbox-web \
+            decepticon-sandbox:ci --help
+      - name: Verify sandbox Rust binaries from the image
+        if: matrix.image == 'sandbox'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Each source stage and the final image verify its paired checksum.
+          # Check the installed bytes again under the sandbox runtime policy.
+          docker image inspect --format 'image={{.Id}} platform={{.Os}}/{{.Architecture}}' decepticon-sandbox:ci
+          git rev-parse HEAD
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges:true --user 1000:1000 \
+            --entrypoint /bin/sh decepticon-sandbox:ci -ec \
+            'cd /usr/local/bin && sha256sum -c /usr/local/share/decepticon/source-checksums/*.sha256'
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges:true --user 1000:1000 \
+            --entrypoint /usr/local/bin/obscura decepticon-sandbox:ci --version
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges:true --user 1000:1000 \
+            --entrypoint /usr/local/bin/decepticon-sandbox-scanner decepticon-sandbox:ci --help
       - name: LiteLLM authenticated Ollama-only inventory smoke
         if: matrix.image == 'litellm'
         run: |
@@ -674,9 +772,10 @@ jobs:
           if-no-files-found: ignore
 
   # Build arm64 images before release; LiteLLM executes its Prisma CLI
-  # during the build. Sandbox is validated in the release pipeline.
+  # during the build. Sandbox compiles the Rust web CLI on a native arm64
+  # runner; its former standalone QEMU build exceeded 30 minutes.
   #
-  # No Trivy step here: `load: false` means the foreign-arch image stays
+  # No Trivy step here: `load: false` means the image stays
   # in the buildx cache and isn't materialized into the host Docker, so
   # there's nothing for Trivy to scan. The release pipeline scans the
   # arm64 images post-push.
@@ -684,15 +783,16 @@ jobs:
     name: Docker arm64 smoke (${{ matrix.image }})
     needs: changes
     if: needs.changes.outputs.docker-images != '[]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+    runs-on: ${{ matrix.image == 'sandbox' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        image: [cli, langgraph, litellm]
+        image: [cli, langgraph, litellm, sandbox]
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - uses: docker/setup-qemu-action@06116385d9baf250c9f4dcb4858b16962ea869c3 # v4.1.0
+        if: matrix.image != 'sandbox'
       - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
       - name: Build linux/arm64 image (no push)
         uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
@@ -701,10 +801,8 @@ jobs:
           file: containers/${{ matrix.image }}.Dockerfile
           push: false
           # `load: false` with --platform linux/arm64 keeps the image in
-          # the buildx cache without trying to load a foreign-arch image
-          # into the host's local Docker (which would error on amd64
-          # runners). The build itself still validates the entire
-          # Dockerfile path on the target arch.
+          # the buildx cache without loading it into host Docker. The
+          # build validates the full Dockerfile on the target arch.
           load: false
           platforms: linux/arm64
           tags: decepticon-${{ matrix.image }}:ci-arm64
@@ -728,9 +826,11 @@ jobs:
           cache-dependency-path: telemetry-gateway/package-lock.json
       - run: make quality-telemetry
 
-  # Security scans always run regardless of which paths changed —
-  # vulnerability databases update independently of repo state.
+  # Audit dependencies on pushes and PRs that change relevant files.
+  # The required secret scan below runs on every PR independently.
   security:
+    needs: changes
+    if: github.event_name == 'push' || needs.changes.outputs.security-qualification == 'true'
     name: Security (pip-audit)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -789,6 +889,8 @@ jobs:
   # bundles shellcheck for the embedded ``run:`` scripts.
   actionlint:
     name: actionlint (workflows)
+    needs: changes
+    if: github.event_name == 'push' || needs.changes.outputs.workflows == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -866,6 +968,7 @@ jobs:
       - security-qualification
       - work-store-qualification
       - work-attach-qualification
+      - secret-scan
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -873,11 +976,21 @@ jobs:
         env:
           RESULTS: ${{ toJSON(needs) }}
           RUST_SELECTED: ${{ needs.changes.outputs.rust }}
+          SCANNER_SELECTED: ${{ needs.changes.outputs.scanner }}
+          COMPOSE_SELECTED: ${{ github.event_name == 'push' || needs.changes.outputs.compose == 'true' }}
+          PYTHON_SELECTED: ${{ needs.changes.outputs.python }}
+          CLI_SELECTED: ${{ needs.changes.outputs.cli }}
+          LAUNCHER_SELECTED: ${{ needs.changes.outputs.launcher }}
+          DOCKER_SELECTED: ${{ needs.changes.outputs.docker-images != '[]' }}
+          TELEMETRY_SELECTED: ${{ needs.changes.outputs.telemetry }}
           DESKTOP_SELECTED: ${{ needs.changes.outputs.desktop }}
           SECURITY_SELECTED: ${{ needs.changes.outputs.security-qualification }}
           WINDOWS_STORE_SELECTED: ${{ needs.changes.outputs.windows-store }}
           WINDOWS_ATTACH_SELECTED: ${{ needs.changes.outputs.windows-attach }}
-          REQUIRED_JOBS: '["changes","rust","sandbox-scanner","compose-validate","python","cli","launcher","docker-build","docker-build-arm64","security","telemetry","actionlint","desktop-qualification","security-qualification","work-store-qualification","work-attach-qualification"]'
+          SECURITY_LANE_SELECTED: ${{ github.event_name == 'push' || needs.changes.outputs.security-qualification == 'true' }}
+          ACTIONLINT_SELECTED: ${{ github.event_name == 'push' || needs.changes.outputs.workflows == 'true' }}
+          SECRET_SCAN_SELECTED: 'true'
+          REQUIRED_JOBS: '["changes","rust","sandbox-scanner","compose-validate","python","cli","launcher","docker-build","docker-build-arm64","security","telemetry","actionlint","desktop-qualification","security-qualification","work-store-qualification","work-attach-qualification","secret-scan"]'
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           bad=$(echo "$RESULTS" | jq -er --argjson required "$REQUIRED_JOBS" '
@@ -892,7 +1005,7 @@ jobs:
             echo "::error::$bad required job(s) did not succeed or intentionally skip."
             exit 1
           fi
-          for selection in "rust:$RUST_SELECTED" "desktop-qualification:$DESKTOP_SELECTED" "security-qualification:$SECURITY_SELECTED" "work-store-qualification:$WINDOWS_STORE_SELECTED" "work-attach-qualification:$WINDOWS_ATTACH_SELECTED"; do
+          for selection in "rust:$RUST_SELECTED" "sandbox-scanner:$SCANNER_SELECTED" "compose-validate:$COMPOSE_SELECTED" "python:$PYTHON_SELECTED" "cli:$CLI_SELECTED" "launcher:$LAUNCHER_SELECTED" "docker-build:$DOCKER_SELECTED" "docker-build-arm64:$DOCKER_SELECTED" "telemetry:$TELEMETRY_SELECTED" "desktop-qualification:$DESKTOP_SELECTED" "security-qualification:$SECURITY_SELECTED" "work-store-qualification:$WINDOWS_STORE_SELECTED" "work-attach-qualification:$WINDOWS_ATTACH_SELECTED" "security:$SECURITY_LANE_SELECTED" "actionlint:$ACTIONLINT_SELECTED" "secret-scan:$SECRET_SCAN_SELECTED"; do
             job=${selection%%:*}
             selected=${selection#*:}
             if [ "$selected" != "true" ] && [ "$selected" != "false" ]; then
@@ -904,3 +1017,19 @@ jobs:
               exit 1
             fi
           done
+
+  secret-scan:
+    name: Secret scan (TruffleHog)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          fetch-depth: 0
+      - uses: trufflesecurity/trufflehog@1aa1871f9ae24a8c8a3a48a9345514acf42beb39
+        with:
+          base: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before || format('{0}^', github.sha) }}
+          head: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
+          extra_args: --only-verified

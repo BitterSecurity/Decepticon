@@ -1415,8 +1415,13 @@ mod tests {
             Some(unused.path().to_str().unwrap()),
         )
         .await;
-        assert!(missing.contains("session_id: Field required"), "{missing}");
-        assert!(missing.contains("content: Field required"), "{missing}");
+        assert!(
+            missing.contains("Error invoking tool 'append_agent_trace'")
+                && missing.contains("session_id")
+                && missing.contains("content")
+                && missing.to_lowercase().contains("required"),
+            "{missing}"
+        );
         assert!(!unused.path().join("traces").exists());
     }
 }

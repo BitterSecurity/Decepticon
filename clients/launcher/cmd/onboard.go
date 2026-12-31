@@ -799,7 +799,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 			huh.NewGroup(
 				huh.NewNote().
 					Title("LM Studio").
-					Description("LM Studio runs a local OpenAI-compatible server.\nLaunch the LM Studio app, load a model, and start\nthe server (Developer tab → Start). The default\nport is 1234. If exactly one model is loaded, the\nwizard detects and selects it automatically."),
+					Description("LM Studio runs a local OpenAI-compatible server.\nLoad a model and start the server (Developer tab).\nThe LiteLLM container must reach that server;\ncheck its network bind if startup reports failure.\nIf one model is listed, the wizard selects it."),
 				huh.NewInput().
 					Title("LMSTUDIO_API_BASE").
 					Placeholder(defaultLMStudioAPIBase).
@@ -1040,24 +1040,27 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 		}
 
 		values = map[string]string{
-			"DECEPTICON_MODEL_PROFILE":     profile,
-			"DECEPTICON_LANGUAGE":          language,
-			"DECEPTICON_AUTH_PRIORITY":     strings.Join(priority, ","),
-			"DECEPTICON_AUTH_CLAUDE_CODE":  boolStr(contains(methods, methodAnthropicOAuth)),
-			"DECEPTICON_AUTH_CHATGPT":      boolStr(contains(methods, methodOpenAIOAuth)),
-			"DECEPTICON_AUTH_GEMINI":       boolStr(contains(methods, methodGoogleOAuth)),
-			"DECEPTICON_AUTH_GROK":         boolStr(contains(methods, methodGrokOAuth)),
-			"DECEPTICON_AUTH_COPILOT":      boolStr(contains(methods, methodCopilotOAuth)),
-			"DECEPTICON_AUTH_PERPLEXITY":   boolStr(contains(methods, methodPerplexityOAuth)),
-			"LITELLM_MASTER_KEY":           installationSecrets.LiteLLMMasterKey,
-			"LITELLM_SALT_KEY":             installationSecrets.LiteLLMSaltKey,
-			"DECEPTICON_QUANTUM_API_TOKEN": installationSecrets.QuantumAPIToken,
-			"POSTGRES_PASSWORD":            installationSecrets.PostgresPassword,
-			"NEO4J_PASSWORD":               installationSecrets.Neo4jPassword,
-			"BHCE_POSTGRES_PASSWORD":       installationSecrets.BhcePostgresPassword,
-			"BHCE_NEO4J_PASSWORD":          installationSecrets.BhceNeo4jPassword,
-			"BHCE_DEFAULT_ADMIN_PASSWORD":  installationSecrets.BhceDefaultAdminPassword,
-			"BHCE_JWT_SIGNING_KEY":         installationSecrets.BhceJWTSigningKey,
+			"DECEPTICON_MODEL_PROFILE":          profile,
+			"DECEPTICON_LANGUAGE":               language,
+			"DECEPTICON_AUTH_PRIORITY":          strings.Join(priority, ","),
+			"DECEPTICON_AUTH_CLAUDE_CODE":       boolStr(contains(methods, methodAnthropicOAuth)),
+			"DECEPTICON_AUTH_CHATGPT":           boolStr(contains(methods, methodOpenAIOAuth)),
+			"DECEPTICON_AUTH_GEMINI":            boolStr(contains(methods, methodGoogleOAuth)),
+			"DECEPTICON_AUTH_GROK":              boolStr(contains(methods, methodGrokOAuth)),
+			"DECEPTICON_AUTH_COPILOT":           boolStr(contains(methods, methodCopilotOAuth)),
+			"DECEPTICON_AUTH_PERPLEXITY":        boolStr(contains(methods, methodPerplexityOAuth)),
+			"LITELLM_MASTER_KEY":                installationSecrets.LiteLLMMasterKey,
+			"LITELLM_SALT_KEY":                  installationSecrets.LiteLLMSaltKey,
+			"DECEPTICON_QUANTUM_API_TOKEN":      installationSecrets.QuantumAPIToken,
+			"QUANTUM_ASSISTANT_JOURNAL_KEY_HEX": installationSecrets.AssistantJournalKey,
+			"QUANTUM_STORE_JOURNAL_KEY_HEX":     installationSecrets.StoreJournalKey,
+			"QUANTUM_CRON_AUTH_KEY_HEX":         installationSecrets.CronAuthKey,
+			"POSTGRES_PASSWORD":                 installationSecrets.PostgresPassword,
+			"NEO4J_PASSWORD":                    installationSecrets.Neo4jPassword,
+			"BHCE_POSTGRES_PASSWORD":            installationSecrets.BhcePostgresPassword,
+			"BHCE_NEO4J_PASSWORD":               installationSecrets.BhceNeo4jPassword,
+			"BHCE_DEFAULT_ADMIN_PASSWORD":       installationSecrets.BhceDefaultAdminPassword,
+			"BHCE_JWT_SIGNING_KEY":              installationSecrets.BhceJWTSigningKey,
 		}
 
 		if anthropicKey != "" {
@@ -1318,6 +1321,24 @@ func onboardingInstallationSecrets(existing map[string]string) (config.Installat
 	}
 	if value := strings.TrimSpace(existing["DECEPTICON_QUANTUM_API_TOKEN"]); value != "" {
 		secrets.QuantumAPIToken = value
+	}
+	if value := strings.TrimSpace(existing["QUANTUM_ASSISTANT_JOURNAL_KEY_HEX"]); value != "" {
+		if !config.ValidAssistantJournalKey(value) {
+			return config.InstallationSecrets{}, fmt.Errorf("assistant journal key must be 32 bytes of hex")
+		}
+		secrets.AssistantJournalKey = value
+	}
+	if value := strings.TrimSpace(existing["QUANTUM_STORE_JOURNAL_KEY_HEX"]); value != "" {
+		if !config.ValidStoreJournalKey(value) {
+			return config.InstallationSecrets{}, fmt.Errorf("Store journal key must be 32 bytes of hex")
+		}
+		secrets.StoreJournalKey = value
+	}
+	if value := strings.TrimSpace(existing["QUANTUM_CRON_AUTH_KEY_HEX"]); value != "" {
+		if !config.ValidCronAuthKey(value) {
+			return config.InstallationSecrets{}, fmt.Errorf("cron authentication key must be 32 bytes of hex")
+		}
+		secrets.CronAuthKey = value
 	}
 	if value := strings.TrimSpace(existing["POSTGRES_PASSWORD"]); value != "" {
 		secrets.PostgresPassword = value

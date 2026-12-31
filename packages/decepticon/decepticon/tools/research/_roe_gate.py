@@ -26,7 +26,8 @@ import httpx
 
 from decepticon_core.types.roe import Decision, MachineEnforcement, evaluate_target
 from decepticon_core.utils.logging import get_logger
-from decepticon_core.utils.roe_loader import load_machine_enforcement_file
+from decepticon_core.utils.roe_loader import load_machine_enforcement
+from decepticon_core.utils.trusted_state import trusted_state_enabled
 
 log = get_logger("research.roe_gate")
 
@@ -48,12 +49,25 @@ class RoeRefused(Exception):
 
 
 def load_roe_rules() -> MachineEnforcement:
-    """Load the engagement RoE through the canonical core loader."""
+    """Load the engagement RoE through the canonical core loader.
+
+    When trusted state is configured the approved bytes come from the host-only
+    trusted directory and the workspace copy must match; otherwise the legacy
+    workspace path is read.
+    """
     plan_dir = os.environ.get("DECEPTICON_PLAN_DIR")
+    workspace = os.environ.get("DECEPTICON_WORKSPACE_PATH")
     if plan_dir:
+        workspace = workspace or str(Path(plan_dir).parent)
+    if not workspace:
+        workspace = "/workspace" if Path("/workspace").is_dir() else str(Path.cwd())
+    if trusted_state_enabled():
+        return load_machine_enforcement(workspace)
+    if plan_dir:
+        from decepticon_core.utils.roe_loader import load_machine_enforcement_file
+
         return load_machine_enforcement_file(Path(plan_dir) / "roe.json")
-    workspace = os.environ.get("DECEPTICON_WORKSPACE_PATH") or str(Path.cwd())
-    return load_machine_enforcement_file(Path(workspace) / "plan" / "roe.json")
+    return load_machine_enforcement(workspace)
 
 
 def engagement_roe_configured() -> bool:

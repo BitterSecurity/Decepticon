@@ -1,14 +1,69 @@
 name: Shared model catalog
 on:
+  schedule:
+    - cron: '17 1 * * *'
+  workflow_dispatch:
   pull_request:
-    paths: ['model-catalog/**', 'config/litellm.yaml', 'config/litellm_prod_catalog.json', 'clients/cli/src/commands/currentProdModels.ts', '.github/workflows/model-catalog.yml']
+    paths: ['model-catalog/**', 'config/litellm.yaml', 'config/litellm_prod_catalog.json', 'clients/tui/src/commands/currentProdModels.ts', 'clients/tui/src/commands/configuredModelRoutes.ts', '.github/workflows/model-catalog.yml']
 permissions:
   contents: read
 jobs:
   check:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86
       - run: uv run model-catalog/generate.py --check
       - run: uv run model-catalog/test_catalog.py
+  review-upstream:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          fetch-depth: 0
+      - name: Fetch immutable LiteLLM map and prepare review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          commit=$(gh api 'repos/BerriAI/litellm/commits?path=model_prices_and_context_window.json&per_page=1' --jq '.[0].sha')
+          [[ $commit =~ ^[0-9a-f]{40}$ ]]
+          curl --fail --silent --show-error --location --retry 3 --max-time 120 \
+            "https://raw.githubusercontent.com/BerriAI/litellm/$commit/model_prices_and_context_window.json" \
+            -o "$RUNNER_TEMP/litellm-model-map.json"
+          python3 model-catalog/audit_upstream.py --map "$RUNNER_TEMP/litellm-model-map.json" --commit "$commit"
+      - name: Open review PR on relevant map changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- model-catalog/upstream-review.json; then
+            echo 'No curated-route or new-model inventory change.'
+            exit 0
+          fi
+          branch=automation/litellm-catalog-review
+          git fetch origin "+refs/heads/$branch:refs/remotes/origin/$branch" || true
+          git checkout -B "$branch" origin/main
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add model-catalog/upstream-review.json
+          git commit -m 'chore(model-catalog): review upstream LiteLLM changes'
+          git push --force-with-lease origin "HEAD:refs/heads/$branch"
+          number=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')
+          if [[ -z $number ]]; then
+            url=$(gh pr create --base main --head "$branch" \
+              --title 'chore(model-catalog): review upstream LiteLLM changes' \
+              --body 'Automated upstream cost-map review. Inspect provider sources, routing compatibility, prices and release status before editing catalog.json. This PR changes no runtime route or billing value. Follow AGENTS.md changelog and measured verification rules before merge.')
+            number=${url##*/}
+          fi
+          python3 -c 'import pathlib,sys; p=pathlib.Path("CHAGELOG.md"); s=p.read_text(); entry=f"- Proposed LiteLLM upstream map review for curated model routes ([PR #{sys.argv[1]}](https://github.com/BitterSecurity/Decepticon/pull/{sys.argv[1]})).\n"; marker="## [Unreleased]\n\n"; p.write_text(s.replace(marker, marker+entry, 1)) if entry not in s else None' "$number"
+          git add CHAGELOG.md
+          if ! git diff --cached --quiet; then
+            git commit -m 'docs(changelog): link LiteLLM review PR'
+            git push origin "HEAD:refs/heads/$branch"
+          fi

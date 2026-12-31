@@ -21,6 +21,15 @@ var migrateCmd = &cobra.Command{
 			return fmt.Errorf("load config: %w", err)
 		}
 		env["DECEPTICON_VERSION"] = strings.TrimPrefix(version, "v")
+		if err := ensureAssistantJournalKey(env); err != nil {
+			return fmt.Errorf("ensure assistant journal key: %w", err)
+		}
+		if err := ensureStoreJournalKey(env); err != nil {
+			return fmt.Errorf("ensure Store journal key: %w", err)
+		}
+		if err := ensureCronAuthKey(env); err != nil {
+			return fmt.Errorf("ensure cron authentication key: %w", err)
+		}
 		note, err := migrate.RunPythonCheckpointMigration(env)
 		if err != nil {
 			return err

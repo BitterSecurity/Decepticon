@@ -1,9 +1,18 @@
 # A1 system map
 
-Status: Stage A1 inventory of the current product. Grounding revision
+Status: historical Stage A1 product inventory. Grounding revision
 `64c91b441d1dadbc489267aa70fb20b0f116ae60`. This document extends the
 existing maps listed below. It does not replace them, and it does not
 start A2 or later stages.
+
+This is a historical inventory at the grounding revision, not a live topology
+report. In source `main` on 2026-12-30, the default Compose service named
+`langgraph` starts `decepticon-quantum-server` from the Quantum image, the
+interactive client lives under `clients/tui`, and the separate public-web
+image check has been removed. Published v2.2.2 still uses Python LangGraph.
+Use [the distribution contract](oss-distribution-contract.md) for the target
+install and client boundary, and [the release gate](../../GOAL.md) for what
+remains unverified.
 
 The migration design names this stage
 [A1 System map](rust-quantum-migration-design.md): inventory entry points,
@@ -66,13 +75,13 @@ install.sh / install.ps1
 decepticon  (bare command) / decepticon start
   -> onboard if .env is absent
   -> migrate.Registry() on every start
-  -> compose up --profile cli --profile openshell
-  -> services: postgres, litellm, neo4j, sandbox, langgraph,
-     time-window-resumer, skillogy, cli, openshell-gateway-init,
-     openshell-public-web-image, openshell-gateway
-  -> Ink TUI (clients/cli) -> LangGraph HTTP :2024
+  -> compose up --profile cli
+  -> services: postgres, litellm, neo4j, openshell-sandbox-image,
+     openshell-gateway-init, openshell-client-bundle, openshell-gateway,
+     langgraph, time-window-resumer, skillogy, cli
+  -> Ink TUI (clients/tui) -> LangGraph HTTP :2024
   -> Python graphs from langgraph.json
-  -> LiteLLM, Neo4j, Skillogy, HTTP sandbox :9999, OpenShell gateway
+  -> LiteLLM, Neo4j, Skillogy, OpenShell gateway
 ```
 
 `decepticon serve --engagement` starts the same stack without opening the
@@ -117,6 +126,7 @@ runtime alive.
 | `scripts/install.sh` | Bash installer | Same installer; artifacts become Rust default images | Fresh Unix/macOS/WSL installs | required |
 | `scripts/install.ps1` | PowerShell installer | Same installer | Fresh Windows installs | required |
 | Launcher binary `decepticon` | Go `clients/launcher` | Same launcher as client adapter; Compose default image becomes Quantum | Install, update, every operator command | required |
+| `decepticon version` | Go launcher | Same version readout as `--version` | Operators, install checks | required |
 | `decepticon onboard` | Go launcher | Same, plus v3.0.0 migrate-or-fresh prompt at A4 | First start, explicit onboard | required |
 | `decepticon update` | Go launcher | Same | Operator, launch-time AUTO_UPDATE | required |
 | `clients/launcher/internal/migrate` | Go start-time steps | Same, plus A4 data migration | Every `decepticon start` | required |
@@ -134,7 +144,7 @@ runtime alive.
 | Bare `decepticon` and `decepticon start` | Go launcher `runStart` | Same launcher, Quantum backend | Operator TTY | required |
 | `decepticon attach`, `engagements`, `cancel` | Go launcher | Same client operations on Engagement IDs | Operator | required |
 | `decepticon serve --engagement` | Go launcher `runStartMode` | Same desktop/scripted start | Desktop bootstrap, scripts | required |
-| Ink TUI `clients/cli` (`decepticon-ink`) | TypeScript Ink + `@langchain/langgraph-sdk` | Thin TUI on the shared contract | Launcher `cli` service | required |
+| Ink TUI `clients/tui` (`decepticon-ink`) | TypeScript Ink + `@langchain/langgraph-sdk` | Thin TUI on the shared contract | Launcher `cli` service | required |
 | `decepticon status`, `logs`, `doctor`, `stop` | Go launcher | Same | Operator | required |
 | `decepticon kg-health` | Go launcher calling Python `decepticon-kg-health` | Keep until a measured native replacement | Operator | required today |
 | `decepticon skill install` | Go launcher | Same client adapter | Operator | required |
@@ -200,11 +210,11 @@ Plugin graphs currently registered in `graph_registry.py`:
 | Event logs `events.jsonl` | Workspace/runtime files | Same or Quantum event log | Export, telemetry | required |
 | Telemetry identity `$DECEPTICON_HOME/telemetry` | Host files | Same | CLI and agent container | required |
 | OpenShell data dir | Host bind, default `/var/lib/openshell` | Same | Gateway | required |
-| Default sandbox container | Kali image, Python `decepticon_sandbox.server` :9999 | Isolated sandbox; daemon may stay until a measured port | LangGraph `HTTPSandbox` | required |
-| OpenShell gateway services | Upstream gateway + init + public-web image | Same permission boundary | Default start | required |
-| `decepticon-sandbox-web` | Rust binary in `public-web` image | Same | OpenShell public-web path | required |
+| Engagement sandbox | Kali `decepticon-sandbox` image, created by the OpenShell gateway | Same | Quantum server through the gateway | required |
+| OpenShell gateway services | Upstream gateway + init | Same permission boundary | Default start | required |
+| `decepticon-sandbox-web` | Rust binary in `decepticon-sandbox` image | Same image, separate web policy | OpenShell public-web path | required |
 | `decepticon-sandbox-scanner` | Rust native CLI | Same | Admitted scanner tool | required |
-| Python sandbox web/browser modules | Python in sandbox image | Keep where the Kali tool path still needs them | Sandbox daemon, browser tools | required today |
+| Python sandbox web/browser modules | Python in sandbox image | Keep where the Kali tool path still needs them | Browser tools | required today |
 | Optional `rea-mcp` | Profile `reversing` | Same optional workload | Reverser path | required when reversing |
 | Optional `c2-sliver` | Profile `c2-sliver` | Same optional workload | `ops_start` | required when C2 is used |
 | Optional BHCE `ad` profile | `bhce-postgres-init`, `bhce-neo4j`, `bhce` | Same optional workload | AD operator path | required when AD is used |
@@ -242,6 +252,7 @@ Every registered launcher command on this revision:
 | `status` | Service status |
 | `logs` | Follow service logs |
 | `doctor` | Installation diagnosis |
+| `version` | Print the installed launcher version |
 | `kg-health` | Knowledge-graph health |
 | `onboard` | First-run configuration |
 | `update` | Apply a release |
@@ -299,13 +310,15 @@ and execution-intent paths in `work_service.rs`. Desktop invokes
 
 ## Compose service inventory
 
-Default no-profile services: `litellm`, `postgres`, `neo4j`, `sandbox`,
-`langgraph`, `time-window-resumer`, `skillogy`.
+Default no-profile services: `litellm`, `postgres`, `neo4j`,
+`openshell-sandbox-image`, `openshell-gateway-init`,
+`openshell-client-bundle`, `openshell-gateway`, `langgraph`,
+`time-window-resumer`, `skillogy`. `openshell-sandbox-image` is a one-shot
+that pulls or builds the image the gateway runs engagement sandboxes from.
 
-Launcher default start adds profiles `cli` and `openshell`:
-`cli`, `openshell-public-web-image`, `openshell-gateway-init`,
-`openshell-gateway`. Those 11 names are the Stage 0 / A0 required
-service set.
+Launcher default start adds profile `cli` (`cli`), for 11 services. The
+recorded Stage 0 / A0 baseline retains its historical 11-service set, which
+had the removed `sandbox` service and `openshell-public-web-image`.
 
 Optional profiles: `reversing` (`rea-mcp`), `c2-sliver` (`c2-sliver`),
 `ad` (`bhce-postgres-init`, `bhce-neo4j`, `bhce`), `c2-havoc`

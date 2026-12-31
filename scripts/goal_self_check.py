@@ -28,6 +28,8 @@ DUMMY_SECRETS = {
     "LITELLM_MASTER_KEY": "goal-self-check-master-key",
     "LITELLM_SALT_KEY": "goal-self-check-salt-key",
     "POSTGRES_PASSWORD": "goal-self-check-postgres",
+    "QUANTUM_ASSISTANT_JOURNAL_KEY_HEX": "11" * 32,
+    "QUANTUM_CRON_AUTH_KEY_HEX": "33" * 32,
     "NEO4J_PASSWORD": "goal-self-check-neo4j",
     "BHCE_POSTGRES_PASSWORD": "goal-self-check-bhce-postgres",
     "BHCE_NEO4J_PASSWORD": "goal-self-check-bhce-neo4j",
@@ -265,7 +267,7 @@ def render_compose(
     command = ["docker", "compose"]
     for name in files:
         command.extend(["-f", name])
-    command.extend(["--profile", "cli", "--profile", "openshell", "config", "--format", "json"])
+    command.extend(["--profile", "cli", "config", "--format", "json"])
     completed = runner.run(command, env=env, cwd=cwd)
     if completed.returncode != 0:
         raise RuntimeError(completed.stderr or completed.stdout or "compose render failed")

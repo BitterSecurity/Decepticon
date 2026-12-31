@@ -7,13 +7,13 @@ use openshell_sdk::{OpenShellClient, raw};
 use sha2::{Digest, Sha256};
 
 use super::admission::verify_live_runtime;
+use super::provision::DEFAULT_IMAGE;
 use super::provision::{ensure_bound_sandbox, get_sandbox};
 use super::public_web_policy::{PublicWebPolicy, compile};
 use super::roe::sandbox_binding_digest;
 
 const MAX_OUTPUT_BYTES: usize = 8 * 1024 * 1024;
 const ENGINE: &[&str] = &["/usr/local/bin/decepticon-sandbox-web"];
-const DEFAULT_IMAGE: &str = "decepticon-public-web:local";
 
 fn web_binding(
     workspace_path: &str,
@@ -205,7 +205,7 @@ pub type PublicWebSandboxRef = Arc<PublicWebSandbox>;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use openshell_sdk::ClientConfig;
+    use crate::sandbox::gateway::client_config;
 
     #[test]
     fn web_image_change_creates_a_distinct_sandbox_binding() {
@@ -252,12 +252,7 @@ mod tests {
     async fn live_search_uses_public_policy_without_engagement_roe() {
         let endpoint = std::env::var("DECEPTICON_OPENSHELL_ENDPOINT")
             .expect("DECEPTICON_OPENSHELL_ENDPOINT for live test");
-        let gateway = if endpoint.contains("://") {
-            endpoint
-        } else {
-            format!("http://{endpoint}")
-        };
-        let client = OpenShellClient::connect(ClientConfig::new(gateway))
+        let client = OpenShellClient::connect(client_config(&endpoint).expect("gateway TLS"))
             .await
             .expect("gateway connection");
         let workspace =

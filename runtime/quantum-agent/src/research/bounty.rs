@@ -91,6 +91,8 @@ trait FindingTelemetry: Send + Sync {
         severity: Option<&str>,
         cwe: Option<&[String]>,
         mitre: Option<&[String]>,
+        finding_ref: &str,
+        state: &Value,
     );
 }
 
@@ -102,18 +104,26 @@ impl FindingTelemetry for SinkTelemetry {
         severity: Option<&str>,
         cwe: Option<&[String]>,
         mitre: Option<&[String]>,
+        finding_ref: &str,
+        state: &Value,
     ) {
         let sink = crate::event_log::telemetry::get_sink();
-        sink.record_finding(crate::event_log::telemetry::FindingSignal {
-            severity,
-            cwe,
-            mitre,
-            phase: None,
-            confidence: None,
-            detected: None,
-            agent: None,
-            session_id: None,
-        });
+        let session = crate::event_log::telemetry::session_for_state(state);
+        sink.record_finding_with_identity(
+            crate::event_log::telemetry::FindingSignal {
+                severity,
+                cwe,
+                mitre,
+                phase: None,
+                // Only validated findings reach bounty formatting.
+                confidence: Some("validated"),
+                detected: None,
+                agent: None,
+                session_id: Some(&session),
+            },
+            Some(finding_ref),
+            Some("format_bounty_report"),
+        );
     }
 }
 
@@ -386,6 +396,8 @@ fn emit_report_telemetry(
     telemetry: &dyn FindingTelemetry,
     severity: &str,
     vuln: Option<&GraphNode>,
+    finding_ref: &str,
+    state: &Value,
 ) {
     let cwe_list = string_items(vuln.and_then(|node| node.props.get("cwe")));
     let mitre_list = match vuln.and_then(|node| node.props.get("mitre")) {
@@ -413,6 +425,8 @@ fn emit_report_telemetry(
             severity.as_deref(),
             cwe_list.as_deref(),
             mitre_list.as_deref(),
+            finding_ref,
+            state,
         );
     }));
 }
@@ -621,7 +635,10 @@ async fn run_format_report(
     );
     let report_path = report_file_path(&workspace, &finding_id);
     let wrote = write_report(&report_path, &report_content);
-    emit_report_telemetry(telemetry.as_ref(), severity, vuln);
+    // Key on the linked vulnerability id so this dedupes against the KG
+    // validate emit for the same finding instead of counting it twice.
+    let finding_ref = vuln.map(|node| node.id.as_str()).unwrap_or(&finding_id);
+    emit_report_telemetry(telemetry.as_ref(), severity, vuln, finding_ref, &state);
 
     Ok(python_json(&json!({
         "title": title,

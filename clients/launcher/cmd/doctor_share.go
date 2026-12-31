@@ -112,7 +112,7 @@ func collectDoctorShare(ctx context.Context, report doctorReport, rt containerru
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	services := [...]string{"langgraph", "litellm", "cli", "sandbox", "time-window-resumer"}
+	services := [...]string{"langgraph", "litellm", "cli", "time-window-resumer"}
 	result.Services = make([]doctorShareService, 0, len(services))
 	for _, service := range services {
 		result.Services = append(result.Services, inspectDoctorShareService(ctx, rt, service))
@@ -233,7 +233,7 @@ func inspectDoctorShareService(ctx context.Context, rt containerruntime.Runtime,
 			}
 		}
 	}
-	if service == "sandbox" && inspected.WorkspaceMount != nil {
+	if service == "langgraph" && inspected.WorkspaceMount != nil {
 		result.WorkspaceMount = "missing"
 		if *inspected.WorkspaceMount {
 			result.WorkspaceMount = "present_owner_not_tested"

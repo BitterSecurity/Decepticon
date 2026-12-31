@@ -21,6 +21,8 @@ def test_compose_image_versions(tmp_path: Path, version: str, expected: str) -> 
         "LITELLM_MASTER_KEY": "test-fixture-master-key",
         "LITELLM_SALT_KEY": "test-fixture-salt-key",
         "POSTGRES_PASSWORD": "test-fixture-postgres",
+        "QUANTUM_ASSISTANT_JOURNAL_KEY_HEX": "11" * 32,
+        "QUANTUM_CRON_AUTH_KEY_HEX": "33" * 32,
         "NEO4J_PASSWORD": "test-fixture-neo4j",
         "BHCE_POSTGRES_PASSWORD": "test-fixture-bhce-postgres",
         "BHCE_NEO4J_PASSWORD": "test-fixture-bhce-neo4j",
@@ -57,7 +59,11 @@ def test_compose_image_versions(tmp_path: Path, version: str, expected: str) -> 
         for image in completed.stdout.splitlines()
         if image.startswith("ghcr.io/bittersecurity/decepticon-")
     ]
-    assert len(images) == 8
+    # The Quantum server and resumer share one image, as do the OpenShell
+    # gateway and its init job.
+    assert len(images) == 10
+    assert len(set(images)) == 8
+    assert not any("decepticon-public-web:" in image for image in images)
     assert all(image.endswith(f":{expected}") for image in images), images
 
 
@@ -74,6 +80,8 @@ def test_compose_langgraph_telemetry_wiring(tmp_path: Path) -> None:
         "LITELLM_MASTER_KEY": "test-fixture-master-key",
         "LITELLM_SALT_KEY": "test-fixture-salt-key",
         "POSTGRES_PASSWORD": "test-fixture-postgres",
+        "QUANTUM_ASSISTANT_JOURNAL_KEY_HEX": "11" * 32,
+        "QUANTUM_CRON_AUTH_KEY_HEX": "33" * 32,
         "NEO4J_PASSWORD": "test-fixture-neo4j",
         "BHCE_POSTGRES_PASSWORD": "test-fixture-bhce-postgres",
         "BHCE_NEO4J_PASSWORD": "test-fixture-bhce-neo4j",

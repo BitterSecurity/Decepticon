@@ -1669,9 +1669,11 @@ mod tests {
             .await
             .expect("missing target still returns a tool message");
         let missing = tool_text(&missing);
-        assert_eq!(
-            missing,
-            "Error invoking tool 'get_threat_model' with kwargs {} with error:\n target: Field required\n Please fix the error and try again."
+        assert!(
+            missing.contains("Error invoking tool 'get_threat_model'")
+                && missing.contains("target")
+                && missing.to_lowercase().contains("required"),
+            "{missing}"
         );
         fs::create_dir_all(models_dir(workspace.path())).unwrap();
         fs::write(
