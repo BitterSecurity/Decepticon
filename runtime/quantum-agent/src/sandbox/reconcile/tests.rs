@@ -16,6 +16,8 @@ enum Update {
     Apply,
     Conflict,
     Fail,
+    /// Accepted, but with a hash the sandbox then does not report.
+    Diverge,
 }
 
 #[derive(Default)]
@@ -186,9 +188,13 @@ impl Gateway for Fake {
         state
             .live
             .insert(request.sandbox, request.policy.expect("policy"));
+        let hash = match outcome {
+            Update::Diverge => "another-hash",
+            _ => "hash",
+        };
         Ok(Revision {
             version: 2,
-            hash: "hash".into(),
+            hash: hash.into(),
         })
     }
 
@@ -337,6 +343,39 @@ async fn a_revision_that_does_not_load_is_an_error() {
 
         assert!(error.contains(expected), "{error}");
         assert_eq!(gateway.calls(), [format!("update {NAME}")]);
+    }
+}
+
+#[tokio::test]
+async fn a_loaded_revision_with_another_hash_is_an_error() {
+    let gateway = running(&policy("example.com")).await;
+    gateway.state().updates.push_back(Update::Diverge);
+
+    let error = apply(&gateway, "second", &policy("example.org"))
+        .await
+        .unwrap_err();
+
+    assert!(error.contains("different policy"), "{error}");
+}
+
+#[tokio::test]
+async fn a_dead_sandbox_is_replaced_and_a_starting_one_is_left_alone() {
+    let replaced = vec![format!("delete {NAME}"), format!("create {NAME}")];
+    for (phase, expected) in [
+        (SandboxPhase::Error, replaced),
+        (SandboxPhase::Provisioning, Vec::new()),
+    ] {
+        let gateway = running(&policy("example.com")).await;
+        gateway.state().sandboxes[0]
+            .status
+            .as_mut()
+            .expect("status")
+            .phase = phase as i32;
+
+        let outcome = apply(&gateway, "second", &policy("example.org")).await;
+
+        assert_eq!(outcome.is_err(), expected.is_empty(), "{outcome:?}");
+        assert_eq!(gateway.calls(), expected);
     }
 }
 
