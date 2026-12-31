@@ -61,6 +61,7 @@ function mountAgent() {
     useGlobalKeybindings({
       onInterrupt: agent.interrupt,
       onCancel: agent.cancel,
+      onRetryCancel: agent.retryCancel,
       onExit,
       onClearQueue: agent.clearQueuedMessage,
       addSystemEvent: agent.addSystemEvent,
@@ -263,6 +264,48 @@ describe("keyboard-to-agent run control over loopback", () => {
     expect(result.current.runState).toBe("idle");
   });
 
+  it("retries only the rejected rollback and exits normally after acknowledgement", async () => {
+    const { result, onExit } = mountAgent();
+    await waitFor(() => expect(streams).toHaveLength(1));
+    ctrlC();
+    ctrlC();
+    emit(streams[0]!, "metadata", { run_id: "retry-run" });
+    await waitFor(() => expect(controls).toHaveLength(1));
+    acknowledge(controls[0]!, 400);
+    await waitFor(() => expect(result.current.error).toContain("retry"));
+    ctrlC();
+    ctrlC();
+    await waitFor(() => expect(controls).toHaveLength(2));
+    expect(controls[1]).toMatchObject({ threadId: "fixture-thread", runId: "retry-run", action: "rollback", wait: "1" });
+    expect(onExit).not.toHaveBeenCalled();
+    acknowledge(controls[1]!);
+    await waitFor(() => expect(result.current.events.some(event => event.content === "Cancelled.")).toBe(true));
+    expect(result.current.error).toBeNull();
+    ctrlC();
+    expect(onExit).toHaveBeenCalledOnce();
+    expect(controls).toHaveLength(2);
+  });
+
+  it("does not retry a stale rollback after a new stream starts", async () => {
+    const { result, onExit } = mountAgent();
+    await waitFor(() => expect(streams).toHaveLength(1));
+    ctrlC();
+    ctrlC();
+    emit(streams[0]!, "metadata", { run_id: "previous-run" });
+    await waitFor(() => expect(controls).toHaveLength(1));
+    acknowledge(controls[0]!, 400);
+    await waitFor(() => expect(result.current.error).toContain("retry"));
+    act(() => result.current.submit("new local fixture"));
+    await waitFor(() => expect(streams).toHaveLength(2));
+    emit(streams[1]!, "metadata", { run_id: "next-run" });
+    emit(streams[1]!, "values", { messages: [{ type: "ai", content: "done" }] });
+    streams[1]!.response.end();
+    await waitFor(() => expect(result.current.runState).toBe("idle"));
+    ctrlC();
+    expect(onExit).toHaveBeenCalledOnce();
+    expect(controls).toHaveLength(1);
+  });
+
   it("reports an unidentified ended stream without claiming server cancellation", async () => {
     const { result } = mountAgent();
     await waitFor(() => expect(streams).toHaveLength(1));
@@ -270,6 +313,7 @@ describe("keyboard-to-agent run control over loopback", () => {
     ctrlC();
     streams[0]!.response.end();
     await waitFor(() => expect(result.current.error).toContain("No run ID was received."));
+    expect(result.current.error).not.toContain("Ctrl+C to retry");
     expect(controls).toEqual([]);
     expect(result.current.events.some(event => event.content === "Cancelled.")).toBe(false);
     expect(result.current.runState).toBe("idle");
