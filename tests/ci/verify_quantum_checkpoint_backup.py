@@ -108,6 +108,8 @@ class QuantumCheckpointBackupTests(unittest.TestCase):
         inspect = self.cli("inspect", str(self.snapshot))
         payload = json.loads(inspect.stdout)
         self.assertEqual(payload["status"], "verified")
+        self.assertEqual(payload["verified_scope"], "manifest_structure_and_dump_checksum")
+        self.assertIs(payload["database_content_checked"], False)
         self.assertEqual(payload["source_database"], self.src)
         self.assertNotIn("original", inspect.stdout)
         self.cli("validate", src, str(self.snapshot))
@@ -142,6 +144,62 @@ class QuantumCheckpointBackupTests(unittest.TestCase):
         psql(
             db_uri(self.live),
             "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()",
+        )
+
+    def test_invalid_manifest_never_writes_or_echoes_input(self) -> None:
+        src, dst = db_uri(self.src), db_uri(self.dst)
+        self.cli("backup", src, str(self.snapshot))
+        create_database(self.dst)
+        path = self.snapshot / "manifest.json"
+        original = json.loads(path.read_text())
+        marker = "private-fixture-value"
+        for field, value in (
+            ("content_digest", "unknown"),
+            ("tables", [*original["tables"], "store"]),
+            ("dump_bytes", marker),
+        ):
+            with self.subTest(field=field):
+                path.write_text(json.dumps({**original, field: value}))
+                for args in (
+                    ("inspect", self.snapshot),
+                    ("validate", src, self.snapshot),
+                    ("restore", self.snapshot, dst),
+                ):
+                    failed = self.cli(*map(str, args), status=1)
+                    self.assertNotIn(marker, failed.stderr)
+                    self.assertEqual(failed.stdout, "")
+                self.assertEqual(
+                    psql(dst, "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"), "0"
+                )
+
+    def test_restore_reports_content_mismatch_after_commit(self) -> None:
+        src, dst = db_uri(self.src), db_uri(self.dst)
+        self.cli("backup", src, str(self.snapshot))
+        create_database(self.dst)
+        path = self.snapshot / "manifest.json"
+        manifest = json.loads(path.read_text())
+        manifest["content_digest"] = "0" * 64
+        path.write_text(json.dumps(manifest))
+        failed = self.cli("restore", str(self.snapshot), dst, status=1)
+        self.assertIn("after commit", failed.stderr)
+        self.assertIn("new empty database", failed.stderr)
+        self.assertNotIn("restored database", failed.stdout)
+        self.assertEqual(psql(dst, "SELECT body FROM store"), "original")
+
+    def test_restore_reports_inventory_mismatch_after_commit(self) -> None:
+        src, dst = db_uri(self.src), db_uri(self.dst)
+        self.cli("backup", src, str(self.snapshot))
+        create_database(self.dst)
+        path = self.snapshot / "manifest.json"
+        manifest = json.loads(path.read_text())
+        manifest["tables"].append("unrecorded_fixture")
+        path.write_text(json.dumps(manifest))
+        failed = self.cli("restore", str(self.snapshot), dst, status=1)
+        self.assertIn("after commit", failed.stderr)
+        self.assertNotIn("restored database", failed.stdout)
+        self.assertEqual(psql(dst, "SELECT body FROM store"), "original")
+        self.assertIn(
+            "already has tables", self.cli("restore", str(self.snapshot), dst, status=1).stderr
         )
 
     def test_restore_rejects_lossy_snapshot_path_before_writing(self) -> None:

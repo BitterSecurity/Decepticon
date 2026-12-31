@@ -228,14 +228,50 @@ fn file_digest(path: &Path) -> io::Result<(String, u64)> {
     Ok((hex(&hasher.finalize()), bytes))
 }
 
-fn read_snapshot(path: &Path) -> io::Result<(PathBuf, Snapshot)> {
-    let dir = std::path::absolute(path)?;
-    let snapshot: Snapshot = serde_json::from_str(&fs::read_to_string(dir.join(MANIFEST))?)
-        .map_err(|error| io::Error::other(format!("invalid manifest: {error}")))?;
+fn check_manifest(snapshot: &Snapshot) -> io::Result<()> {
     if snapshot.format_version != FORMAT || snapshot.dump_file != DUMP {
         return Err(io::Error::other("unsupported snapshot manifest"));
     }
-    require_quantum_tables(&snapshot.tables)?;
+    if snapshot.source_database.is_empty() || snapshot.dump_bytes == 0 {
+        return Err(io::Error::other(
+            "manifest requires a source_database and positive dump_bytes; use an intact backup",
+        ));
+    }
+    for (field, digest) in [
+        ("content_digest", &snapshot.content_digest),
+        ("dump_sha256", &snapshot.dump_sha256),
+    ] {
+        if digest.len() != 64
+            || !digest
+                .bytes()
+                .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+        {
+            return Err(io::Error::other(format!(
+                "invalid manifest {field}: expected 64 lowercase hexadecimal digits; use an intact backup"
+            )));
+        }
+    }
+    let mut names = std::collections::HashSet::new();
+    if snapshot
+        .tables
+        .iter()
+        .any(|name| name.is_empty() || !names.insert(name))
+    {
+        return Err(io::Error::other(
+            "manifest tables must contain unique, nonempty names; use an intact backup",
+        ));
+    }
+    require_quantum_tables(&snapshot.tables)
+}
+
+fn read_snapshot(path: &Path) -> io::Result<(PathBuf, Snapshot)> {
+    let dir = std::path::absolute(path)?;
+    let snapshot: Snapshot = serde_json::from_slice(&fs::read(dir.join(MANIFEST))?)
+        .map_err(|error| io::Error::other(format!(
+            "invalid manifest JSON or field type at line {}, column {}; use an intact version 1 manifest",
+            error.line(), error.column()
+        )))?;
+    check_manifest(&snapshot)?;
     let (digest, bytes) = file_digest(&dir.join(DUMP))?;
     if digest != snapshot.dump_sha256 || bytes != snapshot.dump_bytes {
         return Err(io::Error::other(
@@ -251,6 +287,8 @@ fn inspect(path: &Path) -> io::Result<()> {
         "{}",
         serde_json::json!({
             "status": "verified",
+            "verified_scope": "manifest_structure_and_dump_checksum",
+            "database_content_checked": false,
             "format_version": FORMAT,
             "source_database": snapshot.source_database,
             "dump_bytes": snapshot.dump_bytes,
@@ -391,10 +429,14 @@ fn restore(snapshot: &Path, target: &str) -> io::Result<()> {
         ],
     )?;
     let restored = public_tables(target)?;
-    require_quantum_tables(&restored)?;
+    if restored != recorded.tables {
+        return Err(io::Error::other(
+            "restored public tables differ from manifest tables after commit; preserve the target and retry with an intact backup in a new empty database",
+        ));
+    }
     if content_digest(target, &restored)? != recorded.content_digest {
         return Err(io::Error::other(
-            "restored content digest does not match the snapshot",
+            "restored content digest does not match the snapshot after commit; preserve the target and retry with an intact backup in a new empty database",
         ));
     }
     println!("restored database {}", database_name(target)?);
@@ -409,6 +451,27 @@ fn restore(snapshot: &Path, target: &str) -> io::Result<()> {
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn reject_incomplete_snapshot_metadata() {
+        let mut snapshot = Snapshot {
+            format_version: FORMAT,
+            source_database: "fixture".to_owned(),
+            dump_file: DUMP.to_owned(),
+            dump_sha256: "a".repeat(64),
+            dump_bytes: 42,
+            tables: REQUIRED.map(str::to_owned).to_vec(),
+            content_digest: "b".repeat(64),
+        };
+        check_manifest(&snapshot).unwrap();
+        for invalid in ["unknown".to_owned(), "x".repeat(64), "a".repeat(63)] {
+            snapshot.content_digest = invalid;
+            assert!(check_manifest(&snapshot).is_err());
+        }
+        snapshot.content_digest = "b".repeat(64);
+        snapshot.tables.push("store".to_owned());
+        assert!(check_manifest(&snapshot).is_err());
+    }
 
     #[test]
     fn distinguish_invalid_bytes_from_a_literal_replacement_character() {
