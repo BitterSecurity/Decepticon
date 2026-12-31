@@ -189,6 +189,88 @@ class RollbackReadbackTests(unittest.TestCase):
                     with self.assertRaisesRegex(RuntimeError, "exact seeded conversation"):
                         proof.seed()
 
+    def test_recovery_import_requires_two_receipts_and_own_database(self):
+        import json
+        from unittest.mock import patch
+
+        from scripts.qualification.v222_upgrade_rollback import (
+            ANSWER,
+            ROLLBACK_QUESTION,
+            SOURCE_FILES,
+        )
+
+        cid = "b" * 64
+        proof = Proof.__new__(Proof)
+        proof.args = Mock(tag="test")
+        proof.project = "dcrollback123"
+        proof.restored_project = proof.project + "b"
+        proof.install = Mock()
+        proof.install.process_env.return_value = {}
+        proof.source_sha256 = {"before": dict.fromkeys(SOURCE_FILES, "a" * 64)}
+        proof.candidate_image_ids = {
+            "ghcr.io/bittersecurity/decepticon-quantum-agent:test": "candidate"
+        }
+        proof.rollback_thread = "33333333-3333-4333-8333-333333333333"
+        proof.rollback_conversation = {
+            "status": 200,
+            "messages": [["human", ROLLBACK_QUESTION], ["ai", ANSWER]],
+        }
+        receipt = b"migration receipt verified; live assistant and cron state authenticated\n"
+        migration = (
+            receipt
+            + b"migrated database rollback_copy\nmigrated-readable 2\nempty-written 0\nunsupported 0\nSOURCE not modified\ndefault Compose not switched\nresume uses Quantum POST /threads/{thread_id}/runs\n"
+        )
+        for case in ("ok", "bad-id", "start", "migrate", "verify", "order", "cleanup"):
+            with self.subTest(case=case), redirect_stdout(StringIO()):
+                proof.checks = []
+
+                def invoke(args, **kwargs):
+                    op = args[1]
+                    self.assertNotIn(kwargs["env"]["POSTGRES_PASSWORD"], str(args))
+                    self.assertNotIn("decepticon_quantum", str(args))
+                    output = b""
+                    code = 0
+                    if op == "create":
+                        self.assertIn("none", args)
+                        output = b"unknown" if case == "bad-id" else cid.encode()
+                    elif op == "run":
+                        self.assertIn("container:" + cid, args)
+                        self.assertEqual(sum(a.endswith(",readonly") for a in args), 2)
+                        self.assertIn("--tmpfs", args)
+                        manifest = kwargs["input"].decode()
+                        self.assertIn("a" * 64 + "  /stage/.langgraph_retry_counter.pckl", manifest)
+                        self.assertIn("c" * 64 + "  /stage/.langgraph_ops.pckl", manifest)
+                        self.assertEqual(len(manifest.splitlines()), 21)
+                        if "default_transaction_read_only" in str(args):
+                            output = receipt if case != "verify" else b""
+                        else:
+                            output = migration
+                            code = int(case == "migrate")
+                    else:
+                        self.assertIn(cid, args)
+                        if op == "start" and case == "start":
+                            code = 1
+                        if op == "rm" and case == "cleanup":
+                            code = 1
+                        if "psql" in args:
+                            messages = [
+                                {"type": "human", "content": ROLLBACK_QUESTION},
+                                {"type": "ai", "content": ANSWER},
+                            ]
+                            output = json.dumps(
+                                messages[::-1] if case == "order" else messages
+                            ).encode()
+                    return Mock(returncode=code, stdout=output, stderr=b"private" if code else b"")
+
+                with patch("subprocess.run", side_effect=invoke) as run:
+                    proof.rehearse_rollback_import(dict.fromkeys(SOURCE_FILES, "c" * 64))
+                self.assertEqual(all(c["passed"] for c in proof.checks), case == "ok")
+                self.assertNotIn("private", str(proof.checks))
+                if case == "bad-id":
+                    self.assertEqual(run.call_count, 1)
+                else:
+                    self.assertEqual(run.call_args.args[0], ["docker", "rm", "--volumes", cid])
+
     def test_retained_checkpoint_uses_only_stdin_and_exact_receipt(self):
         import json
         from unittest.mock import patch

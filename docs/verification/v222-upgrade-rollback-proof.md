@@ -974,3 +974,22 @@ This measures whether the selected channels are still decodable after
 rollback. The pre-existing row fingerprint comparison covers other stored
 rows. Neither check starts the candidate server, changes a migration
 receipt, imports a rollback-era conversation or proves graph resumption.
+
+### Independent import of the recovered v2 generation
+
+The conversation fixtures require successful counter recovery and re-entry
+planning before the additional import. The unscoped fixture also requires
+a match against the retained candidate checkpoint. An isolated PostgreSQL
+17 container uses an anonymous volume, no host ports, no external network
+and fresh test credentials. It never receives the original target URI.
+Both source volumes are read-only. Two independent helper containers each
+rebuild the seven files in tmpfs, substitute only the verified pre-upgrade
+counter file and check both input manifests and the staged file hashes.
+
+The first helper migrates both v2 conversations into the empty scratch
+database. After stopping and starting PostgreSQL, the second helper verifies
+the new receipt and journals under a read-only session. A separate query
+checks the rollback thread's stored message roles, order and content. The
+test removes its own database container and anonymous volume. It leaves
+the candidate receipt and both input stores unchanged. This is a rehearsal
+of a separate v2 recovery, not a combined database or a startup switch.

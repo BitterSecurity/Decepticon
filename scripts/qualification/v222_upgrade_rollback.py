@@ -1428,6 +1428,198 @@ class Proof:
         self.check("rollback-in-place", ".env keeps every operator value", not changed, changed)
         self.verify_old("rollback-in-place", self.install, before)
 
+    def rehearse_rollback_import(self, current: dict[str, str]) -> None:
+        """Migrate the recovered v2 generation to a private, disposable database."""
+        phase = "rollback-import"
+        baseline = self.source_sha256["before"]
+        retry = ".langgraph_retry_counter.pckl"
+        if not self.check(
+            phase,
+            "rollback import is bound to a verified synthetic conversation",
+            set(current) == set(baseline) == set(SOURCE_FILES)
+            and all(
+                re.fullmatch("[0-9a-f]{64}", v) for v in [*current.values(), *baseline.values()]
+            )
+            and self.rollback_conversation.get("messages")
+            == [["human", ROLLBACK_QUESTION], ["ai", ANSWER]]
+            and self.rollback_conversation.get("status") == 200
+            and bool(self.rollback_thread),
+        ):
+            return
+        expected = {**current, retry: baseline[retry]}
+        thread = str(uuid.UUID(self.rollback_thread))
+        image = self.candidate_image_ids[
+            f"ghcr.io/bittersecurity/decepticon-quantum-agent:{self.args.tag}"
+        ]
+        # A fresh password and journal keys keep this test independent of both installations.
+        keys = (
+            "POSTGRES_PASSWORD",
+            "QUANTUM_ASSISTANT_JOURNAL_KEY_HEX",
+            "QUANTUM_STORE_JOURNAL_KEY_HEX",
+            "QUANTUM_CRON_AUTH_KEY_HEX",
+        )
+        env = self.install.process_env()
+        env.update({name: secrets.token_hex(32) for name in keys})
+
+        def docker(*args, data=None):
+            return subprocess.run(
+                ["docker", *args],
+                env=env,
+                capture_output=True,
+                input=data,
+                timeout=120,
+                check=False,
+            )
+
+        # The pinned PG17 image creates an anonymous data volume. Never use
+        # either installation's database, network, credentials or host ports.
+        created = docker(
+            "create",
+            "--pull=never",
+            "--network",
+            "none",
+            "--env",
+            "POSTGRES_PASSWORD",
+            "--env",
+            "POSTGRES_DB=rollback_copy",
+            "postgres:17-alpine",
+        )
+        if not self.check(
+            phase,
+            "isolated restore database created",
+            created.returncode == 0
+            and bool(re.fullmatch(rb"[0-9a-f]{64}", created.stdout.strip())),
+        ):
+            return
+        container = created.stdout.strip().decode("ascii")
+        try:
+            for operation in ("migrate", "verify"):
+                # Start a new PostgreSQL process against the same private volume.
+                started = docker("start", container)
+                if not self.check(
+                    phase, f"database starts for {operation}", started.returncode == 0
+                ):
+                    return
+                ready = docker(
+                    "exec",
+                    container,
+                    "sh",
+                    "-ec",
+                    "for n in $(seq 1 45); do pg_isready -h 127.0.0.1 -U postgres -d rollback_copy && exit 0; sleep 1; done; exit 1",
+                )
+                if not self.check(
+                    phase, f"database accepts connections for {operation}", ready.returncode == 0
+                ):
+                    return
+                # Reconstruct in a new tmpfs on each invocation. Verify both
+                # input manifests and the exact bytes passed to the importer.
+                manifest = "".join(
+                    f"{hashes[name]}  /{root}/{name}\n"
+                    for root, hashes in (
+                        ("baseline", baseline),
+                        ("source", current),
+                        ("stage", expected),
+                    )
+                    for name in SOURCE_FILES
+                )
+                options = (
+                    "?options=-cdefault_transaction_read_only%3Don" if operation == "verify" else ""
+                )
+                command = (
+                    "umask 077; "
+                    'for name do test -f "/source/$name" && test ! -L "/source/$name" || exit 2; '
+                    'cp "/source/$name" "/stage/$name"; done; '
+                    f"test -f /baseline/{retry}; test ! -L /baseline/{retry}; cp /baseline/{retry} /stage/{retry}; "
+                    "sha256sum --check --status -; "
+                    f'exec python_checkpoint_migrate {operation} /stage "postgresql://postgres:${{POSTGRES_PASSWORD}}@127.0.0.1:5432/rollback_copy{options}"'
+                )
+                result = docker(
+                    "run",
+                    "--rm",
+                    "--interactive",
+                    "--pull=never",
+                    "--user",
+                    "0:0",
+                    "--network",
+                    f"container:{container}",
+                    "--tmpfs",
+                    "/stage:rw,noexec,nosuid,nodev,mode=0700",
+                    "--mount",
+                    f"type=volume,src={self.restored_project}_langgraph_data,dst=/baseline,readonly",
+                    "--mount",
+                    f"type=volume,src={self.project}_langgraph_data,dst=/source,readonly",
+                    *(arg for key in keys for arg in ("--env", key)),
+                    "--entrypoint",
+                    "/bin/sh",
+                    image,
+                    "-ec",
+                    command,
+                    "restore",
+                    *SOURCE_FILES,
+                    data=manifest.encode(),
+                )
+                expected_output = (
+                    b"migration receipt verified; live assistant and cron state authenticated\n"
+                )
+                if operation == "migrate":
+                    expected_output += b"migrated database rollback_copy\nmigrated-readable 2\nempty-written 0\nunsupported 0\nSOURCE not modified\ndefault Compose not switched\nresume uses Quantum POST /threads/{thread_id}/runs\n"
+                if not self.check(
+                    phase,
+                    f"{operation} recovered v2 copy with its own receipt",
+                    result.returncode == 0
+                    and result.stdout == expected_output
+                    and not result.stderr,
+                    self.planner_failure(result.stderr, result.returncode)
+                    if result.returncode
+                    else "unexpected helper output",
+                ):
+                    return
+                if operation == "migrate":
+                    stopped = docker("stop", container)
+                    if not self.check(
+                        phase,
+                        "isolated database stops before independent verification",
+                        stopped.returncode == 0,
+                    ):
+                        return
+            result = docker(
+                "exec",
+                "-i",
+                container,
+                "psql",
+                "-XAtq",
+                "-v",
+                "ON_ERROR_STOP=1",
+                "-U",
+                "postgres",
+                "-d",
+                "rollback_copy",
+                data=f"SELECT vals->'messages' FROM lgs_thread WHERE thread_id = '{thread}';".encode(),
+            )
+            try:
+                rows = json.loads(result.stdout)
+                messages = (
+                    [[m["type"], m["content"]] for m in rows] if isinstance(rows, list) else None
+                )
+            except (ValueError, KeyError, TypeError):
+                messages = None
+            self.check(
+                phase,
+                "restarted isolated database retains the rollback conversation in order",
+                result.returncode == 0 and messages == self.rollback_conversation["messages"],
+            )
+        except subprocess.TimeoutExpired:
+            self.check(phase, "isolated rollback import completed in time", False)
+        finally:
+            # Only the immutable ID returned by this invocation can be removed.
+            docker("stop", container)
+            removed = docker("rm", "--volumes", container)
+            self.check(
+                phase,
+                "disposable database and its anonymous volume removed",
+                removed.returncode == 0,
+            )
+
     def probe_reentry(self) -> None:
         """Use the still-pristine restored source before v2 opens that copy."""
         phase = "reentry-plan"
@@ -1480,6 +1672,13 @@ class Proof:
                     retained == "retained chat verified",
                     retained,
                 )
+            if (
+                self.args.dataset == "conversation"
+                and recovery == "temporary counter recovery verified"
+                and result == "registration history identified"
+                and (self.args.workspace == "legacy" or retained == "retained chat verified")
+            ):
+                self.rehearse_rollback_import(current)
             if self.candidate_target_fingerprint:
                 self.check(
                     phase,
