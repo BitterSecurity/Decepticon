@@ -596,14 +596,71 @@ p.write_bytes(pickle.dumps(ops, protocol=2))
                 .unwrap();
             assert_eq!(changed.version, 2);
         });
+    // Disjoint histories cannot excuse a colliding thread.
+    let blocked = cli(&args);
+    assert!(!blocked.status.success() && blocked.stdout.is_empty());
+    assert!(
+        String::from_utf8_lossy(&blocked.stderr)
+            .contains("new SOURCE thread collides with target data"),
+        "{}",
+        String::from_utf8_lossy(&blocked.stderr)
+    );
+    runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(&uri, tokio_postgres::NoTls)
+            .await
+            .unwrap();
+        let connection = tokio::spawn(async move { connection.await.unwrap() });
+        assert_eq!(
+            client
+                .execute("DELETE FROM lgs_thread WHERE thread_id=$1", &[&new_id])
+                .await
+                .unwrap(),
+            1
+        );
+        drop(client);
+        connection.await.unwrap();
+    });
+    let separate = cli(&args);
+    assert!(
+        separate.status.success(),
+        "{}",
+        String::from_utf8_lossy(&separate.stderr)
+    );
+    assert_eq!(separate.stdout,b"keep 1 target description version(s) separately; no shared current selection\npreserve 11 re-registered system version(s) separately\nre-entry plan: 1 independent new thread(s), 1 terminal run(s); no re-entry writes\n");
+    assert_eq!(fs::read(&path).unwrap(), regenerated);
+    assert_eq!(fs::read(&retry).unwrap(), current_bytes);
+    // A signed settings change is still a conflict, even if the description
+    // extension on a different assistant was eligible for preservation.
+    // Drop the pool's runtime and its connection tasks before requiring an idle database.
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(async {
+            use quantum_agent_api::meta::MetaStore;
+            use quantum_agent_api::pg::PgMeta;
+            let meta = PgMeta::connect_existing(&uri, 1).await.unwrap();
+            let id = quantum_agent_api::state::default_assistant_id("recon");
+            let changed = meta
+                .assistant_update(&id, &mut |a| {
+                    a.config = serde_json::json!({"private-setting":true});
+                    true
+                })
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(changed.version, 2);
+        });
     let target_conflict = cli(&args);
     assert!(!target_conflict.status.success());
     assert!(target_conflict.stdout.is_empty());
     let diagnostic = String::from_utf8_lossy(&target_conflict.stderr);
-    assert!(!diagnostic.contains("private-target-marker"));
+    assert!(
+        !diagnostic.contains("private-target-marker") && !diagnostic.contains("private-setting")
+    );
     assert!(
         diagnostic.contains(
-            "target assistants=21/21/1[description,history_length,updated_at,version,versions] versions added=1 missing=0 modified=0"
+            "target assistants=21/21/2[config,description,history_length,updated_at,version,versions] versions added=2 missing=0 modified=0"
         ),
         "{diagnostic}"
     );

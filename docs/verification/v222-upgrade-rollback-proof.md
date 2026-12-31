@@ -853,10 +853,11 @@ Existing history remains in the versions list.
 The read-only planner recognizes a single restart only when all original
 IDs, versions, source ordinals and settings are accounted for. It verifies
 the retained rows in order and checks every new timestamp against the prior
-record and the appended version. The corresponding target assistants must
-still exactly match the authenticated baseline. New version rows require
-separate preservation. The installed fixture expects 11 such rows, one new
-independent thread and no new runs. Missing records, configuration changes,
+record and the appended version. The target must retain every original
+version. A single description-only extension per assistant is checked
+separately as described below. The installed fixture expects 11 v2
+registration rows, one new independent thread and no new runs.
+Missing records, configuration changes,
 or edited history fail the comparison. This path never writes versions,
 marks a receipt complete, or grants startup permission.
 
@@ -912,3 +913,28 @@ removes the temporary copy and rechecks both source manifests before
 reporting success. The standalone source check still runs and reports its
 own failure. This rehearsal neither repairs the live source nor authorizes
 database re-entry, assistant history reconciliation or rollback.
+
+### Planning separate assistant histories
+
+In [run 52867877784](https://github.com/BitterSecurity/Decepticon/actions/runs/52867877784)
+the candidate retained all imported version rows and added 18. The rollback
+source independently appended 11 registration rows. The planner now indexes
+versions by assistant ID, version and ordinal. It requires the original
+payload at every baseline key on both sides. Other keys must be disjoint,
+even if the payloads happen to match. Both ordered histories must be readable
+from that index with their original current records kept separate.
+
+For the first v2 restart only, each authenticated target default may retain
+its original record or add a single version 2 at ordinal zero. The only
+permitted changes to the current record are the description, version number
+and a strictly later update time. The entire new version must equal the
+framework projection of that current record. This does not attribute edits
+to a particular writer. A changed setting, rewritten original version,
+deleted assistant or colliding thread or run still blocks the plan.
+
+The installed unscoped fixture requires exactly 18 such target extensions,
+11 v2 registrations, one new thread and zero new runs. The legacy fixture
+requires no target extension. This is an in-memory check for the original
+roster on stopped systems. Journal verification and the comparison snapshot
+are separate transactions. It does not archive the records, select a shared
+current version, replace a receipt, import a thread or permit startup.

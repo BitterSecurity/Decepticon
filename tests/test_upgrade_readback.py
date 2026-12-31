@@ -108,6 +108,25 @@ class RollbackReadbackTests(unittest.TestCase):
             b"re-entry plan: 1 independent new thread(s), 0 terminal run(s); no re-entry writes"
         )
         complete = b"preserve 11 re-registered system version(s) separately\n" + expected
+        separate = (
+            b"keep 18 target description version(s) separately; no shared current selection\n"
+            + complete
+        )
+        for workspace, output, error, passed in (
+            ("unscoped", separate, b"", True),
+            ("unscoped", complete, b"", False),
+            ("unscoped", separate.replace(b"18 target", b"17 target"), b"", False),
+            ("unscoped", separate, b"warning", False),
+            ("legacy", separate, b"", False),
+            ("unknown", complete, b"", False),
+        ):
+            proof.args.workspace = workspace
+            with self.subTest(workspace=workspace, passed=passed), patch("subprocess.run") as run:
+                run.return_value = Mock(returncode=0, stdout=output, stderr=error)
+                self.assertEqual(
+                    proof.run_reentry_plan() == "registration history identified", passed
+                )
+        proof.args.workspace = "legacy"
         recovered = b"temporary copy passed preflight with 1 baseline counter(s); no source or target writes\n"
         for code, output, error, passed in (
             (0, recovered, b"", True),

@@ -259,12 +259,96 @@ fn indexed_versions(rows: &[DecodedAssistantVersion]) -> io::Result<BTreeMap<(i3
     Ok(result)
 }
 
+// The authenticated journal proves the target state, not the identity of the
+// writer. Admit only a single description edit of an original system default.
+// Rebuild the entire expected row and version, including nulls and timestamps.
+fn description_extension(seed: &DecodedAssistant, target: &DecodedAssistant) -> bool {
+    let Ok(row) = serde_json::from_value::<Assistant>(target.record.clone()) else {
+        return false;
+    };
+    let Some(added) = target.versions.iter().find(|v| v.version == 2) else {
+        return false;
+    };
+    let mut expected = seed.record.clone();
+    expected["description"] = json!(row.description);
+    expected["version"] = json!(2);
+    expected["updated_at"] = json!(row.updated_at);
+    target.versions.len() == 2
+        && added.source_ordinal == 0
+        && seed.record["description"] != expected["description"]
+        && expected == target.record
+        && json!(row.current_version()) == added.record
+        && quantum_agent_api::crons::parse_iso(&row.updated_at)
+            .zip(quantum_agent_api::crons::parse_iso(&row.created_at))
+            .is_some_and(|(updated, created)| updated > created)
+}
+
+/// Called only after restarted_system_versions established the complete
+/// original roster and the exact v2 restart. Keep both current records and
+/// their distinct ordered version lists. No latest-version selection here.
+fn separate_histories(
+    original: &[DecodedAssistant],
+    rollback: &[DecodedAssistant],
+    target: &[DecodedAssistant],
+) -> io::Result<Option<usize>> {
+    if original.len() != target.len() || rollback.len() != original.len() {
+        return Ok(None);
+    }
+    let sources = rollback
+        .iter()
+        .map(|row| (&row.id, row))
+        .collect::<BTreeMap<_, _>>();
+    let mut extensions = 0;
+    for (seed, live) in original.iter().zip(target) {
+        let Some(source) = sources.get(&seed.id) else {
+            return Ok(None);
+        };
+        if seed.id != live.id {
+            return Ok(None);
+        }
+        let base = indexed_versions(&seed.versions)?;
+        let left = indexed_versions(&source.versions)?;
+        let right = indexed_versions(&live.versions)?;
+        if base
+            .iter()
+            .any(|(key, value)| left.get(key) != Some(value) || right.get(key) != Some(value))
+        {
+            return Ok(None);
+        }
+        if !same_decoded(seed, live)? {
+            if !description_extension(seed, live) {
+                return Ok(None);
+            }
+            extensions += 1;
+        }
+        // Both sides must project back exactly, with only baseline keys
+        // shared. Equal payloads at a new common key still constitute a fork.
+        let mut union = left;
+        for (key, record) in right {
+            if !base.contains_key(&key) && union.insert(key, record).is_some() {
+                return Ok(None);
+            }
+        }
+        for view in [*source, live] {
+            if !view
+                .versions
+                .iter()
+                .all(|v| union.get(&(v.version, v.source_ordinal)) == Some(&&v.record))
+            {
+                return Ok(None);
+            }
+        }
+    }
+    Ok(Some(extensions))
+}
+
 /// Read only the original roster. Other assistants may have been added on
 /// the target. Never interpolate target values or server errors into reports.
 async fn compare_target_roster(
     client: &tokio_postgres::Client,
     original: &[DecodedAssistant],
-) -> io::Result<()> {
+    rollback: &[DecodedAssistant],
+) -> io::Result<usize> {
     let mut actual = Vec::with_capacity(original.len());
     for seed in original {
         let Some(row) = client
@@ -299,22 +383,24 @@ async fn compare_target_roster(
             versions,
         });
     }
-    if !same_decoded(&original, &actual.as_slice())? {
+    let Some(extensions) = separate_histories(original, rollback, &actual)? else {
         let summary = target_history_summary(original, &actual)?;
         return Err(io::Error::other(format!(
             "target assistants={summary}; preserve both histories and review changes before re-entry"
         )));
-    }
-    // Retain the strict import check, including the assistant/version schema.
-    verify_assistants(client, original, true)
+    };
+    // Validate the original version order and each selected live version.
+    verify_assistants(client, original, extensions == 0)
         .await
-        .map_err(|_| io::Error::other("target assistant validation failed"))
+        .map_err(|_| io::Error::other("target assistant validation failed"))?;
+    Ok(extensions)
 }
 
-fn require_unchanged_target_assistants(
+fn plan_target_histories(
     target: &TargetDb,
     original: &[DecodedAssistant],
-) -> io::Result<()> {
+    rollback: &[DecodedAssistant],
+) -> io::Result<usize> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
@@ -332,7 +418,7 @@ fn require_unchanged_target_assistants(
             .start()
             .await
             .map_err(|_| io::Error::other("cannot open target assistant snapshot"))?;
-        let result = compare_target_roster(snapshot.client(), original).await;
+        let result = compare_target_roster(snapshot.client(), original, rollback).await;
         snapshot
             .rollback()
             .await
@@ -621,9 +707,15 @@ pub(super) fn plan_reentry(baseline: &Path, source: &Path, target: &TargetDb) ->
         return Err(io::Error::other("SOURCE has not changed since migration"));
     }
     let added = reentry_delta(&original.decoded, &current.decoded)?;
-    if added.registered_versions > 0 {
-        require_unchanged_target_assistants(target, &original.decoded.assistants)?;
-    }
+    let extensions = if added.registered_versions > 0 {
+        plan_target_histories(
+            target,
+            &original.decoded.assistants,
+            &current.decoded.assistants,
+        )?
+    } else {
+        0
+    };
     for thread in &added.threads {
         if target_has_thread_data(target, &thread.thread_id)? {
             return Err(io::Error::other(
@@ -641,7 +733,15 @@ pub(super) fn plan_reentry(baseline: &Path, source: &Path, target: &TargetDb) ->
     {
         return Err(io::Error::other("SOURCE changed during re-entry planning"));
     }
+    if extensions > 0 {
+        verify_assistant_import_anchor(target, &source_manifest_sha256(&original.store.files)?)?;
+    }
     require_stopped(&target.uri, "target")?;
+    if extensions > 0 {
+        println!(
+            "keep {extensions} target description version(s) separately; no shared current selection"
+        );
+    }
     if added.registered_versions > 0 {
         println!(
             "preserve {} re-registered system version(s) separately",
@@ -798,6 +898,68 @@ mod reentry_tests {
 #[cfg(test)]
 mod diagnostic_tests {
     use super::*;
+
+    #[test]
+    fn separated_history_requires_an_intact_base_and_exact_description_version() {
+        let mut row = Assistant {
+            assistant_id: "fixture".into(),
+            graph_id: "fixture".into(),
+            config: json!({}),
+            context: json!({}),
+            metadata: Map::new(),
+            name: "fixture".into(),
+            description: None,
+            created_at: "2026-12-30T00:00:00Z".into(),
+            updated_at: "2026-12-30T00:00:00Z".into(),
+            version: 1,
+        };
+        let version = |a: &Assistant, ordinal| DecodedAssistantVersion {
+            version: a.version as i32,
+            source_ordinal: ordinal,
+            record: json!(a.current_version()),
+        };
+        let seed = || DecodedAssistant {
+            id: row.assistant_id.clone(),
+            record: json!(row),
+            versions: vec![version(&row, 7)],
+        };
+        let base = [seed()];
+        let mut rollback = [seed()];
+        let mut live = [seed()];
+        row.updated_at = "2026-12-31T00:00:00Z".into();
+        row.created_at = row.updated_at.clone();
+        rollback[0].record = json!(row);
+        rollback[0].versions.push(version(&row, 21));
+        row.created_at = "2026-12-30T00:00:00Z".into();
+        row.description = Some("changed".into());
+        row.version = 2;
+        live[0].record = json!(row);
+        live[0].versions.insert(0, version(&row, 0));
+        let check = |live: &[DecodedAssistant]| separate_histories(&base, &rollback, live).unwrap();
+        assert_eq!(check(&live), Some(1));
+        assert_eq!(check(&[]), None);
+        let original = json!(live);
+        for pointer in [
+            "/0/record/config",
+            "/0/record/context",
+            "/0/record/name",
+            "/0/versions/0/record/description",
+            "/0/versions/0/record/created_at",
+            "/0/versions/1/record/name",
+        ] {
+            let mut changed = original.clone();
+            *changed.pointer_mut(pointer).unwrap() = json!("other");
+            assert_eq!(
+                check(&serde_json::from_value::<Vec<DecodedAssistant>>(changed).unwrap()),
+                None
+            );
+        }
+        live[0].versions[0].source_ordinal = 1;
+        assert_eq!(check(&live), None);
+        live[0].versions[0].source_ordinal = 0;
+        live[0].versions.pop();
+        assert_eq!(check(&live), None);
+    }
 
     #[test]
     fn target_history_uses_version_and_ordinal_within_each_assistant() {

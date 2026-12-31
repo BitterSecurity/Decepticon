@@ -1319,7 +1319,12 @@ class Proof:
             result = self.run_reentry_plan()
             self.check(
                 phase,
-                "one independent rollback thread, no new runs and 11 system versions to preserve",
+                "one independent rollback thread, no new runs and 11 system versions to preserve"
+                + (
+                    ", keeping 18 target description versions separate"
+                    if self.args.workspace == "unscoped"
+                    else ""
+                ),
                 result == "registration history identified",
                 result,
             )
@@ -1412,7 +1417,14 @@ class Proof:
         )
         if done.returncode == 0:
             registration = b"preserve 11 re-registered system version(s) separately"
-            if done.stdout.strip() == registration + b"\n" + expected:
+            if self.args.workspace == "unscoped":
+                registration = (
+                    b"keep 18 target description version(s) separately; no shared current selection\n"
+                    + registration
+                )
+            elif self.args.workspace != "legacy":
+                return "unexpected workspace"
+            if not done.stderr and done.stdout.strip() == registration + b"\n" + expected:
                 return "registration history identified"
             return "unexpected plan"
         # Only expose bounded aggregate counts and schema-defined labels.
