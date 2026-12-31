@@ -120,7 +120,7 @@ class JWTClaims:
 
     @property
     def expired(self) -> bool:
-        return self.exp is not None and self.exp < int(time.time())
+        return isinstance(self.exp, (int, float)) and self.exp < int(time.time())
 
 
 @dataclass
@@ -176,6 +176,14 @@ def parse_token(token: str) -> JWTToken:
         findings.append("signature not valid base64url")
         sig = b""
 
+    # Valid JSON need not be an object, and the token comes from the target.
+    if not isinstance(header_data, dict):
+        findings.append("header is not a JSON object")
+        header_data = {}
+    if not isinstance(claim_data, dict):
+        findings.append("body is not a JSON object")
+        claim_data = {}
+
     header = JWTHeader.from_dict(header_data)
     claims = JWTClaims.from_dict(claim_data)
     tok = JWTToken(header=header, claims=claims, signature=sig, raw=token, findings=findings)
@@ -209,6 +217,8 @@ def parse_token(token: str) -> JWTToken:
         tok.findings.append("x5u points at an attacker-influenced host — key confusion")
     if claims.expired:
         tok.findings.append("token already expired — test whether server enforces exp")
+    if claims.exp is not None and not isinstance(claims.exp, (int, float)):
+        tok.findings.append("exp is not a number — test how the server handles it")
     if claims.exp is None:
         tok.findings.append("no exp claim — server MAY accept forever-valid tokens")
     return tok
