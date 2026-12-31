@@ -102,7 +102,26 @@ need the original workspace. On success it prints one JSON object with
 and `coverage` with `included` and `excluded` lists. The output contains no
 workspace paths, names, or hashes. A failed inspection returns nonzero
 without printing a summary. This checks consistency, not who made the backup.
-Use `validate WORKSPACE BACKUP` if you also want to compare with the original.
+Use `validate WORKSPACE BACKUP` to compare with the stopped original.
+
+If the original is unavailable and you have an independently retained,
+trusted V1 backup from the **same snapshot**, compare the two copies before
+restoring. Keep both directories stable and separate throughout the check.
+
+```bash
+python3 scripts/workspace_backup.py inspect ./trusted-backup &&
+  python3 scripts/workspace_backup.py validate ./trusted-backup/workspace ./workspace-backup &&
+  python3 scripts/workspace_backup.py restore ./workspace-backup ./recovered-workspace
+```
+
+The first command checks the reference against its own manifest. The second
+checks the candidate against its manifest and compares its tree with the
+reference. Either failure stops the chain before restore. Two different
+snapshots can each pass `inspect` even when file contents differ. A mismatch
+can indicate a different snapshot or damaged data. Keep both copies and
+confirm which snapshot you intended to restore. A match covers workspace
+files only and cannot establish that a separately saved database belongs
+to the same point in time.
 
 Restore verifies the backup again, then publishes to a fresh directory; it
 never merges with or overwrites an existing path. Its report names the

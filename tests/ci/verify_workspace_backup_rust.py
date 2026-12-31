@@ -205,6 +205,25 @@ class RustBackupTests(unittest.TestCase):
                         self.assertEqual(copy.read_bytes(), original.read_bytes())
         self.no_stage()
 
+    def test_independent_reference_rejects_another_valid_snapshot(self):
+        note = self.source / "note"
+        note.write_bytes(b"first")
+        os.utime(note, ns=(STAMP, STAMP))
+        self.cli(PYTHON, "backup", "source", "reference")
+        self.cli(self.rust, "backup", "source", "same")
+        note.write_bytes(b"other")
+        os.utime(note, ns=(STAMP, STAMP))
+        self.cli(self.rust, "backup", "source", "changed")
+        for command in (PYTHON, self.rust):
+            with self.subTest(command=command[0]):
+                for bundle in ("reference", "same", "changed"):
+                    self.cli(command, "inspect", bundle)
+                self.cli(command, "validate", "reference/workspace", "same")
+                mismatch = self.cli(command, "validate", "reference/workspace", "changed", status=1)
+                self.assertEqual(mismatch.stdout, "")
+                self.assertIn("original workspace differs from the backup", mismatch.stderr)
+        self.no_stage()
+
     def test_refusal_and_retry(self):
         original = self.source / "file"
         original.write_bytes(b"untouched")
