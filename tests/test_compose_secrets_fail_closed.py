@@ -92,7 +92,7 @@ def test_only_the_server_receives_the_gateway_client_bundle(overlay: tuple[str, 
     )
     files = ("-f", "docker-compose.yml", *overlay) if overlay else ()
     result = subprocess.run(
-        ["docker", "compose", *files, "--profile", "openshell", "config", "--format", "json"],
+        ["docker", "compose", *files, "config", "--format", "json"],
         cwd=ROOT,
         env=env,
         capture_output=True,
@@ -174,8 +174,6 @@ def test_pre_onboard_compose_renders_without_env_file(tmp_path: Path) -> None:
                 "compose",
                 "--profile",
                 "cli",
-                "--profile",
-                "openshell",
                 "config",
                 "--quiet",
             ],
@@ -279,8 +277,6 @@ def test_openshell_and_ad_host_ports_do_not_collide() -> None:
         [
             "docker",
             "compose",
-            "--profile",
-            "openshell",
             "--profile",
             "ad",
             "config",

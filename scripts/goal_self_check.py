@@ -267,7 +267,7 @@ def render_compose(
     command = ["docker", "compose"]
     for name in files:
         command.extend(["-f", name])
-    command.extend(["--profile", "cli", "--profile", "openshell", "config", "--format", "json"])
+    command.extend(["--profile", "cli", "config", "--format", "json"])
     completed = runner.run(command, env=env, cwd=cwd)
     if completed.returncode != 0:
         raise RuntimeError(completed.stderr or completed.stdout or "compose render failed")

@@ -11,7 +11,9 @@ from pathlib import Path
 FILES = ("docker-compose.yml", "config/litellm.yaml", ".env.example")
 SERVICES = {
     "litellm": "decepticon-litellm",
-    "sandbox": "decepticon-sandbox",
+    "openshell-sandbox-image": "decepticon-sandbox",
+    "openshell-gateway-init": "decepticon-openshell-gateway",
+    "openshell-gateway": "decepticon-openshell-gateway",
     "langgraph": "decepticon-quantum-agent",
     "time-window-resumer": "decepticon-quantum-agent",
     "skillogy": "decepticon-skillogy",

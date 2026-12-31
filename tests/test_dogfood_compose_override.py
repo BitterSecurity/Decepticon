@@ -26,7 +26,7 @@ REQUIRED_SECRETS = {
     "BHCE_JWT_SIGNING_KEY": "test-fixture-bhce-jwt",
 }
 
-COMPOSE_PROFILES = ("cli", "openshell", "reversing", "c2-sliver")
+COMPOSE_PROFILES = ("cli", "reversing", "c2-sliver")
 
 
 def _dogfood_recipe() -> str:

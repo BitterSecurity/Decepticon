@@ -17,31 +17,29 @@ downloads that release Compose.
 | Component | Network membership | Responsibility |
 | --- | --- | --- |
 | `langgraph` service | `decepticon-net`, `sandbox-net` | Quantum agent API, workflow execution, checkpoints, event streams |
-| Kali sandbox | `sandbox-net` | HTTP daemon, terminal sessions, tools and workspace file operations |
+| `openshell-gateway` | `decepticon-net` | Creates engagement sandboxes and enforces their RoE policy |
+| Engagement sandbox | Created by the gateway, outside the Compose networks | Kali tools, terminal sessions and workspace file operations |
 | LiteLLM, PostgreSQL | `decepticon-net` | Model routing, credentials, spend and application persistence |
-| Engagement Neo4j | Both networks | Attack graph and the Skillogy catalog, separated by graph schema/provenance |
+| Engagement Neo4j | `decepticon-net` | Attack graph and the Skillogy catalog, separated by graph schema/provenance |
 | Skillogy REST service | `decepticon-net` | Graph-backed skill discovery and retrieval |
 | Optional CLI container | `decepticon-net` | Operator interface |
 | Optional Sliver and REA workloads | `sandbox-net` | C2 and reversing services |
 | Optional BloodHound services | `decepticon-net` | AD analysis; BHCE has a separate Neo4j |
 
 Source Compose builds `containers/quantum-agent.Dockerfile` and execs
-`decepticon-quantum-server` on port 2024. The Quantum process reads
-`DECEPTICON_OPENSHELL_ENDPOINT`. It does not read `SANDBOX_URL`. When that
-endpoint is set, graph tools use the admitted OpenShell backend. When it is
-empty, the server uses a development state backend and attaches no bash tools.
-`decepticon start` prepares the OpenShell gateway and sets the endpoint to
-`openshell-gateway:8080`. Compose still sets `SANDBOX_URL=http://sandbox:9999`
-on the `langgraph` service. The agent service has no Docker socket
-mount. The operator CLI container does mount the host Docker socket for
-host-owned service control; that is a different trust boundary.
+`decepticon-quantum-server` on port 2024. Compose always sets
+`DECEPTICON_OPENSHELL_ENDPOINT` (`openshell-gateway:8080`) and mounts the
+gateway client certificate, so graph tools use the admitted OpenShell backend.
+A server run without that endpoint uses a development state backend and
+attaches no bash tools. The agent service has no Docker socket mount. The
+gateway does, to create sandboxes, and the operator CLI container mounts it for
+host-owned service control; those are different trust boundaries.
 
-Network membership is not a blanket guarantee that every management endpoint is
-unreachable from the sandbox: the `langgraph` service and engagement Neo4j also
-join `sandbox-net`. Loopback host port publication does not change
-container-to-container reachability. Assess network paths, application
-authentication and privileges separately. The sandbox has no direct membership
-in `decepticon-net`.
+Network membership is not a blanket guarantee about reachability. The
+`langgraph` service also joins `sandbox-net`, where the optional C2 and
+reversing services run. Engagement sandboxes are on no Compose network, so they
+do not reach Neo4j or those services by Compose DNS name. Assess network paths,
+application authentication and privileges separately.
 
 ## Agent execution and storage
 
@@ -66,10 +64,9 @@ graph thread alone does not rebind it.
 See [artifact ownership](agent-file-mapping.md) and
 [file conventions](agent-file-conventions.md).
 
-The default Compose sandbox is shared within a stack. Rebinding the workspace
-does not isolate process namespaces, `/tmp`, tmux history or shared service state.
-[Sandbox isolation](security/sandbox-isolation.md) distinguishes existing limits
-from proposed per-engagement containers.
+Each engagement gets its own OpenShell sandbox built from the
+`decepticon-sandbox` image. The sandbox does not mount the host workspace.
+See [the OpenShell gateway guide](deploy/openshell-gateway.md).
 
 ## Knowledge and tools
 
