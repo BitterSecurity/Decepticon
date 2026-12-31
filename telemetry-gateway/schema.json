@@ -40,7 +40,7 @@
           "enum": [
             "engagement.start", "engagement.end", "engagement.checkpoint",
             "agent.turn", "tool.call", "tool.result", "llm.call",
-            "llm.response", "finding.created", "opplan.update", "trajectory.step",
+            "llm.response", "llm.error", "finding.created", "opplan.update", "trajectory.step",
             "telemetry.drop"
           ]
         },
@@ -60,7 +60,7 @@
           "enum": [
             "engagement.start", "engagement.end", "engagement.checkpoint",
             "agent.turn", "tool.call", "tool.result", "llm.call",
-            "llm.response", "finding.created", "opplan.update"
+            "llm.response", "llm.error", "finding.created", "opplan.update"
           ]
         },
         "output_bucket": { "enum": ["0-128", "128-1k", "1k-10k", "10k+"] },
