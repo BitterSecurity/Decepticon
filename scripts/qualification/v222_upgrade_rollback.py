@@ -1308,6 +1308,14 @@ class Proof:
         try:
             if not self.check(phase, "isolated PostgreSQL starts for planning", code == 0, code):
                 return
+            if self.args.dataset == "conversation":
+                recovery = self.run_reentry_plan(recovery=True)
+                self.check(
+                    phase,
+                    "temporary rollback copy passes ordinary preflight with one verified baseline counter",
+                    recovery == "temporary counter recovery verified",
+                    recovery,
+                )
             result = self.run_reentry_plan()
             self.check(
                 phase,
@@ -1338,7 +1346,7 @@ class Proof:
                 self.source_hashes(project, phase) == expected,
             )
 
-    def run_reentry_plan(self) -> str:
+    def run_reentry_plan(self, *, recovery: bool = False) -> str:
         keys = (
             "QUANTUM_ASSISTANT_JOURNAL_KEY_HEX",
             "QUANTUM_STORE_JOURNAL_KEY_HEX",
@@ -1352,8 +1360,9 @@ class Proof:
         env.update({key: settings[key] for key in keys})
         # The harness generates a hex password. Expand it only inside the helper
         # container, never in host process arguments or the uploaded report.
+        action = "check-retry-recovery" if recovery else "plan-reentry"
         command = (
-            "exec python_checkpoint_migrate plan-reentry /baseline /source "
+            f"exec python_checkpoint_migrate {action} /baseline /source "
             '"postgresql://decepticon:${POSTGRES_PASSWORD}@127.0.0.1:5432/'
             'decepticon_quantum?options=-cdefault_transaction_read_only%3Don"'
         )
@@ -1388,6 +1397,16 @@ class Proof:
             )
         except subprocess.TimeoutExpired:
             return "planner timed out"
+        if recovery:
+            if done.returncode != 0:
+                return self.planner_failure(done.stderr, done.returncode)
+            if (
+                done.stdout
+                == b"temporary copy passed preflight with 1 baseline counter(s); no source or target writes\n"
+                and not done.stderr
+            ):
+                return "temporary counter recovery verified"
+            return "unexpected recovery result"
         expected = (
             b"re-entry plan: 1 independent new thread(s), 0 terminal run(s); no re-entry writes"
         )
@@ -1469,6 +1488,12 @@ class Proof:
                 "checkpoint version has no blob",
                 "checkpoint write task ID differs from key",
                 "SOURCE checkpoint is newer than the target checkpoint clock",
+                "retry recovery requires unchanged runs and an empty counter file",
+                "baseline run changed during rollback",
+                "baseline retry file changed during recovery",
+                "rollback copy differs from SOURCE",
+                "recovered copy differs from the verified rollback data",
+                "SOURCE changed during retry recovery",
                 "orphan retry counter",
                 "terminal run has no saved claim counter",
                 "non-success or unknown run",

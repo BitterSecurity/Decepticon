@@ -541,9 +541,11 @@ pub(super) fn compare_missing_counts(
     Ok(())
 }
 
-/// Eligibility check without import. Applying a delta needs its own durable intent,
-/// target snapshot, collision recheck, import, and generation-linked receipt.
-pub(super) fn plan_reentry(baseline: &Path, source: &Path, target: &TargetDb) -> io::Result<()> {
+fn verified_pair(
+    baseline: &Path,
+    source: &Path,
+    target: &TargetDb,
+) -> io::Result<(PreparedSource, PreparedSource)> {
     let original = prepare_source(baseline)?;
     require_public_search_path(&target.uri)?;
     require_stopped(&target.uri, "target")?;
@@ -553,6 +555,68 @@ pub(super) fn plan_reentry(baseline: &Path, source: &Path, target: &TargetDb) ->
         ));
     }
     let current = prepare_with_baseline(source, Some(&original))?;
+    Ok((original, current))
+}
+
+/// Rehearse only a complete counter-file loss. Never overwrite a nonempty
+/// counter set or infer attempts for a new run. The two source directories
+/// stay read-only. This says nothing about merging histories into the target.
+pub(super) fn check_retry_recovery(
+    baseline: &Path,
+    source: &Path,
+    target: &TargetDb,
+) -> io::Result<()> {
+    const RETRY: &str = ".langgraph_retry_counter.pckl";
+    let (original, current) = verified_pair(baseline, source, target)?;
+    let count = original.decoded.runs.len();
+    // With an empty retry dict, prepare_with_baseline already required an
+    // exact match of every full pickle run by ID before borrowing any count.
+    let work = WorkDir::create()?;
+    copy_store(&current.store.dir, &work.source)?;
+    if open_source(&work.source)?.files != current.store.files {
+        return Err(io::Error::other("rollback copy differs from SOURCE"));
+    }
+    let retry = work.source.join(RETRY);
+    if count == 0
+        || current.decoded.runs.len() != count
+        || !decode_run_retry_counts(&load_pickle(&retry)?)?.is_empty()
+    {
+        return Err(io::Error::other(
+            "retry recovery requires unchanged runs and an empty counter file; preserve both sources",
+        ));
+    }
+    let bytes = fs::read(original.store.dir.join(RETRY))?;
+    if original.before.get(RETRY) != Some(&hex(&Sha256::digest(&bytes))) {
+        return Err(io::Error::other(
+            "baseline retry file changed during recovery",
+        ));
+    }
+    fs::write(&retry, bytes)?;
+    // Ordinary preparation has no baseline fallback. Compare every decoded
+    // collection, including the exact attempt count, to the verified pair.
+    let recovered = prepare_source(&work.source)?;
+    if !same_decoded(&recovered.decoded, &current.decoded)? {
+        return Err(io::Error::other(
+            "recovered copy differs from the verified rollback data",
+        ));
+    }
+    work._root.close()?;
+    if open_source(baseline)?.files != original.store.files
+        || open_source(source)?.files != current.store.files
+    {
+        return Err(io::Error::other("SOURCE changed during retry recovery"));
+    }
+    require_stopped(&target.uri, "target")?;
+    println!(
+        "temporary copy passed preflight with {count} baseline counter(s); no source or target writes"
+    );
+    Ok(())
+}
+
+/// Eligibility check without import. Applying a delta needs its own durable intent,
+/// target snapshot, collision recheck, import, and generation-linked receipt.
+pub(super) fn plan_reentry(baseline: &Path, source: &Path, target: &TargetDb) -> io::Result<()> {
+    let (original, current) = verified_pair(baseline, source, target)?;
     if original.store.files == current.store.files {
         return Err(io::Error::other("SOURCE has not changed since migration"));
     }

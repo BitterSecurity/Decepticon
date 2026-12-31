@@ -301,9 +301,72 @@ path.write_bytes(pickle.dumps(ops, protocol=2))
         let entry = entry.unwrap();
         fs::copy(entry.path(), current.join(entry.file_name())).unwrap();
     }
-    append(&current, new_id, true);
     let separator = if uri.contains('?') { '&' } else { '?' };
     let read_only = format!("{uri}{separator}options=-cdefault_transaction_read_only%3Don");
+    let recovery = [
+        "check-retry-recovery",
+        baseline.to_str().unwrap(),
+        current.to_str().unwrap(),
+        &read_only,
+    ];
+    let retry_path = current.join(".langgraph_retry_counter.pckl");
+    let saved_counts = fs::read(&retry_path).unwrap();
+    let present = cli(&recovery);
+    assert!(!present.status.success());
+    assert!(present.stdout.is_empty());
+    let empty = b"\x80\x02}.";
+    fs::write(&retry_path, empty).unwrap();
+    let baseline_retry = baseline.join(".langgraph_retry_counter.pckl");
+    // A perfectly decodable backup with a different attempt is not the
+    // authenticated generation. A count of one must never be guessed.
+    assert!(
+        Command::new("python3")
+            .args([
+                "-c",
+                r#"
+import pickle, sys
+from pathlib import Path
+p=Path(sys.argv[1])
+counts=pickle.loads(p.read_bytes())
+assert list(counts.values()) == [3]
+counts[next(iter(counts))]=1
+p.write_bytes(pickle.dumps(counts,protocol=2))
+"#,
+                baseline_retry.to_str().unwrap()
+            ])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let wrong_backup = cli(&recovery);
+    assert!(!wrong_backup.status.success() && wrong_backup.stdout.is_empty());
+    assert!(
+        String::from_utf8_lossy(&wrong_backup.stderr)
+            .contains("SOURCE differs from migration receipt")
+    );
+    fs::write(&baseline_retry, &saved_counts).unwrap();
+    let recovered = cli(&recovery);
+    assert!(
+        recovered.status.success(),
+        "{}",
+        String::from_utf8_lossy(&recovered.stderr)
+    );
+    assert_eq!(
+        recovered.stdout,
+        b"temporary copy passed preflight with 1 baseline counter(s); no source or target writes\n"
+    );
+    assert_eq!(fs::read(&retry_path).unwrap(), empty);
+    assert_eq!(
+        fs::read(baseline.join(".langgraph_retry_counter.pckl")).unwrap(),
+        saved_counts
+    );
+    assert!(
+        !cli(&["preflight", current.to_str().unwrap()])
+            .status
+            .success()
+    );
+    fs::write(&retry_path, saved_counts).unwrap();
+    append(&current, new_id, true);
     let args = [
         "plan-reentry",
         baseline.to_str().unwrap(),
@@ -336,6 +399,8 @@ p.write_bytes(pickle.dumps(counts, protocol=2))
     assert!(!standalone.status.success());
     assert!(String::from_utf8_lossy(&standalone.stderr).contains("no saved claim counter"));
     fs::write(&retry, b"\x80\x02}.").unwrap();
+    let unrecoverable = cli(&recovery);
+    assert!(!unrecoverable.status.success() && unrecoverable.stdout.is_empty());
     let missing_new = cli(&args);
     assert!(!missing_new.status.success());
     assert!(String::from_utf8_lossy(&missing_new.stderr).contains("no saved claim counter"));
@@ -367,6 +432,9 @@ ops['runs'][0]['metadata'] = {'changed': True}
 p.write_bytes(pickle.dumps(ops, protocol=2))
 "#,
     );
+    let changed_recovery = cli(&recovery);
+    assert!(!changed_recovery.status.success() && changed_recovery.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&changed_recovery.stderr).contains("baseline run changed"));
     let changed = cli(&args);
     assert!(!changed.status.success());
     assert!(String::from_utf8_lossy(&changed.stderr).contains("baseline run changed"));

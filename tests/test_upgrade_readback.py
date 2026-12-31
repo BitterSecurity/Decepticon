@@ -108,6 +108,24 @@ class RollbackReadbackTests(unittest.TestCase):
             b"re-entry plan: 1 independent new thread(s), 0 terminal run(s); no re-entry writes"
         )
         complete = b"preserve 11 re-registered system version(s) separately\n" + expected
+        recovered = b"temporary copy passed preflight with 1 baseline counter(s); no source or target writes\n"
+        for code, output, error, passed in (
+            (0, recovered, b"", True),
+            (1, recovered, b"synthetic-private-value", False),
+            (0, recovered, b"unexpected", False),
+            (0, recovered.replace(b"1 baseline", b"2 baseline"), b"", False),
+            (0, complete, b"", False),
+        ):
+            with self.subTest(code=code, passed=passed), patch("subprocess.run") as run:
+                run.return_value = Mock(returncode=code, stdout=output, stderr=error)
+                result = proof.run_reentry_plan(recovery=True)
+                self.assertEqual(result == "temporary counter recovery verified", passed)
+                self.assertNotIn("synthetic-private-value", result)
+                args = run.call_args.args[0]
+                self.assertNotIn("synthetic-private-value", str(args))
+                self.assertIn("check-retry-recovery /baseline /source", args[-1])
+                self.assertIn("default_transaction_read_only%3Don", args[-1])
+                self.assertEqual(sum(item.endswith(",readonly") for item in args), 2)
         collision = "new SOURCE thread collides with target data"
         prefix = b"python_checkpoint_migrate: SOURCE changed outside independent threads: "
         summary = b"assistants=2/2/1[updated_at,versions] items=0/0/0[] crons=0/0/0[]"

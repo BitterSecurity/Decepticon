@@ -140,7 +140,7 @@ impl Ord for HashableValue {
     }
 }
 
-const USAGE: &str = "usage: python_checkpoint_migrate [-h] {inspect,catalog,run-catalog,preflight,migrate,verify} SOURCE [TARGET]\n       python_checkpoint_migrate plan-reentry BASELINE SOURCE TARGET";
+const USAGE: &str = "usage: python_checkpoint_migrate [-h] {inspect,catalog,run-catalog,preflight,migrate,verify} SOURCE [TARGET]\n       python_checkpoint_migrate {plan-reentry,check-retry-recovery} BASELINE SOURCE TARGET";
 const OPS: &str = ".langgraph_ops.pckl";
 
 const QUANTUM_KEYS: &[&str] = &[
@@ -213,6 +213,7 @@ enum Action {
     Preflight(OsString),
     Migrate(OsString, OsString),
     Verify(OsString, OsString),
+    CheckRetryRecovery(OsString, OsString, OsString),
     PlanReentry(OsString, OsString, OsString),
 }
 
@@ -402,6 +403,11 @@ fn parse_args() -> Result<Option<Action>, String> {
         [a, s] if a == "preflight" => Ok(Some(Action::Preflight(s.clone()))),
         [a, s, t] if a == "migrate" => Ok(Some(Action::Migrate(s.clone(), t.clone()))),
         [a, s, t] if a == "verify" => Ok(Some(Action::Verify(s.clone(), t.clone()))),
+        [a, b, s, t] if a == "check-retry-recovery" => Ok(Some(Action::CheckRetryRecovery(
+            b.clone(),
+            s.clone(),
+            t.clone(),
+        ))),
         [a, b, s, t] if a == "plan-reentry" => {
             Ok(Some(Action::PlanReentry(b.clone(), s.clone(), t.clone())))
         }
@@ -424,6 +430,9 @@ fn run(action: Action) -> io::Result<()> {
         Action::Preflight(source) => preflight(Path::new(&source)),
         Action::Migrate(source, target) => migrate(Path::new(&source), &uri(&target)?),
         Action::Verify(source, target) => verify(Path::new(&source), &uri(&target)?),
+        Action::CheckRetryRecovery(baseline, source, target) => {
+            reentry::check_retry_recovery(Path::new(&baseline), Path::new(&source), &uri(&target)?)
+        }
         Action::PlanReentry(baseline, source, target) => {
             reentry::plan_reentry(Path::new(&baseline), Path::new(&source), &uri(&target)?)
         }

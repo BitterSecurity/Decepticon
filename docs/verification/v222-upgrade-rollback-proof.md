@@ -886,3 +886,29 @@ added row. The field list describes the current records and history shape.
 The installed check also compares the first v2 and candidate assistant
 listings before the first candidate chat. These aggregate observations
 cannot identify the writer or authorize a history merge.
+
+### Rehearsing retry counter recovery
+
+The v2.2.2 lock pins langgraph-runtime-inmem 0.30.0 and langgraph-checkpoint
+4.3.0. In the former's database.py, start_pool loads the operations store
+but registers the counter dictionary for flushing without loading it.
+PersistentDict starts empty and writes its current contents on sync or close.
+A local replay of the two classes from the lock-hash-checked wheels saved
+attempt 3, reopened and closed without a new run, and found an empty
+dictionary. Explicitly loading before close preserved attempt 3 in the
+control. This isolates the persistence mechanism, independently of the
+installed test.
+
+The installed conversation fixture runs
+`check-retry-recovery BASELINE SOURCE TARGET` against two stopped read-only
+volumes and a read-only PostgreSQL session. It verifies the pre-upgrade
+backup against the receipt and journals and requires an empty retry dictionary,
+at least one baseline run and identical complete run records by ID. A
+missing file, any existing counter, or an unmatched run blocks this check.
+The helper replaces only the retry file in a private temporary copy with
+the verified baseline bytes. Ordinary preparation without counter fallback
+must reproduce every decoded collection including attempt numbers. It
+removes the temporary copy and rechecks both source manifests before
+reporting success. The standalone source check still runs and reports its
+own failure. This rehearsal neither repairs the live source nor authorizes
+database re-entry, assistant history reconciliation or rollback.
