@@ -59,7 +59,7 @@ jobs:
       telemetry: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.telemetry }}
       rust: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.rust }}
       scanner: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.scanner }}
-      docker-images: ${{ github.event_name == 'workflow_dispatch' && '["langgraph","litellm","sandbox","cli","c2-sliver","skillogy","c2-havoc","quantum-agent","rea"]' || steps.docker.outputs.changes }}
+      docker-images: ${{ github.event_name == 'workflow_dispatch' && '["langgraph","litellm","sandbox","cli","c2-sliver","skillogy","c2-havoc","quantum-agent","rea","openshell-gateway"]' || steps.docker.outputs.changes }}
       workflows: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.workflows }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -240,6 +240,11 @@ jobs:
             rea:
               - 'containers/rea.Dockerfile'
               - 'containers/rea_service.py'
+              - '.github/workflows/ci.yml'
+            openshell-gateway:
+              - 'containers/openshell-gateway.Dockerfile'
+              - 'containers/openshell/**'
+              - 'clients/launcher/internal/openshell/*.tmpl'
               - '.github/workflows/ci.yml'
 
   rust:
@@ -694,6 +699,21 @@ jobs:
           tags: decepticon-${{ matrix.image }}:ci
           cache-from: type=gha
           cache-to: type=gha,mode=${{ github.event_name == 'push' && 'max' || 'min' }}
+      - name: OpenShell gateway image preflights the Docker and Podman configs
+        if: matrix.image == 'openshell-gateway'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The official gateway image fails this check: it ships no drivers.
+          for engine in docker podman; do
+            sed -e 's#@DATA@#/tmp/osdata#' \
+              "clients/launcher/internal/openshell/gateway.${engine}.toml.tmpl" > "$RUNNER_TEMP/gateway.${engine}.toml"
+            chmod 0644 "$RUNNER_TEMP/gateway.${engine}.toml"
+            docker run --rm --network none \
+              -v "$RUNNER_TEMP/gateway.${engine}.toml:/etc/gateway.toml:ro" \
+              --tmpfs /tmp/osdata:uid=1000 -e HOME=/tmp/osdata \
+              decepticon-openshell-gateway:ci config preflight --config /etc/gateway.toml
+          done
       - name: Sandbox image includes restricted public-web CLI
         if: matrix.image == 'sandbox'
         run: |

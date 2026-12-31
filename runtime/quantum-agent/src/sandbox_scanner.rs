@@ -400,8 +400,9 @@ mod tests {
         use std::collections::HashMap;
         use std::time::Duration;
 
+        use crate::sandbox::gateway::client_config;
         use crate::sandbox::roe::{PolicyOptions, read_workspace_policy, sandbox_name};
-        use openshell_sdk::{ClientConfig, DeleteOptions, OpenShellClient};
+        use openshell_sdk::{DeleteOptions, OpenShellClient};
 
         let endpoint = std::env::var("DECEPTICON_OPENSHELL_ENDPOINT")
             .expect("set DECEPTICON_OPENSHELL_ENDPOINT for the live scanner test");
@@ -422,12 +423,7 @@ mod tests {
             .expect("UTF-8 fixture name");
         let workspace = format!("/workspace/{fixture_id}");
 
-        let gateway = if endpoint.contains("://") {
-            endpoint
-        } else {
-            format!("http://{endpoint}")
-        };
-        let client = OpenShellClient::connect(ClientConfig::new(gateway))
+        let client = OpenShellClient::connect(client_config(&endpoint).expect("gateway TLS"))
             .await
             .expect("connect to isolated OpenShell gateway");
         let options =

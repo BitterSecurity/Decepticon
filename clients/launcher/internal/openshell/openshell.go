@@ -17,8 +17,10 @@
 //
 // The gateway joins decepticon-net (not host networking): both engines export
 // DECEPTICON_OPENSHELL_ENDPOINT=openshell-gateway:8080 (compose service DNS
-// for the bridge-side control plane). The host-networked supervisor reaches
-// the gateway via the loopback-published API port 127.0.0.1:8080.
+// for the bridge-side control plane, always TLS). The host-networked supervisor
+// reaches the gateway via the loopback-published API port 127.0.0.1:8080. The
+// gateway requires a client certificate from its own CA; compose hands that
+// bundle to the server only.
 package openshell
 
 import (
@@ -39,24 +41,6 @@ var podmanTOML string
 
 // dataPlaceholder is replaced in the templates with the resolved data dir.
 const dataPlaceholder = "@DATA@"
-
-// allowUnauthenticatedPlaceholder is replaced with "true" only when the
-// operator explicitly opts into unauthenticated local-dev admission via
-// DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1; otherwise "false".
-const allowUnauthenticatedPlaceholder = "@ALLOW_UNAUTHENTICATED@"
-
-// AllowUnauthenticatedEnv is the explicit local-dev opt-in for rendering
-// allow_unauthenticated_users=true. The SDK SandboxClient sends no bearer
-// token (unless DECEPTICON_OPENSHELL_BEARER_TOKEN is set) and this stack
-// ships no OIDC provider, so without it gateway admission fails closed
-// with UNAUTHENTICATED. The launcher persists =1 on first start for the
-// loopback/bridge-only topology (see ensureOpenShellLoopbackOptIn in
-// cmd); the shipped static TOMLs keep the authenticated default.
-const AllowUnauthenticatedEnv = "DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED"
-
-func allowUnauthenticated() bool {
-	return os.Getenv(AllowUnauthenticatedEnv) == "1"
-}
 
 // PrepareGateway resolves the compute engine from rt, renders the gateway
 // TOML into DECEPTICON_HOME, creates the data dir when the launcher owns it,
@@ -111,9 +95,7 @@ func PrepareGateway(home string, rt runtime.Runtime) (profile, label string, err
 
 	// Render + write the TOML to a user-writable path in DECEPTICON_HOME
 	// (the FILE lives here; the JWT/data paths inside point at dataDir).
-	unauthenticated := allowUnauthenticated()
 	rendered := strings.ReplaceAll(tmpl, dataPlaceholder, dataDir)
-	rendered = strings.ReplaceAll(rendered, allowUnauthenticatedPlaceholder, fmt.Sprintf("%t", unauthenticated))
 	tomlPath := filepath.Join(home, "openshell-gateway.toml")
 	if wErr := os.WriteFile(tomlPath, []byte(rendered), 0o600); wErr != nil {
 		return "", "", fmt.Errorf("write gateway toml: %w", wErr)
@@ -141,9 +123,6 @@ func PrepareGateway(home string, rt runtime.Runtime) (profile, label string, err
 		label = "Podman rootless (recommended)"
 	} else {
 		label = "Docker"
-	}
-	if unauthenticated {
-		label += " (unauthenticated local-dev opt-in via " + AllowUnauthenticatedEnv + "=1)"
 	}
 	return "openshell", label, nil
 }

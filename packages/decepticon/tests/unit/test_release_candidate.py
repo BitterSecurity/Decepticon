@@ -169,7 +169,7 @@ class ReleaseCandidateTests(unittest.TestCase):
         self.run_shell(str(SCRIPT), "publish")
         approved_refs = (self.draft / "image-digests.txt").read_text().splitlines()
         pushes = self.mutations()[:-1]
-        self.assertEqual(len(pushes), 7)
+        self.assertEqual(len(pushes), 8)
         for push, ref in zip(pushes, approved_refs, strict=True):
             name, digest = ref.split("@")
             image = name.rsplit(":", 1)[0]

@@ -7,10 +7,18 @@ against. This stack ships one as a compose service (profile `openshell`) so an
 out-of-the-box install can actually run an engagement; without it the resolver
 stays unbound and no run can execute.
 
-The gateway, supervisor, and sandbox images now use the stable v0.1.12 Quay
-release. The gateway image tag defaults to `0.1.12`
-(`OPENSHELL_GATEWAY_TAG`); keep all three runtime components on the same
-release. GHCR `latest` is no longer updated upstream. Public
+The gateway, supervisor and sandbox all run OpenShell 0.1.15. Keep the three
+components, the Rust `openshell-sdk` and the Python `openshell` package on the
+same release. From 0.1.13, OpenShell publishes only the gateway binary; the
+Docker, Podman and VM drivers moved to
+[ai-openshell/desktop](https://github.com/ai-openshell/desktop), which tags
+releases but publishes no binaries, so the official
+`quay.io/ai-openshell/gateway:0.1.15` image cannot start a Docker or Podman
+gateway. Compose therefore uses `ghcr.io/bittersecurity/decepticon-openshell-gateway`,
+built by `containers/openshell-gateway.Dockerfile`: the official gateway image
+plus `openshell-driver-docker` and `openshell-driver-podman` built from the
+desktop `v0.1.15` commit, installed in `/usr/local/libexec/openshell`. Drop the
+image when OpenShell publishes the drivers again. Public
 `web_search` and `web_fetch` commands use a separate web sandbox with a
 public-IPv4 destination policy and a fixed GET-only command; OpenShell passes
 TLS through and does not inspect HTTP methods in this policy. The engagement
@@ -35,7 +43,7 @@ engines. Docker vs Podman is the second axis, selected here.
 ```bash
 make openshell-up                 # ENGINE=docker (default)
 make openshell-up ENGINE=podman   # rootless boundary (recommended)
-make openshell-down               # tear down (keeps the JWT/data dir)
+make openshell-down               # tear down (keeps the gateway data dir)
 ```
 
 `make openshell-up` brings the whole stack up with `--profile openshell`, sets
@@ -47,18 +55,10 @@ DECEPTICON_OPENSHELL_ENDPOINT=openshell-gateway:8080 \
   docker compose --profile openshell up -d
 ```
 
-Admission is authenticated by default in the shipped TOMLs
-(`allow_unauthenticated_users = false`): the SDK `SandboxClient` Decepticon
-uses sends no bearer token (unless `DECEPTICON_OPENSHELL_BEARER_TOKEN` is
-set, for a gateway configured with a real user-auth provider such as
-OIDC), and this stack ships no OIDC provider, so tokenless admission
-would fail closed with `UNAUTHENTICATED`. Because the launcher topology
-is loopback/bridge-only, `decepticon start` therefore persists the
-explicit loopback-scoped opt-in `DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1`
-into `.env` on first start (with a warning) so the default provider
-admits out of the box; an explicit operator value is always respected,
-including `0`, which fails closed. `make openshell-up` honors the same
-env var manually. See Security notes below.
+The gateway serves TLS and requires a client certificate. Nothing has to be
+configured: the first start generates a private CA, a server certificate and a
+client certificate under the data dir, and Compose hands the client bundle to the
+server. See [Gateway authentication](#gateway-authentication).
 
 The released `decepticon-sandbox` image contains both the engagement tools and
 the Rust public-web CLI at `/usr/local/bin/decepticon-sandbox-web`. Quantum
@@ -92,7 +92,7 @@ verified on a real host — needs no custom daemon flags.
 Prerequisites: `podman` + `passt`/`pasta` installed and the user socket running
 (`systemctl --user start podman.socket`; `sudo loginctl enable-linger $USER` to
 persist). The gateway container runs `--userns=keep-id` as your uid so it can
-read the host-owned JWT keys and the socket. Data/JWT dir defaults to
+read the host-owned keys and the socket. The data dir defaults to
 `~/.decepticon/openshell` (user-writable; the podman `gateway.toml` is rendered
 there with that path).
 
@@ -121,17 +121,17 @@ gateway holds the host Docker socket:
   rootless Docker specifically was not live-verified; the Docker-engine
   verification below used a rootful daemon.)
 
-Data/JWT dir is `/var/lib/openshell` (root-owned, created automatically), the
+The data dir is `/var/lib/openshell` (root-owned, created automatically), the
 upstream convention.
 
 ## How it is wired (topology)
 
 ```
-langgraph (bridge, decepticon-net) ──openshell-gateway:8080 (service DNS)──▶ openshell-gateway (decepticon-net)
+langgraph (bridge, decepticon-net) ──https://openshell-gateway:8080 (mTLS)──▶ openshell-gateway (decepticon-net)
                                                                                │  compute_driver = docker|podman
                                                                                ▼  (user) docker.sock / podman.sock
                                                                              sandbox + supervisor containers
-supervisor (host-net) ──127.0.0.1:8080──▶ host loopback publish ──▶ openshell-gateway   (callback)
+supervisor (host-net) ──https://127.0.0.1:8080──▶ host loopback publish ──▶ openshell-gateway   (callback)
 ```
 
 - The gateway joins `decepticon-net` (no host networking) and publishes
@@ -143,39 +143,58 @@ supervisor (host-net) ──127.0.0.1:8080──▶ host loopback publish ──
   host network namespace.
 - `langgraph` is a bridge container on `decepticon-net` and reaches the
   gateway by compose service DNS (`openshell-gateway:8080`) for both engines.
-  The SDK `SandboxClient` takes `host:port` (no scheme) and runs plaintext
-  while the gateway has `disable_tls` (acceptable now that the only paths to
-  the gateway are the internal bridge network and host loopback).
+  `DECEPTICON_OPENSHELL_ENDPOINT` is `host:port` with no scheme and always
+  means TLS. The health port stays plaintext.
 - **Data dir is bind-mounted at the same absolute path on host and container.**
   The gateway extracts the supervisor binary there and hands that path to the
   compute daemon as a host-side bind source, so the two must match (a named
   volume cannot satisfy this).
-- The `openshell-gateway-init` one-shot runs `generate-certs` to write the
-  supervisor JWT signing keys (idempotent; kept if already present).
+- The `openshell-gateway-init` one-shot runs `generate-certs` to write the CA,
+  the server and client certificates, and the supervisor JWT signing keys. It
+  keeps what already exists and reissues the server certificate when it lacks
+  the `openshell-gateway` name, so an older data dir upgrades in place.
+- The `openshell-client-bundle` one-shot copies `ca.crt`, `tls.crt` and
+  `tls.key` into the `openshell_client_tls` volume, owned by the server's user
+  (the generated key is readable only by the gateway's). No sandbox mounts it.
+
+## Gateway authentication
+
+Every user call needs a client certificate signed by the gateway's own CA
+(`[openshell.gateway.mtls_auth]`, `allow_unauthenticated_users = false`).
+Sandbox supervisors verify the gateway against that CA (`guest_tls_ca`) and
+authenticate with per-sandbox tokens. They never receive the client key.
+
+To use the `openshell` CLI or a host-side SDK client, copy the client bundle
+into the CLI's config directory. With the Podman engine the source is under
+`~/.decepticon/openshell` and needs no `sudo`.
+
+```bash
+src=/var/lib/openshell/.config/openshell/gateways/openshell/mtls
+dst=~/.config/openshell/gateways/openshell/mtls
+mkdir -p "$dst"
+for f in ca.crt tls.crt tls.key; do
+  sudo install -m 0600 -o "$(id -u)" -g "$(id -g)" "$src/$f" "$dst/$f"
+done
+openshell --gateway openshell --gateway-endpoint https://127.0.0.1:8080 sandbox list
+```
+
+An SDK client that sets `DECEPTICON_OPENSHELL_ENDPOINT` also needs
+`DECEPTICON_OPENSHELL_TLS_DIR="$dst"`.
+
+Earlier releases wrote `DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1` into
+`.env`. Nothing reads it now and it cannot reopen the gateway. You can delete
+the line.
 
 ## Security notes
 
-- Default posture in the shipped TOMLs is **authenticated admission**
-  (`allow_unauthenticated_users = false`) with `disable_tls = true`: the
-  gateway is reachable only via the internal `decepticon-net` bridge and
-  the loopback-only published host ports (the `0.0.0.0` binds in the TOML
-  are container-namespace-local), so the LAN cannot reach it. The
-  Decepticon SDK client sends no bearer token (unless
-  `DECEPTICON_OPENSHELL_BEARER_TOKEN` is set) and the gateway has no OIDC
-  provider configured in this stack, so admission under the authenticated
-  posture fails closed (`UNAUTHENTICATED`) — which is the correct result
-  for bare `docker compose` / `make openshell-up` without the opt-in.
-  For the launcher path, `decepticon start` persists
-  `DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1` into `.env` on first
-  start (loopback-scoped opt-in, warned at startup) and renders it into
-  `allow_unauthenticated_users = true`; set it to `0` in `.env` to fail
-  closed instead. That opt-in admits every principal that can reach the
-  bridge network or host loopback — which in this topology is the
-  operator's own containers and host processes — and must never be
-  enabled beyond a single-owner local box. For any shared/remote
-  deployment, configure a real user-auth provider (OIDC/mTLS), issue the
-  SDK client a token (`DECEPTICON_OPENSHELL_BEARER_TOKEN`), and
-  reconsider the published ports.
+- The client bundle is the gateway's admin credential. Anything that can read it,
+  including a user who can reach the container engine, controls the gateway.
+- The gateway is reachable only via the internal `decepticon-net` bridge and the
+  loopback-only published host ports (the `0.0.0.0` binds in the TOML are
+  container-namespace-local), so the LAN cannot reach it.
+- For a shared or remote deployment, configure a user-auth provider such as OIDC
+  so callers have their own identities (the SDK client sends
+  `DECEPTICON_OPENSHELL_BEARER_TOKEN`), and reconsider the published ports.
 - The OpenShell policy (compiled from the RoE) governs the **inside** of the
   sandbox (network scope, filesystem, landlock). The engine choice governs the
   **outside** (who owns the daemon/socket). They are independent; rootless/Podman
