@@ -49,13 +49,19 @@
   <video src="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96" width="800" controls></video>
 </div>
 
-<p align="center"><a href="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96">CLI demosunu GitHub’da izle</a></p>
+## Web demosu · SaaS
+
+Bu video, önceki ticari sürümün web arayüzünü gösterir. Açık kaynak kurulum paketi yukarıdaki CLI aracını sunar.
+
+<div align="center">
+  <video src="https://github.com/user-attachments/assets/7a9b233c-fd72-4633-a408-03953c345a15" width="800" controls></video>
+</div>
 
 <p align="center">
 <a href="https://tally.so/r/6DxRLJ?utm_source=github"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-desktop-tr-compact.webp"><img align="top" src="assets/readme/decepticon-desktop-tr.webp" width="100%" alt="Decepticon Desktop yakında macOS, Windows ve Linux için geliyor. Bekleme listesine katılın."></picture></a>
 </p>
 
-[Etkileşimli önizleme](https://decepticon.red/#workspace-preview) · [Tanıtım videosunu izle](https://github.com/user-attachments/assets/f50fdac0-9b8e-41ba-ad38-93bcb51ad1d0)
+[Etkileşimli önizleme](https://decepticon.red/#workspace-preview)
 
 ## Kurulum
 
@@ -151,6 +157,12 @@ pip install "decepticon[neo4j]"     # + bilgi grafiği saldırı zinciri araçla
 | Özellikler | [REA ve Ghidra](docs/features/rea-reversing.md) · [Blue Cell](docs/features/blue-cell.md) · [Offensive Vaccine](docs/offensive-vaccine.md) |
 | Proje | [Tüm belgeler](docs/README.md) · [Yol haritası](docs/v3-parity.md) · [Değişiklikler](CHAGELOG.md) · [Katkı](CONTRIBUTING.md) · [Güvenlik](SECURITY.md) |
 
+<p align="center">
+<a href="CONTRIBUTING.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-contribute-tr-compact.webp"><img align="top" src="assets/readme/decepticon-contribute-tr.webp" width="32%" alt="Katkı"></picture></a>
+<a href="SECURITY.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-report-tr-compact.webp"><img align="top" src="assets/readme/decepticon-report-tr.webp" width="32%" alt="Güvenlik açığı bildir"></picture></a>
+<a href="https://discord.gg/TZUYsZgrRG"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-community-tr-compact.webp"><img align="top" src="assets/readme/decepticon-community-tr.webp" width="32%" alt="Discord topluluğu"></picture></a>
+</p>
+
 <details>
 <summary><strong>Angajman akışı ve kapsam</strong></summary>
 
@@ -206,6 +218,10 @@ Yukarıdaki yeni kısayollar ve eğik çizgi kolaylıkları, yayınlanmamış de
 
 ### Ajanlar
 
+<p align="center">
+<a href="docs/agents.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-agents-tr-compact.webp"><img align="top" src="assets/readme/decepticon-agents-tr.webp" width="100%" alt="Orkestrasyon, keşif, sömürü, sömürü sonrası, açık araştırması ve alan uzmanları"></picture></a>
+</p>
+
 Öldürme zinciri aşamasına göre düzenlenmiş 16 uzman ajan; her hedef için taze bir bağlam penceresi — birikmiş gürültü yok.
 
 Orkestrasyon · Keşif · Sömürü · Sömürü Sonrası · Güvenlik Açığı Araştırması · Alan Uzmanları (AD, Bulut, Akıllı Sözleşmeler, Tersine Mühendislik, Analist).
@@ -213,6 +229,10 @@ Orkestrasyon · Keşif · Sömürü · Sömürü Sonrası · Güvenlik Açığı
 → **[Tam ajan listesi ve ara katman yığını](docs/agents.md)**
 
 ### Modeller ve Sağlayıcılar
+
+<p align="center">
+<a href="docs/models.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-models-tr-compact.webp"><img align="top" src="assets/readme/decepticon-models-tr.webp" width="100%" alt="Anthropic, OpenAI, Google Gemini, DeepSeek, xAI, Mistral, MiniMax, OpenRouter, Nvidia NIM ve Ollama ile çalışır"></picture></a>
+</p>
 
 Katman tabanlı, kimlik bilgilerini dikkate alan yedekleme zinciri. Hangi kimlik bilgilerine sahip olduğunuzu öncelik sırasıyla bildirirsiniz; Decepticon her katmanda birincil→yedek zincirini buna göre kurar.
 
@@ -232,6 +252,8 @@ Katman tabanlı, kimlik bilgilerini dikkate alan yedekleme zinciri. Hangi kimlik
 <details>
 <summary><strong>Masaüstü ekran görüntüleri</strong></summary>
 
+Çalışma alanı önizlemesi · [Tanıtım videosunu izle](https://github.com/user-attachments/assets/f50fdac0-9b8e-41ba-ad38-93bcb51ad1d0)
+
 ![Örnek çalışma alanındaki operasyon planı](assets/web-preview/02-operation-plan.png)
 
 ![Örnek çalışma alanındaki tarayıcı görünümü](assets/web-preview/03-browser-view.png)
@@ -240,6 +262,10 @@ Katman tabanlı, kimlik bilgilerini dikkate alan yedekleme zinciri. Hangi kimlik
 
 <details>
 <summary><strong>Yol haritası</strong></summary>
+
+<p align="center">
+<a href="docs/v3-parity.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-roadmap-tr-compact.webp"><img align="top" src="assets/readme/decepticon-roadmap-tr.webp" width="100%" alt="Öncelik sırasıyla yol haritası: Rust'a geçiş, Quantum Agent çalışma zamanı, masaüstü uygulaması, mobil uygulama, AutoBot entegrasyonu"></picture></a>
+</p>
 
 Ürün önceliği bu sıradadır. Sonraki bir madde, önceki maddeden önce yayınlanmaz. Durum bilgisi kamuya açık kaynak ağacının durumudur; bir yayın tarihi değildir.
 

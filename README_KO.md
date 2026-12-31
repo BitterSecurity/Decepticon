@@ -49,13 +49,19 @@
   <video src="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96" width="800" controls></video>
 </div>
 
-<p align="center"><a href="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96">GitHub에서 CLI 데모 보기</a></p>
+## 웹 데모 · SaaS
+
+이 영상은 이전 상용 서비스의 웹 화면입니다. 오픈소스 설치 프로그램은 위의 CLI를 제공합니다.
+
+<div align="center">
+  <video src="https://github.com/user-attachments/assets/7a9b233c-fd72-4633-a408-03953c345a15" width="800" controls></video>
+</div>
 
 <p align="center">
 <a href="https://tally.so/r/6DxRLJ?utm_source=github"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-desktop-ko-compact.webp"><img align="top" src="assets/readme/decepticon-desktop-ko.webp" width="100%" alt="macOS, Windows, Linux용 Decepticon Desktop을 준비 중입니다. 대기자 명단에 등록하세요."></picture></a>
 </p>
 
-[웹 미리보기](https://decepticon.red/#workspace-preview) · [소개 영상 보기](https://github.com/user-attachments/assets/f50fdac0-9b8e-41ba-ad38-93bcb51ad1d0)
+[웹 미리보기](https://decepticon.red/#workspace-preview)
 
 ## 설치
 
@@ -151,6 +157,12 @@ AI 해킹 도구 데모에서 nmap을 실행하고 보고서를 출력하는 장
 | 기능 | [REA와 Ghidra](docs/features/rea-reversing.md) · [Blue Cell](docs/features/blue-cell.md) · [Offensive Vaccine](docs/offensive-vaccine.md) |
 | 프로젝트 | [전체 문서](docs/README.md) · [로드맵](docs/v3-parity.md) · [변경 이력](CHAGELOG.md) · [기여하기](CONTRIBUTING.md) · [보안](SECURITY.md) |
 
+<p align="center">
+<a href="CONTRIBUTING.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-contribute-ko-compact.webp"><img align="top" src="assets/readme/decepticon-contribute-ko.webp" width="32%" alt="기여하기"></picture></a>
+<a href="SECURITY.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-report-ko-compact.webp"><img align="top" src="assets/readme/decepticon-report-ko.webp" width="32%" alt="취약점 제보"></picture></a>
+<a href="https://discord.gg/TZUYsZgrRG"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-community-ko-compact.webp"><img align="top" src="assets/readme/decepticon-community-ko.webp" width="32%" alt="Discord 커뮤니티"></picture></a>
+</p>
+
 <details>
 <summary><strong>인게이지먼트 흐름과 범위</strong></summary>
 
@@ -219,6 +231,10 @@ Red는 생성 시 운영자가 검토한 `plan/roe.json`의 기계 판독 범위
 
 ### 에이전트
 
+<p align="center">
+<a href="docs/agents.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-agents-ko-compact.webp"><img align="top" src="assets/readme/decepticon-agents-ko.webp" width="100%" alt="오케스트레이션, 정찰, 초기 침투, 사후 익스플로잇, 취약점 연구, 도메인별 전문 에이전트"></picture></a>
+</p>
+
 킬체인 단계별로 구성된 16개의 전문 에이전트. 각 에이전트는 목표마다 새로운 컨텍스트 윈도우로 시작 — 누적 노이즈 없음.
 
 오케스트레이션 · 정찰 · 초기 침투 · 사후 익스플로잇 · 취약점 연구 · 도메인 스페셜리스트 (AD, Cloud, 스마트 컨트랙트, 리버싱, Analyst).
@@ -226,6 +242,10 @@ Red는 생성 시 운영자가 검토한 `plan/roe.json`의 기계 판독 범위
 → **[에이전트 전체 목록 및 미들웨어 스택](docs/agents.md)**
 
 ### 모델 & 프로바이더
+
+<p align="center">
+<a href="docs/models.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-models-ko-compact.webp"><img align="top" src="assets/readme/decepticon-models-ko.webp" width="100%" alt="Anthropic, OpenAI, Google Gemini, DeepSeek, xAI, Mistral, MiniMax, OpenRouter, Nvidia NIM, Ollama 지원"></picture></a>
+</p>
 
 모델 등급과 사용 가능한 인증 정보에 따라 대체 모델을 선택합니다. 사용 가능한 자격증명을 우선순위 순으로 알려주면, 모든 tier에서 primary→fallback 체인이 자동 구성됩니다.
 
@@ -245,6 +265,8 @@ Red는 생성 시 운영자가 검토한 `plan/roe.json`의 기계 판독 범위
 <details>
 <summary><strong>Desktop 화면 미리보기</strong></summary>
 
+웹 워크스페이스 · [소개 영상 보기](https://github.com/user-attachments/assets/f50fdac0-9b8e-41ba-ad38-93bcb51ad1d0)
+
 ![예시 워크스페이스의 작업 계획](assets/web-preview/02-operation-plan.png)
 
 ![예시 워크스페이스의 브라우저 화면](assets/web-preview/03-browser-view.png)
@@ -253,6 +275,10 @@ Red는 생성 시 운영자가 검토한 `plan/roe.json`의 기계 판독 범위
 
 <details>
 <summary><strong>로드맵</strong></summary>
+
+<p align="center">
+<a href="docs/v3-parity.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-roadmap-ko-compact.webp"><img align="top" src="assets/readme/decepticon-roadmap-ko.webp" width="100%" alt="우선순위 로드맵: Rust 이식, Quantum Agent 런타임, 데스크톱 앱, 모바일 앱, AutoBot 통합"></picture></a>
+</p>
 
 제품 우선순위입니다. 뒤의 항목이 앞의 항목보다 먼저 출시되지 않습니다. 상태는 공개 소스 기준이며, 출시일이 아닙니다.
 
