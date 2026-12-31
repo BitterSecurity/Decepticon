@@ -127,12 +127,14 @@ jobs:
               - 'package-lock.json'
               - '.github/workflows/ci.yml'
             desktop:
+              - 'tests/ci/test_desktop_boundary.py'
+              - '.github/workflows/desktop-windows-package.yml'
               - 'clients/desktop/**'
               - 'runtime/quantum-agent/**'
               - 'scripts/desktop/**'
               - 'package.json'
               - 'package-lock.json'
-              - '.github/workflows/desktop-windows-package.yml'
+              - '.github/workflows/desktop-boundary.yml'
               - '.github/workflows/ci.yml'
             windows-store:
               - 'runtime/quantum-agent/src/work_store.rs'
@@ -885,7 +887,7 @@ jobs:
     name: Desktop qualification
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
-    uses: ./.github/workflows/desktop-windows-package.yml
+    uses: ./.github/workflows/desktop-boundary.yml
     with:
       target_sha: ${{ github.sha }}
 

@@ -209,7 +209,7 @@ Tier 기반 자격증명-aware 폴백 체인. 사용 가능한 자격증명을 �
 
 1. **Decepticon을 Rust로 이식.** 진행 중입니다. 설치 가능한 릴리스는 여전히 Python CLI와 Compose 스택입니다. Rust 런타임은 선택적 소스 프리뷰입니다.
 2. **에이전트 런타임을 Quantum Agent로 이전.** Rust 이식과 같은 컷오버입니다. 두 번째 재작성이 아닙니다. [v3.0.0 동등성 게이트](https://github.com/BitterSecurity/Decepticon/issues/1254)로 추적합니다. 기본 Compose는 여전히 Python LangGraph입니다.
-3. **데스크톱 앱 출시.** `clients/desktop`의 Tauri 워크 셸은 Rust `work_server`에 붙습니다. 인스톨러에 없습니다. 현재 OSS 런타임은 그 셸에서 intake 턴에 응답하거나 실행을 승인하지 않습니다.
+3. **데스크톱 앱 출시.** 데스크톱 앱은 비공개로 개발하며 설치 파일만 공개할 예정입니다. Rust 작업 서비스는 오픈소스로 유지합니다.
 4. **모바일 앱 출시.** 공개 트리에서 시작되지 않았습니다. `clients/mobile`도, 모바일 저장소도 없습니다.
 5. **Decepticon과 AutoBot 통합.** 비인간, AI 네이티브 보안 시스템입니다. 메커니즘은 일회성 보고서가 아니라 지속적인 공방 상호작용입니다. [AutoBot](https://github.com/BitterSecurity/AutoBot)은 별도의 프리릴리스 프로젝트입니다. Rust Quantum 서버는 아직 `autobot`을 등록하지 않습니다 ([#1301](https://github.com/BitterSecurity/Decepticon/issues/1301)).
 
