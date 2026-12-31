@@ -101,7 +101,7 @@ pip install decepticon              # çekirdek SDK
 pip install "decepticon[neo4j]"     # + bilgi grafiği saldırı zinciri araçları
 ```
 
-`decepticon` bir **istemci SDK'sıdır**: ajan fabrikalarını, ara katman yazılımını, araçları ve becerileri içerir; LLM çağrılarını ve sandbox yürütmesini HTTP üzerinden çalışma zamanı hizmetlerine yönlendirir (`DECEPTICON_LLM__PROXY_URL`, `SANDBOX_URL`). Ajanları çalıştırmak yine de bu hizmetleri gerektirir — yukarıdaki Docker yığınını kullanın veya URL'leri kendi eşdeğerlerinize yönlendirin. Fabrika geçersiz kılma yüzeyi, bildirimsel `PluginBundle` eklentileri ve güvenlik kapısı için **[Decepticon'u kütüphane olarak kullanma](docs/library-usage.md)** sayfasına bakın.
+`decepticon` bir **istemci SDK'sıdır**. Ayrı çalışma zamanı hizmetleri gerektirir. Ayrıntılar için [kütüphane kullanım kılavuzuna](docs/library-usage.md) bakın. `main` dalındaki Compose yapılandırması artık eski sandbox hizmetini içermiyor.
 
 ## Kıyaslama
 
@@ -163,7 +163,7 @@ Her Kırmızı angajman, operatörün onayladığı bir hedef ve RoE ile başlar
 <details>
 <summary><strong>Sürüm ve kaynak kodu arasındaki farklar</strong></summary>
 
-> **Kurabilecekleriniz:** [En son kararlı OSS sürümü](https://github.com/BitterSecurity/Decepticon/releases/latest) terminal CLI aracını ve Docker Compose yığınını sunar. Rust çalışma zamanı isteğe bağlı bir kaynak önizlemesidir. Masaüstü uygulaması henüz yayınlanmadı; mobil uygulama yoktur. İkisi de mevcut OSS kurulumunun parçası değildir.
+> **Kurabilecekleriniz:** [En son kararlı OSS sürümü](https://github.com/BitterSecurity/Decepticon/releases/latest) terminal CLI aracını ve Docker Compose yığınını sunar. `v2.2.2` sürümünde isteğe bağlı bir [web paneli](https://github.com/BitterSecurity/Decepticon/blob/v2.2.2/docs/web-dashboard.md) de bulunur. Bu panel `main` dalından kaldırıldı. Kaynak ağacındaki `main` dalında Compose, Quantum imajını kullanır. Masaüstü uygulaması henüz yayınlanmadı; mobil uygulama yoktur. İkisi de mevcut OSS kurulumunun parçası değildir.
 
 </details>
 
@@ -200,7 +200,7 @@ Yukarıdaki yeni kısayollar ve eğik çizgi kolaylıkları, yayınlanmamış de
   <img src="assets/decepticon_infra.svg" alt="Decepticon Altyapısı" width="680">
 </div>
 
-**Sürekli açık** yönetim düzlemi (LiteLLM, PostgreSQL, Neo4j, Skillogy, LangGraph) ve OpenShell ağ geçidi angajman boyunca ayakta kalır; diğer her şey **dinamik olarak başlatılır** — uzman iş yükleri (BloodHound CE, Sliver C2, REA/Ghidra, …) yalnızca orkestratör `ops_start(...)` çağırdığında açılır ([ADR-0006](docs/adr/0006-agent-driven-container-lifecycle.md)). Ağlar: yönetim `decepticon-net` üzerinde; C2 sunucusu ve tersine mühendislik servisleri `sandbox-net` üzerinde; angajman sandbox'ları ikisinde de değildir.
+**Sürekli açık** yönetim düzlemi (LiteLLM, PostgreSQL, Neo4j, Skillogy, Quantum Agent) ve OpenShell ağ geçidi angajman boyunca ayakta kalır; diğer her şey **dinamik olarak başlatılır** — uzman iş yükleri (BloodHound CE, Sliver C2, REA/Ghidra, …) yalnızca orkestratör `ops_start(...)` çağırdığında açılır ([ADR-0006](docs/adr/0006-agent-driven-container-lifecycle.md)). Ağlar: yönetim `decepticon-net` üzerinde; C2 sunucusu ve tersine mühendislik servisleri `sandbox-net` üzerinde; angajman sandbox'ları ikisinde de değildir.
 
 → **[Mimariye derinlemesine bakış](docs/architecture.md)** · **[Bilgi grafiği](docs/knowledge-graph.md)**
 
@@ -243,11 +243,11 @@ Katman tabanlı, kimlik bilgilerini dikkate alan yedekleme zinciri. Hangi kimlik
 
 Ürün önceliği bu sıradadır. Sonraki bir madde, önceki maddeden önce yayınlanmaz. Durum bilgisi kamuya açık kaynak ağacının durumudur; bir yayın tarihi değildir.
 
-1. **Decepticon'u Rust'a taşı.** Devam ediyor. Kurulabilir sürüm hâlâ Python CLI aracı ve Compose yığınıdır. Rust çalışma zamanı isteğe bağlı bir kaynak önizlemesidir.
-2. **Ajan çalışma zamanını Quantum Agent'a taşı.** Rust taşımasıyla aynı geçiş, ikinci bir yeniden yazım değil. [v3.0.0 eşdeğerlik kapısı](https://github.com/BitterSecurity/Decepticon/issues/1254) altında izlenir. Varsayılan Compose hâlâ Python LangGraph kullanır. [Genel durum panosu](docs/v3-parity.md) tüm kapılar karşılanana kadar açık kalır.
+1. **Decepticon'u Rust'a taşı.** Devam ediyor. Kurulabilir sürüm hâlâ Python CLI aracı ve Compose yığınıdır. Kaynak ağacındaki `main` dalında Compose, Quantum imajını kullanır.
+2. **Ajan çalışma zamanını Quantum Agent'a taşı.** Rust taşımasıyla aynı geçiş, ikinci bir yeniden yazım değil. [v3.0.0 eşdeğerlik kapısı](https://github.com/BitterSecurity/Decepticon/issues/1254) altında izlenir. Yayımlanan `v2.2.2` sürümünde Compose hâlâ Python LangGraph kullanır. [Genel durum panosu](docs/v3-parity.md) tüm kapılar karşılanana kadar açık kalır.
 3. **Masaüstü uygulamasını yayınla.** `clients/desktop` içindeki Tauri çalışma kabuğu Rust `work_server` servisine bağlanır. Kurulum programında yer almaz. Mevcut OSS çalışma zamanı henüz bu kabuktan giriş turlarını yanıtlamaz veya bir çalışmayı yetkilendirmez.
 4. **Mobil uygulamayı yayınla.** Kamuya açık ağaçta başlanmadı. `clients/mobile` dizini ve mobil deposu yoktur.
-5. **Decepticon ile AutoBot'u birleştir.** İnsan olmayan, yapay zekâ yerlisi bir güvenlik sistemi. Mekanizma sürekli saldırı ve savunma etkileşimidir, tek seferlik bir rapor değil. [AutoBot](https://github.com/BitterSecurity/AutoBot) ayrı bir yayın öncesi projesidir. Rust Quantum sunucusu henüz `autobot` kaydını yapmaz ([#1301](https://github.com/BitterSecurity/Decepticon/issues/1301)).
+5. **Decepticon ile AutoBot'u birleştir.** İnsan olmayan, yapay zekâ yerlisi bir güvenlik sistemi. Mekanizma sürekli saldırı ve savunma etkileşimidir, tek seferlik bir rapor değil. [AutoBot](https://github.com/BitterSecurity/AutoBot) ayrı bir yayın öncesi projesidir. Quantum sunucusu `autobot` kaydını belirli koşullarda yapar. Gerçek bir modelle doğrulama henüz tamamlanmadı ([#1301](https://github.com/BitterSecurity/Decepticon/issues/1301)).
 
 </details>
 

@@ -101,7 +101,7 @@ pip install decepticon              # 코어 SDK
 pip install "decepticon[neo4j]"     # + 지식그래프 공격체인 도구
 ```
 
-`decepticon`은 **클라이언트 SDK**입니다. 모델 호출과 샌드박스 실행에는 별도의 런타임 서비스가 필요합니다. 위의 Docker 스택을 사용하거나 `DECEPTICON_LLM__PROXY_URL`과 `SANDBOX_URL`을 설정하세요. [라이브러리 사용 가이드](docs/library-usage.md)
+`decepticon`은 **클라이언트 SDK**입니다. 실행하려면 별도의 런타임 서비스가 필요합니다. 자세한 내용은 [라이브러리 사용 가이드](docs/library-usage.md)를 참고하세요. 현재 `main`의 Compose 구성에서는 기존 샌드박스 서비스가 제거됐습니다.
 
 ## 벤치마크
 
@@ -256,11 +256,11 @@ Red는 생성 시 운영자가 검토한 `plan/roe.json`의 기계 판독 범위
 
 제품 우선순위입니다. 뒤의 항목이 앞의 항목보다 먼저 출시되지 않습니다. 상태는 공개 소스 기준이며, 출시일이 아닙니다.
 
-1. **Decepticon을 Rust로 이식.** 진행 중입니다. 설치 가능한 릴리스는 여전히 Python CLI와 Compose 스택입니다. Rust 런타임은 선택적 소스 프리뷰입니다.
-2. **에이전트 런타임을 Quantum Agent로 이전.** Rust 이식과 같은 컷오버입니다. 두 번째 재작성이 아닙니다. [v3.0.0 동등성 게이트](https://github.com/BitterSecurity/Decepticon/issues/1254)로 추적합니다. 기본 Compose는 여전히 Python LangGraph입니다.
+1. **Decepticon을 Rust로 이식.** 진행 중입니다. 설치 가능한 릴리스는 여전히 Python CLI와 Compose 스택입니다. 현재 `main`의 Compose는 Quantum 이미지를 사용합니다.
+2. **에이전트 런타임을 Quantum Agent로 이전.** Rust 이식과 같은 컷오버입니다. 두 번째 재작성이 아닙니다. [v3.0.0 동등성 게이트](https://github.com/BitterSecurity/Decepticon/issues/1254)로 추적합니다. 배포된 `v2.2.2`는 Python LangGraph를 사용합니다. 전환 완료 여부는 [검증 현황](docs/v3-parity.md)에서 확인할 수 있습니다.
 3. **데스크톱 앱 출시.** `clients/desktop`의 Tauri 워크 셸은 Rust `work_server`에 붙습니다. 인스톨러에 없습니다. 현재 OSS 런타임은 그 셸에서 intake 턴에 응답하거나 실행을 승인하지 않습니다.
 4. **모바일 앱 출시.** 공개 트리에서 시작되지 않았습니다. `clients/mobile`도, 모바일 저장소도 없습니다.
-5. **Decepticon과 AutoBot 통합.** 비인간, AI 네이티브 보안 시스템입니다. 메커니즘은 일회성 보고서가 아니라 지속적인 공방 상호작용입니다. [AutoBot](https://github.com/BitterSecurity/AutoBot)은 별도의 프리릴리스 프로젝트입니다. Rust Quantum 서버는 아직 `autobot`을 등록하지 않습니다 ([#1301](https://github.com/BitterSecurity/Decepticon/issues/1301)).
+5. **Decepticon과 AutoBot 통합.** 비인간, AI 네이티브 보안 시스템입니다. 메커니즘은 일회성 보고서가 아니라 지속적인 공방 상호작용입니다. [AutoBot](https://github.com/BitterSecurity/AutoBot)은 별도의 프리릴리스 프로젝트입니다. Quantum의 `autobot` 등록은 조건부이며 실제 모델을 사용한 검증이 남아 있습니다 ([#1301](https://github.com/BitterSecurity/Decepticon/issues/1301)).
 
 </details>
 
