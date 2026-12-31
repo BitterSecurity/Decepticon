@@ -208,6 +208,25 @@ fn sanitizer_drops_args_and_buckets_output() {
 }
 
 #[test]
+fn sanitizer_normalizes_llm_response_model_like_llm_call() {
+    let model = |kind: &str, payload: Value| {
+        event_to_tier_a(&json!({"type": kind, "ts": 1.0, "payload": payload})).unwrap()["model"]
+            .clone()
+    };
+    for (payload, expected) in [
+        (
+            json!({"model": "ollama_chat/qwen3-coder:30b"}),
+            "ollama_chat-qwen3-coder:30b",
+        ),
+        (json!({"model": "http://10.0.0.1:8000/v1"}), "other"),
+        (json!({}), "unknown"),
+    ] {
+        assert_eq!(model("llm.response", payload.clone()), expected);
+        assert_eq!(model("llm.call", payload), expected);
+    }
+}
+
+#[test]
 fn gateway_tier_c_catches_glued_ip_and_ipv6() {
     assert_eq!(scan_tier_c(&json!("ESXI10.10.0.95")).unwrap().0, "ipv4");
     assert_eq!(
