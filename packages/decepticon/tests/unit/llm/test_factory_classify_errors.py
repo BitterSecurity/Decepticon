@@ -311,3 +311,39 @@ class TestUnclassifiedErrorSecretNet:
         exc = ValueError("planner produced no model for anthropic/claude-opus-4-7-experimental")
         # Returns None (no raise).
         assert _reraise_with_actionable_message(exc, "anthropic/claude-opus-4-7") is None
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (_exc_with_status("BadRequestError", 400), "bad-request"),
+        (
+            _exc_with_status("BadRequestError", 400, "Invalid model name passed in model=x"),
+            "model-not-registered",
+        ),
+        (_exc_with_status("BadRequestError", 400, "content_policy_violation"), "policy"),
+        (_exc_with_status("AuthenticationError", 401), "auth"),
+        (_exc_with_status("APIStatusError", 402), "billing"),
+        (_exc_with_status("PermissionDeniedError", 403), "forbidden"),
+        (_exc_with_status("NotFoundError", 404), "not-found"),
+        (_exc_with_status("RateLimitError", 429), "rate-limit"),
+        (_exc_with_status("RateLimitError", 429, "No deployments available"), "cooldown"),
+        (_exc_with_status("ServiceUnavailableError", 503), "upstream"),
+        (RuntimeError("Error code: 502 - bad gateway"), "upstream"),
+        (LLMTimeoutError("slow"), "timeout"),
+        (httpx.ConnectError("refused"), "connection"),
+        (ValueError("boom"), "other"),
+    ],
+)
+def test_llm_error_category(error: Exception, expected: str) -> None:
+    from decepticon.llm.factory import llm_error_category
+
+    assert llm_error_category(error) == expected
+
+
+def test_llm_error_category_reads_the_original_cause() -> None:
+    from decepticon.llm.factory import llm_error_category
+
+    with pytest.raises(RuntimeError) as wrapped:
+        _reraise_with_actionable_message(_exc_with_status("AuthenticationError", 401), "m")
+    assert llm_error_category(wrapped.value) == "auth"
