@@ -95,6 +95,9 @@ from enum import StrEnum
 
 from pydantic import BaseModel, Field, field_validator
 
+from decepticon_core.types.custom_openai import is_placeholder_value as is_placeholder_value
+from decepticon_core.types.custom_openai import resolve_custom_openai_model
+
 # ── Tier and AuthMethod enums ───────────────────────────────────────────
 
 
@@ -104,56 +107,6 @@ class Tier(StrEnum):
     HIGH = "high"
     MID = "mid"
     LOW = "low"
-
-
-# ── Placeholder detection (shared semantics across Python/Go/TS/Rust) ────
-#
-# A stock .env ships placeholder values for every provider the user did
-# not select. "Configured" must therefore mean "a real value was chosen",
-# never merely "a non-empty string exists". The launcher template once
-# shipped LMSTUDIO_API_BASE as a real URL next to
-# LMSTUDIO_MODEL=your-lmstudio-model-here, so an unconfigured install
-# resolved to lm_studio/your-lmstudio-model-here and died on the first
-# LLM call. Every runtime-defined local provider now applies this same
-# predicate to its base/model/key values: an explicitly placeholder field
-# disqualifies the provider even when a sibling field looks real.
-
-_PLACEHOLDER_TOKENS: tuple[str, ...] = (
-    "placeholder",
-    "not-used",
-    "not_used",
-    "dummy",
-    "fake",
-    "example",
-    "changeme",
-    "replace-me",
-    "replace_me",
-)
-
-_PLACEHOLDER_LITERALS: frozenset[str] = frozenset({"", "none", "null", "-", "n/a", "na", "todo"})
-
-
-def is_placeholder_value(value: str | None) -> bool:
-    """Return True when ``value`` is unset or an obvious placeholder.
-
-    Covers the launcher's ``your-…-here`` template strings, the
-    ``__MODEL__`` chain sentinels, ``<…>`` fill-in markers, empty /
-    ``none`` / ``null`` literals, and obvious junk tokens. Real model
-    ids, URLs, and keys do not match any of these shapes.
-    """
-    if value is None:
-        return True
-    text = value.strip()
-    lower = text.lower()
-    if lower in _PLACEHOLDER_LITERALS:
-        return True
-    if lower.startswith("your-") or lower.endswith("-here"):
-        return True
-    for opening, closing in (("__", "__"), ("<", ">")):
-        start = lower.find(opening)
-        if start >= 0 and lower.find(closing, start + len(opening)) > start + len(opening):
-            return True
-    return any(token in lower for token in _PLACEHOLDER_TOKENS)
 
 
 def _real_env_value(name: str) -> str:
@@ -743,7 +696,6 @@ _OLLAMA_DEFAULT_MODEL = "llama3.2"
 _OLLAMA_CLOUD_DEFAULT_MODEL = "llama3.2"
 _LMSTUDIO_DEFAULT_MODEL = "qwen2.5-coder-7b-instruct"
 _LLAMACPP_DEFAULT_MODEL = "qwen2.5-coder-7b-instruct-q4_k_m"
-_CUSTOM_OPENAI_DEFAULT_MODEL = "gpt-4o-mini"
 
 
 def _resolve_local_model(
@@ -753,12 +705,10 @@ def _resolve_local_model(
     model_env: str,
     default_model: str,
     key_envs: tuple[str, ...] = (),
-    placeholder_only_envs: tuple[str, ...] = (),
 ) -> str | None:
     """Resolve a runtime-defined local provider's model id, or None.
 
-    Semantics shared by Ollama, Ollama Cloud, LM Studio, llama.cpp, and
-    custom OpenAI-compatible endpoints:
+    Semantics shared by Ollama, Ollama Cloud, LM Studio, and llama.cpp:
 
     - Any explicitly-set base/model/key that is still a placeholder
       disqualifies the provider (stock-template leftovers must never
@@ -768,7 +718,7 @@ def _resolve_local_model(
       model; a real model without a base uses the provider default
       endpoint downstream.
     """
-    watched = (base_env, model_env, *key_envs, *placeholder_only_envs)
+    watched = (base_env, model_env, *key_envs)
     if _has_placeholder_env(*watched):
         return None
     base = _real_env_value(base_env)
@@ -834,31 +784,8 @@ def _resolve_llamacpp_model() -> str | None:
     )
 
 
-def _qualify_custom_openai_model(model: str) -> str:
-    """Return one ``custom/`` LiteLLM id for a configured custom model.
-
-    Operators may store either the upstream slug or an already-qualified
-    ``custom/<slug>`` value. Prefixing a qualified value would request
-    ``custom/custom/<slug>``, which the generated proxy route does not serve.
-    """
-    slug = model.strip()
-    while slug.lower().startswith("custom/"):
-        slug = slug[7:]
-    return f"custom/{slug}"
-
-
 def _resolve_custom_openai_model() -> str | None:
-    """LiteLLM id for a custom OpenAI-compatible endpoint."""
-    resolved = _resolve_local_model(
-        prefix="custom/",
-        base_env="CUSTOM_OPENAI_API_BASE",
-        model_env="CUSTOM_OPENAI_MODEL",
-        default_model=_CUSTOM_OPENAI_DEFAULT_MODEL,
-        placeholder_only_envs=("CUSTOM_OPENAI_API_KEY",),
-    )
-    if resolved is None:
-        return None
-    return _qualify_custom_openai_model(resolved)
+    return resolve_custom_openai_model()
 
 
 def _clean_compat_gateway_model(value: str) -> str | None:

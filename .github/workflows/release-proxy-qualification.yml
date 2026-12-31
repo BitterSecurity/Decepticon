@@ -8,6 +8,7 @@ on:
       - 'config/litellm.yaml'
       - 'config/litellm_dynamic_config.py'
       - 'config/litellm_startup.py'
+      - 'packages/decepticon-core/decepticon_core/types/custom_openai.py'
       - 'config/relocate_prisma_client.py'
       - 'scripts/maintenance/qualify_proxy.py'
   workflow_dispatch:

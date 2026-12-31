@@ -3,6 +3,7 @@ package cmd
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -203,6 +204,64 @@ func TestEvaluateOnboardGate_CustomEndpointProbe(t *testing.T) {
 	})
 	if len(res.Problems) != 0 || len(res.Warnings) != 0 {
 		t.Errorf("listed model must pass cleanly, got %+v", res)
+	}
+}
+
+type customProbeTransport func(*http.Request) (*http.Response, error)
+
+func (f customProbeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
+
+func TestEvaluateOnboardGate_CustomDiscoveryKeepsEndpointAndShortKeyPrivate(t *testing.T) {
+	const base = "https://ops:super-secret-pass@private-gpu-10-42.internal:8443/v1"
+	const key = "sk-short-secret-99"
+	env := customEnv()
+	env["CUSTOM_OPENAI_API_BASE"] = base
+	env["CUSTOM_OPENAI_API_KEY"] = key
+	for _, tc := range []struct {
+		name   string
+		status int
+		want   string
+	}{
+		{"dial failure", 0, "connection failed"},
+		{"unauthorized", http.StatusUnauthorized, "HTTP 401"},
+		{"server error", http.StatusInternalServerError, "HTTP 500"},
+		{"unlisted model", http.StatusOK, "does not match"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := &http.Client{Transport: customProbeTransport(func(req *http.Request) (*http.Response, error) {
+				if req.URL.Path != "/v1/models" || req.Header.Get("Authorization") != "Bearer "+key {
+					t.Fatal("expected authenticated model discovery")
+				}
+				if tc.status == 0 {
+					return nil, errors.New("dial tcp: lookup private-gpu-10-42.internal: no such host " + key)
+				}
+				// Even a gateway that echoes credentials in its response must be safe.
+				body := `{"data":[{"id":"` + base + `"},{"id":"` + key + `"}]}`
+				return &http.Response{StatusCode: tc.status, Body: io.NopCloser(strings.NewReader(body))}, nil
+			})}
+			probe := probeOpenAIEndpoint(client, base, key)
+			res := evaluateOnboardGate(onboardGateInput{
+				Methods: []string{methodCustomOpenAIAPI}, Env: env, HomeDir: t.TempDir(), Custom: &probe,
+			})
+			if tc.status == http.StatusUnauthorized {
+				if len(res.Problems) != 1 || len(res.Warnings) != 0 {
+					t.Fatal("authentication failure should block onboarding")
+				}
+			} else if len(res.Problems) != 0 || len(res.Warnings) != 1 {
+				t.Fatal("discovery failure should only warn")
+			}
+			output := strings.Join(res.Problems, "\n") + "\n" + strings.Join(res.Warnings, "\n")
+			if !strings.Contains(output, tc.want) {
+				t.Errorf("missing discovery diagnostic %q", tc.want)
+			}
+			for _, secret := range []string{"private-gpu-10-42.internal", "super-secret-pass", "ops:", "8443", key} {
+				if strings.Contains(output, secret) {
+					t.Error("custom discovery exposed private endpoint or credential data")
+				}
+			}
+		})
 	}
 }
 

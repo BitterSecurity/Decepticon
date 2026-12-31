@@ -137,6 +137,21 @@ class ImagePathTests(unittest.TestCase):
         for command in ("check", "test", "clippy"):
             self.assertIn(f"cargo +1.100 {command} --locked --all-targets", commands)
 
+    def test_custom_openai_shared_rule_and_fixture_trigger_all_consumers(self) -> None:
+        shared_rule = "packages/decepticon-core/decepticon_core/types/custom_openai.py"
+        shared_fixture = "runtime/quantum-agent/fixtures/custom_openai_cases.json"
+        self.assertIn(shared_rule, self.docker["litellm"])
+        for name in ("quantum-litellm-inventory", "release-proxy-qualification"):
+            with self.subTest(workflow=name):
+                workflow = yaml.load(
+                    WORKFLOW.with_name(f"{name}.yml").read_text(), Loader=yaml.BaseLoader
+                )
+                self.assertIn(shared_rule, workflow["on"]["pull_request"]["paths"])
+        for lane in ("python", "cli", "launcher", "rust"):
+            with self.subTest(lane=lane):
+                self.assertTrue(matches(self.app[lane], shared_fixture))
+        self.assertTrue(matches(self.app["python"], "scripts/generate_custom_openai_rule.py"))
+
     def test_new_unmatched_copy_fails_source_coverage(self) -> None:
         image = "skillogy"
         dockerfile = (ROOT / "containers" / f"{image}.Dockerfile").read_text()

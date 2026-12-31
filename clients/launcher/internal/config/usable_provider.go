@@ -223,7 +223,10 @@ func ProviderProblem(env map[string]string, homeDir, method string) string {
 		if problem := fieldsProblem(env, "CUSTOM_OPENAI_API_BASE", "CUSTOM_OPENAI_API_KEY"); problem != "" {
 			return problem
 		}
-		return optionalFieldsProblem(env, "CUSTOM_OPENAI_MODEL")
+		if ResolveCustomOpenAIRoute(env) == "" {
+			return "CUSTOM_OPENAI_MODEL is a placeholder"
+		}
+		return ""
 	case "openai_compat_gateway_api":
 		if problem := fieldsProblem(env, "OPENAI_COMPAT_GATEWAY_API_BASE", "OPENAI_COMPAT_GATEWAY_API_KEY"); problem != "" {
 			return problem

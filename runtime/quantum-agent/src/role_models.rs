@@ -7,6 +7,9 @@ use std::{
 
 use serde::Deserialize;
 
+#[path = "custom_openai_rule.rs"]
+mod custom_openai_rule;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Profile {
     Eco,
@@ -139,6 +142,11 @@ fn configured(value: Option<String>) -> Option<String> {
 
 fn configured_model(value: Option<String>) -> Option<String> {
     configured(value).filter(|v| !is_placeholder_model_id(v))
+}
+
+/// Resolve the custom model with the shared generated rule.
+fn custom_openai_model(env: &impl Fn(&str) -> Option<String>) -> Option<String> {
+    custom_openai_rule::resolve_custom_openai_route(env)
 }
 
 fn real_key(value: &str, prefixes: &[String]) -> bool {
@@ -485,15 +493,7 @@ impl RoleModelCatalog {
                 &["llamacpp/"],
                 &[],
             ),
-            "custom_openai_api" => {
-                // Real base and key are required; the model may be left
-                // empty for the default, but an explicit placeholder
-                // model blocks the provider like any local endpoint.
-                category_state(env, &["CUSTOM_OPENAI_API_BASE"], &[]) == Field::Real
-                    && env("CUSTOM_OPENAI_API_KEY").is_some_and(|v| real_key(&v, &[]))
-                    && category_state(env, &["CUSTOM_OPENAI_MODEL"], &["custom/"])
-                        != Field::Placeholder
-            }
+            "custom_openai_api" => custom_openai_rule::is_custom_openai_configured(env),
             "openai_compat_gateway_api" => {
                 compat_base_valid(env("OPENAI_COMPAT_GATEWAY_API_BASE"))
                     && env("OPENAI_COMPAT_GATEWAY_API_KEY").is_some_and(|v| real_key(&v, &[]))
@@ -541,12 +541,7 @@ impl RoleModelCatalog {
                 "qwen2.5-coder-7b-instruct-q4_k_m",
                 &["llamacpp/"],
             )),
-            "custom_openai_api" => Some((
-                "custom/",
-                "CUSTOM_OPENAI_MODEL",
-                "gpt-4o-mini",
-                &["custom/"],
-            )),
+            "custom_openai_api" => return custom_openai_model(env),
             _ => None,
         };
         if let Some((prefix, key, default, aliases)) = dynamic {
@@ -971,6 +966,53 @@ mod tests {
         let result = RoleModelCatalog::builtin().resolve(&mixed).unwrap();
         assert_eq!(result["decepticon"].primary, "openai/gpt-5.5");
         assert!(result["decepticon"].fallbacks.is_empty());
+    }
+
+    #[test]
+    fn custom_openai_route_parity() {
+        #[derive(Deserialize)]
+        struct Case {
+            env: HashMap<String, String>,
+            route: Option<String>,
+        }
+        let cases: Vec<Case> =
+            serde_json::from_str(include_str!("../fixtures/custom_openai_cases.json")).unwrap();
+        let catalog = RoleModelCatalog::builtin();
+        for (index, case) in cases.into_iter().enumerate() {
+            let env = |key: &str| case.env.get(key).cloned();
+            assert_eq!(
+                catalog.method_configured("custom_openai_api", &env),
+                case.route.is_some(),
+                "case {index}"
+            );
+            let resolved = catalog
+                .resolve(&env)
+                .ok()
+                .map(|roles| roles["decepticon"].primary.clone());
+            assert_eq!(resolved, case.route, "case {index}");
+            if let Some(route) = case.route.as_ref() {
+                let routes = BTreeSet::from([route.clone()]);
+                let inventory = catalog.resolve_with_routes(&env, &routes).unwrap();
+                assert_eq!(&inventory["decepticon"].primary, route, "case {index}");
+            }
+        }
+    }
+
+    #[test]
+    fn short_keys_do_not_enable_vendors_or_compat() {
+        let env = fixture(&[
+            ("OPENAI_API_KEY", "sk-local"),
+            ("ANTHROPIC_API_KEY", "sk-ant-local"),
+            ("OPENAI_COMPAT_GATEWAY_API_BASE", "http://localhost:9000/v1"),
+            ("OPENAI_COMPAT_GATEWAY_API_KEY", "sk-local"),
+            ("OPENAI_COMPAT_GATEWAY_MODEL", "qwen"),
+        ]);
+        for name in ["openai_api", "anthropic_api", "openai_compat_gateway_api"] {
+            assert!(
+                !RoleModelCatalog::builtin().method_configured(name, &env),
+                "{name}"
+            );
+        }
     }
 
     #[test]

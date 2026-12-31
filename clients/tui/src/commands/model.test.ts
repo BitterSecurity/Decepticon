@@ -57,6 +57,69 @@ it("offers only registered configured routes in the picker", async () => {
   expect(model.complete?.("openai/")).toEqual([]);
 });
 
+function configureCustomOpenAI(base: string, key: string, name: string): void {
+  vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
+  vi.stubEnv("DECEPTICON_LITELLM_MODELS", "");
+  vi.stubEnv("DECEPTICON_MODEL", "");
+  vi.stubEnv("CUSTOM_OPENAI_API_BASE", base);
+  vi.stubEnv("CUSTOM_OPENAI_API_KEY", key);
+  vi.stubEnv("CUSTOM_OPENAI_MODEL", name);
+}
+
+it.each([
+  ["unsloth/Qwen4-35B-A3B-GGUF", "custom/unsloth/Qwen4-35B-A3B-GGUF"],
+  ["", "custom/gpt-4o-mini"],
+  ["custom/qwen3-coder", "custom/qwen3-coder"],
+])("resolves CUSTOM_OPENAI_MODEL=%j to %s with a short key", async (name, route) => {
+  configureCustomOpenAI("http://localhost:9000/v1", "sk-local", name);
+  stubInventory(route);
+
+  expect((await run("")).picker?.options).toContainEqual({ label: route, value: route });
+  expect(model.complete?.("custom/")).toEqual([route]);
+  expect((await run(route)).events.at(-1)).toContain(`Model override set: ${route}`);
+  expect(getModelOverride()).toBe(route);
+});
+
+it.each([
+  { failure: "network", message: "network or timeout error" },
+  { failure: 401, message: "HTTP 401" },
+  { failure: 500, message: "HTTP 500" },
+  { failure: "empty", message: "not registered" },
+])("keeps custom endpoint and credentials private on $failure discovery", async ({ failure, message }) => {
+  const base = "https://ops:super-secret-pass@private-gpu-10-42.internal:8443/v1";
+  const key = "sk-short-secret-99";
+  const master = "sk-master-secret-9999999999999999";
+  const name = "unsloth/Qwen4-35B-A3B-GGUF";
+  configureCustomOpenAI(base, key, name);
+  vi.stubEnv("LITELLM_MASTER_KEY", master);
+  vi.stubEnv("DECEPTICON_LITELLM_URL", "http://127.0.0.1:9400");
+  vi.stubGlobal("fetch", vi.fn(async () => {
+    if (failure === "network") throw new Error("connect ECONNREFUSED 10.42.0.99:8443");
+    if (typeof failure === "number") return new Response(`${base} ${key} ${master}`, { status: failure });
+    return inventory();
+  }));
+  setModelOverride("openai/gpt-5.4");
+
+  const list = await run("");
+  const direct = await run(`custom/${name}`);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  for (const call of [1, 2]) {
+    expect(fetch).toHaveBeenNthCalledWith(call, "http://127.0.0.1:9400/v1/models", expect.any(Object));
+  }
+  expect(list.events.at(-1)).toContain(message);
+  expect(direct.events.at(-1)).toContain(message);
+  expect(getModelOverride()).toBe("openai/gpt-5.4");
+  if (failure === "empty") {
+    expect(list.picker?.options).toEqual([{ label: "Default credential chain", value: "clear" }]);
+  } else {
+    expect(list.picker).toBeUndefined();
+  }
+  const output = JSON.stringify({ list, direct, completions: model.complete?.("") });
+  for (const secret of ["private-gpu-10-42.internal", "super-secret-pass", "ops:", "10.42.0.99", "8443", key, master]) {
+    expect(output).not.toContain(secret);
+  }
+});
+
 it("rejects unconfigured IDs without replacing the active model", async () => {
   vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
   vi.stubEnv("OPENAI_API_KEY", "");

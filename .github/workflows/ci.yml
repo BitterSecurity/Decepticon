@@ -106,6 +106,7 @@ jobs:
               - 'scripts/export_audit_requirements.py'
               - 'scripts/**'
               - 'config/**'
+              - 'runtime/quantum-agent/fixtures/custom_openai_cases.json'
               # tests/ and docker-compose.yml were missing here, so a
               # compose edit could break tests/test_compose_network_isolation.py
               # and no lane would run it. That is how the cli docker.sock
@@ -123,6 +124,7 @@ jobs:
             cli:
               - 'clients/tui/**'
               - 'clients/shared/**'
+              - 'runtime/quantum-agent/fixtures/custom_openai_cases.json'
               - 'package.json'
               - 'package-lock.json'
               - '.github/workflows/ci.yml'
@@ -148,6 +150,7 @@ jobs:
               - '.github/workflows/ci.yml'
             launcher:
               - 'clients/launcher/**'
+              - 'runtime/quantum-agent/fixtures/custom_openai_cases.json'
               - 'scripts/install.sh'
               - 'scripts/install.ps1'
               - 'tests/test_install_transaction.sh'
@@ -196,6 +199,7 @@ jobs:
               - 'config/litellm.yaml'
               - 'config/litellm_dynamic_config.py'
               - 'config/litellm_startup.py'
+              - 'packages/decepticon-core/decepticon_core/types/custom_openai.py'
               - '.github/workflows/ci.yml'
             sandbox:
               - 'containers/sandbox.Dockerfile'

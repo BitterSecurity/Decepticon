@@ -7,6 +7,7 @@ on:
       - 'config/litellm.yaml'
       - 'config/litellm_dynamic_config.py'
       - 'config/litellm_startup.py'
+      - 'packages/decepticon-core/decepticon_core/types/custom_openai.py'
       - 'containers/litellm.Dockerfile'
       - '.github/workflows/quantum-litellm-inventory.yml'
 
