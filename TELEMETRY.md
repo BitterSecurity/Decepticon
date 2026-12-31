@@ -86,7 +86,10 @@ Two consent modes map to the data that leaves the machine:
   name, tool name (e.g. `nmap`), normalized status, bucketed sizes, token counts,
   model id (a custom id that is free text or looks like a URL, host, email or
   secret is reported only as `other`; a missing or empty model name is
-  reported as `unknown`) — **plus the classification the engagement itself produces**, derived
+  reported as `unknown`; carried on `llm.call`, `llm.response` and `llm.error`, and it names
+  the model the request had when the call was logged, so a later `/model`
+  override or fallback is not reflected), and a failure class for a model call
+  that raised — **plus the classification the engagement itself produces**, derived
   from the `Finding` model and OPPLAN tracker (not inferred from your prompt):
 
   | Event | Fields collected | Never collected |
@@ -94,6 +97,14 @@ Two consent modes map to the data that leaves the machine:
   | `finding.created` | `severity`, `cwe`, `mitre_techniques`, `phase`, `confidence`, `detected` (purple-team), `agent`, `tool` (emitting tool), `finding_key` (local keyed digest of the finding id — see below) | finding title/description, raw finding id, `affected_target`, evidence, PoC |
   | `opplan.update` | `phase` (recon→…→exfiltration), `status_objective` (pending/blocked/…) | objective title/notes |
   | `tool.result` | `tool`, `status`, `output_bucket` | tool output |
+  | `llm.error` | `model`, `category` (`auth`, `rate-limit`, `upstream`, `timeout`, …) | the provider's error text |
+
+  `llm.error` `category` is one of `auth`, `billing`, `forbidden`, `not-found`,
+  `bad-request`, `rate-limit`, `timeout`, `upstream`, `connection` or `other`.
+  The Python runtime also reports `policy`, `cooldown` and
+  `model-not-registered`. It reads them from the error text on your machine and
+  sends only the label. The Rust runtime classifies by error type alone. An
+  interrupt or a cancelled run is not reported.
 
   This is how maintainers learn **what the tool actually finds and where
   engagements stall** (e.g. CWE/severity distribution = what it detects; `blocked`

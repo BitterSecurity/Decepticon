@@ -1579,6 +1579,51 @@ _POLICY_REJECTION = re.compile(
 )
 
 
+_STATUS_CATEGORY = {
+    400: "bad-request",
+    401: "auth",
+    402: "billing",
+    403: "forbidden",
+    404: "not-found",
+    408: "timeout",
+    429: "rate-limit",
+}
+
+
+def llm_error_category(exc: BaseException) -> str:
+    """Coarse failure class for telemetry. Never derived text from the error."""
+    seen: BaseException | None = exc
+    chain: list[BaseException] = []
+    while seen is not None and seen not in chain:
+        chain.append(seen)
+        seen = seen.__cause__
+    if any(_is_provider_policy_rejection(e) for e in chain):
+        return "policy"
+    if any(isinstance(e, (LLMTimeoutError, httpx.TimeoutException, TimeoutError)) for e in chain):
+        return "timeout"
+    text = " ".join(str(e) for e in chain).lower()
+    if "no deployments available" in text:
+        return "cooldown"
+    if "invalid model name" in text:
+        return "model-not-registered"
+    for error in chain:
+        status = _provider_status_code(error)
+        if status is None:
+            match = _STATUS_IN_MSG.search(str(error))
+            status = int(match.group(1)) if match else None
+        if status is not None:
+            if status >= 500:
+                return "upstream"
+            return _STATUS_CATEGORY.get(status, "other")
+    if any(
+        isinstance(e, (httpx.TransportError, ConnectionError))
+        or "connection" in type(e).__name__.lower()
+        for e in chain
+    ):
+        return "connection"
+    return "other"
+
+
 def _is_provider_policy_rejection(exc: BaseException) -> bool:
     return bool(_POLICY_REJECTION.search(f"{type(exc).__name__}: {exc}"))
 

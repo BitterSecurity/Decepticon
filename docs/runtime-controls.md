@@ -47,5 +47,6 @@ caps and untracked spend remain fail-closed and visible in the conversation.
 facts. `decepticon doctor --deep --engagement example` reports the configured role
 model/fallback chains and budget configuration without exposing credentials.
 No controls means the existing defaults; no credential or conversation migration
-is required. The OSS installer does not ship a web dashboard. Launcher flags
-apply to the CLI session they start.
+is required. Published `v2.2.2` includes an optional web dashboard, started with
+`/web`; current `main` has removed it. Launcher flags apply to the CLI session
+they start.

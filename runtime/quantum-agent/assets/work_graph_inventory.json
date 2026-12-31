@@ -70,8 +70,8 @@
       {"path":"role_roster.json","sha256":"f241ba4eb2059928179b380f436a67ac7192a22a4ea35e5b1d85f23d0d75d156"}
     ],
     "quantum_api": [
-      {"path":"Cargo.lock","sha256":"c05ecc7d7afb064dc5b14955af729d96bb3b76aefb646d833e9affd79020c08f"},
-      {"path":"Cargo.toml","sha256":"035e0602a4b5461d0d3a60cc81114febcb0436f1a8f531f2f7ccff25d846186b"},
+      {"path":"Cargo.lock","sha256":"59b4df2fdb525e56eaca2ed9b22c731d54027cf865970a80835c2c6fd3906377"},
+      {"path":"Cargo.toml","sha256":"5d1fe7cd35d579a699619becec4325389799e9992884d1b623534e19d3a6d683"},
       {"path":"assets/work_quantum_api_contract.json","sha256":"c798a820fbc3fe3950157c8afaf7c1c15879468df5d9e1757f04afd07de089f2"}
     ],
     "observation_policy": [
