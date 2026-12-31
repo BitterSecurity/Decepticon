@@ -148,7 +148,7 @@ func evaluateOnboardGate(in onboardGateInput) onboardGateResult {
 	if contains(in.Methods, methodOllamaLocal) {
 		if in.OllamaProbe != nil && len(in.OllamaProbe.ToolCapableModels) == 0 {
 			res.Problems = append(res.Problems,
-				ollamaUnusableError(*in.OllamaProbe, in.Env["OLLAMA_API_BASE"]).Error())
+				ollamaUnusableError(*in.OllamaProbe).Error())
 		} else if in.Ollama != nil && in.Ollama.Warning != "" {
 			res.Problems = append(res.Problems, in.Ollama.Warning)
 		}
@@ -189,15 +189,15 @@ func appendEndpointVerdict(res onboardGateResult, in onboardGateInput, method, k
 	case !probe.Reachable:
 		res.Warnings = append(res.Warnings, fmt.Sprintf(
 			"could not reach the %s endpoint from this host (%v) — keeping the configuration, since the endpoint may only be reachable from inside the Decepticon containers (container network / VPN). Verify it answers before the first run.",
-			method, probe.Err))
+			method, modelProbeProblem(probe.Err)))
 	case probe.Status != http.StatusOK:
 		res.Warnings = append(res.Warnings, fmt.Sprintf(
 			"the %s endpoint answered HTTP %d on /models — keeping the configuration; some gateways do not implement /models. Verify the base URL and %s before the first run.",
 			method, probe.Status, modelField))
 	case len(probe.Models) > 0 && !contains(probe.Models, strings.TrimSpace(in.Env[modelField])):
 		res.Warnings = append(res.Warnings, fmt.Sprintf(
-			"%s %q is not in the endpoint's model list (%s) — keeping it, since gateways often serve unlisted aliases. Double-check the model id if the first call fails.",
-			modelField, strings.TrimSpace(in.Env[modelField]), summarizeModels(probe.Models)))
+			"%s does not match any of the %d listed model IDs. Keeping the configured alias. Check the model ID if the first call fails.",
+			modelField, len(probe.Models)))
 	}
 	return res
 }

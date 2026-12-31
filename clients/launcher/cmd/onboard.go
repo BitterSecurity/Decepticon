@@ -1510,7 +1510,7 @@ func buildOllamaModelField(probe ollamaProbeResult, selected *string) huh.Field 
 // ollamaUnusableError surfaces the post-form remediation when the user
 // picked Ollama but the probe found nothing usable. Two flavors so the
 // hint matches whichever in-form Note was shown.
-func ollamaUnusableError(probe ollamaProbeResult, baseURL string) error {
+func ollamaUnusableError(probe ollamaProbeResult) error {
 	if probe.Reachable {
 		return fmt.Errorf(
 			"Ollama selected but no tool-capable models found on the host.\n" +
@@ -1519,14 +1519,5 @@ func ollamaUnusableError(probe ollamaProbeResult, baseURL string) error {
 				"  ollama pull qwen3-coder:30b\n" +
 				"  ollama show qwen3-coder:30b   # capabilities should list 'tools'")
 	}
-	return fmt.Errorf(
-		"Ollama selected but the host probe could not reach %s.\n"+
-			"Make sure Ollama is running and bound to all interfaces (the\n"+
-			"default 127.0.0.1 binding is invisible to containers), then\n"+
-			"pull a tool-capable model and re-run:\n\n"+
-			"  OLLAMA_HOST=0.0.0.0:11434 ollama serve\n"+
-			"  ollama pull qwen3-coder:30b\n"+
-			"  ollama show qwen3-coder:30b   # capabilities should list 'tools'\n"+
-			"  decepticon onboard --reset",
-		baseURL)
+	return fmt.Errorf("Ollama selected but the host probe could not reach the server. Check OLLAMA_API_BASE and confirm Ollama is running before retrying onboarding.")
 }

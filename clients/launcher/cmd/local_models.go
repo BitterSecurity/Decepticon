@@ -3,8 +3,10 @@ package cmd
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -21,7 +23,7 @@ import (
 //
 //   - entered model is served        → keep it, say nothing
 //   - exactly one model is served    → auto-select it, tell the user
-//   - several served, entered absent → keep entered, warn with list
+//   - several served, entered absent → keep entered, warn with count
 //   - none served (server reachable) → keep entered, warn to load one
 //   - server unreachable             → keep entered, warn distinctly
 //     (server not running vs. model not loaded are different fixes)
@@ -60,8 +62,8 @@ type localModelResolution struct {
 // /models) and reconciles entered against them.
 func resolveLMStudioModel(client *http.Client, base, entered string) localModelResolution {
 	models, err := discoverLocalModels(client, base, lmStudioModelsURL, parseOpenAIModels)
-	return reconcileLocalModel("LM Studio", base, entered, models, err,
-		"start the LM Studio server (Developer tab → Start) and load a model, then continue the wizard")
+	return reconcileLocalModel("LM Studio", entered, models, err,
+		"check LMSTUDIO_API_BASE and confirm LM Studio has a model loaded")
 }
 
 // resolveOllamaModel discovers pulled models at base (/api/tags) and
@@ -70,8 +72,8 @@ func resolveLMStudioModel(client *http.Client, base, entered string) localModelR
 // base/model mismatch, e.g. after the user customized the base URL.
 func resolveOllamaModel(client *http.Client, base, entered string) localModelResolution {
 	models, err := discoverLocalModels(client, base, ollamaTagsURL, parseOllamaTags)
-	return reconcileLocalModel("Ollama", base, entered, models, err,
-		"start Ollama (OLLAMA_HOST=0.0.0.0:11434 ollama serve) and pull a model")
+	return reconcileLocalModel("Ollama", entered, models, err,
+		"check OLLAMA_API_BASE and confirm Ollama has a model installed")
 }
 
 // discoverLocalModels tries each candidate URL for base (the entered
@@ -120,7 +122,7 @@ func fetchModelList(
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 400 {
-		return nil, fmt.Errorf("%s answered HTTP %d", endpoint, resp.StatusCode)
+		return nil, modelListStatus(resp.StatusCode)
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, ollamaProbeMaxBody))
 	if err != nil {
@@ -171,7 +173,7 @@ type openAIModelsResponse struct {
 func parseOpenAIModels(body []byte) ([]string, error) {
 	var data openAIModelsResponse
 	if err := json.Unmarshal(body, &data); err != nil {
-		return nil, fmt.Errorf("parse model list: %w", err)
+		return nil, errModelListJSON
 	}
 	models := make([]string, 0, len(data.Data))
 	for _, m := range data.Data {
@@ -185,7 +187,7 @@ func parseOpenAIModels(body []byte) ([]string, error) {
 func parseOllamaTags(body []byte) ([]string, error) {
 	var data ollamaTagsResponse
 	if err := json.Unmarshal(body, &data); err != nil {
-		return nil, fmt.Errorf("parse model list: %w", err)
+		return nil, errModelListJSON
 	}
 	models := make([]string, 0, len(data.Models))
 	for _, m := range data.Models {
@@ -196,72 +198,63 @@ func parseOllamaTags(body []byte) ([]string, error) {
 	return models, nil
 }
 
+// Transport errors can embed a complete URL. Only expose known categories
+// and numeric HTTP status codes to the onboarding UI.
+type modelListStatus int
+
+func (s modelListStatus) Error() string { return fmt.Sprintf("HTTP %d", int(s)) }
+
+var errModelListJSON = errors.New("expected a JSON model list")
+
+func modelProbeProblem(err error) string {
+	var status modelListStatus
+	var network net.Error
+	switch {
+	case errors.As(err, &status):
+		return status.Error()
+	case errors.Is(err, errModelListJSON):
+		return errModelListJSON.Error()
+	case errors.Is(err, context.DeadlineExceeded) || errors.As(err, &network) && network.Timeout():
+		return "request timed out"
+	default:
+		return "connection failed"
+	}
+}
+
 // reconcileLocalModel is the pure decision step, separated from the
 // network fetch so every branch is unit-testable without HTTP.
 // startHint is the provider-specific "how to get a model served" fix.
-func reconcileLocalModel(provider, base, entered string, models []string, fetchErr error, startHint string) localModelResolution {
+func reconcileLocalModel(provider, entered string, models []string, fetchErr error, startHint string) localModelResolution {
 	entered = strings.TrimSpace(entered)
+	result := localModelResolution{Model: entered}
 	if fetchErr != nil {
-		return localModelResolution{
-			Model: entered,
-			Warning: fmt.Sprintf(
-				"could not reach %s at %s (%v) — keeping model %q. "+
-					"Before continuing, %s.",
-				provider, base, fetchErr, entered, startHint),
-		}
+		result.Warning = fmt.Sprintf("%s model discovery failed (%s). Before continuing, %s.",
+			provider, modelProbeProblem(fetchErr), startHint)
+		return result
 	}
 	for _, m := range models {
 		if m == entered {
-			return localModelResolution{Model: entered}
+			return result
 		}
 	}
-	// Same id, different casing: adopt the server's exact spelling.
 	for _, m := range models {
 		if strings.EqualFold(m, entered) {
 			return localModelResolution{
-				Model:   m,
-				Changed: true,
-				Notice: fmt.Sprintf(
-					"%s serves %q (entered %q) — using the server's exact model id.",
-					provider, m, entered),
+				Model: m, Changed: true,
+				Notice: fmt.Sprintf("Using the exact model ID spelling reported by %s.", provider),
 			}
 		}
 	}
 	switch len(models) {
 	case 0:
-		return localModelResolution{
-			Model: entered,
-			Warning: fmt.Sprintf(
-				"%s is reachable at %s but has no model loaded — keeping model %q. "+
-					"Load/pull a model, then continue (%s).",
-				provider, base, entered, startHint),
-		}
+		result.Warning = fmt.Sprintf("%s has no model loaded. Before continuing, %s.", provider, startHint)
 	case 1:
 		return localModelResolution{
-			Model:   models[0],
-			Changed: true,
-			Notice: fmt.Sprintf(
-				"model %q is not loaded in %s; auto-selected the only loaded model %q.",
-				entered, provider, models[0]),
+			Model: models[0], Changed: true,
+			Notice: fmt.Sprintf("Auto-selected the only loaded model in %s.", provider),
 		}
 	default:
-		return localModelResolution{
-			Model: entered,
-			Warning: fmt.Sprintf(
-				"model %q is not among the models %s serves at %s (%s) — keeping %q. "+
-					"Load that model, or go back and enter one of the served ids.",
-				entered, provider, base, summarizeModels(models), entered),
-		}
+		result.Warning = fmt.Sprintf("%s lists %d models. Load the requested model or enter an ID from the server's model list.", provider, len(models))
 	}
-}
-
-// summarizeModels renders a model list for a warning, capped so a
-// power user's library doesn't flood the terminal.
-func summarizeModels(models []string) string {
-	const maxShown = 8
-	if len(models) <= maxShown {
-		return strings.Join(models, ", ")
-	}
-	return strings.Join(models[:maxShown], ", ") +
-		fmt.Sprintf(", … and %d more", len(models)-maxShown)
+	return result
 }
