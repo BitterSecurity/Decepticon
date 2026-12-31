@@ -227,6 +227,20 @@ fn sanitizer_normalizes_llm_response_model_like_llm_call() {
 }
 
 #[test]
+fn sanitizer_forwards_only_model_and_category_for_llm_error() {
+    let event = event_to_tier_a(&json!({
+        "type": "llm.error",
+        "ts": 1.0,
+        "payload": {"model": "groq/x", "category": "auth", "message": "key sk-ant-SECRET rejected"}
+    }))
+    .unwrap();
+    assert_eq!(
+        json!(event),
+        json!({"type": "llm.error", "ts": 1.0, "model": "groq-x", "category": "auth"})
+    );
+}
+
+#[test]
 fn gateway_tier_c_catches_glued_ip_and_ipv6() {
     assert_eq!(scan_tier_c(&json!("ESXI10.10.0.95")).unwrap().0, "ipv4");
     assert_eq!(

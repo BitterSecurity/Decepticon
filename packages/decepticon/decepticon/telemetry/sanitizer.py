@@ -33,6 +33,7 @@ _KNOWN_TYPES = frozenset(
         "tool.result",
         "llm.call",
         "llm.response",
+        "llm.error",
         "finding.created",
         "opplan.update",
     }
@@ -191,6 +192,11 @@ def event_to_tier_a(record: dict[str, Any]) -> dict[str, Any] | None:
             total = usage.get("total_tokens") or usage.get("total")
             if isinstance(total, int):
                 ev["tokens"] = total
+    elif etype == "llm.error":
+        ev["model"] = model_id(p.get("model"))
+        category = slug(p.get("category"))
+        if category:
+            ev["category"] = category
     # MITRE / CWE / CVE pass-through — forwarded only when the source payload
     # already carries them.
     for key, pat, limit in (

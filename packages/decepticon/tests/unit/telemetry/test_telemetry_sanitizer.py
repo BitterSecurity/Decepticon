@@ -115,6 +115,31 @@ def test_llm_response_model_is_normalized_like_llm_call(payload: dict, expected:
         assert ev["model"] == expected
 
 
+def test_llm_error_forwards_only_model_and_category() -> None:
+    ev = event_to_tier_a(
+        {
+            "type": "llm.error",
+            "ts": 1.0,
+            "payload": {
+                "model": "groq/x",
+                "category": "auth",
+                "message": "key sk-ant-SECRET rejected",
+            },
+        }
+    )
+    assert ev == {"type": "llm.error", "ts": 1.0, "model": "groq-x", "category": "auth"}
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected"),
+    [({"model": "http://10.0.0.1:8000/v1"}, "other"), ({}, "unknown")],
+)
+def test_llm_error_model_is_normalized_like_llm_call(payload: dict, expected: str) -> None:
+    ev = event_to_tier_a({"type": "llm.error", "ts": 1.0, "payload": payload})
+    assert ev is not None
+    assert ev["model"] == expected
+
+
 def test_mitre_cwe_cve_passthrough_when_present() -> None:
     ev = event_to_tier_a(
         {
