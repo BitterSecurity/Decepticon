@@ -24,8 +24,9 @@ gateway_id       = "decepticon-gateway"
 
 [openshell.drivers.podman]
 default_image         = "ghcr.io/bittersecurity/decepticon-sandbox:latest"
-sandbox_runtime_image = "quay.io/ai-openshell/sandbox:0.1.12"
-supervisor_image      = "quay.io/ai-openshell/supervisor:0.1.12"
+# Baked into the Decepticon gateway image (containers/openshell-gateway.Dockerfile).
+sandbox_runtime_path  = "/usr/local/libexec/openshell/openshell-sandbox"
+supervisor_image      = "quay.io/ai-openshell/supervisor:0.1.15"
 image_pull_policy     = "if_not_present"
 grpc_endpoint         = ""
 ssh_socket_path       = "/run/openshell/ssh.sock"

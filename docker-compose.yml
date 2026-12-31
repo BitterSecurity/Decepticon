@@ -516,7 +516,12 @@ services:
   # passes that path to the compute daemon as a host-side bind source, so the
   # two paths must match (named volumes can't satisfy this).
   openshell-gateway-init:
-    image: quay.io/ai-openshell/gateway:${OPENSHELL_GATEWAY_TAG:-0.1.12}
+    # Official OpenShell 0.1.15 gateway plus the Docker and Podman drivers,
+    # which OpenShell no longer publishes (containers/openshell-gateway.Dockerfile).
+    build: &openshell-gateway-build
+      context: .
+      dockerfile: containers/openshell-gateway.Dockerfile
+    image: ghcr.io/bittersecurity/decepticon-openshell-gateway:${DECEPTICON_VERSION:-latest}
     container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-openshell-init
     # One-shot: generate the sandbox JWT signing keys (idempotent; kept if present).
     command: ["generate-certs", "--output-dir", "${OPENSHELL_DATA_DIR:-/var/lib/openshell}/tls"]
@@ -535,7 +540,8 @@ services:
       - openshell
 
   openshell-gateway:
-    image: quay.io/ai-openshell/gateway:${OPENSHELL_GATEWAY_TAG:-0.1.12}
+    build: *openshell-gateway-build
+    image: ghcr.io/bittersecurity/decepticon-openshell-gateway:${DECEPTICON_VERSION:-latest}
     container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-openshell-gateway
     depends_on:
       openshell-gateway-init:
