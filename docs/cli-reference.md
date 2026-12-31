@@ -157,7 +157,14 @@ file hashes.
 `restore` loads the dump into an empty database named by `TARGET_URI`. Create
 that database first. Restore refuses a target that already has tables, and
 refuses a target that has another client session. It never drops the source
-database and never runs `pg_restore --clean`. On success it prints the target
+database and never runs `pg_restore --clean`. The dump runs in one transaction.
+If a SQL statement fails during `pg_restore`, PostgreSQL rolls back the
+changes from that transaction. Check the target before retrying. The separate
+content check runs after commit, so a failed content check can leave a
+populated database. Keep that database for diagnosis and use a new empty
+target for a retry.
+
+On success it prints the target
 database name and that session checkpoints were restored from the named
 snapshot. It also prints that LangGraph `langgraph_data`, WorkStore, leftover
 volumes, workspace files, and live runtime state were not restored.

@@ -345,6 +345,7 @@ fn restore(snapshot: &Path, target: &str) -> io::Result<()> {
             "--dbname",
             target,
             "--no-owner",
+            "--single-transaction",
             "--exit-on-error",
             &dump_arg,
         ],

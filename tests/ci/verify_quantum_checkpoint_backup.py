@@ -144,6 +144,27 @@ class QuantumCheckpointBackupTests(unittest.TestCase):
             "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()",
         )
 
+    def test_restore_error_rolls_back_created_tables_and_allows_retry(self) -> None:
+        src, dst = db_uri(self.src), db_uri(self.dst)
+        self.cli("backup", src, str(self.snapshot))
+        create_database(self.dst)
+        # A view passes the public-table preflight but conflicts with the last
+        # table in this dump, after pg_restore has created earlier tables.
+        psql(dst, "CREATE VIEW store AS SELECT 42 AS marker")
+        failed = self.cli("restore", str(self.snapshot), dst, status=1)
+        self.assertIn("pg_restore failed", failed.stderr)
+        self.assertNotIn("restored database", failed.stdout)
+        self.assertEqual(psql(dst, "SELECT marker FROM store"), "42")
+        self.assertEqual(
+            psql(dst, "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"), "0"
+        )
+        self.cli("validate", src, str(self.snapshot))
+
+        psql(dst, "DROP VIEW store")
+        self.cli("restore", str(self.snapshot), dst)
+        for table in TABLES:
+            self.assertEqual(psql(dst, f'SELECT body FROM "{table}"'), "original")
+
     def test_backup_refuses_a_live_source_and_validate_detects_change(self) -> None:
         src = db_uri(self.src)
         holder = subprocess.Popen(
