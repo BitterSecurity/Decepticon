@@ -508,9 +508,11 @@ class Proof:
         )
         return hashes
 
-    def target_thread_fingerprint(self, install: Install, phase: str) -> dict[str, object]:
-        """Hash one candidate thread's persisted rows inside its PostgreSQL server."""
-        thread_id = str(uuid.UUID(self.candidate_thread))
+    def target_thread_fingerprint(
+        self, install: Install, phase: str, *, thread: str | None = None
+    ) -> dict[str, object]:
+        """Hash one thread's persisted rows inside the candidate PostgreSQL server."""
+        thread_id = str(uuid.UUID(self.candidate_thread if thread is None else thread))
         tables = {
             "thread": ("lgs_thread", "thread_id"),
             "checkpoints": ("checkpoints", "checkpoint_ns, checkpoint_id"),
@@ -566,7 +568,7 @@ class Proof:
         if valid:
             valid = all(
                 isinstance(row, dict)
-                and isinstance(row.get("rows"), int)
+                and type(row.get("rows")) is int
                 and isinstance(row.get("sha256"), str)
                 and re.fullmatch(r"[0-9a-f]{64}", row["sha256"])
                 for row in result.values()
@@ -970,17 +972,28 @@ class Proof:
         self.install_candidate_files()
 
         migrate = [str(install.launcher), "migrate"]
-        code, output = install.answer_prompt("migrate-yes", migrate, b"y")
+        if self.args.start_fresh:
+            code, output = install.answer_prompt("fresh-decision", migrate, b"n")
+            self.require(
+                "upgrade",
+                "operator explicitly declined import on the first prompt",
+                code == 0
+                and "No, start fresh" in output
+                and "Python checkpoints were not migrated. Originals stay readable." in output,
+                {"exit": code},
+            )
+        else:
+            code, output = install.answer_prompt("migrate-yes", migrate, b"y")
         self.source_sha256["after-migrate"] = self.source_hashes(self.project, "upgrade")
         self.require(
             "upgrade",
             "v2 source files are byte-identical after the migration attempt",
             self.source_sha256["after-migrate"] == self.source_sha256["before"],
         )
-        migrated = self.check(
+        migrated = not self.args.start_fresh and self.check(
             "upgrade", "`decepticon migrate` keeps saved conversations", code == 0, output[-900:]
         )
-        if not migrated:
+        if not self.args.start_fresh and not migrated:
             # What an operator can still do: keep the old history where it is.
             code, output = install.answer_prompt("migrate-no", migrate, b"n")
             self.check(
@@ -1022,6 +1035,24 @@ class Proof:
         elif started:
             self.restart_candidate(before)
 
+    def check_excluded_thread(self, phase: str, thread: str, token: str) -> None:
+        """A 404 alone cannot distinguish missing state from denied access."""
+        self.require(phase, "authenticated client for the fresh installation", bool(token))
+        state = self.conversation(self.install, thread, token)
+        self.check(
+            phase,
+            "declined thread is absent from candidate API",
+            state.get("status") == 404,
+            state.get("status"),
+        )
+        rows = self.target_thread_fingerprint(self.install, phase, thread=thread)
+        self.check(
+            phase,
+            "no declined thread or checkpoint rows in candidate database",
+            set(rows) == {"thread", "checkpoints", "blobs", "writes"}
+            and all(type(r.get("rows")) is int and r["rows"] == 0 for r in rows.values()),
+        )
+
     def restart_candidate(self, before: dict[str, object]) -> None:
         phase = "candidate-restart"
         install = self.install
@@ -1041,6 +1072,9 @@ class Proof:
             phase, "original conversations available for comparison", bool(before["threads"])
         )
         for thread, saved in before["threads"].items():
+            if self.args.start_fresh:
+                self.check_excluded_thread(phase, thread, token)
+                continue
             now = self.conversation(install, thread, token)
             self.check(
                 phase,
@@ -1076,6 +1110,8 @@ class Proof:
             "operator settings survive candidate restart",
             not lost_env_keys(before["env"], install.env),
         )
+        if self.args.start_fresh:
+            self.probe_source_preflight(phase)
         self.source_sha256["after-candidate-restart"] = self.source_hashes(self.project, phase)
         self.check(
             phase,
@@ -1116,6 +1152,9 @@ class Proof:
             ),
         )
         for thread, saved in before["threads"].items():
+            if self.args.start_fresh:
+                self.check_excluded_thread("upgrade", thread, token)
+                continue
             now = self.conversation(install, thread, token)
             self.check(
                 "upgrade",
@@ -2386,6 +2425,7 @@ class Proof:
                 stub.shutdown()
             report = {
                 "scenario": "historical-round-trip" if self.args.round_trip else "forward-upgrade",
+                "start_fresh": self.args.start_fresh,
                 "dataset": self.args.dataset,
                 "workspace": self.args.workspace,
                 "restart_before_upgrade": self.args.restart_before_upgrade,
@@ -2423,7 +2463,22 @@ def main() -> int:
         "--stub-host", help="host IPv4 reachable from Docker; default: host route address"
     )
     parser.add_argument("--keep", action="store_true", help="keep containers and volumes")
-    return Proof(parser.parse_args()).run()
+    parser.add_argument(
+        "--start-fresh",
+        action="store_true",
+        help="decline import at the first prompt in a separate unscoped installation",
+    )
+    args = parser.parse_args()
+    if args.start_fresh and (
+        args.round_trip
+        or args.workspace != "unscoped"
+        or args.dataset != "conversation"
+        or args.restart_before_upgrade
+    ):
+        parser.error(
+            "--start-fresh requires the forward unscoped conversation fixture without a prior restart"
+        )
+    return Proof(args).run()
 
 
 if __name__ == "__main__":

@@ -10,6 +10,36 @@ from scripts.qualification.v222_upgrade_rollback import Proof
 
 
 class CandidateRestartTests(unittest.TestCase):
+    def test_decline_requires_authenticated_absence_and_all_four_tables(self):
+        for status, missing, count, expected in [
+            (404, False, 0, True),
+            (403, False, 0, False),
+            (200, False, 0, False),
+            (404, True, 0, False),
+            (404, False, 1, False),
+            (404, False, False, False),
+        ]:
+            with (
+                self.subTest(status=status, missing=missing, count=count),
+                redirect_stdout(StringIO()),
+            ):
+                proof = Proof.__new__(Proof)
+                proof.install = Mock()
+                proof.checks = []
+                proof.conversation = Mock(return_value={"status": status})
+                tables = {key: {"rows": 0} for key in ("thread", "checkpoints", "blobs", "writes")}
+                tables["writes"]["rows"] = count
+                if missing:
+                    del tables["blobs"]
+                proof.target_thread_fingerprint = Mock(return_value=tables)
+                proof.check_excluded_thread("upgrade", "old", "stub")
+                proof.target_thread_fingerprint.assert_called_once_with(
+                    proof.install, "upgrade", thread="old"
+                )
+                self.assertEqual(all(c["passed"] for c in proof.checks), expected)
+                with self.assertRaises(RuntimeError):
+                    proof.check_excluded_thread("upgrade", "old", "")
+
     def test_restart_requires_both_generations_and_different_start(self):
         from tempfile import TemporaryDirectory
 
@@ -28,6 +58,7 @@ class CandidateRestartTests(unittest.TestCase):
                 proof = Proof.__new__(Proof)
                 proof.checks = []
                 proof.project = "test"
+                proof.args = Mock(start_fresh=False)
                 proof.candidate_thread = "new"
                 proof.candidate_conversation = {
                     "status": 200,

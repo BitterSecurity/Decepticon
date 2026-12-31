@@ -8,6 +8,14 @@ workspace files, settings and v2 source hashes. A failed startup still fails
 qualification. This does not establish reverse compatibility, restoration
 after a failed upgrade or interrupted graph resumption.
 
+CI also uses a separate unscoped v2 installation with `--start-fresh`.
+The first migration answer must decline the import. An authenticated 404
+and zero rows for the original thread in all four PostgreSQL tables are
+required before creating a new chat and after restarting v3. The seven
+source hashes must match and the read-only helper must still decode the
+original store. This does not test a user-facing export. The third fixture
+keeps the legacy scope unapproved and reports startup failures separately.
+
 The rollback measurements below belong to the historical `--round-trip`
 scenario. CI no longer runs that scenario. Its failures remain recorded.
 
@@ -782,7 +790,7 @@ unavailable. Neither rollback path could test a candidate-only conversation.
 The later restart refused a source changed by v2 writes. The failed readback
 examples printed by the earlier unit test step were synthetic negative cases.
 
-The workflow now runs two disposable installations with independent project
+The earlier workflow ran two disposable installations with independent project
 names, backups and reports. The unscoped chat has no target file. The legacy
 case retains its original synthetic file and checks that unattended startup
 refuses it. Neither run grants approval. A refusal still fails the legacy

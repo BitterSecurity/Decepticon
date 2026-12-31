@@ -80,6 +80,15 @@ jobs:
             --launcher "$RUNNER_TEMP/decepticon-candidate" \
             --workspace unscoped --tag 3.0.0-dev \
             --report-dir "$RUNNER_TEMP/upgrade-report/unscoped"
+      - name: Decline import on a separate installation and restart the candidate
+        if: ${{ !cancelled() && (steps.unscoped.outcome == 'success' || steps.unscoped.outcome == 'failure') }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/qualification/v222_upgrade_rollback.py \
+            --launcher "$RUNNER_TEMP/decepticon-candidate" \
+            --workspace unscoped --start-fresh --tag 3.0.0-dev \
+            --report-dir "$RUNNER_TEMP/upgrade-report/fresh"
       - name: Check the separate legacy installation without approving its scope
         if: ${{ !cancelled() && (steps.unscoped.outcome == 'success' || steps.unscoped.outcome == 'failure') }}
         shell: bash
