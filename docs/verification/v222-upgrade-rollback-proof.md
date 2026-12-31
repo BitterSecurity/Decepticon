@@ -938,3 +938,23 @@ requires no target extension. This is an in-memory check for the original
 roster on stopped systems. Journal verification and the comparison snapshot
 are separate transactions. It does not archive the records, select a shared
 current version, replace a receipt, import a thread or permit startup.
+
+### Persistence after an explicit v2 replay
+
+The backup fixture records the ordinary rollback read before attempting any
+replay. Only a 404 in the disposable unscoped restore triggers the synthetic
+chat replay. It cannot turn the original failed read into a pass. A partial
+201 response fails the replay check even if some state is readable.
+
+Before sending another stub turn, the harness stops and starts the restored
+v2 server and requires a different Docker start time for the same Compose
+project and service. It checks the checkpoint object and thread identity,
+full message objects and all v2 values against the immediate v2 read. Both
+snapshots must have empty next and task lists and an explicit boolean false
+for authorization. Missing or ambiguous values block continuation. The
+follow-up must retain both ordered turns without granting approval.
+
+These checks measure persistence of the v2 representation. They do not
+establish equivalence to the candidate state, preserve omitted skill metadata
+or restore the candidate checkpoint history. Only fixed field categories
+and aggregate outcomes are reported.

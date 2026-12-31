@@ -10,6 +10,109 @@ from scripts.qualification.v222_upgrade_rollback import Proof
 
 
 class RollbackReadbackTests(unittest.TestCase):
+    def test_replay_requires_fresh_server_and_exact_unapproved_checkpoint(self):
+        from copy import deepcopy
+
+        from scripts.qualification.v222_upgrade_rollback import ANSWER, CANDIDATE_QUESTION, QUESTION
+
+        messages = [
+            {"type": "human", "content": CANDIDATE_QUESTION},
+            {"type": "ai", "content": ANSWER},
+        ]
+        candidate = {
+            "values": {"messages": messages, "private-key": "private-value"},
+            "next": [],
+            "tasks": [],
+        }
+        saved = {
+            "values": {"messages": messages, "authorization_confirmed": False},
+            "checkpoint": {"thread_id": "candidate", "checkpoint_id": "checkpoint"},
+            "next": [],
+            "tasks": [],
+        }
+        project = "dcrollback123456b"
+        for case in (
+            "ok",
+            "stale",
+            "other-project",
+            "partial",
+            "missing",
+            "approved",
+            "integer",
+            "input-approval",
+            "pending",
+            "wrong-thread",
+            "no-id",
+            "different-id",
+            "message",
+            "values",
+            "restart-failed",
+            "missing-answer",
+        ):
+            with self.subTest(case=case), redirect_stdout(StringIO()):
+                proof = Proof.__new__(Proof)
+                proof.args = Mock(workspace="unscoped")
+                proof.checks = []
+                proof.diagnostics = []
+                proof.candidate_thread = "candidate"
+                proof.candidate_state = deepcopy(candidate)
+                proof.restored_project = project
+                install = proof.restored = Mock()
+                install.env = {
+                    "DECEPTICON_COMPOSE_PROJECT": project,
+                    "DECEPTICON_STACK_NAME": project,
+                }
+                old = f"{project} langgraph true 2026-12-31T01:00:00.000000000Z"
+                new = old.replace("01:00", "02:00")
+                if case == "other-project":
+                    old = old.replace(project, "unknown")
+                install.run.side_effect = [(0, old), (0, ""), (0, old if case == "stale" else new)]
+                install.serve.return_value = (1 if case == "restart-failed" else 0, "")
+                after = deepcopy(saved)
+                if case == "missing":
+                    del after["values"]["authorization_confirmed"]
+                if case == "approved":
+                    after["values"]["authorization_confirmed"] = True
+                if case == "integer":
+                    after["values"]["authorization_confirmed"] = 0
+                if case == "input-approval":
+                    proof.candidate_state["values"]["authorization_confirmed"] = True
+                if case == "pending":
+                    after["tasks"] = [{"name": "private-value"}]
+                if case == "wrong-thread":
+                    after["checkpoint"]["thread_id"] = "other"
+                if case == "no-id":
+                    del after["checkpoint"]["checkpoint_id"]
+                if case == "different-id":
+                    after["checkpoint"]["checkpoint_id"] = "another"
+                if case == "message":
+                    after["values"]["messages"][1]["content"] = "changed"
+                if case == "values":
+                    after["values"]["other"] = "private-value"
+                continued = deepcopy(saved)
+                if case != "missing-answer":
+                    continued["values"]["messages"].extend(
+                        [{"type": "human", "content": QUESTION}, {"type": "ai", "content": ANSWER}]
+                    )
+                install.request.side_effect = [
+                    (201 if case == "partial" else 200, {}),
+                    (200, saved),
+                    (200, after),
+                    (200, [{"assistant_id": "agent", "graph_id": "decepticon"}]),
+                    (200, {}),
+                    (200, continued),
+                ]
+                proof.probe_reverse_state(install)
+                self.assertTrue(proof.checks)
+                self.assertEqual(all(c["passed"] for c in proof.checks), case == "ok")
+                self.assertEqual(
+                    any(c.args[1].endswith("/runs/wait") for c in install.request.call_args_list),
+                    case in {"ok", "missing-answer"},
+                )
+                if case == "input-approval":
+                    install.request.assert_not_called()
+                self.assertNotIn("private-", str(proof.diagnostics) + str(proof.checks))
+
     def test_assistant_inventory_is_keyed_and_bounded(self):
         from scripts.qualification.v222_upgrade_rollback import assistant_inventory
 

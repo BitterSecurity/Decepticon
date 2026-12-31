@@ -1040,15 +1040,140 @@ class Proof:
 
     # Rollback
 
+    def restored_server_start(self, install: Install, label: str) -> str | None:
+        """Identify the running v2 service in the disposable backup project only."""
+        project = self.restored_project
+        if (
+            install is not self.restored
+            or install.env.get("DECEPTICON_COMPOSE_PROJECT") != project
+            or install.env.get("DECEPTICON_STACK_NAME") != project
+        ):
+            return None
+        code, output = install.run(
+            label,
+            [
+                "docker",
+                "inspect",
+                "--type",
+                "container",
+                "--format",
+                '{{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.service"}} {{.State.Running}} {{.State.StartedAt}}',
+                f"decepticon-{project}-langgraph",
+            ],
+        )
+        parts = output.split()
+        if (
+            code
+            or len(parts) != 4
+            or parts[:3] != [project, "langgraph", "true"]
+            or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z", parts[3])
+        ):
+            return None
+        return parts[3]
+
+    def restart_replayed_chat(self, install: Install, state: dict, previous: str) -> bool:
+        """Check the v2 replay across a real stop/start before any follow-up run."""
+        phase = "rollback-from-backup"
+        code, _ = install.run("replay-stop", [str(install.launcher), "stop"])
+        if not self.check(phase, "replayed v2 server stops", code == 0, code):
+            return False
+        code, _ = install.serve("replay-restart")
+        current = self.restored_server_start(install, "replay-after-start") if code == 0 else None
+        if not self.check(
+            phase,
+            "replayed v2 server has a new start time",
+            current is not None and current != previous,
+            code,
+        ):
+            return False
+        status, after = install.request("GET", f"/threads/{self.candidate_thread}/state")
+        if not self.check(
+            phase,
+            "replayed chat reads back after restart",
+            status == 200 and isinstance(after, dict),
+            status,
+        ):
+            return False
+        before_values = state.get("values")
+        after_values = after.get("values")
+        if not self.check(
+            phase,
+            "both replay snapshots have values",
+            isinstance(before_values, dict) and isinstance(after_values, dict),
+        ):
+            return False
+
+        def checkpoint(snapshot):
+            cp = snapshot.get("checkpoint")
+            if not isinstance(cp, dict) or cp.get("thread_id") != self.candidate_thread:
+                return None
+            key = cp.get("checkpoint_id")
+            return key if isinstance(key, str) and key.strip() else None
+
+        def exact(a, b):
+            # Python equality alone accepts False == 0 and True == 1.
+            return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
+
+        prior = checkpoint(state)
+        messages = before_values.get("messages")
+        results = {
+            "same_checkpoint": prior is not None
+            and prior == checkpoint(after)
+            and exact(state["checkpoint"], after["checkpoint"]),
+            "same_messages": isinstance(messages, list)
+            and bool(messages)
+            and exact(messages, after_values.get("messages")),
+            "same_values": exact(before_values, after_values),
+            "idle": all(
+                snapshot.get(k) == [] for snapshot in (state, after) for k in ("next", "tasks")
+            ),
+            "authorization_false": all(
+                values.get("authorization_confirmed") is False
+                for values in (before_values, after_values)
+            ),
+        }
+        self.diagnostic(phase, "v2 replay after restart", results)
+        return self.check(
+            phase,
+            "v2 replay retains checkpoint, messages and values without approval or pending work",
+            all(results.values()),
+            results,
+        )
+
     def probe_reverse_state(self, install: Install) -> None:
         """Try the pinned v2 bulk-state API only in the isolated backup restore."""
         values = self.candidate_state.get("values")
         if not self.candidate_thread or not isinstance(values, dict):
+            self.check(
+                "rollback-from-backup", "candidate snapshot available for isolated replay", False
+            )
             self.diagnostic(
                 "rollback-from-backup",
                 "v2 accepts candidate current state through its public API",
                 {"available": False},
             )
+            return
+        if not self.check(
+            "rollback-from-backup",
+            "replay input is the unscoped synthetic chat without an approval claim",
+            install is self.restored
+            and self.args.workspace == "unscoped"
+            and values.get("authorization_confirmed", False) is False
+            and self.candidate_state.get("next") == []
+            and self.candidate_state.get("tasks") == []
+            and isinstance(values.get("messages"), list)
+            and len(values["messages"]) == 2
+            and all(isinstance(m, dict) for m in values["messages"])
+            and [[m.get("type"), m.get("content")] for m in values["messages"]]
+            == [["human", CANDIDATE_QUESTION], ["ai", ANSWER]],
+        ):
+            return
+        previous = self.restored_server_start(install, "replay-before-create")
+        if not self.check(
+            "rollback-from-backup",
+            "replay uses the isolated running v2 server",
+            previous is not None,
+        ):
             return
         status, _ = install.request(
             "POST",
@@ -1111,17 +1236,20 @@ class Proof:
                 "input_only_nonempty_fields": sum(
                     not empty_state_value(values[key]) for key in input_only
                 ),
-                # Field names are part of the public graph schema. This probe
-                # uses a fresh synthetic conversation; never log state values.
+                # Never reflect extension-defined keys or state values.
                 "input_only_nonempty_field_names": sorted(
-                    key for key in input_only if not empty_state_value(values[key])
+                    key if key == "skills_metadata" else "other"
+                    for key in input_only
+                    if not empty_state_value(values[key])
                 ),
                 "read_only_fields": len(read_only),
                 "read_only_nonempty_fields": sum(
                     not empty_state_value(read_values[key]) for key in read_only
                 ),
                 "read_only_nonempty_field_names": sorted(
-                    key for key in read_only if not empty_state_value(read_values[key])
+                    key if key == "authorization_confirmed" else "other"
+                    for key in read_only
+                    if not empty_state_value(read_values[key])
                 ),
                 "changed_shared_nonmessage_fields": sum(
                     values[key] != read_values[key] for key in shared_fields if key != "messages"
@@ -1138,12 +1266,17 @@ class Proof:
                 and output_projection == input_projection,
             },
         )
-        if (
-            status != 200
-            or read_status != 200
-            or not input_projection
-            or output_projection != input_projection
+        if not self.check(
+            "rollback-from-backup",
+            "explicit replay creates the complete synthetic conversation",
+            status == 200
+            and read_status == 200
+            and bool(input_projection)
+            and output_projection == input_projection,
+            {"create_status": status, "read_status": read_status},
         ):
+            return
+        if not self.restart_replayed_chat(install, state, previous):
             return
         search_status, assistants = install.request("POST", "/assistants/search", {"limit": 100})
         agent = (
@@ -1193,6 +1326,17 @@ class Proof:
             },
         )
 
+        self.check(
+            "rollback-from-backup",
+            "restarted replay keeps both turns in order without approval",
+            run_status == 200
+            and after_status == 200
+            and isinstance(after_values, dict)
+            and after_values.get("authorization_confirmed") is False
+            and after_projection == input_projection + [["human", QUESTION], ["ai", ANSWER]],
+            {"run_status": run_status, "read_status": after_status},
+        )
+
     def verify_old(self, phase: str, install: Install, before: dict[str, object]) -> None:
         code, output = install.serve(f"{phase}-serve")
         if not self.check(phase, "v2.2.2 `serve` starts again", code == 0, output[-900:]):
@@ -1230,7 +1374,7 @@ class Proof:
                     and retained["checkpoints"]["rows"] > 0,
                     "candidate target row or checkpoint set changed",
                 )
-            if phase == "rollback-from-backup":
+            if phase == "rollback-from-backup" and restored.get("status") == 404:
                 self.probe_reverse_state(install)
         status, thread = install.request(
             "POST", "/threads", {"metadata": {"graph_id": "decepticon"}}
