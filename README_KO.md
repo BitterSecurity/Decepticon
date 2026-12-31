@@ -43,15 +43,11 @@
 <a href="#설치">설치</a> · <a href="#claude-code-또는-codex에서-사용">Claude Code &amp; Codex</a> · <a href="#라이브러리로-사용-pip">Python SDK</a> · <a href="#벤치마크">벤치마크</a> · <a href="#왜-decepticon인가">왜 Decepticon인가?</a> · <a href="#문서">문서</a>
 </p>
 
-## CLI 데모
+## Demo
 
 <div align="center">
   <video src="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96" width="800" controls></video>
 </div>
-
-## 웹 데모 · SaaS
-
-이 영상은 이전 상용 서비스의 웹 화면입니다. 오픈소스 설치 프로그램은 위의 CLI를 제공합니다.
 
 <div align="center">
   <video src="https://github.com/user-attachments/assets/7a9b233c-fd72-4633-a408-03953c345a15" width="800" controls></video>
