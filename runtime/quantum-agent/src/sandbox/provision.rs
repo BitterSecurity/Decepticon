@@ -9,15 +9,16 @@ use raw::proto::{Sandbox, SandboxPhase};
 
 use super::admission::{VerifiedRuntime, check_approval_hash, verify_live_runtime};
 use super::policy::compiled_to_proto;
-use super::roe::{WorkspacePolicy, sandbox_binding_digest, sandbox_name};
+use super::reconcile::{Approved, LiveGateway, reconcile};
+use super::roe::{WorkspacePolicy, engagement_digest, sandbox_binding_digest, sandbox_name};
 
-const BINDING_LABEL: &str = "decepticon-binding";
+pub(super) const BINDING_LABEL: &str = "decepticon-binding";
 pub(crate) const DEFAULT_IMAGE: &str = "ghcr.io/bittersecurity/decepticon-sandbox:latest";
-const RPC_TIMEOUT: Duration = Duration::from_secs(30);
+pub(super) const RPC_TIMEOUT: Duration = Duration::from_secs(30);
 const READY_TIMEOUT: Duration = Duration::from_secs(120);
 const READY_POLL: Duration = Duration::from_millis(500);
 
-fn create_request(
+pub(super) fn create_request(
     name: &str,
     workspace: &str,
     binding_digest: &str,
@@ -103,8 +104,32 @@ async fn await_ready(client: &OpenShellClient, name: &str, workspace: &str) -> R
     }
 }
 
-/// Create with the compiled policy in the initial RPC, or verify an existing
-/// exact binding. A mismatched name never triggers an in-place policy update.
+fn image_or_default(image: Option<&str>) -> &str {
+    image
+        .filter(|value| !value.is_empty())
+        .unwrap_or(DEFAULT_IMAGE)
+}
+
+/// Create the sandbox and wait for it to become ready.
+pub(super) async fn create_and_await_ready(
+    client: &OpenShellClient,
+    workspace: &str,
+    request: raw::CreateSandboxRequest,
+) -> Result<(), String> {
+    let name = request.name.clone();
+    let mut grpc = client
+        .raw_grpc_fresh()
+        .await
+        .map_err(|_| "OpenShell sandbox creation authentication unavailable".to_string())?;
+    tokio::time::timeout(RPC_TIMEOUT, grpc.create_sandbox(request))
+        .await
+        .map_err(|_| "OpenShell sandbox creation timed out; outcome may be unknown".to_string())?
+        .map_err(|status| format!("OpenShell sandbox creation failed: {status}"))?;
+    await_ready(client, &name, workspace).await
+}
+
+/// Leave the engagement with one sandbox that carries this approved RoE, then
+/// verify it.
 pub async fn ensure_policy_sandbox(
     client: &OpenShellClient,
     workspace: &str,
@@ -120,6 +145,7 @@ pub async fn ensure_policy_sandbox(
         &policy.compiled.canonical_hash,
         &policy.approval_hash,
     )?;
+    let engagement = engagement_digest(local_path)?;
     let digest = sandbox_binding_digest(
         local_path,
         &policy.compiled.canonical_hash,
@@ -128,14 +154,24 @@ pub async fn ensure_policy_sandbox(
     let compiled = compiled_to_proto(&policy.compiled)?;
     let roe_path = policy.workspace.join("plan/roe.json");
     check_approval_hash(&roe_path, &policy.approval_hash)?;
-    let verified =
-        ensure_bound_sandbox(client, &name, workspace, &digest, image, &compiled).await?;
+    let approved = Approved {
+        workspace,
+        name: &name,
+        engagement: &engagement,
+        binding: &digest,
+        approval: &policy.approval_hash,
+        image: image_or_default(image),
+        policy: &compiled,
+    };
+    reconcile(&LiveGateway { client, workspace }, &approved).await?;
+    let verified = verify_live_runtime(client, &name, workspace, &digest, &compiled).await?;
     check_approval_hash(&roe_path, &policy.approval_hash)?;
     Ok((name, verified))
 }
 
-/// Create a policy-bound sandbox from birth, or verify an existing one.
-/// The caller supplies its policy and any required approval binding.
+/// Create a policy-bound sandbox from birth, or verify an existing one. A
+/// mismatched name never triggers an in-place policy update. The caller
+/// supplies its policy and any required approval binding.
 pub(crate) async fn ensure_bound_sandbox(
     client: &OpenShellClient,
     name: &str,
@@ -149,22 +185,10 @@ pub(crate) async fn ensure_bound_sandbox(
             name,
             workspace,
             binding_digest,
-            image
-                .filter(|value| !value.is_empty())
-                .unwrap_or(DEFAULT_IMAGE),
+            image_or_default(image),
             compiled.clone(),
         )?;
-        let mut grpc = client
-            .raw_grpc_fresh()
-            .await
-            .map_err(|_| "OpenShell sandbox creation authentication unavailable".to_string())?;
-        tokio::time::timeout(RPC_TIMEOUT, grpc.create_sandbox(request))
-            .await
-            .map_err(|_| {
-                "OpenShell sandbox creation timed out; outcome may be unknown".to_string()
-            })?
-            .map_err(|status| format!("OpenShell sandbox creation failed: {status}"))?;
-        await_ready(client, name, workspace).await?;
+        create_and_await_ready(client, workspace, request).await?;
     }
     verify_live_runtime(client, name, workspace, binding_digest, compiled).await
 }

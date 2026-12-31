@@ -206,10 +206,13 @@ async fn live_approved_network_change_updates_the_same_sandbox() {
         }
         let opened = get(&second, "example.org").await;
         let stale = first.daemon.execute("true", Some(30)).await.err();
+        let restarted = self::resolver(&client).resolve(path).await.err();
         eprintln!("after approval: {updated:?}, most at once {most}");
         eprintln!("  example.org: {opened}\n  previous binding: {stale:?}");
+        eprintln!("  restart: {restarted:?}");
 
         check(updated == created && most == 1, "the sandbox was not kept")?;
+        check(restarted.is_none(), "a restart refused the updated sandbox")?;
         check(
             effective(&client, &name).await.0 > version,
             "the sandbox did not get a new policy revision",
@@ -221,6 +224,92 @@ async fn live_approved_network_change_updates_the_same_sandbox() {
     .await;
     cleanup(&client).await;
     result.expect("approved network change");
+}
+
+/// A new approval whose compiled policy is identical still moves the binding.
+#[tokio::test]
+#[ignore = "requires a dedicated OpenShell gateway and a Decepticon sandbox image"]
+async fn live_reapproval_with_the_same_rules_keeps_the_sandbox() {
+    let _serial = GATEWAY.lock().await;
+    let client = dedicated_gateway().await;
+    let workspace = tempfile::tempdir().expect("engagement workspace");
+    let path = workspace.path().to_str().expect("UTF-8 workspace");
+    let result: Result<(), String> = async {
+        let resolver = resolver(&client);
+        approve(workspace.path(), ONE_HOST);
+        let first = resolver.resolve(path).await?;
+        let created = inventory(&client).await;
+        let name = only(&created)?;
+        let version = effective(&client, &name).await.0;
+
+        let roe = workspace.path().join("plan/roe.json");
+        let mut bytes = std::fs::read(&roe).map_err(|error| error.to_string())?;
+        bytes.push(b'\n');
+        std::fs::write(&roe, bytes).map_err(|error| error.to_string())?;
+        let second = resolver.resolve(path).await?;
+        let updated = inventory(&client).await;
+        let written = effective(&client, &name).await.0;
+        let allowed = get(&second, "example.com").await;
+        let stale = first.daemon.execute("true", Some(30)).await.err();
+        eprintln!("same rules: {updated:?}, policy version {version} to {written}");
+        eprintln!("  example.com: {allowed}\n  previous binding: {stale:?}");
+
+        check(updated == created, "the sandbox was not kept")?;
+        check(written == version + 1, "the approval was not recorded")?;
+        check(
+            allowed.contains("http=200"),
+            "the new binding does not operate",
+        )?;
+        check(stale.is_some(), "the previous binding still operates")
+    }
+    .await;
+    cleanup(&client).await;
+    result.expect("same-rules approval");
+}
+
+/// Two calls on one host and one call from a second process apply one approval.
+#[tokio::test]
+#[ignore = "requires a dedicated OpenShell gateway and a Decepticon sandbox image"]
+async fn live_concurrent_resolves_keep_one_sandbox() {
+    let _serial = GATEWAY.lock().await;
+    let client = dedicated_gateway().await;
+    let workspace = tempfile::tempdir().expect("engagement workspace");
+    let path = workspace.path().to_str().expect("UTF-8 workspace");
+    let result: Result<(), String> = async {
+        let host = resolver(&client);
+        approve(workspace.path(), ONE_HOST);
+        host.resolve(path).await?;
+        let created = inventory(&client).await;
+        let name = only(&created)?;
+        let version = effective(&client, &name).await.0;
+
+        approve(workspace.path(), TWO_HOSTS);
+        let other = resolver(&client);
+        let (most, (first, second, third)) = peak(&client, async {
+            tokio::join!(host.resolve(path), host.resolve(path), other.resolve(path))
+        })
+        .await;
+        let updated = inventory(&client).await;
+        let written = effective(&client, &name).await.0;
+        let errors = [
+            first.as_ref().err(),
+            second.as_ref().err(),
+            third.as_ref().err(),
+        ];
+        eprintln!("concurrent: {updated:?}, most at once {most}");
+        eprintln!("  policy version {version} to {written}, errors {errors:?}");
+
+        check(updated == created && most == 1, "the sandbox was not kept")?;
+        check(written == version + 1, "the approval was written twice")?;
+        check(
+            std::sync::Arc::ptr_eq(&first?, &second?),
+            "one host admitted two bindings",
+        )?;
+        third.map(drop)
+    }
+    .await;
+    cleanup(&client).await;
+    result.expect("concurrent resolve");
 }
 
 #[tokio::test]

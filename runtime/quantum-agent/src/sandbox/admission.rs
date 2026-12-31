@@ -14,10 +14,11 @@ use raw::proto::{
 use sha2::{Digest, Sha256};
 
 use super::policy::{compiled_to_proto, effective_policy_matches};
+use super::provision::BINDING_LABEL;
+use super::reconcile::ENGAGEMENT_LABEL;
 use super::roe::{WorkspacePolicy, sandbox_binding_digest, sandbox_name};
 use super::transport::{AdmissionReader, OpenShellAdmission, OpenShellTransport};
 
-const BINDING_LABEL: &str = "decepticon-binding";
 const RPC_TIMEOUT: Duration = Duration::from_secs(30);
 const ADMISSION_TTL: Duration = Duration::from_secs(3600);
 
@@ -145,9 +146,16 @@ fn identity(
     if metadata.workspace != context.workspace {
         return Err("OpenShell sandbox belongs to a different workspace".into());
     }
+    // An engagement's sandbox outlives each approval, so its binding is an
+    // annotation that the gateway rewrites with each approved policy revision.
+    let bindings = if metadata.labels.contains_key(ENGAGEMENT_LABEL) {
+        &metadata.annotations
+    } else {
+        &metadata.labels
+    };
     if metadata.id.is_empty()
         || context.binding_digest.is_empty()
-        || metadata.labels.get(BINDING_LABEL).map(String::as_str) != Some(context.binding_digest)
+        || bindings.get(BINDING_LABEL).map(String::as_str) != Some(context.binding_digest)
     {
         return Err("OpenShell binding does not match owned workspace and policy".into());
     }
@@ -943,6 +951,30 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn an_engagement_sandbox_admits_only_the_annotated_binding() {
+        let (mut sandbox, config, status, policy) = fixture();
+        let metadata = sandbox.metadata.as_mut().unwrap();
+        metadata
+            .labels
+            .insert(ENGAGEMENT_LABEL.into(), "engagement".into());
+        let verify = |sandbox: &Sandbox, binding| {
+            verify_runtime_snapshot(
+                sandbox, &config, &status, sandbox, "default", binding, &policy,
+            )
+        };
+        // The creation-time label admits nothing once an engagement owns it.
+        assert!(verify(&sandbox, "full-binding").is_err());
+        sandbox
+            .metadata
+            .as_mut()
+            .unwrap()
+            .annotations
+            .insert(BINDING_LABEL.into(), "next-binding".into());
+        verify(&sandbox, "next-binding").expect("approved revision");
+        assert!(verify(&sandbox, "full-binding").is_err());
     }
 
     #[test]

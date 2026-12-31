@@ -161,6 +161,36 @@ supervisor (host-net) ──127.0.0.1:8080──▶ host loopback publish ──
 - The `openshell-gateway-init` one-shot runs `generate-certs` to write the
   supervisor JWT signing keys (idempotent; kept if already present).
 
+## Engagement sandbox lifecycle
+
+The Quantum runtime keeps one `dcpt-*` sandbox per engagement. Its name and its
+`decepticon-engagement` label come from `DECEPTICON_RUNTIME_ENGAGEMENT`, or
+from the workspace path when the process is not bound to an engagement. The
+`decepticon-binding` and `decepticon-approval` annotations record which approved
+`plan/roe.json` the sandbox carries.
+
+After the approved RoE changes, the next tool call applies it.
+
+- When only network rules differ, the gateway writes a new policy revision to
+  the same sandbox. Tool calls resume after the sandbox reports that revision
+  as loaded. A revision that fails to load keeps them refused until a new
+  approval or until you delete the sandbox.
+- When filesystem, Landlock or process rules differ, the runtime deletes the
+  sandbox, waits for the deletion, and then creates the replacement. Files
+  written inside the old sandbox, including its `/workspace`, are lost.
+- Tool calls running under the previous approval are refused in both cases.
+- A rebuilt sandbox image reaches an engagement only after you delete its
+  sandbox.
+
+Earlier builds of `main` named `dcpt-*` sandboxes after the policy hash, and no
+tagged release did. One whose binding matches the current RoE is deleted and
+replaced. One that does not match could belong to any engagement, so every
+engagement on the gateway is refused and the error names it. Delete it with
+`openshell sandbox delete NAME`.
+
+The Python provider still names sandboxes after the policy hash. Do not point
+it and the Quantum runtime at one gateway.
+
 ## Security notes
 
 - Default posture in the shipped TOMLs is **authenticated admission**
