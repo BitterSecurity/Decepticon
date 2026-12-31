@@ -77,15 +77,23 @@ endif
 export CLAUDE_CREDENTIALS_VOLUME ?= $(shell test -f $(HOME)/.claude/.credentials.json && echo $(HOME)/.claude/.credentials.json || echo /dev/null)
 export CODEX_AUTH_VOLUME ?= $(shell test -f $(HOME)/.codex/auth.json && echo $(HOME)/.codex/auth.json || echo /dev/null)
 export GROK_AUTH_VOLUME ?= $(shell test -f $(HOME)/.grok/auth.json && echo $(HOME)/.grok/auth.json || echo /dev/null)
-export GEMINI_TOKENS_VOLUME ?= $(or $(wildcard $(HOME)/.config/gemini/tokens.json),/dev/null)
-export COPILOT_TOKENS_VOLUME ?= $(or $(wildcard $(HOME)/.config/copilot/tokens.json),/dev/null)
-export GROK_TOKENS_VOLUME ?= $(or $(wildcard $(HOME)/.config/grok/tokens.json),/dev/null)
-export PERPLEXITY_TOKENS_VOLUME ?= $(or $(wildcard $(HOME)/.config/perplexity/tokens.json),/dev/null)
-# Vertex names its key file in .env; mount that file, as the launcher does.
-# Evaluated once: GNU Make 4.4+ re-expands every exported `?= $(shell)` inside
-# every other one, so each extra line multiplies the shells started per command.
+# Resolve each optional mount once. Recursive exported shell lookups can
+# multiply inside each other on GNU Make 4.4. Keep explicit volume overrides.
+optional_volume = $(or $(shell sh "$(dir $(firstword $(MAKEFILE_LIST)))scripts/optional-credential-volume.sh" $(1)),/dev/null)
+ifndef GEMINI_TOKENS_VOLUME
+export GEMINI_TOKENS_VOLUME := $(call optional_volume,gemini)
+endif
+ifndef COPILOT_TOKENS_VOLUME
+export COPILOT_TOKENS_VOLUME := $(call optional_volume,copilot)
+endif
+ifndef GROK_TOKENS_VOLUME
+export GROK_TOKENS_VOLUME := $(call optional_volume,grok)
+endif
+ifndef PERPLEXITY_TOKENS_VOLUME
+export PERPLEXITY_TOKENS_VOLUME := $(call optional_volume,perplexity)
+endif
 ifndef VERTEX_CREDENTIALS_VOLUME
-export VERTEX_CREDENTIALS_VOLUME := $(shell f=$$(sed -n 's/^GOOGLE_APPLICATION_CREDENTIALS=//p' .env 2>/dev/null | tail -1 | tr -d "\"'\r"); test -f "$$f" && echo "$$f" || echo /dev/null)
+export VERTEX_CREDENTIALS_VOLUME := $(call optional_volume,vertex)
 endif
 export DECEPTICON_LITELLM_USER ?= $(shell if [ "$$(uname -s 2>/dev/null)" = "Linux" ] && [ "$$(id -u)" -gt 0 ] && [ "$$(id -g)" -gt 0 ]; then printf '%s:%s' "$$(id -u)" "$$(id -g)"; else printf '10001:10001'; fi)
 
