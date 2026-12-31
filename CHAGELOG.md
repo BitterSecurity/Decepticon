@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed admission of Podman-backed OpenShell sandboxes from the qualified 0.1.15 gateway and driver build, measured on native rootless Podman ([PR #2248](https://github.com/BitterSecurity/Decepticon/pull/2248); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).
 - Proposed OpenShell 0.1.15 runtime: a Decepticon gateway image adds the Docker and Podman drivers that OpenShell no longer publishes, SDKs move to 0.1.15, and the exact-build Docker identity fallback moves from 0.1.12 to 0.1.15; Podman admission and installed upgrade remain to qualify ([PR #2208](https://github.com/BitterSecurity/Decepticon/pull/2208); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).
 - Proposed recapture of the three site preview screenshots so the fictional sample target uses the reserved `.example` domain ([PR #2245](https://github.com/BitterSecurity/Decepticon/pull/2245)).
 - Proposed correction of the README and three guides: published `v2.2.2` includes the optional web dashboard started with `/web`, while current `main` has removed it ([PR #2244](https://github.com/BitterSecurity/Decepticon/pull/2244)).
