@@ -129,6 +129,45 @@ class LegacyDecisionTests(unittest.TestCase):
 
 
 class CandidateRestartTests(unittest.TestCase):
+    def test_gateway_is_required_before_installation(self):
+        from unittest.mock import patch
+
+        from scripts.qualification.v222_upgrade_rollback import REQUIRED_CANDIDATE_IMAGES
+
+        self.assertIn("openshell-gateway", REQUIRED_CANDIDATE_IMAGES)
+        proof = Proof.__new__(Proof)
+        proof.checks = []
+        proof.args = Mock(tag="test")
+
+        def inspect(argv, **kwargs):
+            missing = argv[-1].endswith("decepticon-openshell-gateway:test")
+            return Mock(
+                returncode=int(missing), stdout="sha256:" + "a" * 64, stderr="private-value"
+            )
+
+        with patch("subprocess.run", side_effect=inspect), redirect_stdout(StringIO()) as log:
+            with self.assertRaisesRegex(RuntimeError, "openshell-gateway"):
+                proof.inspect_candidate_images()
+            self.assertEqual(proof.outcome(), ("failed", 1))
+            self.assertNotIn("private-value", log.getvalue() + str(proof.checks))
+
+    def test_startup_failure_reports_only_known_stages(self):
+        for message, stage in [
+            ("start services: private-value", "start services"),
+            ("service readiness: private-value", "service readiness"),
+            ("private-value", "unclassified"),
+        ]:
+            with self.subTest(stage=stage), redirect_stdout(StringIO()) as log:
+                proof = Proof.__new__(Proof)
+                proof.checks = []
+                proof.args = Mock(workspace="unscoped")
+                proof.install = Mock()
+                proof.install.serve.return_value = (1, message)
+                self.assertFalse(proof.start_candidate())
+                self.assertEqual(proof.outcome(), ("failed", 1))
+                self.assertEqual(proof.checks[-1]["detail"]["stage"], stage)
+                self.assertNotIn("private-value", log.getvalue() + str(proof.checks))
+
     def test_candidate_requires_a_listed_assistant_and_exact_reply(self):
         from scripts.qualification.v222_upgrade_rollback import ANSWER, CANDIDATE_QUESTION
 

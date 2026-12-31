@@ -51,7 +51,9 @@ jobs:
         run: |
           set -euo pipefail
           tag=3.0.0-dev
-          for name in quantum-agent litellm skillogy sandbox; do
+          images=$(python3 -c 'from scripts.qualification.v222_upgrade_rollback import REQUIRED_CANDIDATE_IMAGES as images; print(*images, sep="\n")')
+          mapfile -t names <<< "$images"
+          for name in "${names[@]}"; do
             ref="ghcr.io/bittersecurity/decepticon-${name}:${tag}"
             docker buildx build --platform linux/amd64 --load \
               --file "containers/${name}.Dockerfile" \

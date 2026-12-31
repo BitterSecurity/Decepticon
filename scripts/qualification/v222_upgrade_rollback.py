@@ -41,7 +41,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 SNAPSHOT_HELPER = Path(__file__).resolve().parent / "v222_rollback_snapshot.sh"
 OLD_TAG = "v2.2.2"
-REQUIRED_CANDIDATE_IMAGES = ("quantum-agent", "litellm", "skillogy", "sandbox")
+REQUIRED_CANDIDATE_IMAGES = ("quantum-agent", "litellm", "skillogy", "sandbox", "openshell-gateway")
 SOURCE_FILES = (
     ".langgraph_checkpoint.1.pckl",
     ".langgraph_checkpoint.2.pckl",
@@ -495,7 +495,7 @@ class Proof:
                 "preflight",
                 f"candidate image {ref} is present locally",
                 done.returncode == 0 and bool(re.fullmatch(r"sha256:[0-9a-f]{64}", image_id)),
-                done.stderr[-300:] if done.returncode else image_id,
+                {"exit": done.returncode, "expected": "local candidate image with a SHA-256 ID"},
             )
             images[ref] = image_id
         return images
@@ -1083,9 +1083,28 @@ class Proof:
             )
         code, output = install.serve("new-serve")
         if not legacy:
-            return self.check(
-                phase, "candidate `serve` starts after `migrate`", code == 0, {"exit": code}
-            )
+            detail: dict[str, object] = {"exit": code}
+            if code:
+                # Only report known launcher stages. Compose output can contain secrets.
+                detail["stage"] = next(
+                    (
+                        stage
+                        for stage in (
+                            "prepare OpenShell gateway",
+                            "start services",
+                            "service readiness",
+                            "sync trusted engagement state",
+                            "restore release config",
+                            "container runtime unavailable",
+                            "cannot verify migrated Quantum checkpoints",
+                            "migrated Quantum checkpoint verification failed",
+                        )
+                        if stage + ":" in output
+                    ),
+                    "unclassified",
+                )
+                detail["next"] = "Inspect decepticon doctor and local service logs before retrying"
+            return self.check(phase, "candidate `serve` starts after `migrate`", code == 0, detail)
         # A launcher crash, timeout or successful unattended start cannot
         # establish that the explicit scope decision was enforced.
         self.require(

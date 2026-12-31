@@ -162,7 +162,7 @@ It comments out the three stock LM Studio lines in `.env` and saves a backup.
 Needs Linux, Docker with Compose, the repository with tag `v2.2.2`, access to
 GitHub and `ghcr.io` (including `pkg-containers.githubusercontent.com`), the
 v2.2.2 images, and candidate images tagged
-`ghcr.io/bittersecurity/decepticon-{quantum-agent,litellm,skillogy,sandbox}:<tag>`.
+`ghcr.io/bittersecurity/decepticon-{quantum-agent,litellm,skillogy,sandbox,openshell-gateway}:<tag>`.
 Run one copy at a time: the OpenShell gateway uses fixed host ports.
 The model stub binds the host's outbound IPv4 address and verifies access
 from a disposable Docker container before touching the old installation.
@@ -194,7 +194,7 @@ CLI. A client without the installed Quantum API token must receive 401; the
 authorized client must still complete the API checks. Work started on the
 candidate must remain readable after rollback for that preservation check to
 pass. Before installing the disposable old release, the script checks that
-the four required candidate images are present locally and records their
+the five required candidate images are present locally and records their
 immutable local image IDs in `report.json`. Those IDs identify what this host
 ran; they do not establish a GHCR digest or prove which source built an image.
 The historical results above predate these script changes and cannot qualify
@@ -202,9 +202,10 @@ a newer candidate.
 
 For a source candidate, `.github/workflows/installed-upgrade-qualification.yml`
 runs the same harness on a disposable Ubuntu Docker runner when the workflow or
-harness changes. It builds the four required images from the exact checkout,
-then builds the launcher and attempts the ordinary-chat upgrade and both
-rollback checks. The job preserves only `report.json` as an artifact, without
+harness changes. The build and local image checks share the same list of
+candidate images, including the OpenShell gateway. The job builds the launcher
+and checks import, starting fresh, and refusal of an unapproved legacy scope
+on separate installations. The job preserves only `report.json` as an artifact, without
 the throwaway installation home, backup archives, or command logs. A failed
 run is evidence of its recorded refusal, not a release qualification. Even a
 passing source run would need separate downloaded release artifact and GHCR
