@@ -119,7 +119,7 @@ blue = ["bs-autobot>=0.1.1"]
 # the compiled RoE policy into the SDK's SandboxSpec proto and manages the
 # sandbox lifecycle. Without it the openshell provider stays unavailable.
 # Pin the SDK to the gateway's qualified release. The compose stack uses 0.1.11.
-openshell = ["openshell==0.1.11"]
+openshell = ["openshell==0.1.15"]
 all = ["decepticon[neo4j,telemetry,mcp,blue,openshell]"]
 
 [project.scripts]

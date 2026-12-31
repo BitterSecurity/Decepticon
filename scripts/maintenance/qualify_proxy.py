@@ -13,6 +13,16 @@ FIXTURE = r"""
 import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
 class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path != '/v1/models':
+            self.send_error(404)
+            return
+        data = json.dumps({'object': 'list', 'data': [{'id': 'fixture-model', 'object': 'model'}]}).encode()
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
         print(json.dumps([self.path, body.get('model'), self.headers.get('Authorization')]), flush=True)
@@ -52,6 +62,7 @@ def main():
     fixture = f"{network}-fixture"
     proxy = f"{network}-proxy"
     legacy_proxy = f"{network}-legacy-proxy"
+    lmstudio_proxy = f"{network}-lmstudio-proxy"
     config = Path("config/litellm.yaml").resolve()
     subprocess.run(
         ["docker", "network", "create", "--internal", network],
@@ -224,13 +235,99 @@ def main():
             != logs.splitlines()
         ):
             raise ValueError("legacy placeholder-only env reached the upstream fixture")
+
+        # Standard LM Studio onboarding writes base, selected model and a
+        # sentinel key. The proxy must register that route without an
+        # additional DECEPTICON_MODEL override, then return its first reply.
+        subprocess.run(
+            [
+                "docker",
+                "run",
+                "-d",
+                "--name",
+                lmstudio_proxy,
+                "--network",
+                network,
+                "-v",
+                f"{config}:/app/config.yaml:ro",
+                "-e",
+                "LITELLM_MASTER_KEY=sk-fixture-master",
+                "-e",
+                "OPENAI_API_KEY=your-openai-api-key",
+                "-e",
+                "DECEPTICON_AUTH_PRIORITY=lmstudio_local",
+                "-e",
+                "LMSTUDIO_API_BASE=http://fixture:18080/v1",
+                "-e",
+                "LMSTUDIO_MODEL=fixture-model",
+                "-e",
+                "LMSTUDIO_API_KEY=lm-studio",
+                "--entrypoint",
+                "python",
+                image,
+                "/app/litellm_startup.py",
+                "--config",
+                "/app/config.yaml",
+                "--port",
+                "4000",
+            ],
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+        for attempt in range(90):
+            try:
+                lmstudio_models = json.loads(
+                    subprocess.check_output(
+                        ["docker", "exec", lmstudio_proxy, "python", "-c", CLIENT, "/v1/models"],
+                        stderr=subprocess.DEVNULL,
+                        timeout=10,
+                    )
+                )
+                break
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                if attempt < 89:
+                    time.sleep(2)
+        else:
+            raise TimeoutError("candidate LiteLLM did not become ready with LM Studio env")
+        if {entry["id"] for entry in lmstudio_models["data"]} != {"lm_studio/fixture-model"}:
+            raise ValueError("LM Studio onboarding did not register its selected proxy route")
+        lmstudio_response = json.loads(
+            subprocess.check_output(
+                [
+                    "docker",
+                    "exec",
+                    lmstudio_proxy,
+                    "python",
+                    "-c",
+                    CLIENT,
+                    "/v1/chat/completions",
+                    "completion",
+                    "lm_studio/fixture-model",
+                ],
+                stderr=subprocess.DEVNULL,
+                timeout=15,
+            )
+        )
+        if lmstudio_response["choices"][0]["message"]["content"] != "fixture response":
+            raise ValueError("LM Studio route did not return its first fixture response")
+        requests = [
+            json.loads(line)
+            for line in subprocess.check_output(["docker", "logs", fixture], text=True).splitlines()
+        ]
+        if len(requests) != 2 or requests[1][:2] != ["/v1/chat/completions", "fixture-model"]:
+            raise ValueError(
+                f"LM Studio proxy did not reach the intended fixture model: {requests!r}"
+            )
         print(
-            "Candidate LiteLLM returned one custom fixture response; legacy placeholder-only env advertised no routes."
+            "Candidate LiteLLM returned custom and LM Studio fixture responses; legacy placeholder-only env advertised no routes."
         )
     finally:
         subprocess.run(["docker", "logs", proxy], check=False)
         subprocess.run(["docker", "logs", legacy_proxy], check=False)
-        subprocess.run(["docker", "rm", "-f", proxy, legacy_proxy, fixture], check=False)
+        subprocess.run(["docker", "logs", lmstudio_proxy], check=False)
+        subprocess.run(
+            ["docker", "rm", "-f", proxy, legacy_proxy, lmstudio_proxy, fixture], check=False
+        )
         subprocess.run(["docker", "network", "rm", network], check=False)
 
 

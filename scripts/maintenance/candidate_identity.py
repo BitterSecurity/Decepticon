@@ -11,7 +11,9 @@ from pathlib import Path
 FILES = ("docker-compose.yml", "config/litellm.yaml", ".env.example")
 SERVICES = {
     "litellm": "decepticon-litellm",
-    "sandbox": "decepticon-sandbox",
+    "openshell-sandbox-image": "decepticon-sandbox",
+    "openshell-gateway-init": "decepticon-openshell-gateway",
+    "openshell-gateway": "decepticon-openshell-gateway",
     "langgraph": "decepticon-quantum-agent",
     "time-window-resumer": "decepticon-quantum-agent",
     "skillogy": "decepticon-skillogy",
@@ -163,6 +165,12 @@ def verify(root, record, rendered, tag, registry):
         expected = f"{registry}/{name}:{tag[1:]}"
         if services[service].get("image") != expected or name not in images:
             raise ValueError(f"candidate image mismatch for {service}")
+    sandbox_image = f"{registry}/decepticon-sandbox:{tag[1:]}"
+    sandbox_environment = services["langgraph"].get("environment", {})
+    if sandbox_environment.get("DECEPTICON_OPENSHELL_IMAGE") != sandbox_image:
+        raise ValueError("candidate engagement sandbox image mismatch")
+    if sandbox_environment.get("DECEPTICON_PUBLIC_WEB_IMAGE") != sandbox_image:
+        raise ValueError("candidate web sandbox image mismatch")
     require_quantum_commands(services)
     for service, definition in services.items():
         image = definition.get("image", "")

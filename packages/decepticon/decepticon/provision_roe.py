@@ -13,6 +13,7 @@ import typer
 from decepticon._private_file import protect_file
 from decepticon.authorization import OperatorRoEError, validate_operator_roe
 from decepticon_core.types.engagement import RoE
+from decepticon_core.utils.trusted_state import TrustedStateError, publish_trusted_roe
 
 app = typer.Typer(add_completion=False)
 
@@ -47,6 +48,7 @@ def main(
             raise typer.BadParameter(
                 "plan/roe.json already exists; provisioning never overwrites authorization."
             )
+        publish_trusted_roe(str(workspace), payload)
         # Link a complete, private file exclusively: readers never see partial JSON,
         # and an existing authorization (including a symlink) cannot be replaced.
         with tempfile.NamedTemporaryFile(dir=plan, prefix=".roe-", delete=True) as staged:
@@ -57,7 +59,7 @@ def main(
             staged.flush()
             os.fsync(staged.fileno())
             os.link(staged.name, destination)
-    except (OSError, OperatorRoEError) as exc:
+    except (OSError, OperatorRoEError, TrustedStateError) as exc:
         raise typer.BadParameter(str(exc)) from exc
     typer.echo(f"Provisioned {destination}. The middleware enforces this scope.")
 

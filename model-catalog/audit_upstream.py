@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Prepare a provider-aware LiteLLM map review; never change runtime routes."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+FIELDS = (
+    "input_cost_per_token",
+    "output_cost_per_token",
+    "cache_read_input_token_cost",
+    "cache_creation_input_token_cost",
+    "max_input_tokens",
+    "max_output_tokens",
+    "mode",
+    "deprecation_date",
+)
+REVIEW_LEAD_DAYS = 30
+DIRECT_PREFIXES = {
+    "openai": ("gpt-",),
+    "anthropic": ("claude-", "anthropic/claude-"),
+    "gemini": ("gemini/",),
+    "mistral": ("mistral/",),
+}
+
+
+def build_report(catalog: dict, upstream: dict, *, as_of: date | None = None) -> dict:
+    as_of = as_of or datetime.now(timezone.utc).date()
+    records = {}
+    past_due_deprecations = {}
+    upcoming_deprecations = {}
+    mapped_keys = set()
+    for model in catalog["models"]:
+        identity = model["id"]
+        provider, bare = identity.split("/", 1)
+        key = next(
+            (
+                name
+                for name in (identity, bare)
+                if isinstance(upstream.get(name), dict)
+                and upstream[name].get("litellm_provider") == provider
+            ),
+            None,
+        )
+        if key is None:
+            continue
+        mapped_keys.add(key)
+        entry = upstream[key]
+        fields = {name: entry[name] for name in FIELDS if name in entry}
+        deprecation = fields.get("deprecation_date")
+        if deprecation is not None:
+            if not isinstance(deprecation, str):
+                raise ValueError(f"Invalid deprecation date for {identity}: {deprecation!r}")
+            try:
+                due = date.fromisoformat(deprecation)
+            except ValueError as error:
+                raise ValueError(
+                    f"Invalid deprecation date for {identity}: {deprecation!r}"
+                ) from error
+            if due <= as_of:
+                past_due_deprecations[identity] = deprecation
+            elif (due - as_of).days <= REVIEW_LEAD_DAYS:
+                upcoming_deprecations[identity] = deprecation
+        differences = {
+            name: {"catalog": model["info"][name], "upstream": value}
+            for name, value in fields.items()
+            if name in model["info"]
+            and model["info"][name] != value
+            and not (
+                isinstance(value, (int, float))
+                and isinstance(model["info"][name], (int, float))
+                and math.isclose(model["info"][name], value, rel_tol=1e-12, abs_tol=0)
+            )
+        }
+        records[identity] = {"upstream_key": key, "fields": fields}
+        if differences:
+            records[identity]["review_differences"] = differences
+    catalog_ids = {m["id"] for m in catalog["models"]}
+    candidates = sorted(
+        key
+        for key, value in upstream.items()
+        if isinstance(value, dict)
+        and (provider := value.get("litellm_provider")) in DIRECT_PREFIXES
+        and key.startswith(DIRECT_PREFIXES[provider])
+        and key not in mapped_keys
+        and key not in catalog_ids
+    )
+    return {
+        "schema_version": 1,
+        "policy": "Review only: upstream data never changes routing or billing automatically.",
+        "catalog_count": len(catalog["models"]),
+        "mapped_count": len(records),
+        "records": records,
+        "past_due_deprecations": past_due_deprecations,
+        "upcoming_deprecations": upcoming_deprecations,
+        "unlisted_upstream_keys": candidates,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--map", required=True, type=Path)
+    parser.add_argument("--commit", required=True)
+    parser.add_argument("--as-of", type=date.fromisoformat, help="UTC review date (YYYY-MM-DD)")
+    parser.add_argument("--catalog", type=Path, default=Path("model-catalog/catalog.json"))
+    parser.add_argument("--output", type=Path, default=Path("model-catalog/upstream-review.json"))
+    args = parser.parse_args()
+    if len(args.commit) != 40 or any(c not in "0123456789abcdef" for c in args.commit):
+        parser.error("--commit must be a full lowercase Git SHA")
+    source = args.map.read_bytes()
+    report = build_report(
+        json.loads(args.catalog.read_text()), json.loads(source), as_of=args.as_of
+    )
+    prior = json.loads(args.output.read_text()) if args.output.exists() else None
+
+    def comparable(value: dict) -> dict:
+        return {k: v for k, v in value.items() if k != "upstream_source"}
+
+    if prior is not None and comparable(prior) == report:
+        print("No relevant LiteLLM map changes")
+        return
+    report["upstream_source"] = {
+        "repository": "BerriAI/litellm",
+        "commit": args.commit,
+        "path": "model_prices_and_context_window.json",
+        "sha256": hashlib.sha256(source).hexdigest(),
+    }
+    args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
+    print(
+        f"Review snapshot: {report['mapped_count']}/{report['catalog_count']} direct matches; "
+        f"{len(report['unlisted_upstream_keys'])} unlisted keys; "
+        f"{len(report['past_due_deprecations'])} past-due and "
+        f"{len(report['upcoming_deprecations'])} upcoming deprecation signals"
+    )
+
+
+if __name__ == "__main__":
+    main()

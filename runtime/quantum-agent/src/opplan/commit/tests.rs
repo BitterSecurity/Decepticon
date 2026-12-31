@@ -230,6 +230,7 @@ fn new_plan_assigns_server_id_and_resolves_fact_producer() {
     });
     let prepared = prepare(&json!({}), args.as_object().unwrap(), || "server-id".into()).unwrap();
     assert_eq!(prepared.plan.revision, 1);
+    assert_eq!(prepared.plan.engagement_name, "demo");
     assert_eq!(prepared.plan.objectives[0].id, "server-id");
     assert_eq!(prepared.plan.facts[0].producer_id, "server-id");
     assert_eq!(prepared.issued, [(0, "server-id".into())]);
@@ -287,4 +288,78 @@ fn unknown_ids_and_new_active_nodes_are_rejected() {
             .unwrap(),
         "New objective new-id must start pending."
     );
+}
+
+#[test]
+fn model_title_does_not_replace_the_session_slug() {
+    let args = json!({
+        "expected_revision":0,
+        "objectives":[objective()],
+        "engagement_name":"Demo web assessment"
+    });
+    let prepared = prepare(
+        &json!({"engagement_name":"demo-eng"}),
+        args.as_object().unwrap(),
+        || "server-id".into(),
+    )
+    .unwrap();
+    assert_eq!(prepared.plan.engagement_name, "demo-eng");
+}
+
+#[test]
+fn bound_runtime_survives_the_turn_after_a_titled_commit() {
+    let module = module_path!().split_once("::").expect("crate path").1;
+    let output = std::process::Command::new(std::env::current_exe().expect("test binary"))
+        .args([
+            "--exact",
+            "--ignored",
+            &format!("{module}::bound_runtime_commit_child"),
+        ])
+        .env("DECEPTICON_RUNTIME_ENGAGEMENT", "demo-eng")
+        .output()
+        .expect("run child test");
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success() && text.contains("1 passed"),
+        "{text}"
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs a launcher-bound process; run by bound_runtime_survives_the_turn_after_a_titled_commit"]
+async fn bound_runtime_commit_child() {
+    let backend: BackendRef = Arc::new(EngagementBackend::new(Arc::new(StateBackend), false));
+    let graph = build_agent(AgentBuild {
+        model: Arc::new(CommittingModel(AtomicUsize::new(0))),
+        role: "decepticon".into(),
+        system_prompt: "Coordinator".into(),
+        backend,
+        subagents: vec![],
+        tools: vec![],
+        model_info: ModelInfo::default(),
+        step_budget: None,
+        budget: None,
+        sandbox_notification: None,
+        model_override: None,
+        run_controls: None,
+    })
+    .unwrap();
+    // The model commits with engagement_name "demo" and is then called again.
+    let state = crate::search::runtime::unfinished_close::from_graph(
+        graph,
+        "bound-commit",
+        json!({
+            "messages":[{"role":"user","content":"plan"}],
+            "engagement_name":"demo-eng",
+            "workspace_path":"/workspace"
+        }),
+    )
+    .await;
+    assert_eq!(state["plan_revision"], 1);
+    assert_eq!(state["engagement_name"], "demo-eng");
+    let content = state["files"]["/workspace/plan/opplan.json"]["content"]
+        .as_str()
+        .expect("checkpointed file");
+    let disk: Value = serde_json::from_str(content).unwrap();
+    assert_eq!(disk["engagement_name"], "demo-eng");
 }

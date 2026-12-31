@@ -1,13 +1,260 @@
 package cmd
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
 )
+
+func TestLMStudioContainerRouteBlocksUnreachableModelBeforeEngagement(t *testing.T) {
+	env := map[string]string{
+		"DECEPTICON_AUTH_PRIORITY": "lmstudio_local",
+		"LMSTUDIO_API_BASE":        "http://host.docker.internal:1234/v1",
+		"LMSTUDIO_MODEL":           "fixture-model",
+	}
+	called := 0
+	probe := func(_ context.Context, service string, command ...string) ([]byte, error) {
+		called++
+		if service != "litellm" || len(command) < 3 || command[0] != "python" {
+			t.Fatalf("probe must run in LiteLLM, got %s %v", service, command)
+		}
+		return []byte("unreachable\n"), nil
+	}
+	err := verifyLMStudioContainerRoute(context.Background(), env, "", probe)
+	if err == nil || !strings.Contains(err.Error(), "LiteLLM container") || !strings.Contains(err.Error(), "rootless Docker") || !strings.Contains(err.Error(), "host address") || !strings.Contains(err.Error(), "Serve on Local Network") || !strings.Contains(err.Error(), "API token") {
+		t.Fatalf("expected container-reachability guidance, got %v", err)
+	}
+	if called != 1 {
+		t.Fatalf("expected one container probe, got %d", called)
+	}
+
+	for _, status := range []string{"ready", "model_missing", "no_models"} {
+		probe := func(context.Context, string, ...string) ([]byte, error) { return []byte(status + "\n"), nil }
+		err := verifyLMStudioContainerRoute(context.Background(), env, "", probe)
+		if (err == nil) != (status == "ready") {
+			t.Fatalf("status %s: got %v", status, err)
+		}
+	}
+	checks := 0
+	probe = func(context.Context, string, ...string) ([]byte, error) {
+		checks++
+		if checks == 1 {
+			return []byte("ready\n"), nil
+		}
+		return []byte("route_missing\n"), nil
+	}
+	if err := verifyLMStudioContainerRoute(context.Background(), env, "", probe); err == nil ||
+		!strings.Contains(err.Error(), "LiteLLM has no route") {
+		t.Fatalf("upstream-only success must not pass without a proxy route, got %v", err)
+	}
+	probe = func(context.Context, string, ...string) ([]byte, error) {
+		return nil, errors.New("compose exec failed")
+	}
+	if err := verifyLMStudioContainerRoute(context.Background(), env, "", probe); err == nil {
+		t.Fatal("compose exec failure must not admit the model route")
+	}
+}
+
+func TestLMStudioContainerRouteSkippedWithoutSelection(t *testing.T) {
+	env := map[string]string{"DECEPTICON_AUTH_PRIORITY": "anthropic_api"}
+	err := verifyLMStudioContainerRoute(context.Background(), env, "", func(context.Context, string, ...string) ([]byte, error) {
+		t.Fatal("LM Studio not selected; container probe must not run")
+		return nil, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLMStudioProbesDoNotForwardCredentialsOnRedirect(t *testing.T) {
+	python, err := exec.LookPath("python3")
+	if err != nil {
+		python, err = exec.LookPath("python")
+	}
+	if err != nil {
+		t.Skip("Python is required to run the container probe scripts")
+	}
+	seen := make(chan string, 2)
+	destination := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen <- r.Header.Get("Authorization")
+		_, _ = w.Write([]byte(`{"data":[{"id":"fixture-model"}]}`))
+	}))
+	defer destination.Close()
+	redirect := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Location", destination.URL+"/v1/models")
+		w.WriteHeader(http.StatusFound)
+	}))
+	defer redirect.Close()
+	t.Setenv("LMSTUDIO_API_BASE", redirect.URL+"/v1")
+	t.Setenv("LMSTUDIO_API_KEY", "synthetic-lm-studio-token")
+	t.Setenv("LITELLM_MASTER_KEY", "synthetic-proxy-key")
+	for _, tc := range []struct {
+		name   string
+		script string
+		want   string
+	}{
+		{"upstream", lmStudioContainerProbe, "unreachable"},
+		{"proxy", strings.Replace(lmStudioProxyRouteProbe, "http://127.0.0.1:4000/v1/models", redirect.URL+"/v1/models", 1), "proxy_unreachable"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Bound Python process startup separately from the probe's own
+			// HTTP timeout; Windows CI can take longer than three seconds to
+			// start the interpreter under concurrent jobs.
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			out, err := exec.CommandContext(ctx, python, "-c", tc.script, "fixture-model").CombinedOutput()
+			if err != nil || strings.TrimSpace(string(out)) != tc.want {
+				t.Fatalf("probe result = %q, error = %v; want %q", out, err, tc.want)
+			}
+			select {
+			case leaked := <-seen:
+				t.Fatalf("probe followed redirect with authorization %q", leaked)
+			default:
+			}
+		})
+	}
+}
+
+func TestLMStudioContainerRouteOnlyBlocksPrimary(t *testing.T) {
+	env := map[string]string{
+		"LMSTUDIO_API_BASE": "http://host.docker.internal:1234/v1",
+		"LMSTUDIO_MODEL":    "fixture-model",
+		"ANTHROPIC_API_KEY": "sk-ant-" + strings.Repeat("a", 32),
+	}
+	env["DECEPTICON_AUTH_PRIORITY"] = "anthropic_api,lmstudio_local"
+	if lmStudioIsPrimary(env, "") {
+		t.Fatal("working cloud primary must not be blocked by an unavailable local fallback")
+	}
+	env["DECEPTICON_AUTH_PRIORITY"] = "lmstudio_local,anthropic_api"
+	if !lmStudioIsPrimary(env, "") {
+		t.Fatal("LM Studio primary must be blocked when it is unavailable")
+	}
+}
+
+func TestLMStudioContainerRouteHonorsSessionModelOverride(t *testing.T) {
+	env := map[string]string{
+		"DECEPTICON_AUTH_PRIORITY": methodLMStudioLocal,
+		"LMSTUDIO_API_BASE":        "http://host.docker.internal:1234/v1",
+		"LMSTUDIO_MODEL":           "default-model",
+	}
+	cloud := effectiveSessionModel(" auth/cloud-model ", "lm_studio/process-model", "lm_studio/file-model")
+	if cloud != "auth/cloud-model" {
+		t.Fatalf("CLI flag should win, got %q", cloud)
+	}
+	if lmStudioIsPrimary(env, cloud) {
+		t.Fatal("a cloud session model must not be blocked by the LM Studio default")
+	}
+	if err := verifyLMStudioContainerRoute(context.Background(), env, cloud, func(context.Context, string, ...string) ([]byte, error) {
+		t.Fatal("cloud session must not probe LM Studio")
+		return nil, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := effectiveSessionModel("", "auth/process-model", "auth/file-model"); got != "auth/process-model" {
+		t.Fatalf("process environment should win over .env, got %q", got)
+	}
+	if got := effectiveSessionModel("", "", "auth/file-model"); got != "auth/file-model" {
+		t.Fatalf(".env session model should be forwarded, got %q", got)
+	}
+	selected := "lm_studio/selected-model"
+	if !lmStudioIsPrimary(env, selected) {
+		t.Fatal("an explicit LM Studio model must be checked as primary")
+	}
+	probes := 0
+	probe := func(_ context.Context, service string, command ...string) ([]byte, error) {
+		probes++
+		if service != "litellm" || len(command) != 4 || command[3] != "selected-model" {
+			t.Fatalf("probe must use the selected model, got %s %v", service, command)
+		}
+		return []byte("ready\n"), nil
+	}
+	if err := verifyLMStudioContainerRoute(context.Background(), env, selected, probe); err != nil {
+		t.Fatal(err)
+	}
+	if probes != 2 {
+		t.Fatalf("expected upstream and proxy-route checks, got %d", probes)
+	}
+	probes = 0
+	err := verifyLMStudioContainerRoute(context.Background(), env, selected, func(_ context.Context, _ string, command ...string) ([]byte, error) {
+		probes++
+		if len(command) != 4 || command[3] != "selected-model" {
+			t.Fatalf("wrong selected model in route check: %v", command)
+		}
+		if probes == 1 {
+			return []byte("ready\n"), nil
+		}
+		return []byte("route_missing\n"), nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "LiteLLM has no route") {
+		t.Fatalf("selected LM Studio model without a route must block: %v", err)
+	}
+}
+
+// Opt-in network qualification. It checks the actual bridge path used by
+// Compose, with a local image supplied by the caller so CI never pulls one.
+func TestLMStudioContainerRouteBridgeQualification(t *testing.T) {
+	image := os.Getenv("DECEPTICON_TEST_LMSTUDIO_BRIDGE_IMAGE")
+	if image == "" {
+		t.Skip("set DECEPTICON_TEST_LMSTUDIO_BRIDGE_IMAGE to a local Python image")
+	}
+	for _, tc := range []struct {
+		bind      string
+		wantError bool
+	}{
+		{bind: "127.0.0.1", wantError: true},
+		{bind: "0.0.0.0", wantError: false},
+	} {
+		t.Run(tc.bind, func(t *testing.T) {
+			listener, err := net.Listen("tcp", net.JoinHostPort(tc.bind, "0"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write([]byte(`{"data":[{"id":"fixture-model"}]}`))
+			}))
+			srv.Listener = listener
+			srv.Start()
+			defer srv.Close()
+			_, port, err := net.SplitHostPort(listener.Addr().String())
+			if err != nil {
+				t.Fatal(err)
+			}
+			env := map[string]string{
+				"DECEPTICON_AUTH_PRIORITY": methodLMStudioLocal,
+				"LMSTUDIO_API_BASE":        "http://host.docker.internal:" + port + "/v1",
+				"LMSTUDIO_MODEL":           "fixture-model",
+			}
+			probe := func(ctx context.Context, service string, command ...string) ([]byte, error) {
+				if service != "litellm" {
+					t.Fatalf("wrong service %s", service)
+				}
+				if command[2] == lmStudioProxyRouteProbe {
+					return []byte("ready\n"), nil // this case qualifies the bridge path only
+				}
+				args := []string{
+					"run", "--rm", "--network", "bridge", "--add-host", "host.docker.internal:host-gateway",
+					"-e", "LMSTUDIO_API_BASE=" + env["LMSTUDIO_API_BASE"],
+					"-e", "LMSTUDIO_MODEL=" + env["LMSTUDIO_MODEL"],
+					"--entrypoint", "python", image,
+				}
+				args = append(args, command[1:]...)
+				return exec.CommandContext(ctx, "docker", args...).Output()
+			}
+			err = verifyLMStudioContainerRoute(context.Background(), env, "", probe)
+			if (err != nil) != tc.wantError {
+				t.Fatalf("container route error = %v, wantError=%v", err, tc.wantError)
+			}
+		})
+	}
+}
 
 // lmStudioTestServer fakes LM Studio's OpenAI-compatible /models
 // endpoint (mounted at both /models and /v1/models so tests can use

@@ -13,6 +13,18 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "docker-compose.yml"
 QUANTUM = ROOT / "docker-compose.quantum.yml"
+RENDER_SECRETS = (
+    "LITELLM_MASTER_KEY",
+    "LITELLM_SALT_KEY",
+    "POSTGRES_PASSWORD",
+    "NEO4J_PASSWORD",
+    "BHCE_POSTGRES_PASSWORD",
+    "BHCE_NEO4J_PASSWORD",
+    "BHCE_DEFAULT_ADMIN_PASSWORD",
+    "BHCE_JWT_SIGNING_KEY",
+    "QUANTUM_ASSISTANT_JOURNAL_KEY_HEX",
+    "QUANTUM_CRON_AUTH_KEY_HEX",
+)
 
 
 @pytest.fixture(autouse=True)
@@ -33,6 +45,7 @@ def _render_plugins(value: str | None) -> str:
         pytest.skip("docker CLI not available")
     env = {
         **os.environ,
+        **{name: "11" * 32 for name in RENDER_SECRETS},
         "DECEPTICON_QUANTUM_UID": "1000",
         "DECEPTICON_QUANTUM_GID": "1000",
         "DECEPTICON_QUANTUM_MODEL": "compose-contract",

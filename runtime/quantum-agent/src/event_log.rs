@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 pub(crate) mod telemetry;
 
 use quantum_agent_harness::agents::{Fut, Middleware, ModelCall, ModelResult, Next};
+use quantum_agent_harness::prelude::CVal;
 use quantum_agent_harness::prelude::{Fail, messages};
 use quantum_agent_harness::quantum_agent_llm::tool::ToolOutput;
 use quantum_agent_harness::quantum_agent_llm::tool_node::{
@@ -442,9 +443,65 @@ fn response_payload(result: &ModelResult) -> Value {
     Value::Object(payload)
 }
 
-fn tool_result_payload(name: &str, output: &ToolOutput) -> Value {
+fn message_status(message: &Value, call_id: Option<&str>) -> Option<&'static str> {
+    match message {
+        Value::Array(messages) => messages.iter().fold(None, |status, message| {
+            combine_status(status, message_status(message, call_id))
+        }),
+        Value::Object(fields) => {
+            if fields.get("type").and_then(Value::as_str) != Some("tool")
+                || call_id.is_some_and(|expected| {
+                    fields.get("tool_call_id").and_then(Value::as_str) != Some(expected)
+                })
+            {
+                return None;
+            }
+            match fields.get("status").and_then(Value::as_str) {
+                Some("success") => Some("success"),
+                Some("error") => Some("error"),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+fn combine_status(left: Option<&'static str>, right: Option<&'static str>) -> Option<&'static str> {
+    if left == Some("error") || right == Some("error") {
+        Some("error")
+    } else if left == Some("success") || right == Some("success") {
+        Some("success")
+    } else {
+        None
+    }
+}
+
+fn output_status(output: &ToolOutput, call_id: Option<&str>) -> Option<&'static str> {
+    match output {
+        ToolOutput::Content(_) => None,
+        ToolOutput::Message(message) => message_status(message, call_id),
+        ToolOutput::Command(command) => command.update.iter().fold(None, |status, (key, value)| {
+            if key != "messages" {
+                return status;
+            }
+            let next = match value {
+                CVal::One(message) => message_status(message, call_id),
+                CVal::Seq(messages) => messages.iter().fold(None, |status, message| {
+                    combine_status(status, message_status(message, call_id))
+                }),
+            };
+            combine_status(status, next)
+        }),
+        ToolOutput::Many(outputs) => outputs.iter().fold(None, |status, output| {
+            combine_status(status, output_status(output, call_id))
+        }),
+    }
+}
+
+fn tool_result_payload(name: &str, output: &ToolOutput, call_id: Option<&str>) -> Value {
+    let status = output_status(output, call_id).unwrap_or("unknown");
     let ToolOutput::Message(message) = output else {
-        return json!({"tool": name, "status": "command"});
+        return json!({"tool": name, "status": status});
     };
     let content = message.get("content").cloned().unwrap_or(Value::Null);
     let chars = match content {
@@ -453,9 +510,38 @@ fn tool_result_payload(name: &str, output: &ToolOutput) -> Value {
     };
     json!({
         "tool": name,
-        "status": message.get("status").and_then(Value::as_str).unwrap_or(""),
+        "status": status,
         "output_chars": chars,
     })
+}
+
+/// The failure class of a model call, read from the error kind alone because the
+/// message can echo prompts, endpoints, or credentials. `None` is control flow.
+fn llm_error_category(error: &Fail) -> Option<&'static str> {
+    let Fail::Py(kind, _) = error else {
+        return None;
+    };
+    let ends = |suffix: &str| kind.ends_with(suffix);
+    Some(match *kind {
+        "CancelledError" | "GraphDrained" => return None,
+        _ if ends("AuthenticationError") => "auth",
+        _ if ends("PermissionDeniedError") => "forbidden",
+        _ if ends("ModelNotFoundError") => "not-found",
+        _ if ends("InvalidRequestError") || ends("ContextOverflowError") => "bad-request",
+        _ if ends("RateLimitError") => "rate-limit",
+        _ if ends("QuotaExhaustedError") => "billing",
+        _ if ends("TimeoutError") => "timeout",
+        _ if ends("ConnectionError") => "connection",
+        "OpenAIAPIError" | "AnthropicAPIError" => "upstream",
+        _ if ends("StreamServerError") => "upstream",
+        _ => "other",
+    })
+}
+
+fn is_confirmed_finding_result(name: &str, output: &ToolOutput, payload: &Value) -> bool {
+    name == "validate_finding"
+        && matches!(output, ToolOutput::Message(_))
+        && payload["status"] == "success"
 }
 
 impl Middleware for EventLogMiddleware {
@@ -485,9 +571,25 @@ impl Middleware for EventLogMiddleware {
                 call.insert("model".into(), json!(model));
             }
             self.append(&state, "llm.call", Value::Object(call)).await;
-            let result = next.run(request).await?;
-            self.append(&state, "llm.response", response_payload(&result))
-                .await;
+            let result = match next.run(request).await {
+                Ok(result) => result,
+                Err(error) => {
+                    if let Some(category) = llm_error_category(&error) {
+                        let mut failed = Map::from_iter([("category".into(), json!(category))]);
+                        if let Some(model) = model.as_deref() {
+                            failed.insert("model".into(), json!(model));
+                        }
+                        self.append(&state, "llm.error", Value::Object(failed))
+                            .await;
+                    }
+                    return Err(error);
+                }
+            };
+            let mut response = response_payload(&result);
+            if let Some(model) = model.as_deref() {
+                response["model"] = json!(model);
+            }
+            self.append(&state, "llm.response", response).await;
             self.emit_trajectory_model(&state, &messages, &result, model.as_deref());
             Ok(result)
         })
@@ -515,13 +617,13 @@ impl Middleware for EventLogMiddleware {
                         )
                         .await;
                     let result = execute(request.clone()).await?;
-                    let payload = tool_result_payload(&name, &result);
-                    let success = payload["status"] != "error";
-                    let message = matches!(result, ToolOutput::Message(_));
+                    let payload =
+                        tool_result_payload(&name, &result, request.tool_call.id.as_deref());
+                    let finding_created = is_confirmed_finding_result(&name, &result, &payload);
                     middleware
                         .append(&request.state, "tool.result", payload)
                         .await;
-                    if name == "validate_finding" && message && success {
+                    if finding_created {
                         middleware
                             .append(&request.state, "finding.created", json!({"tool": name}))
                             .await;
@@ -705,7 +807,10 @@ mod tests {
     use std::thread;
 
     use quantum_agent_harness::agents::{AgentOpts, create_quantum_agent};
-    use quantum_agent_harness::prelude::{GenericFakeChatModel, ModelInfo, tool_fn};
+    use quantum_agent_harness::prelude::{
+        CVal, ChatModel, ChatOpenAi, GenericFakeChatModel, ModelInfo, OpenAiConfig, tool_fn,
+    };
+    use quantum_agent_harness::quantum_agent::types::Command;
 
     #[test]
     fn argument_summaries_hide_contents_and_keep_numeric_flags() {
@@ -751,14 +856,96 @@ mod tests {
                 "bash",
                 &ToolOutput::Message(json!({
                     "type": "tool", "content": "uid=0(root)", "status": "success"
-                }))
+                })),
+                None,
             ),
             json!({"tool": "bash", "status": "success", "output_chars": 11})
         );
         assert_eq!(
-            tool_result_payload("task", &ToolOutput::Content(json!({}))),
-            json!({"tool": "task", "status": "command"})
+            tool_result_payload("task", &ToolOutput::Content(json!({})), None),
+            json!({"tool": "task", "status": "unknown"})
         );
+    }
+
+    #[test]
+    fn command_and_many_tool_results_preserve_nested_outcome_without_content() {
+        let command = |status| {
+            ToolOutput::Command(Command::new(
+                vec![(
+                    "messages".into(),
+                    CVal::json(json!([{
+                        "type": "tool", "content": "synthetic-private-text", "status": status
+                    }])),
+                )],
+                Vec::new(),
+            ))
+        };
+        let success = tool_result_payload("internal_tool", &command("success"), None);
+        let error = tool_result_payload("internal_tool", &command("error"), None);
+        assert_eq!(success["status"], "success");
+        assert_eq!(error["status"], "error");
+        assert!(!error.to_string().contains("synthetic-private-text"));
+        let mixed = tool_result_payload(
+            "internal_tool",
+            &ToolOutput::Many(vec![
+                ToolOutput::Content(json!("synthetic-private-text")),
+                command("error"),
+            ]),
+            None,
+        );
+        assert_eq!(mixed["status"], "error");
+        assert!(!mixed.to_string().contains("synthetic-private-text"));
+        let other_call = tool_result_payload(
+            "internal_tool",
+            &ToolOutput::Many(vec![
+                ToolOutput::Message(json!({
+                    "type": "tool", "tool_call_id": "other", "status": "error"
+                })),
+                ToolOutput::Message(json!({
+                    "type": "tool", "tool_call_id": "current", "status": "success"
+                })),
+            ]),
+            Some("current"),
+        );
+        assert_eq!(other_call["status"], "success");
+        let unrelated_field = tool_result_payload(
+            "internal_tool",
+            &ToolOutput::Command(Command::new(
+                vec![(
+                    "messages".into(),
+                    CVal::json(json!([{"type": "human", "status": "error"}])),
+                )],
+                Vec::new(),
+            )),
+            None,
+        );
+        assert_eq!(unrelated_field["status"], "unknown");
+        let unmatched_call =
+            tool_result_payload("internal_tool", &command("error"), Some("current"));
+        assert_eq!(unmatched_call["status"], "unknown");
+    }
+
+    #[test]
+    fn finding_event_requires_explicit_matching_success() {
+        let unrelated_error = ToolOutput::Message(json!({
+            "type": "tool", "tool_call_id": "other", "status": "error"
+        }));
+        let unknown = tool_result_payload("validate_finding", &unrelated_error, Some("current"));
+        assert_eq!(unknown["status"], "unknown");
+        assert!(!is_confirmed_finding_result(
+            "validate_finding",
+            &unrelated_error,
+            &unknown
+        ));
+        let confirmed = ToolOutput::Message(json!({
+            "type": "tool", "tool_call_id": "current", "status": "success"
+        }));
+        let success = tool_result_payload("validate_finding", &confirmed, Some("current"));
+        assert!(is_confirmed_finding_result(
+            "validate_finding",
+            &confirmed,
+            &success
+        ));
     }
 
     #[test]
@@ -1054,6 +1241,7 @@ mod tests {
             events[0]["payload"],
             json!({"messages": 1, "model": "mock"})
         );
+        assert_eq!(events[1]["payload"]["model"], "mock");
         assert_eq!(events[2]["payload"]["args"]["command"], "<str:14>");
         assert_eq!(events[3]["payload"]["status"], "success");
         assert!(!contents.contains("secret-command"));
@@ -1145,6 +1333,21 @@ mod tests {
             .collect();
         assert!(types.iter().any(|kind| kind == "tool.call"));
         assert!(types.iter().any(|kind| kind == "trajectory.step"));
+        let tool_results: Vec<_> = envelopes
+            .iter()
+            .flat_map(|envelope| envelope["events"].as_array().unwrap())
+            .filter(|event| event["type"] == "tool.result")
+            .collect();
+        let response_models: Vec<_> = envelopes
+            .iter()
+            .flat_map(|envelope| envelope["events"].as_array().unwrap())
+            .filter(|event| event["type"] == "llm.response")
+            .map(|event| event["model"].clone())
+            .collect();
+        assert_eq!(response_models, ["mock", "mock"]);
+        assert_eq!(tool_results.len(), 1);
+        assert_eq!(tool_results[0]["tool"], "ping");
+        assert_eq!(tool_results[0]["status"], "ok");
         let blob = serde_json::to_string(&envelopes).unwrap();
         assert!(!blob.contains("10.0.0.5"));
         for envelope in &envelopes {
@@ -1152,6 +1355,13 @@ mod tests {
         }
         let disk = std::fs::read_to_string(root.path().join("events.jsonl")).unwrap();
         assert!(disk.contains("llm.call"));
+        let disk_results: Vec<_> = disk
+            .lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .filter(|event| event["type"] == "tool.result")
+            .collect();
+        assert_eq!(disk_results.len(), 1);
+        assert_eq!(disk_results[0]["payload"]["status"], "success");
         assert!(!disk.contains("scan 10.0.0.5"));
     }
 
@@ -1282,6 +1492,7 @@ mod tests {
                 version: "1.1.13".into(),
                 os_name: "linux".into(),
                 arch: String::new(),
+                finding_key_secret: None,
             },
             Some(Arc::new(move |_url, body| {
                 captured
@@ -1359,6 +1570,7 @@ mod tests {
                 version: "1.1.13".into(),
                 os_name: "linux".into(),
                 arch: "x86_64".into(),
+                finding_key_secret: None,
             },
             None,
         );
@@ -1546,6 +1758,234 @@ mod tests {
             assert!(
                 !blob.contains(marker),
                 "research-mapped telemetry leaked {marker}: {blob}"
+            );
+        }
+    }
+
+    async fn status_server(status: &'static str, body: &'static str) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            while let Ok((mut socket, _)) = listener.accept().await {
+                let mut request = Vec::new();
+                let mut buffer = [0_u8; 4096];
+                while let Ok(read @ 1..) = socket.read(&mut buffer).await {
+                    request.extend_from_slice(&buffer[..read]);
+                    let text = String::from_utf8_lossy(&request);
+                    let Some((head, sent)) = text.split_once("\r\n\r\n") else {
+                        continue;
+                    };
+                    let length = head
+                        .lines()
+                        .filter_map(|line| line.split_once(':'))
+                        .find(|(name, _)| name.eq_ignore_ascii_case("content-length"))
+                        .and_then(|(_, value)| value.trim().parse::<usize>().ok())
+                        .unwrap_or(0);
+                    if sent.len() >= length {
+                        break;
+                    }
+                }
+                let reply = format!(
+                    "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = socket.write_all(reply.as_bytes()).await;
+            }
+        });
+        format!("http://{address}/v1")
+    }
+
+    async fn invoke_failing_graph(
+        root: &std::path::Path,
+        sink: Arc<telemetry::TelemetrySink>,
+        model: Arc<dyn ChatModel>,
+        inner: Option<Arc<dyn Middleware>>,
+    ) -> Result<(), Fail> {
+        let mut middleware: Vec<Arc<dyn Middleware>> = vec![
+            Arc::new(crate::engagement::EngagementContextMiddleware),
+            Arc::new(EventLogMiddleware::for_root_with_sink(
+                "recon".into(),
+                root.into(),
+                sink,
+            )),
+        ];
+        middleware.extend(inner);
+        let graph = create_quantum_agent(
+            model,
+            AgentOpts {
+                middleware,
+                model_info: ModelInfo {
+                    name: Some("groq/mock".into()),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        Arc::new(graph)
+            .invoke(json!({
+                "messages": [messages::human("start", None)],
+                "workspace_path": root.to_str().unwrap(),
+                "engagement_name": "eng1",
+            }))
+            .await
+            .map(|_| ())
+    }
+
+    type Envelopes = Arc<Mutex<Vec<Value>>>;
+
+    fn capturing_sink() -> (Envelopes, Arc<telemetry::TelemetrySink>) {
+        let sent = Envelopes::default();
+        let captured = Arc::clone(&sent);
+        let sink = telemetry::test_sink(
+            telemetry::TelemetryMode::Basic,
+            Arc::new(move |_url, body| {
+                captured
+                    .lock()
+                    .unwrap()
+                    .push(serde_json::from_slice(body).unwrap());
+            }),
+        );
+        (sent, sink)
+    }
+
+    fn disk_events(root: &std::path::Path) -> Vec<Value> {
+        std::fs::read_to_string(root.join("events.jsonl"))
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn provider_http_failure_ships_llm_error_without_the_provider_text() {
+        let endpoint = status_server(
+            "401 Unauthorized",
+            r#"{"error":{"message":"key sk-ant-SECRET rejected by https://client.internal"}}"#,
+        )
+        .await;
+        let root = tempfile::tempdir().unwrap();
+        let key_file = root.path().join("key");
+        std::fs::write(&key_file, "local-test-key").unwrap();
+        let mut config = OpenAiConfig::new(endpoint, "local-test").api_key_file(key_file);
+        config.max_retries = 0;
+        let model = Arc::new(ChatOpenAi::new(config).unwrap());
+        let (sent, sink) = capturing_sink();
+
+        let error = invoke_failing_graph(root.path(), Arc::clone(&sink), model, None)
+            .await
+            .expect_err("the provider refused the key");
+        sink.close();
+
+        assert!(error.to_string().contains("sk-ant-SECRET"), "{error}");
+        let disk = disk_events(root.path());
+        assert_eq!(
+            disk.iter().map(|event| &event["type"]).collect::<Vec<_>>(),
+            ["llm.call", "llm.error"]
+        );
+        assert_eq!(
+            disk[1]["payload"],
+            json!({"category": "auth", "model": "groq/mock"})
+        );
+        let envelopes = sent.lock().unwrap().clone();
+        let shipped: Vec<_> = envelopes
+            .iter()
+            .flat_map(|envelope| envelope["events"].as_array().unwrap())
+            .filter(|event| event["type"] == "llm.error")
+            .collect();
+        assert_eq!(shipped.len(), 1);
+        assert_eq!(shipped[0]["model"], "groq-mock");
+        assert_eq!(shipped[0]["category"], "auth");
+        assert_eq!(shipped[0]["agent"], "recon");
+        for envelope in &envelopes {
+            schema().validate(envelope).unwrap();
+        }
+        let blob = format!("{disk:?}{envelopes:?}");
+        assert!(!blob.contains("SECRET"), "{blob}");
+        assert!(!blob.contains("client.internal"), "{blob}");
+    }
+
+    struct FailModelCall(Mutex<Option<Fail>>);
+
+    impl Middleware for FailModelCall {
+        fn name(&self) -> String {
+            "FailModelCall".into()
+        }
+
+        fn has_wrap_model_call(&self) -> bool {
+            true
+        }
+
+        fn wrap_model_call<'a>(
+            &'a self,
+            _request: ModelCall,
+            _next: Next<'a>,
+        ) -> Fut<'a, Result<ModelResult, Fail>> {
+            let error = self.0.lock().unwrap().take().expect("one model call");
+            Box::pin(async move { Err(error) })
+        }
+    }
+
+    async fn events_for_failure(error: Fail) -> Vec<Value> {
+        let root = tempfile::tempdir().unwrap();
+        let (_, sink) = capturing_sink();
+        let _ = invoke_failing_graph(
+            root.path(),
+            sink,
+            Arc::new(GenericFakeChatModel::new([])),
+            Some(Arc::new(FailModelCall(Mutex::new(Some(error))))),
+        )
+        .await;
+        disk_events(root.path())
+    }
+
+    #[tokio::test]
+    async fn llm_error_category_comes_from_the_error_kind() {
+        for (kind, category) in [
+            ("OpenAIInvalidRequestError", "bad-request"),
+            ("AnthropicContextOverflowError", "bad-request"),
+            ("OpenAIAuthenticationError", "auth"),
+            ("OpenAIQuotaExhaustedError", "billing"),
+            ("AnthropicPermissionDeniedError", "forbidden"),
+            ("OpenAIModelNotFoundError", "not-found"),
+            ("OpenAIRateLimitError", "rate-limit"),
+            ("OpenAIAPIError", "upstream"),
+            ("AnthropicStreamServerError", "upstream"),
+            ("LLMTimeoutError", "timeout"),
+            ("OpenAITimeoutError", "timeout"),
+            ("OpenAIConnectionError", "connection"),
+            ("APIStatusError", "other"),
+            ("ValueError", "other"),
+        ] {
+            let events =
+                events_for_failure(Fail::Py(kind, "401 rate limit timed out".into())).await;
+            assert_eq!(events.last().unwrap()["type"], "llm.error", "{kind}");
+            assert_eq!(
+                events.last().unwrap()["payload"]["category"],
+                category,
+                "{kind}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn interrupts_and_cancellation_are_not_model_failures() {
+        for error in [
+            Fail::Interrupt(Vec::new()),
+            Fail::Py("CancelledError", String::new()),
+            Fail::Py("GraphDrained", "shutdown".into()),
+        ] {
+            let kind = error.kind();
+            let events = events_for_failure(error).await;
+            assert_eq!(
+                events
+                    .iter()
+                    .map(|event| &event["type"])
+                    .collect::<Vec<_>>(),
+                ["llm.call"],
+                "{kind}"
             );
         }
     }

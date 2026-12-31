@@ -31,7 +31,7 @@ assets=(checksums.txt config-checksums.txt agent-skill-checksums.txt
   decepticon-darwin-amd64 decepticon-darwin-arm64 decepticon-linux-amd64 decepticon-linux-arm64
   decepticon-windows-amd64.exe decepticon-windows-arm64.exe)
 images=(decepticon-litellm decepticon-quantum-agent decepticon-cli decepticon-skillogy
-  decepticon-sandbox decepticon-c2-sliver decepticon-rea)
+  decepticon-sandbox decepticon-c2-sliver decepticon-rea decepticon-openshell-gateway)
 projects=(decepticon-core decepticon decepticon-sdk)
 package_version=${version/-rc./rc}
 work=$(mktemp -d)

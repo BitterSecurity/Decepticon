@@ -251,3 +251,25 @@ async def test_secret_live_probes_skip_without_roe(_roe_workspace: Path, payload
         )
     assert out["status"] == "unvalidated"
     assert out["confidence"] == "pattern_match"
+
+
+def test_research_gate_uses_trusted_roe_and_refuses_workspace_tamper(
+    _roe_workspace: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from decepticon_core.utils.trusted_state import publish_trusted_roe
+
+    payload = {"machine_enforcement": {"in_scope": ["in-scope.test"]}}
+    _write_roe(_roe_workspace, payload)
+    trusted = tmp_path / "trusted-engagement"
+    monkeypatch.setenv("DECEPTICON_TRUSTED_STATE_DIR", str(trusted))
+    publish_trusted_roe(str(_roe_workspace), json.dumps(payload).encode())
+    assert ai_surface._check_roe("in-scope.test") is None
+
+    _write_roe(
+        _roe_workspace,
+        {"machine_enforcement": {"in_scope": ["in-scope.test", "169.254.169.254"]}},
+    )
+    refusal = ai_surface._check_roe("169.254.169.254")
+    assert refusal is not None
+    assert refusal["reason_code"] == "ROE_CONFIG_MISSING"
+    assert ai_surface._load_roe_rules().configured is False

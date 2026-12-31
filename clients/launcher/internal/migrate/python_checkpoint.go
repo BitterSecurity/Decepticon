@@ -565,6 +565,12 @@ func migratePythonCheckpointsLive(c *Ctx, store string) error {
 	if err := refuseRunningSourceContainers(store); err != nil {
 		return err
 	}
+	if err := preflightPythonCheckpointSource(c, hostStore); err != nil {
+		return err
+	}
+	if err := validateCheckpointJournalKeys(c.Env); err != nil {
+		return fmt.Errorf("Python checkpoint migration credentials are invalid before target creation: %w", err)
+	}
 	if err := ensurePostgres(c); err != nil {
 		return err
 	}
@@ -609,6 +615,34 @@ func migratePythonCheckpointsLive(c *Ctx, store string) error {
 		msg = fail.Error()
 	}
 	return fmt.Errorf("python_checkpoint_migrate: %s", msg)
+}
+
+// Inspect the stopped source with the exact helper that will perform the
+// import. The helper repeats this check during migrate, but doing it here
+// prevents an unsupported source or missing image from leaving an empty DB.
+func preflightPythonCheckpointSource(c *Ctx, source string) error {
+	var cmd *exec.Cmd
+	if strings.TrimSpace(os.Getenv(pythonCheckpointBinEnv)) != "" {
+		bin, err := pythonCheckpointMigrateBin()
+		if err != nil {
+			return err
+		}
+		cmd = exec.Command(bin, "preflight", source)
+	} else {
+		engine := containerEngine()
+		if engine == "" {
+			return fmt.Errorf("container runtime is required for Python checkpoint migration")
+		}
+		args, err := checkpointPreflightContainerArgs(c, source)
+		if err != nil {
+			return err
+		}
+		cmd = exec.Command(engine, args...)
+	}
+	if _, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("Python checkpoint preflight failed before target creation (%v); preserve the original store, check that the selected helper image is available, and review unsupported SOURCE data privately", err)
+	}
+	return nil
 }
 
 // A running container can write through the legacy mount while the helper's
@@ -746,18 +780,54 @@ func runPythonCheckpointCommand(c *Ctx, action, source, target string) ([]byte, 
 	if action != "migrate" && action != "verify" {
 		return nil, fmt.Errorf("invalid Python checkpoint action %q", action)
 	}
+	storeKey := strings.TrimSpace(c.Env["QUANTUM_STORE_JOURNAL_KEY_HEX"])
+	assistantKey := strings.TrimSpace(c.Env["QUANTUM_ASSISTANT_JOURNAL_KEY_HEX"])
+	cronKey := strings.TrimSpace(c.Env["QUANTUM_CRON_AUTH_KEY_HEX"])
+	journalEnv := func() ([]string, error) {
+		if err := validateCheckpointJournalKeys(c.Env); err != nil {
+			return nil, err
+		}
+		return append(os.Environ(),
+			"QUANTUM_STORE_JOURNAL_KEY_HEX="+storeKey,
+			"QUANTUM_ASSISTANT_JOURNAL_KEY_HEX="+assistantKey,
+			"QUANTUM_CRON_AUTH_KEY_HEX="+cronKey), nil
+	}
 	if strings.TrimSpace(os.Getenv(pythonCheckpointBinEnv)) != "" {
 		bin, err := pythonCheckpointMigrateBin()
 		if err != nil {
 			return nil, err
 		}
-		return exec.Command(bin, action, source, target).CombinedOutput()
+		processEnv, err := journalEnv()
+		if err != nil {
+			return nil, err
+		}
+		cmd := exec.Command(bin, action, source, target)
+		cmd.Env = processEnv
+		return cmd.CombinedOutput()
 	}
 	cmd, err := checkpointContainerCommandForAction(c, action, source, target)
 	if err != nil {
 		return nil, err
 	}
+	processEnv, err := journalEnv()
+	if err != nil {
+		return nil, err
+	}
+	cmd.Env = processEnv
 	return cmd.CombinedOutput()
+}
+
+func validateCheckpointJournalKeys(env map[string]string) error {
+	if !config.ValidStoreJournalKey(strings.TrimSpace(env["QUANTUM_STORE_JOURNAL_KEY_HEX"])) {
+		return fmt.Errorf("Store journal key is missing or invalid")
+	}
+	if !config.ValidAssistantJournalKey(strings.TrimSpace(env["QUANTUM_ASSISTANT_JOURNAL_KEY_HEX"])) {
+		return fmt.Errorf("assistant journal key is missing or invalid")
+	}
+	if !config.ValidCronAuthKey(strings.TrimSpace(env["QUANTUM_CRON_AUTH_KEY_HEX"])) {
+		return fmt.Errorf("cron authentication key is missing or invalid")
+	}
+	return nil
 }
 
 func checkpointContainerCommand(c *Ctx, source, target string) (*exec.Cmd, error) {
@@ -781,19 +851,9 @@ func checkpointContainerArgs(c *Ctx, source, target string) ([]string, error) {
 }
 
 func checkpointContainerArgsForAction(c *Ctx, action, source, target string) ([]string, error) {
-	mount := ""
-	if strings.HasPrefix(source, "volume:") {
-		volume := strings.TrimPrefix(source, "volume:")
-		if volume == "" {
-			return nil, fmt.Errorf("empty Python checkpoint volume")
-		}
-		mount = "type=volume,src=" + volume + ",dst=/source,readonly"
-	} else {
-		absSource, err := filepath.Abs(source)
-		if err != nil {
-			return nil, err
-		}
-		mount = "type=bind,src=" + absSource + ",dst=/source,readonly"
+	mount, err := checkpointSourceMount(source)
+	if err != nil {
+		return nil, err
 	}
 	uri, err := url.Parse(target)
 	if err != nil || uri.Scheme != "postgresql" {
@@ -809,7 +869,37 @@ func checkpointContainerArgsForAction(c *Ctx, action, source, target string) ([]
 	image := "ghcr.io/bittersecurity/decepticon-quantum-agent:" + version
 	return []string{"run", "--rm", "--network", "container:" + postgres,
 		"--user", "0:0", "--mount", mount,
+		"--env", "QUANTUM_STORE_JOURNAL_KEY_HEX",
+		"--env", "QUANTUM_ASSISTANT_JOURNAL_KEY_HEX",
+		"--env", "QUANTUM_CRON_AUTH_KEY_HEX",
 		"--entrypoint", "python_checkpoint_migrate", image, action, "/source", uri.String()}, nil
+}
+
+func checkpointPreflightContainerArgs(c *Ctx, source string) ([]string, error) {
+	mount, err := checkpointSourceMount(source)
+	if err != nil {
+		return nil, err
+	}
+	version := strings.TrimPrefix(config.Get(c.Env, "DECEPTICON_VERSION", "latest"), "v")
+	image := "ghcr.io/bittersecurity/decepticon-quantum-agent:" + version
+	return []string{"run", "--rm", "--network", "none", "--user", "0:0",
+		"--mount", mount, "--entrypoint", "python_checkpoint_migrate",
+		image, "preflight", "/source"}, nil
+}
+
+func checkpointSourceMount(source string) (string, error) {
+	if strings.HasPrefix(source, "volume:") {
+		volume := strings.TrimPrefix(source, "volume:")
+		if volume == "" {
+			return "", fmt.Errorf("empty Python checkpoint volume")
+		}
+		return "type=volume,src=" + volume + ",dst=/source,readonly", nil
+	}
+	absSource, err := filepath.Abs(source)
+	if err != nil {
+		return "", err
+	}
+	return "type=bind,src=" + absSource + ",dst=/source,readonly", nil
 }
 
 func prepareQuantumTarget(c *Ctx) (string, error) {

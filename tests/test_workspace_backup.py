@@ -60,6 +60,16 @@ class WorkspaceBackupTests(unittest.TestCase):
         self.assertFalse(list(self.root.glob(".workspace-backup-*")))
         return result.stderr
 
+    def test_reference_manifest_must_be_checked_before_comparing_trees(self):
+        self.success("backup", self.source, "reference")
+        self.success("backup", self.source, self.backup)
+        reference = self.root / "reference"
+        manifest = reference / "manifest.json"
+        manifest.write_bytes(manifest.read_bytes() + b" ")
+        # validate sees only the first operand's tree, never its parent manifest.
+        self.success("validate", reference / "workspace", self.backup)
+        self.refused("inspect", reference)
+
     def run_with_sync(
         self, action: str, source: Path, target: Path, inspect: Callable[[os.stat_result], None]
     ) -> tuple[object, str, str]:

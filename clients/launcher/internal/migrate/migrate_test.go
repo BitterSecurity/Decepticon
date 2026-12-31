@@ -174,6 +174,8 @@ var basicDisclosure = []string{
 	"Masking is best-effort: recognized identifiers become placeholders, " +
 		"a step that still looks like an identifier is dropped, and other " +
 		"names or details in free text can remain.",
+	"The code sets no retention period for events or training exports.",
+	"Turning sharing off does not delete data already sent.",
 }
 
 func normalizeSpace(s string) string { return strings.Join(strings.Fields(s), " ") }
@@ -570,9 +572,60 @@ func TestPythonCheckpointExplicitBinaryOverrideFailsIfMissing(t *testing.T) {
 	}
 }
 
+func TestPythonCheckpointPreflightKeepsHelperOutputPrivate(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX synthetic helper")
+	}
+	c := newTestCtx(t, map[string]string{}, true)
+	bin := filepath.Join(t.TempDir(), "python_checkpoint_migrate")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\n[ \"$1\" = preflight ] || exit 8\nprintf 'private-synthetic-value' >&2\nexit 4\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(pythonCheckpointBinEnv, bin)
+	err := preflightPythonCheckpointSource(c, c.Home)
+	if err == nil || !strings.Contains(err.Error(), "before target creation") || strings.Contains(err.Error(), "private-synthetic-value") {
+		t.Fatalf("preflight rejection = %v", err)
+	}
+}
+
+func TestPythonCheckpointMissingJournalKeyStopsBeforePostgres(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX synthetic helper")
+	}
+	for _, tc := range []struct {
+		key  string
+		want string
+	}{
+		{"QUANTUM_STORE_JOURNAL_KEY_HEX", "Store journal key"},
+		{"QUANTUM_ASSISTANT_JOURNAL_KEY_HEX", "assistant journal key"},
+		{"QUANTUM_CRON_AUTH_KEY_HEX", "cron authentication key"},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			c := newTestCtx(t, map[string]string{
+				"QUANTUM_STORE_JOURNAL_KEY_HEX":     strings.Repeat("1", 64),
+				"QUANTUM_ASSISTANT_JOURNAL_KEY_HEX": strings.Repeat("2", 64),
+				"QUANTUM_CRON_AUTH_KEY_HEX":         strings.Repeat("3", 64),
+			}, false)
+			source := seedPythonStore(t, c.Home)
+			bin := filepath.Join(c.Home, "accept-preflight")
+			if err := os.WriteFile(bin, []byte("#!/bin/sh\n[ \"$1\" = preflight ] || exit 8\nexit 0\n"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv(pythonCheckpointBinEnv, bin)
+			delete(c.Env, tc.key)
+			if err := migratePythonCheckpointsLive(c, source); err == nil ||
+				!strings.Contains(err.Error(), "before target creation") ||
+				!strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("missing %s rejection = %v", tc.key, err)
+			}
+		})
+	}
+}
+
 func TestCheckpointContainerArgsUseReleaseImageAndReadOnlySource(t *testing.T) {
 	t.Setenv("DECEPTICON_STACK_NAME", "migration-test")
-	c := newTestCtx(t, map[string]string{"DECEPTICON_VERSION": "3.0.0-rc.1"}, true)
+	key := strings.Repeat("a", 64)
+	c := newTestCtx(t, map[string]string{"DECEPTICON_VERSION": "3.0.0-rc.1", "QUANTUM_ASSISTANT_JOURNAL_KEY_HEX": key}, true)
 	args, err := checkpointContainerArgs(c, c.Home, "postgresql://decepticon:synthetic@127.0.0.1:55434/decepticon_quantum")
 	if err != nil {
 		t.Fatal(err)
@@ -580,13 +633,19 @@ func TestCheckpointContainerArgsUseReleaseImageAndReadOnlySource(t *testing.T) {
 	joined := strings.Join(args, " ")
 	for _, want := range []string{
 		"--network container:decepticon-migration-test-postgres",
+		"--env QUANTUM_STORE_JOURNAL_KEY_HEX",
 		"type=bind,src=" + c.Home + ",dst=/source,readonly",
+		"--env QUANTUM_ASSISTANT_JOURNAL_KEY_HEX",
+		"--env QUANTUM_CRON_AUTH_KEY_HEX",
 		"ghcr.io/bittersecurity/decepticon-quantum-agent:3.0.0-rc.1",
 		"migrate /source postgresql://decepticon:synthetic@127.0.0.1:5432/decepticon_quantum",
 	} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("container command missing %q: %s", want, joined)
 		}
+	}
+	if strings.Contains(joined, key) {
+		t.Fatal("container arguments exposed assistant journal key")
 	}
 	verifyArgs, err := checkpointContainerArgsForAction(c, "verify", c.Home, "postgresql://decepticon:synthetic@127.0.0.1:55434/decepticon_quantum")
 	if err != nil {
@@ -595,6 +654,22 @@ func TestCheckpointContainerArgsUseReleaseImageAndReadOnlySource(t *testing.T) {
 	verifyCommand := strings.Join(verifyArgs, " ")
 	if !strings.Contains(verifyCommand, "verify /source postgresql://decepticon:synthetic@127.0.0.1:5432/decepticon_quantum") || !strings.Contains(verifyCommand, "dst=/source,readonly") {
 		t.Fatalf("verification did not mount the original store read-only: %s", verifyCommand)
+	}
+	preflightArgs, err := checkpointPreflightContainerArgs(c, "volume:synthetic-v2-checkpoints")
+	if err != nil {
+		t.Fatal(err)
+	}
+	preflightCommand := strings.Join(preflightArgs, " ")
+	for _, want := range []string{
+		"--network none", "type=volume,src=synthetic-v2-checkpoints,dst=/source,readonly",
+		"ghcr.io/bittersecurity/decepticon-quantum-agent:3.0.0-rc.1 preflight /source",
+	} {
+		if !strings.Contains(preflightCommand, want) {
+			t.Fatalf("preflight command missing %q: %s", want, preflightCommand)
+		}
+	}
+	if strings.Contains(preflightCommand, "QUANTUM_") || strings.Contains(preflightCommand, key) {
+		t.Fatalf("preflight command exposed migration secrets: %s", preflightCommand)
 	}
 }
 

@@ -357,9 +357,10 @@ mod tests {
     #[test]
     fn catalogued_git_source_fetches_and_web_hint_does_not_clone() {
         use std::os::unix::fs::PermissionsExt;
-        let root = tempfile::tempdir().unwrap();
-        let script = root.path().join("fake-git");
-        let record = root.path().join("git-arguments");
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let script = root.join("fake-git");
+        let record = root.join("git-arguments");
         fs::write(
             &script,
             format!(
@@ -372,10 +373,10 @@ mod tests {
         permissions.set_mode(0o700);
         fs::set_permissions(&script, permissions).unwrap();
         let git = fetch::Git::at(script);
-        let web = fetch_one(root.path(), catalog::get("excalibur").unwrap(), &git);
+        let web = fetch_one(&root, catalog::get("excalibur").unwrap(), &git);
         assert_eq!(web["present"], false);
         assert!(!record.exists());
-        let shannon = fetch_one(root.path(), catalog::get("shannon").unwrap(), &git);
+        let shannon = fetch_one(&root, catalog::get("shannon").unwrap(), &git);
         assert_eq!(shannon["present"], true);
         assert_eq!(shannon["slug"], "shannon");
         let arguments = fs::read_to_string(record).unwrap();

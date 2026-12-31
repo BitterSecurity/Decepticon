@@ -49,13 +49,13 @@ def test_rust_and_js_source_versions_are_dev_of_latest_final() -> None:
         data = tomllib.loads(_text(path))
         assert data["package"]["version"] == DEV, path
     for path in (
-        "clients/cli/package.json",
+        "clients/tui/package.json",
         "clients/desktop/package.json",
         "clients/desktop/src-tauri/tauri.conf.json",
     ):
         assert json.loads(_text(path))["version"] == DEV, path
     lock = json.loads(_text("package-lock.json"))
-    assert lock["packages"]["clients/cli"]["version"] == DEV
+    assert lock["packages"]["clients/tui"]["version"] == DEV
     assert lock["packages"]["clients/desktop"]["version"] == DEV
     for path, name in (
         ("runtime/quantum-agent/Cargo.lock", "decepticon-quantum-runtime"),
@@ -67,7 +67,7 @@ def test_rust_and_js_source_versions_are_dev_of_latest_final() -> None:
 def test_runtime_fallbacks_and_docker_defaults_match_dev_base() -> None:
     assert f'DEV_VERSION = "{DEV}"' in _text("packages/decepticon/decepticon/telemetry/config.py")
     assert f'DEV_VERSION: &str = "{DEV}"' in _text("runtime/quantum-agent/src/telemetry/config.rs")
-    assert f'"{DEV}"' in _text("clients/cli/src/utils/version.ts")
+    assert f'"{DEV}"' in _text("clients/tui/src/utils/version.ts")
     for path in (
         "packages/decepticon/decepticon/__init__.py",
         "packages/decepticon-core/decepticon_core/__init__.py",
@@ -81,7 +81,7 @@ def test_runtime_fallbacks_and_docker_defaults_match_dev_base() -> None:
     for path in (
         "packages/decepticon/decepticon/telemetry/config.py",
         "runtime/quantum-agent/src/telemetry/config.rs",
-        "clients/cli/src/utils/version.ts",
+        "clients/tui/src/utils/version.ts",
         "containers/langgraph.Dockerfile",
         "containers/cli.Dockerfile",
         "containers/quantum-agent.Dockerfile",

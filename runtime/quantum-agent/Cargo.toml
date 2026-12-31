@@ -7,13 +7,13 @@ publish = false
 
 [dependencies]
 axum = "0.8"
-quantum-agent-checkpoint = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "99b31c2fd208fe1a0698f0816fdffe507bca2af3" }
-quantum-agent-checkpoint-postgres = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "99b31c2fd208fe1a0698f0816fdffe507bca2af3" }
-quantum-agent-checkpoint-sqlite = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "99b31c2fd208fe1a0698f0816fdffe507bca2af3" }
-quantum-agent-harness = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "99b31c2fd208fe1a0698f0816fdffe507bca2af3" }
-quantum-agent-api = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "99b31c2fd208fe1a0698f0816fdffe507bca2af3", default-features = false, features = ["postgres"] }
-quantum-agent-sdk = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "99b31c2fd208fe1a0698f0816fdffe507bca2af3" }
-openshell-sdk = { git = "https://github.com/ai-openshell/openshell", rev = "2b9b535669d7348d109ca3193a8114eb30d53435" }
+quantum-agent-checkpoint = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "5df85b1707a9eada56995a9799741969d754faec" }
+quantum-agent-checkpoint-postgres = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "5df85b1707a9eada56995a9799741969d754faec" }
+quantum-agent-checkpoint-sqlite = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "5df85b1707a9eada56995a9799741969d754faec" }
+quantum-agent-harness = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "5df85b1707a9eada56995a9799741969d754faec" }
+quantum-agent-api = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "5df85b1707a9eada56995a9799741969d754faec", default-features = false, features = ["postgres"] }
+quantum-agent-sdk = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "5df85b1707a9eada56995a9799741969d754faec" }
+openshell-sdk = { git = "https://github.com/ai-openshell/openshell", rev = "8805a42d91ce1eb1f11c4a5ec88f86d38c96e0bf" }
 futures = "0.3"
 prost-types = "0.14"
 regex = "1"
@@ -53,7 +53,7 @@ windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Secur
 [dev-dependencies]
 tempfile = "3"
 tower = { version = "0.5", features = ["util"] }
-quantum-agent-checkpoint-postgres = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "99b31c2fd208fe1a0698f0816fdffe507bca2af3" }
+quantum-agent-checkpoint-postgres = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "5df85b1707a9eada56995a9799741969d754faec" }
 tokio-postgres = { version = "0.7", features = ["with-serde_json-1"] }
 
 [build-dependencies]

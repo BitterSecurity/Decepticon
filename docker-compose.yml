@@ -315,7 +315,6 @@ services:
     logging: *default-logging
 
   # Neo4j — Attack Chain Graph (the agent's persistent working memory)
-  # On sandbox-net so cypher-shell from inside sandbox reaches bolt://neo4j:7687
   neo4j:
     # Pin the patch release: the mutable 5.26 tag currently resolves to
     # 5.26.29, whose JVM exits with SIGBUS during startup on WSL2.
@@ -339,11 +338,9 @@ services:
       #   NEO4J_apoc_export_file_enabled: "true"
       #   NEO4J_apoc_import_file_enabled: "true"
       #
-      # Neo4j is dual-homed across sandbox-net AND decepticon-net to let
-      # the orchestrator on management read findings written from inside
-      # the sandbox. Allowing arbitrary APOC procedures - especially the
-      # file-I/O family - turns that bridge into a sandbox→management
-      # pivot path: a prompt-injection-driven Cypher payload can issue
+      # The graph holds data derived from untrusted target output. Allowing
+      # arbitrary APOC procedures - especially the file-I/O family - lets a
+      # prompt-injection-driven Cypher payload issue
       #   CALL apoc.cypher.runFile('file:///proc/self/environ')
       # or
       #   CALL apoc.export.csv.query(..., 'file:///root/.config/...')
@@ -361,8 +358,8 @@ services:
         apoc.node.*,apoc.nodes.*,apoc.rel.*,apoc.util.*
       # Strict config validation - refuse to boot on unknown / misspelled
       # config keys so accidental re-introduction of `_unrestricted`
-      # under a typo (e.g. `unrestricted`) cannot silently re-open the
-      # sandbox→management bridge.
+      # under a typo (e.g. `unrestricted`) cannot silently re-enable those
+      # procedures.
       NEO4J_server_config_strict__validation_enabled: "true"
       # Lock HTTP API access to localhost (the orchestrator talks to
       # Neo4j over Bolt, not HTTP). The Neo4j browser binding lives on
@@ -377,7 +374,6 @@ services:
       - "127.0.0.1:${NEO4J_HTTP_PORT:-7474}:7474"
       - "127.0.0.1:${NEO4J_BOLT_PORT:-7687}:7687"
     networks:
-      - sandbox-net
       - decepticon-net
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:7474 || exit 1"]
@@ -389,17 +385,14 @@ services:
     logging: *default-logging
 
 
-  # Evasive Red Team Sandbox
-  # Isolated container for executing red-team tools (nmap, whois, etc.)
-  # Runs on sandbox-net only — NO access to infra (litellm, postgres).
-  # LangGraph reaches sandbox over HTTP at http://sandbox:9999 (FastAPI
-  # daemon baked into the image). The previous ``docker exec`` transport
-  # via ``/var/run/docker.sock`` was removed in the HTTP-only migration —
-  # see decepticon/backends/factory.py for the rationale.
-  sandbox:
+  # ── OpenShell sandbox image ──────────────────────────────────────────
+  # The Kali image engagement sandboxes are created from. The gateway creates
+  # those sandboxes itself, so no Compose service runs the image. This one-shot
+  # makes `compose pull`, `build` and `up` provide it before the first sandbox
+  # is requested. It also gives the server's user a workspace that Docker
+  # created, which is root-owned and unwritable for that user otherwise.
+  openshell-sandbox-image:
     image: ghcr.io/bittersecurity/decepticon-sandbox:${DECEPTICON_VERSION:-latest}
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     # Multi-arch image — linux/amd64 + linux/arm64. Apple Silicon and
     # Linux arm64 hosts pull the native manifest; no Rosetta needed.
     # On an unusual arch the manifest list won't match — force a
@@ -410,98 +403,38 @@ services:
       args:
         # Opt out of the ~1 GB Chromium WAF-escalation tier for lean
         # CI / release-verify builds:
-        #   INSTALL_BROWSER=false docker compose build sandbox
+        #   INSTALL_BROWSER=false docker compose build openshell-sandbox-image
         INSTALL_BROWSER: ${INSTALL_BROWSER:-true}
         # Opt out of the ~290 MB Exploit-DB corpus the same way:
-        #   INSTALL_EXPLOITDB=false docker compose build sandbox
+        #   INSTALL_EXPLOITDB=false docker compose build openshell-sandbox-image
         INSTALL_EXPLOITDB: ${INSTALL_EXPLOITDB:-true}
-    container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-sandbox
-    networks:
-      - sandbox-net
-    # ──────────────────────────────────────────────────────────────────
-    # Sandbox hardening - see docs/security/sandbox-isolation.md.
-    #
-    # The Kali sandbox runs root inside the container because raw sockets
-    # (nmap SYN scans, packet capture) require root and the container
-    # boundary IS the security boundary, not the user boundary. To keep
-    # that boundary tight:
-    #
-    #   - cap_drop ALL, then re-add the minimum set the offensive
-    #     toolset actually needs (NET_RAW for SYN scans,
-    #     NET_BIND_SERVICE for low ports, SYS_PTRACE for
-    #     frida/gdb in the Reverser path, SETUID/SETGID for tools like
-    #     msfconsole that drop privileges internally). NET_ADMIN was
-    #     retired with the nftables egress path — OpenShell is the only
-    #     network-boundary authority now.
-    #   - no-new-privileges blocks setuid escalation within the
-    #     container even if a tool ships with a setuid binary.
-    #   - mem_limit caps a runaway scan / fuzzer at 4G so it can't
-    #     starve the management plane.
-    #   - pids_limit was already 1024; kept.
-    #   - read_only: NOT set. The Kali toolset writes to /tmp, /var,
-    #     /root, /workspace. A read_only root with tmpfs everywhere
-    #     would break ~30 tools. Per-engagement container isolation
-    #     (sandbox-isolation.md) is the right structural fix.
+    container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-openshell-sandbox-image
+    user: "0"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |-
+        if [ "$$(stat -c %u /workspace)" = 0 ]; then
+          chown "$${WORKSPACE_OWNER}" /workspace || echo "cannot give /workspace to $${WORKSPACE_OWNER}" >&2
+        fi
+    environment:
+      WORKSPACE_OWNER: ${DECEPTICON_RUNTIME_USER:-10001:10001}
+    volumes:
+      - ${DECEPTICON_ENGAGEMENT_WORKSPACE:-${DECEPTICON_HOME:-~/.decepticon}/workspace}:/workspace
+    network_mode: none
+    read_only: true
     cap_drop:
       - ALL
     cap_add:
-      - NET_RAW
-      - NET_BIND_SERVICE
-      - SYS_PTRACE
-      - SETUID
-      - SETGID
       - CHOWN
-      - DAC_OVERRIDE
-      - FOWNER
-      - KILL
     security_opt:
       - no-new-privileges:true
-    mem_limit: 4g
-    environment:
-      # SANDBOX_DAEMON=1 makes containers/sandbox-entrypoint.sh run the
-      # FastAPI daemon on port 9999 instead of the legacy
-      # ``tail -f /dev/null`` keep-alive. The entrypoint default is 1
-      # since the HTTP-only migration; this stanza pins it explicitly so
-      # ``docker compose config`` shows intent.
-      - SANDBOX_DAEMON=1
-      - NEO4J_URI=bolt://neo4j:7687
-      - NEO4J_USER=neo4j
-      - NEO4J_PASSWORD=${NEO4J_PASSWORD:?NEO4J_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}
-      - GHIDRA_INSTALL_DIR=/opt/ghidra
-      - GHIDRA_MCP_URL=http://127.0.0.1:8089
-    volumes:
-      # Bind is engagement-scoped. The launcher sets DECEPTICON_ENGAGEMENT_WORKSPACE
-      # to <home>/workspace/<slug> after the engagement picker, so the agent only
-      # ever sees its own engagement at /workspace. When the launcher is not in
-      # play (raw `make dev`, benchmark harness, dev workflows), the fallback is
-      # the whole tree under <home>/workspace.
-      - ${DECEPTICON_ENGAGEMENT_WORKSPACE:-${DECEPTICON_HOME:-~/.decepticon}/workspace}:/workspace
-      # Skills are no longer baked into this image — they live at
-      # ``/app/skills/`` in the LANGGRAPH container (see
-      # ``containers/langgraph.Dockerfile``) and are read in-process by
-      # ``FilesystemBackend`` via ``CompositeBackend``. The sandbox only
-      # owns ``/workspace/`` from here on.
-    pids_limit: 4096
-    # Run an init process (tini) as PID 1 inside the container. The
-    # daemon spawns tmux servers and bash shells; when a tmux server
-    # exits, its bash grandchildren are reparented to PID 1. tini reaps
-    # those orphans, preventing the <defunct> zombie accumulation that
-    # eventually exhausts the PID table (fork() -> EAGAIN). This replaces
-    # an in-process SIGCHLD reaper that raced with the daemon's own
-    # ``subprocess.run`` calls and clobbered command exit codes to 0.
-    init: true
-    depends_on:
-      neo4j:
-        condition: service_healthy
-    restart: unless-stopped
-    logging: *default-logging
+    restart: "no"
 
 
-  # ── OpenShell gateway (profile: openshell) ──────────────────────────
-  # Stands up the standing OpenShell gateway so the default sandbox provider
-  # (openshell, #1178) can admit engagements out of the box. Without it,
-  # `docker compose` / `make dogfood` never brings up a gateway and the
-  # openshell resolver stays unbound. See docs/deploy/openshell-gateway.md.
+  # ── OpenShell gateway ───────────────────────────────────────────────
+  # OpenShell is the only way agent commands run (#2201), so the gateway, its
+  # init job and the client-bundle job are part of the default stack. See
+  # docs/deploy/openshell-gateway.md.
   #
   # One service definition, both engines, selected by env (default = Docker):
   #   DECEPTICON_COMPUTE_ENGINE=docker  (default; gateway holds the Docker
@@ -509,32 +442,24 @@ services:
   #   DECEPTICON_COMPUTE_ENGINE=podman  (recommended rootless boundary)
   # The engine-specific env (OPENSHELL_* below) is set by
   # `make openshell-up ENGINE=...` or the launcher; the Docker defaults here
-  # make the plain `--profile openshell` path work unchanged.
+  # make a plain `docker compose up` work unchanged.
   #
-  openshell-public-web-image:
-    image: decepticon-public-web:local
-    build:
-      context: .
-      dockerfile: containers/public-web.Dockerfile
-    network_mode: none
-    read_only: true
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    restart: "no"
-    profiles:
-      - openshell
-
   # Data dir /var/lib/openshell is bind-mounted at the SAME absolute path on
   # host and container: the gateway extracts the supervisor binary there and
   # passes that path to the compute daemon as a host-side bind source, so the
   # two paths must match (named volumes can't satisfy this).
   openshell-gateway-init:
-    image: quay.io/ai-openshell/gateway:${OPENSHELL_GATEWAY_TAG:-0.1.12}
+    # Official OpenShell 0.1.15 gateway plus the Docker and Podman drivers,
+    # which OpenShell no longer publishes (containers/openshell-gateway.Dockerfile).
+    build: &openshell-gateway-build
+      context: .
+      dockerfile: containers/openshell-gateway.Dockerfile
+    image: ghcr.io/bittersecurity/decepticon-openshell-gateway:${DECEPTICON_VERSION:-latest}
     container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-openshell-init
-    # One-shot: generate the sandbox JWT signing keys (idempotent; kept if present).
-    command: ["generate-certs", "--output-dir", "${OPENSHELL_DATA_DIR:-/var/lib/openshell}/tls"]
+    # One-shot: generate the CA, server and client certificates, and the sandbox
+    # JWT signing keys. Keeps what exists; reissues the server certificate when
+    # it lacks a requested SAN. The server dials the compose service name.
+    command: ["generate-certs", "--output-dir", "${OPENSHELL_DATA_DIR:-/var/lib/openshell}/tls", "--server-san", "openshell-gateway"]
     user: "${OPENSHELL_GATEWAY_USER:-0}"
     userns_mode: "${OPENSHELL_GATEWAY_USERNS:-host}"
     environment:
@@ -546,20 +471,42 @@ services:
         bind:
           create_host_path: true
     restart: "no"
-    profiles:
-      - openshell
+
+  # One-shot: hand the server the gateway client bundle, and nothing else from
+  # the data dir (no CA key, server key or JWT key). generate-certs writes the
+  # client key owner-only as the gateway user, so copy it for the server's user.
+  openshell-client-bundle:
+    image: postgres:17-alpine
+    container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-openshell-client-bundle
+    depends_on:
+      openshell-gateway-init:
+        condition: service_completed_successfully
+    user: "0"
+    network_mode: none
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |-
+        install -m 0400 /tls/ca.crt /tls/client/tls.crt /tls/client/tls.key /bundle/
+        chown "$${BUNDLE_OWNER}" /bundle/ca.crt /bundle/tls.crt /bundle/tls.key
+    environment:
+      BUNDLE_OWNER: ${DECEPTICON_RUNTIME_USER:-10001:10001}
+    volumes:
+      - ${OPENSHELL_DATA_DIR:-/var/lib/openshell}/tls:/tls:ro
+      - openshell_client_tls:/bundle
+    # The image declares a data volume; a tmpfs keeps runs from leaving one behind.
+    tmpfs: ["/var/lib/postgresql/data"]
+    restart: "no"
 
   openshell-gateway:
-    image: quay.io/ai-openshell/gateway:${OPENSHELL_GATEWAY_TAG:-0.1.12}
+    build: *openshell-gateway-build
+    image: ghcr.io/bittersecurity/decepticon-openshell-gateway:${DECEPTICON_VERSION:-latest}
     container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-openshell-gateway
     depends_on:
       openshell-gateway-init:
         condition: service_completed_successfully
-      openshell-public-web-image:
-        condition: service_completed_successfully
     command: ["--config", "/etc/openshell/gateway.toml"]
     # The gateway joins decepticon-net (no host networking): langgraph
-    # reaches it by service DNS at openshell-gateway:8080, and the host-net
+    # reaches it by service DNS at https://openshell-gateway:8080, and the host-net
     # sandbox supervisor reaches it via the loopback-published ports below
     # (127.0.0.1:8080 on the host forwards into this container, so the
     # supervisor's hardcoded 127.0.0.1 callback still lands here). Host
@@ -593,8 +540,6 @@ services:
       - ${OPENSHELL_GATEWAY_TOML:-./containers/openshell/gateway.docker.toml}:/etc/openshell/gateway.toml:ro
     restart: unless-stopped
     logging: *default-logging
-    profiles:
-      - openshell
 
 
   rea-mcp:
@@ -622,6 +567,9 @@ services:
   # reuse that image.
   langgraph:
     image: ghcr.io/bittersecurity/decepticon-quantum-agent:${DECEPTICON_VERSION:-latest}
+    # The launcher selects the host owner on Linux so this non-root service can
+    # read private trusted RoE bytes and write the separate approvals bind.
+    user: "${DECEPTICON_RUNTIME_USER:-10001:10001}"
     build:
       context: .
       dockerfile: containers/quantum-agent.Dockerfile
@@ -726,6 +674,9 @@ services:
       DECEPTICON_RECURSION_LIMIT:
       DECEPTICON_BROWSER_PROVIDER: ${DECEPTICON_BROWSER_PROVIDER:-obscura}
       DECEPTICON_RUNTIME_ENGAGEMENT: ${DECEPTICON_RUNTIME_ENGAGEMENT:-}
+      # Host-only trusted authorization state (RoE + HITL approvals); never
+      # mounted into a sandbox.
+      DECEPTICON_TRUSTED_STATE_ROOT: /run/decepticon/trusted
       DECEPTICON_ENABLE_BLUE: ${DECEPTICON_ENABLE_BLUE:-0}
       DECEPTICON_BLUE_MODEL: ${DECEPTICON_BLUE_MODEL:-}
       AUTOBOT_MODEL: ${AUTOBOT_MODEL:-}
@@ -734,21 +685,30 @@ services:
       DECEPTICON_NEO4J_URI: bolt://neo4j:7687
       DECEPTICON_NEO4J_USER: neo4j
       DECEPTICON_NEO4J_PASSWORD: ${NEO4J_PASSWORD:?NEO4J_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}
-      DECEPTICON_OPENSHELL_ENDPOINT: ${DECEPTICON_OPENSHELL_ENDPOINT:-}
+      DECEPTICON_OPENSHELL_ENDPOINT: ${DECEPTICON_OPENSHELL_ENDPOINT:-openshell-gateway:8080}
+      DECEPTICON_OPENSHELL_TLS_DIR: /run/decepticon/openshell-mtls
       DECEPTICON_OPENSHELL_WORKSPACE: ${DECEPTICON_OPENSHELL_WORKSPACE:-default}
-      DECEPTICON_OPENSHELL_IMAGE: ${DECEPTICON_OPENSHELL_IMAGE:-}
-      DECEPTICON_PUBLIC_WEB_IMAGE: ${DECEPTICON_PUBLIC_WEB_IMAGE:-}
+      DECEPTICON_OPENSHELL_IMAGE: ${DECEPTICON_OPENSHELL_IMAGE:-ghcr.io/bittersecurity/decepticon-sandbox:${DECEPTICON_VERSION:-latest}}
+      DECEPTICON_PUBLIC_WEB_IMAGE: ${DECEPTICON_PUBLIC_WEB_IMAGE:-${DECEPTICON_OPENSHELL_IMAGE:-ghcr.io/bittersecurity/decepticon-sandbox:${DECEPTICON_VERSION:-latest}}}
       DECEPTICON_OPENSHELL_ROE_PORTS: ${DECEPTICON_OPENSHELL_ROE_PORTS:-}
       DECEPTICON_OPENSHELL_ROE_BINARIES: ${DECEPTICON_OPENSHELL_ROE_BINARIES:-}
-      DECEPTICON_OSINT_EGRESS_HOSTS: ${DECEPTICON_OSINT_EGRESS_HOSTS:-}
-      SANDBOX_URL: http://sandbox:9999
       DECEPTICON_REA_URL: http://rea-mcp:8082
       DATABASE_URI: postgresql://decepticon:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}@postgres:5432/decepticon_quantum
+      QUANTUM_STORE_JOURNAL_KEY_HEX: ${QUANTUM_STORE_JOURNAL_KEY_HEX:-}
+      QUANTUM_ASSISTANT_JOURNAL_KEY_HEX: ${QUANTUM_ASSISTANT_JOURNAL_KEY_HEX:?QUANTUM_ASSISTANT_JOURNAL_KEY_HEX is required - decepticon onboard generates it}
+      QUANTUM_CRON_AUTH_KEY_HEX: ${QUANTUM_CRON_AUTH_KEY_HEX:?QUANTUM_CRON_AUTH_KEY_HEX is required - decepticon onboard generates it}
       QUANTUM_AGENT_CLUSTER: "false"
       QUANTUM_AGENT_POSTGRES_POOL_MAX_SIZE: "10"
     volumes:
       - ${DECEPTICON_ENGAGEMENT_WORKSPACE:-${DECEPTICON_HOME:-~/.decepticon}/workspace}:/workspace
       - ${DECEPTICON_HOME:-~/.decepticon}/telemetry:/decepticon-home/telemetry
+      - ${DECEPTICON_TRUSTED_STATE_ROOT:-${DECEPTICON_HOME:-~/.decepticon}/trusted}:/run/decepticon/trusted:ro
+      - type: bind
+        source: ${DECEPTICON_TRUSTED_STATE_ROOT:-${DECEPTICON_HOME:-~/.decepticon}/trusted}/${DECEPTICON_RUNTIME_ENGAGEMENT:-unbound}/approvals
+        target: /run/decepticon/trusted/${DECEPTICON_RUNTIME_ENGAGEMENT:-unbound}/approvals
+        bind:
+          create_host_path: false
+      - openshell_client_tls:/run/decepticon/openshell-mtls:ro
     secrets:
       - decepticon_litellm_key
     depends_on:
@@ -758,10 +718,16 @@ services:
         condition: service_healthy
       quantum-db-init:
         condition: service_healthy
-      sandbox:
-        condition: service_started
       neo4j:
         condition: service_healthy
+      openshell-sandbox-image:
+        condition: service_completed_successfully
+      openshell-client-bundle:
+        condition: service_completed_successfully
+      # The gateway image is distroless, so it has no healthcheck. The server
+      # checks gateway health at startup and the restart policy retries.
+      openshell-gateway:
+        condition: service_started
     healthcheck:
       test: ["CMD", "decepticon-quantum-server", "healthcheck"]
       interval: 5s
@@ -824,6 +790,8 @@ services:
     # override this service's volumes via a compose overlay.
     environment:
       - DECEPTICON_RUNTIME_ENGAGEMENT=${DECEPTICON_RUNTIME_ENGAGEMENT:-}
+      - DECEPTICON_RUNTIME_USER=${DECEPTICON_RUNTIME_USER:-10001:10001}
+      - DECEPTICON_TRUSTED_STATE_ROOT=/decepticon-home/trusted
       - DECEPTICON_API_URL=http://langgraph:2024
       - DECEPTICON_QUANTUM_API_TOKEN=${DECEPTICON_QUANTUM_API_TOKEN:-}
       - LANGGRAPH_API_KEY=${DECEPTICON_QUANTUM_API_TOKEN:-}
@@ -865,10 +833,11 @@ services:
   # `decepticon start` keeps the C2 plane cold.
   # Swap framework: change `ops_start("c2-sliver")` to
   # `ops_start("c2-havoc")` once that workload ships.
-  # Agent connects via: sliver-client (pre-installed in sandbox)
+  # The sandbox image ships sliver-client. OpenShell sandboxes are not on
+  # sandbox-net, so agent commands cannot reach this server yet (#2201).
   c2-sliver:
     image: ghcr.io/bittersecurity/decepticon-c2-sliver:${DECEPTICON_VERSION:-latest}
-    # Multi-arch image — see decepticon-sandbox above for the same notes.
+    # Multi-arch image — see openshell-sandbox-image above for the same notes.
     build:
       context: .
       dockerfile: containers/c2-sliver.Dockerfile
@@ -1190,6 +1159,7 @@ volumes:
   neo4j_logs:
   bhce_neo4j_data:
   bhce_neo4j_logs:
+  openshell_client_tls:
 
 networks:
   decepticon-net:

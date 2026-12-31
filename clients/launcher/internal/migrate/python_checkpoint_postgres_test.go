@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/infracontrol"
 )
 
 func TestPythonCheckpointFailurePreservesTargetAndSource(t *testing.T) {
@@ -32,7 +34,7 @@ func TestPythonCheckpointFailurePreservesTargetAndSource(t *testing.T) {
 	ready := filepath.Join(c.Home, "ready")
 	proceed := filepath.Join(c.Home, "proceed")
 	bin := filepath.Join(c.Home, "fail-migration")
-	script := fmt.Sprintf("#!/bin/sh\ntouch %q\nwhile [ ! -f %q ]; do sleep 0.1; done\nexit 4\n", ready, proceed)
+	script := fmt.Sprintf("#!/bin/sh\n[ \"$1\" = preflight ] && exit 0\n[ \"$1\" = migrate ] || exit 8\ntouch %q\nwhile [ ! -f %q ]; do sleep 0.1; done\nexit 4\n", ready, proceed)
 	if err := os.WriteFile(bin, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -50,6 +52,12 @@ func TestPythonCheckpointFailurePreservesTargetAndSource(t *testing.T) {
 	for {
 		if _, err := os.Stat(ready); err == nil {
 			break
+		}
+		select {
+		case early := <-done:
+			finished = true
+			t.Fatalf("migrator exited before import started: %v", early)
+		default:
 		}
 		if time.Now().After(deadline) {
 			t.Fatal("migrator did not start")
@@ -110,40 +118,132 @@ func TestPythonCheckpointFailurePreservesTargetAndSource(t *testing.T) {
 	}
 }
 
+func TestFailedPreflightDoesNotCreateQuantumTarget(t *testing.T) {
+	c := startIsolatedPostgres(t)
+	source := seedPythonStore(t, c.Home)
+	before, err := os.ReadFile(filepath.Join(source, pythonStoreOpsFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(c.Home, "refuse-preflight")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\n[ \"$1\" = preflight ] || exit 8\nprintf 'private-synthetic-value' >&2\nexit 4\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(pythonCheckpointBinEnv, bin)
+	if err := migratePythonCheckpointsLive(c, source); err == nil || !strings.Contains(err.Error(), "before target creation") || strings.Contains(err.Error(), "private-synthetic-value") {
+		t.Fatalf("preflight rejection = %v", err)
+	}
+	exists, _, err := quantumTargetExists(c)
+	if err != nil || exists {
+		t.Fatalf("failed preflight created Quantum database: exists=%v err=%v", exists, err)
+	}
+	after, err := os.ReadFile(filepath.Join(source, pythonStoreOpsFile))
+	if err != nil || string(after) != string(before) {
+		t.Fatalf("failed preflight changed SOURCE: %v", err)
+	}
+}
+
+func TestMissingJournalKeyDoesNotCreateQuantumTarget(t *testing.T) {
+	for _, tc := range []struct {
+		key  string
+		want string
+	}{
+		{"QUANTUM_STORE_JOURNAL_KEY_HEX", "Store journal key"},
+		{"QUANTUM_ASSISTANT_JOURNAL_KEY_HEX", "assistant journal key"},
+		{"QUANTUM_CRON_AUTH_KEY_HEX", "cron authentication key"},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			c := startIsolatedPostgres(t)
+			source := seedPythonStore(t, c.Home)
+			before, err := os.ReadFile(filepath.Join(source, pythonStoreOpsFile))
+			if err != nil {
+				t.Fatal(err)
+			}
+			bin := filepath.Join(c.Home, "accept-preflight")
+			if err := os.WriteFile(bin, []byte("#!/bin/sh\n[ \"$1\" = preflight ] || exit 8\nexit 0\n"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv(pythonCheckpointBinEnv, bin)
+			delete(c.Env, tc.key)
+			if err := migratePythonCheckpointsLive(c, source); err == nil ||
+				!strings.Contains(err.Error(), "before target creation") ||
+				!strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("missing %s rejection = %v", tc.key, err)
+			}
+			exists, _, err := quantumTargetExists(c)
+			if err != nil || exists {
+				t.Fatalf("missing %s created Quantum database: exists=%v err=%v", tc.key, exists, err)
+			}
+			after, err := os.ReadFile(filepath.Join(source, pythonStoreOpsFile))
+			if err != nil || string(after) != string(before) {
+				t.Fatalf("missing %s changed SOURCE: %v", tc.key, err)
+			}
+		})
+	}
+}
+
 func startIsolatedPostgres(t *testing.T) *Ctx {
 	t.Helper()
 	if os.Getenv("DECEPTICON_DATA_GUARD_ISOLATED") != "YES" {
 		t.Skip("set DECEPTICON_DATA_GUARD_ISOLATED=YES for disposable Postgres")
 	}
-	out, err := exec.Command("docker", "run", "--rm", "-d", "-p", "127.0.0.1::5432",
-		"-e", "POSTGRES_USER=decepticon", "-e", "POSTGRES_PASSWORD=synthetic-only",
-		"-e", "POSTGRES_DB=litellm", "postgres:16-alpine").CombinedOutput()
-	if err != nil {
-		t.Fatalf("start test Postgres: %v: %s", err, out)
-	}
-	id := strings.TrimSpace(string(out))
-	t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", id).Run() })
-	out, err = exec.Command("docker", "port", id, "5432/tcp").CombinedOutput()
-	if err != nil {
-		t.Fatalf("read test Postgres port: %v: %s", err, out)
-	}
-	_, port, err := net.SplitHostPort(strings.TrimSpace(string(out)))
+	home := t.TempDir()
+	project := fmt.Sprintf("dcpgcheckpoint%d", time.Now().UnixNano())
+	t.Setenv(infracontrol.ComposeProjectEnv, project)
+	t.Setenv("DECEPTICON_CONTAINER_RUNTIME", "docker")
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &Ctx{Home: t.TempDir(), Env: map[string]string{
-		"POSTGRES_PORT": port, "POSTGRES_PASSWORD": "synthetic-only",
+	port := listener.Addr().(*net.TCPAddr).Port
+	if err := listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+	base := filepath.Join(home, "docker-compose.yml")
+	env := filepath.Join(home, ".env")
+	if err := os.WriteFile(env, []byte(fmt.Sprintf("POSTGRES_PORT=%d\nPOSTGRES_PASSWORD=synthetic-only\n", port)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	compose := `services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: decepticon
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: litellm
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+volumes:
+  postgres_data:
+`
+	if err := os.WriteFile(base, []byte(compose), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("docker", "volume", "inspect", project+"_postgres_data").CombinedOutput(); err == nil {
+		t.Fatalf("disposable project volume already exists: %s", out)
+	}
+	t.Cleanup(func() {
+		cmd := exec.Command("docker", postgresComposeArgs(base, env, "down", "--volumes", "--remove-orphans")...)
+		cmd.Dir = home
+		_ = cmd.Run()
+	})
+	c := &Ctx{Home: home, EnvPath: env, Env: map[string]string{
+		"POSTGRES_PORT": fmt.Sprint(port), "POSTGRES_PASSWORD": "synthetic-only",
+		"QUANTUM_STORE_JOURNAL_KEY_HEX":     strings.Repeat("1", 64),
+		"QUANTUM_ASSISTANT_JOURNAL_KEY_HEX": strings.Repeat("2", 64),
+		"QUANTUM_CRON_AUTH_KEY_HEX":         strings.Repeat("3", 64),
 	}}
+	if err := ensurePostgres(c); err != nil {
+		t.Fatalf("start disposable Compose Postgres: %v", err)
+	}
 	adminURI, _, err := quantumURIs(c)
 	if err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(15 * time.Second)
-	for !postgresReady(adminURI) {
-		if time.Now().After(deadline) {
-			t.Fatal("test Postgres did not become ready")
-		}
-		time.Sleep(100 * time.Millisecond)
+	if !postgresReady(adminURI) {
+		t.Fatal("disposable Compose Postgres did not become ready")
 	}
 	return c
 }

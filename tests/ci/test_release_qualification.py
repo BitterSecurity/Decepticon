@@ -50,6 +50,10 @@ class CandidateIdentityTest(unittest.TestCase):
             service: {"image": f"{self.registry}/{image}:1.2.3"}
             for service, image in identity.SERVICES.items()
         }
+        self.services["langgraph"]["environment"] = {
+            "DECEPTICON_OPENSHELL_IMAGE": f"{self.registry}/decepticon-sandbox:1.2.3",
+            "DECEPTICON_PUBLIC_WEB_IMAGE": f"{self.registry}/decepticon-sandbox:1.2.3",
+        }
         self.services["langgraph"]["entrypoint"] = ["/bin/sh", "-ec"]
         self.services["langgraph"]["command"] = [identity.LIVE_LANGGRAPH_SCRIPT]
         self.services["time-window-resumer"]["entrypoint"] = ["decepticon-time-window-resume"]
@@ -101,6 +105,27 @@ class CandidateIdentityTest(unittest.TestCase):
         del self.images["decepticon-litellm"]
         self.write_record()
         with self.assertRaisesRegex(ValueError, "image mismatch"):
+            self.verify()
+
+    def test_missing_or_mismatched_public_web_candidate_fails_closed(self):
+        self.services["langgraph"]["environment"]["DECEPTICON_PUBLIC_WEB_IMAGE"] = (
+            "decepticon-sandbox:local"
+        )
+        self.write_rendered()
+        with self.assertRaisesRegex(ValueError, "web sandbox image mismatch"):
+            self.verify()
+
+    def test_engagement_sandbox_uses_the_same_candidate_image(self):
+        self.services["langgraph"]["environment"]["DECEPTICON_OPENSHELL_IMAGE"] = ""
+        self.write_rendered()
+        with self.assertRaisesRegex(ValueError, "engagement sandbox image mismatch"):
+            self.verify()
+        self.services["langgraph"]["environment"]["DECEPTICON_OPENSHELL_IMAGE"] = (
+            f"{self.registry}/decepticon-sandbox:1.2.3"
+        )
+        self.services["langgraph"]["environment"]["DECEPTICON_PUBLIC_WEB_IMAGE"] = ""
+        self.write_rendered()
+        with self.assertRaisesRegex(ValueError, "web sandbox image mismatch"):
             self.verify()
 
     def test_new_default_project_service_requires_review(self):
@@ -379,13 +404,23 @@ class CandidateRenderTest(unittest.TestCase):
                 rendered["services"][service]["image"],
                 f"ghcr.io/bittersecurity/{image}:1.2.3-rc.1",
             )
+        self.assertEqual(
+            rendered["services"]["langgraph"]["environment"]["DECEPTICON_PUBLIC_WEB_IMAGE"],
+            "ghcr.io/bittersecurity/decepticon-sandbox:1.2.3-rc.1",
+        )
+        self.assertEqual(
+            rendered["services"]["langgraph"]["environment"]["DECEPTICON_OPENSHELL_IMAGE"],
+            "ghcr.io/bittersecurity/decepticon-sandbox:1.2.3-rc.1",
+        )
         identity.require_quantum_commands(rendered["services"])
         postgres_images = [
             name
             for name, service in rendered["services"].items()
             if not service.get("profiles") and str(service.get("image", "")).startswith("postgres:")
         ]
-        self.assertEqual(sorted(postgres_images), ["postgres", "quantum-db-init"])
+        self.assertEqual(
+            sorted(postgres_images), ["openshell-client-bundle", "postgres", "quantum-db-init"]
+        )
         self.assertNotIn("quantum-postgres", rendered["services"])
         return rendered, environment
 

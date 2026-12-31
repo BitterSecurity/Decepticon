@@ -1057,7 +1057,9 @@ mod tests {
         );
         let missing = invoke_tool(json!({})).await;
         assert!(
-            missing.contains("ValidationError") || missing.contains("Field required"),
+            missing.contains("Error invoking tool 'oauth_audit'")
+                && missing.contains("callback_url")
+                && missing.to_lowercase().contains("required"),
             "{missing}"
         );
     }

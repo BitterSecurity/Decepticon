@@ -15,14 +15,193 @@ import os
 import shutil
 import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
 import yaml
+from audit_upstream import build_report
 from generate import Catalog
 from pydantic import ValidationError
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_costs_are_numeric_and_upstream_review_does_not_confuse_resellers() -> None:
+    catalog = json.loads((ROOT / "model-catalog/catalog.json").read_text())
+    for model in catalog["models"]:
+        for key, value in model["info"].items():
+            if "cost" in key:
+                assert isinstance(value, (int, float)) and not isinstance(value, bool)
+    invalid = copy.deepcopy(catalog)
+    invalid["models"][0]["info"]["input_cost_per_token"] = "1e-6"
+    with pytest.raises(ValidationError, match="Invalid numeric token cost"):
+        Catalog.model_validate(invalid)
+    report = build_report(
+        {
+            "models": [
+                {"id": "groq/example", "info": {"input_cost_per_token": 1e-6}},
+                {"id": "openai/example", "info": {"input_cost_per_token": 1e-6}},
+            ]
+        },
+        {
+            "groq/example": {"litellm_provider": "openai", "input_cost_per_token": 2e-6},
+            "example": {"litellm_provider": "openai", "input_cost_per_token": 2e-6},
+        },
+    )
+    assert "groq/example" not in report["records"]
+    assert report["records"]["openai/example"]["review_differences"]["input_cost_per_token"] == {
+        "catalog": 1e-6,
+        "upstream": 2e-6,
+    }
+
+
+def test_upstream_review_ignores_unrelated_map_revisions(tmp_path: Path) -> None:
+    catalog = tmp_path / "catalog.json"
+    upstream = tmp_path / "map.json"
+    output = tmp_path / "review.json"
+    catalog.write_text(
+        json.dumps({"models": [{"id": "openai/example", "info": {"input_cost_per_token": 1e-6}}]})
+    )
+    first = {
+        "example": {"litellm_provider": "openai", "input_cost_per_token": 1e-6},
+        "other": {"litellm_provider": "other", "input_cost_per_token": 2e-6},
+    }
+
+    def run(commit: str, entries: dict) -> bytes:
+        upstream.write_text(json.dumps(entries))
+        subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "model-catalog/audit_upstream.py"),
+                "--map",
+                str(upstream),
+                "--commit",
+                commit,
+                "--catalog",
+                str(catalog),
+                "--output",
+                str(output),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        return output.read_bytes()
+
+    original = run("a" * 40, first)
+    unrelated = copy.deepcopy(first)
+    unrelated["other"]["input_cost_per_token"] = 3e-6
+    assert run("b" * 40, unrelated) == original
+    changed = copy.deepcopy(unrelated)
+    changed["example"]["input_cost_per_token"] = 4e-6
+    assert run("c" * 40, changed) != original
+    assert json.loads(output.read_text())["upstream_source"]["commit"] == "c" * 40
+
+
+def test_upstream_deprecation_becomes_actionable_on_its_due_date() -> None:
+    catalog = {
+        "models": [
+            {"id": "openai/retired", "info": {}},
+            {"id": "openai/future", "info": {}},
+            {"id": "groq/reseller", "info": {}},
+        ]
+    }
+    upstream = {
+        "retired": {"litellm_provider": "openai", "deprecation_date": "2026-12-11"},
+        "future": {"litellm_provider": "openai", "deprecation_date": "2027-01-01"},
+        "groq/reseller": {"litellm_provider": "openai", "deprecation_date": "2020-01-01"},
+    }
+    before = build_report(catalog, upstream, as_of=date(2026, 12, 10))
+    due = build_report(catalog, upstream, as_of=date(2026, 12, 11))
+    assert before["past_due_deprecations"] == {}
+    assert build_report(catalog, upstream, as_of=date(2026, 11, 10))["upcoming_deprecations"] == {}
+    assert build_report(catalog, upstream, as_of=date(2026, 11, 11))["upcoming_deprecations"] == {
+        "openai/retired": "2026-12-11"
+    }
+    assert before["upcoming_deprecations"] == {
+        "openai/retired": "2026-12-11",
+        "openai/future": "2027-01-01",
+    }
+    assert due["past_due_deprecations"] == {"openai/retired": "2026-12-11"}
+    assert due["upcoming_deprecations"] == {"openai/future": "2027-01-01"}
+    assert "groq/reseller" not in due["records"]
+    assert build_report(catalog, upstream, as_of=date(2027, 1, 1))["past_due_deprecations"] == {
+        "openai/retired": "2026-12-11",
+        "openai/future": "2027-01-01",
+    }
+    assert build_report(catalog, upstream, as_of=date(2027, 1, 1))["upcoming_deprecations"] == {}
+    upstream["retired"]["deprecation_date"] = "not-a-date"
+    with pytest.raises(ValueError, match="Invalid deprecation date for openai/retired"):
+        build_report(catalog, upstream, as_of=date(2026, 12, 11))
+
+
+def test_upstream_review_changes_before_and_on_due_day_without_a_new_map(tmp_path: Path) -> None:
+    catalog = tmp_path / "catalog.json"
+    upstream = tmp_path / "map.json"
+    output = tmp_path / "review.json"
+    catalog.write_text(json.dumps({"models": [{"id": "openai/retired", "info": {}}]}))
+    upstream.write_text(
+        json.dumps({"retired": {"litellm_provider": "openai", "deprecation_date": "2026-12-11"}})
+    )
+
+    def run(as_of: str) -> bytes:
+        subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "model-catalog/audit_upstream.py"),
+                "--map",
+                str(upstream),
+                "--commit",
+                "a" * 40,
+                "--as-of",
+                as_of,
+                "--catalog",
+                str(catalog),
+                "--output",
+                str(output),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        return output.read_bytes()
+
+    before = run("2026-11-10")
+    advance = run("2026-11-11")
+    due = run("2026-12-11")
+    assert before != advance != due
+    assert json.loads(advance)["upcoming_deprecations"] == {"openai/retired": "2026-12-11"}
+    assert json.loads(due)["past_due_deprecations"] == {"openai/retired": "2026-12-11"}
+    assert run("2026-12-12") == due
+
+
+def test_new_public_models_are_optional_until_proxy_qualified() -> None:
+    catalog = json.loads((ROOT / "model-catalog/catalog.json").read_text())
+    models = {model["id"]: model for model in catalog["models"]}
+    active = {
+        row["model_name"]
+        for row in yaml.safe_load((ROOT / "config/litellm.yaml").read_text())["model_list"]
+    }
+    optional = {
+        row["model_name"]
+        for row in json.loads((ROOT / "config/litellm_prod_catalog.json").read_text())["routes"]
+    }
+    for identity in (
+        "openai/gpt-6.2-sol",
+        "openai/gpt-6.2-astra",
+        "openai/gpt-6.3-astra",
+        "anthropic/claude-opus-5-6",
+        "anthropic/claude-sonnet-5-6",
+        "anthropic/claude-fable-5-2",
+        "mistral/mistral-5-flash",
+        "mistral/mistral-5-nano",
+        "gemini/gemini-4-neon",
+        "gemini/gemini-helium",
+    ):
+        assert identity in models and identity in optional and identity not in active
+    assert "gemini/gemini-4-carbon" in active
+    assert "gemini/gemini-4-argon" in optional
+    assert "gemini/gemini-4-argon" not in active
+    assert models["gemini/gemini-4-argon"]["info"]["input_cost_per_token"] == 4e-6
 
 
 def test_terra_is_a_responses_model_with_public_prices_and_reasoning() -> None:
@@ -32,6 +211,7 @@ def test_terra_is_a_responses_model_with_public_prices_and_reasoning() -> None:
     assert terra["info"]["input_cost_per_token"] == 0.000001
     assert terra["info"]["output_cost_per_token"] == 0.000005
     assert terra["info"]["cache_read_input_token_cost"] == 0.00000005
+    assert terra["info"]["max_input_tokens"] == 922000
     assert terra["ui"]["reasoningEfforts"] == ["none", "low", "medium", "high", "xhigh", "max"]
     routes = yaml.safe_load((ROOT / "config/litellm.yaml").read_text())["model_list"]
     route = next(r for r in routes if r["model_name"] == terra["id"])
@@ -96,7 +276,7 @@ def test_embedding_routes_remain_available_but_not_in_agent_picker(tmp_path: Pat
         check=True,
         capture_output=True,
     )
-    picker = (tmp_path / "clients/cli/src/commands/currentProdModels.ts").read_text()
+    picker = (tmp_path / "clients/tui/src/commands/currentProdModels.ts").read_text()
     routes = json.loads((tmp_path / "config/litellm_prod_catalog.json").read_text())["routes"]
     routes += yaml.safe_load((tmp_path / "config/litellm.yaml").read_text())["model_list"]
     available = {row["model_name"] for row in routes}
@@ -109,6 +289,54 @@ def test_embedding_routes_remain_available_but_not_in_agent_picker(tmp_path: Pat
     ):
         assert identity not in picker
         assert identity in available
+
+
+def test_retired_direct_openai_route_is_not_served_or_offered() -> None:
+    historical = json.loads((ROOT / "model-catalog/catalog.json").read_text())
+    assert any(model["id"] == "openai/gpt-5-nano" for model in historical["models"])
+    config = yaml.safe_load((ROOT / "config/litellm.yaml").read_text())
+    active = {row["model_name"] for row in config["model_list"]}
+    optional = {
+        row["model_name"]
+        for row in json.loads((ROOT / "config/litellm_prod_catalog.json").read_text())["routes"]
+    }
+    assert "openai/gpt-5-nano" not in active | optional
+    assert "openai/gpt-6-luna" in active
+    assert {"openai/gpt-5.4": ["openai/gpt-6-luna"]} in config["router_settings"]["fallbacks"]
+    for path in (
+        "clients/tui/src/commands/currentProdModels.ts",
+        "clients/tui/src/commands/configuredModelRoutes.ts",
+        "clients/tui/src/commands/model.ts",
+    ):
+        assert "openai/gpt-5-nano" not in (ROOT / path).read_text()
+
+
+def test_cerebras_current_shared_model_replaces_retired_default() -> None:
+    catalog = json.loads((ROOT / "model-catalog/catalog.json").read_text())
+    current = next(m for m in catalog["models"] if m["id"] == "cerebras/gpt-oss-120b")
+    assert current["info"]["input_cost_per_token"] == 0.35 / 1_000_000
+    assert current["info"]["output_cost_per_token"] == 0.75 / 1_000_000
+    config = yaml.safe_load((ROOT / "config/litellm.yaml").read_text())
+    active = {row["model_name"]: row for row in config["model_list"]}
+    optional = {
+        row["model_name"]
+        for row in json.loads((ROOT / "config/litellm_prod_catalog.json").read_text())["routes"]
+    }
+    assert "cerebras/llama3.1-8b" not in set(active) | optional
+    assert "cerebras/gpt-oss-120b" in active and "cerebras/gpt-oss-120b" not in optional
+    assert active["cerebras/gpt-oss-120b"]["litellm_params"]["api_key"] == (
+        "os.environ/CEREBRAS_API_KEY"
+    )
+    assert (
+        "cerebras/llama3.1-8b"
+        not in (ROOT / "clients/tui/src/commands/currentProdModels.ts").read_text()
+    )
+    for path in (
+        "clients/launcher/internal/config/role_model_catalog.json",
+        "runtime/quantum-agent/role_model_catalog.json",
+    ):
+        roles = json.loads((ROOT / path).read_text())["methods"]["cerebras_api"]["models"]
+        assert set(roles.values()) == {"cerebras/gpt-oss-120b"}
 
 
 def test_mimo_routes_use_inference_host_and_preserve_model_ids(tmp_path: Path) -> None:

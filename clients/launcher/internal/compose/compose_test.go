@@ -120,14 +120,12 @@ func TestAllProfiles(t *testing.T) {
 	profiles := AllProfiles()
 	// ADR-0006 Sprint 2 expanded the catalog to cover every workload
 	// the launcher may need to tear down: cli + c2-sliver + ad +
-	// reversing; the standing openshell gateway joins so `down`/`stop`
-	// sweep it too = 5 profiles = 10 cli args (--profile NAME).
+	// reversing = 4 profiles = 8 cli args (--profile NAME).
 	expected := []string{
 		"--profile", "cli",
 		"--profile", "c2-sliver",
 		"--profile", "ad",
 		"--profile", "reversing",
-		"--profile", "openshell",
 	}
 	if len(profiles) != len(expected) {
 		t.Fatalf("AllProfiles() len = %d, want %d", len(profiles), len(expected))
@@ -136,6 +134,25 @@ func TestAllProfiles(t *testing.T) {
 		if profiles[i] != v {
 			t.Errorf("profiles[%d] = %q, want %q", i, profiles[i], v)
 		}
+	}
+}
+
+// An upgrade can drop a service from docker-compose.yml while its container is
+// still running; a plain `down` leaves it behind.
+func TestDownRetiresContainersOfDroppedServices(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("DECEPTICON_NETWORK_TEST_HELPER", "1")
+	t.Setenv("DECEPTICON_NETWORK_TEST_DIR", root)
+	c := &Compose{EnvFile: filepath.Join(root, ".env"), Runtime: runtime.Runtime{Name: "docker", Bin: os.Args[0]}}
+	if err := c.Down(); err != nil {
+		t.Fatal(err)
+	}
+	calls, err := os.ReadFile(filepath.Join(root, "calls"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(calls), `"down","--remove-orphans"`) {
+		t.Fatalf("down did not remove orphans: %s", calls)
 	}
 }
 

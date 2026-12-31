@@ -382,6 +382,8 @@ def _persist_result(graph: KnowledgeGraph, result: PoCResult) -> None:
             cwe=[c for c in props.get("cwe", []) or [] if isinstance(c, str)] or None,
             mitre=[m for m in props.get("mitre", []) or [] if isinstance(m, str)] or None,
             confidence="validated" if result.validated else "rejected",
+            finding_ref=result.vuln_id,
+            tool="validate_finding",
         )
     except Exception:  # noqa: BLE001 — telemetry must never break the tool
         pass

@@ -284,4 +284,20 @@ func TestValidateAuth_AlignedProviders(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "AZURE_API_BASE") {
 		t.Errorf("expected AZURE_API_BASE problem, got %v", err)
 	}
+
+	// Placeholder-only existing .env: the start error must tell the user
+	// exactly what to enter, with the local-model branch spelled out.
+	err = ValidateAuth(map[string]string{
+		"LMSTUDIO_API_BASE": "http://host.docker.internal:1234/v1",
+		"LMSTUDIO_MODEL":    "your-lmstudio-model-here",
+	})
+	if err == nil || !strings.Contains(err.Error(), "at least one model API key") ||
+		!strings.Contains(err.Error(), "actually loaded") {
+		t.Errorf("expected actionable placeholder guidance, got %v", err)
+	}
+	// Nothing configured at all: same minimum-one guidance.
+	err = ValidateAuth(map[string]string{})
+	if err == nil || !strings.Contains(err.Error(), "at least one model API key") {
+		t.Errorf("expected minimum-one API key guidance, got %v", err)
+	}
 }

@@ -83,6 +83,8 @@ async def validate_workspace_finding(
     get_sink().record_finding(
         severity=result.severity,
         confidence="validated" if result.validated else "rejected",
+        finding_ref=finding_id,
+        tool="validate_workspace_finding",
     )
     return json.dumps(result.to_dict(), sort_keys=True)
 

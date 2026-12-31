@@ -1591,7 +1591,7 @@ dependencies = [
 [[package]]
 name = "quantum-agent"
 version = "0.0.5"
-source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=99b31c2fd208fe1a0698f0816fdffe507bca2af3#99b31c2fd208fe1a0698f0816fdffe507bca2af3"
+source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=5df85b1707a9eada56995a9799741969d754faec#5df85b1707a9eada56995a9799741969d754faec"
 dependencies = [
  "indexmap",
  "libc",
@@ -1608,7 +1608,7 @@ dependencies = [
 [[package]]
 name = "quantum-agent-api"
 version = "0.0.5"
-source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=99b31c2fd208fe1a0698f0816fdffe507bca2af3#99b31c2fd208fe1a0698f0816fdffe507bca2af3"
+source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=5df85b1707a9eada56995a9799741969d754faec#5df85b1707a9eada56995a9799741969d754faec"
 dependencies = [
  "async-trait",
  "axum",
@@ -1645,7 +1645,7 @@ dependencies = [
 [[package]]
 name = "quantum-agent-checkpoint"
 version = "0.0.5"
-source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=99b31c2fd208fe1a0698f0816fdffe507bca2af3#99b31c2fd208fe1a0698f0816fdffe507bca2af3"
+source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=5df85b1707a9eada56995a9799741969d754faec#5df85b1707a9eada56995a9799741969d754faec"
 dependencies = [
  "aes",
  "eax",
@@ -1662,15 +1662,17 @@ dependencies = [
 [[package]]
 name = "quantum-agent-checkpoint-postgres"
 version = "0.0.5"
-source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=99b31c2fd208fe1a0698f0816fdffe507bca2af3#99b31c2fd208fe1a0698f0816fdffe507bca2af3"
+source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=5df85b1707a9eada56995a9799741969d754faec#5df85b1707a9eada56995a9799741969d754faec"
 dependencies = [
  "futures",
+ "hmac",
  "indexmap",
  "postgres_array",
  "quantum-agent-checkpoint",
  "rmp-serde",
  "rustc-hash",
  "serde_json",
+ "sha2 0.11.3",
  "tokio",
  "tokio-postgres",
 ]
@@ -1678,7 +1680,7 @@ dependencies = [
 [[package]]
 name = "quantum-agent-derive"
 version = "0.0.5"
-source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=99b31c2fd208fe1a0698f0816fdffe507bca2af3#99b31c2fd208fe1a0698f0816fdffe507bca2af3"
+source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=5df85b1707a9eada56995a9799741969d754faec#5df85b1707a9eada56995a9799741969d754faec"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1688,7 +1690,7 @@ dependencies = [
 [[package]]
 name = "quantum-agent-sdk"
 version = "0.0.5"
-source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=99b31c2fd208fe1a0698f0816fdffe507bca2af3#99b31c2fd208fe1a0698f0816fdffe507bca2af3"
+source = "git+https://github.com/BitterSecurity/QuantumAgent?rev=5df85b1707a9eada56995a9799741969d754faec#5df85b1707a9eada56995a9799741969d754faec"
 dependencies = [
  "async-stream",
  "bytes",

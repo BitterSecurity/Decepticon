@@ -30,9 +30,9 @@ services:
     develop:
       watch:
         - action: sync
-          path: ./clients/cli/src
+          path: ./clients/tui/src
           target: /app/src
         - action: rebuild
-          path: ./clients/cli/package.json
+          path: ./clients/tui/package.json
         - action: rebuild
           path: ./containers/cli.Dockerfile

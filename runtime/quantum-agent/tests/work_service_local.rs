@@ -1096,6 +1096,24 @@ fn binary_rejects_nonempty_invalid_openshell_endpoint_configuration() {
     assert!(String::from_utf8_lossy(&output.stderr).contains("OpenShell gateway connection"));
 }
 
+#[test]
+fn binary_refuses_an_openshell_gateway_without_tls_material() {
+    let home = tempfile::tempdir().unwrap();
+    let child = Command::new(env!("CARGO_BIN_EXE_work_server"))
+        .args(["--home", home.path().to_str().unwrap(), "--port", "0"])
+        .env("DECEPTICON_OPENSHELL_ENDPOINT", "openshell-gateway:8080")
+        .env_remove("DECEPTICON_OPENSHELL_TLS_DIR")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("DECEPTICON_OPENSHELL_TLS_DIR"));
+}
+
 #[cfg(unix)]
 #[test]
 fn binary_rejects_non_utf8_openshell_endpoint_configuration() {

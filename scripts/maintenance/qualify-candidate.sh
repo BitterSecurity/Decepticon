@@ -39,6 +39,8 @@ env -i PATH="$PATH" HOME="$HOME" DECEPTICON_VERSION="${GITHUB_REF_NAME#v}" \
   LITELLM_MASTER_KEY=decepticon-render-only-placeholder \
   LITELLM_SALT_KEY=decepticon-render-only-placeholder \
   POSTGRES_PASSWORD=decepticon-render-only-placeholder \
+  QUANTUM_ASSISTANT_JOURNAL_KEY_HEX=decepticon-render-only-placeholder \
+  QUANTUM_CRON_AUTH_KEY_HEX=decepticon-render-only-placeholder \
   NEO4J_PASSWORD=decepticon-render-only-placeholder \
   BHCE_POSTGRES_PASSWORD=decepticon-render-only-placeholder \
   BHCE_NEO4J_PASSWORD=decepticon-render-only-placeholder \
