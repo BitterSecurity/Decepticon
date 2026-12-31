@@ -23,7 +23,7 @@
       {"path":"assets/prompts/verification_gate.md","sha256":"71ac3b28a0f40f5eddeb1fec9feb13492d60591c4bc109c391db231f76413d40"},
       {"path":"assets/prompts/wenyan_policy.md","sha256":"9ef0912c9f4e027ac3baa42e2e0df13b077ec99f8ab054b5147ad658783e5410"},
       {"path":"assets/prompts/standard/ad_operator.md","sha256":"3c7166b81a1bfc6ce2a94270cbd92e4bffa158f1797136cd8db4e3ad29bad7b6"},
-      {"path":"assets/prompts/standard/analyst.md","sha256":"3390b221576584e49922f75372c82a0351150f85a61bda948cf24423ee7d7d8c"},
+      {"path":"assets/prompts/standard/analyst.md","sha256":"2a126da1c027911c8462441a26eb4645fdada82f6d728720b09fe47d5d86d41f"},
       {"path":"assets/prompts/standard/autohunt.md","sha256":"676e0430989e921fb21ccbbad54475af7f4c57738b5d8a4d8004a9b3f68a077c"},
       {"path":"assets/prompts/standard/cloud_hunter.md","sha256":"a5a01c3b1bd63dd00a7d8cc9d7f309287584e17eafac538489fd0c71875fca44"},
       {"path":"assets/prompts/standard/contract_auditor.md","sha256":"6a786a24e18b24b4d6bfb9dc84370d832998e6f678006de5abe7905a2c0d0a27"},

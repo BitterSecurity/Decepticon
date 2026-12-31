@@ -60,9 +60,9 @@ KG_SYSTEM_PROMPT = (
     "or `source_episode_id` in props — they are reserved for the\n"
     "middleware to set.\n"
     "Current graph state appears below; lean on it for next-move\n"
-    "decisions. Use `grep findings/` or `bash('cypher-shell ...')` for\n"
-    "ad-hoc deep dives instead of read tools — the graph state below\n"
-    "covers the common cases."
+    "decisions. If it doesn't cover a question, flag the gap in your\n"
+    "result — never reach for Neo4j from bash: commands run in an\n"
+    "OpenShell sandbox with no route to the graph backend."
 )
 
 
