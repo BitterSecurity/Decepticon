@@ -44,12 +44,6 @@ func addDeepRuntimeChecksForEngagement(ctx context.Context, report *doctorReport
 		Name: "runtime_skillogy", Required: false, OK: skillogy.OK,
 		Detail: skillogy.Detail, Recovery: recoveryHintFor("skillogy"),
 	})
-	if sandbox, probed := health.ProbeHostSandbox(probeCtx, env); probed {
-		report.Checks = append(report.Checks, doctorCheck{
-			Name: "runtime_sandbox", Required: false, OK: sandbox.OK,
-			Detail: sandbox.Detail, Recovery: recoveryHintFor("sandbox"),
-		})
-	}
 	if engagement != "" {
 		report.Checks = append(report.Checks, doctorCheck{
 			Name: "runtime_engagement", Required: false, OK: true,
@@ -71,8 +65,6 @@ func recoveryHintFor(name string) string {
 		return "Set NEO4J_PASSWORD in .env and verify Neo4j with `decepticon start --no-update`"
 	case "skillogy":
 		return "Check the skillogy service (`decepticon logs skillogy`); with DECEPTICON_USE_SKILLOGY off the filesystem fallback is active"
-	case "sandbox":
-		return "Check the host SANDBOX_URL healthz endpoint; no sandbox command is executed by this probe"
 	default:
 		return ""
 	}

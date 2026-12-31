@@ -193,7 +193,7 @@ Every Red engagement starts with an operator-approved target and RoE. Optional P
 
 **Interactive shells, actually.** Real offensive tools are interactive (`msfconsole`, `sliver-client`, `evil-winrm`). Decepticon runs every command inside persistent tmux sessions with automatic prompt detection — so when a tool drops into an interactive prompt, the agent sends follow-up commands without workarounds.
 
-**Hardened sandbox isolation.** All commands run inside a Kali Linux sandbox on a dedicated operational network (`sandbox-net`), separate from the management plane (`decepticon-net`). LangGraph drives the sandbox via the Docker socket. → **[Architecture](docs/architecture.md)**
+**Hardened sandbox isolation.** All commands run inside a Kali Linux sandbox that the OpenShell gateway creates for the engagement, under a network policy compiled from the Rules of Engagement and outside the management network (`decepticon-net`). → **[Architecture](docs/architecture.md)**
 
 **Offense serves defense.** The planned [Offensive Vaccine](docs/offensive-vaccine.md) loop turns findings into defense improvements through an attack → defend → verify cycle. The Decepticon and AutoBot system that closes that loop is priority 5, after the Rust port, the Quantum Agent runtime, the desktop app, and the mobile app.
 
@@ -203,7 +203,7 @@ Every Red engagement starts with an operator-approved target and RoE. Optional P
   <img src="assets/decepticon_infra.svg" alt="Decepticon Infrastructure" width="680">
 </div>
 
-Two-network design. The **always-on** management plane (LiteLLM, PostgreSQL, Skillogy, LangGraph) and the always-on sandbox plane stay up across the whole engagement; everything else is **dynamic-spawn** — specialist workloads (BloodHound CE, Sliver C2, REA/Ghidra, …) come up only when the orchestrator calls `ops_start(...)` (see [ADR-0006](docs/adr/0006-agent-driven-container-lifecycle.md)). Networks: management on `decepticon-net`; sandbox + C2 server + targets on `sandbox-net`. Neo4j is dual-homed so the agent (on management) can persist findings written from inside the sandbox. Live source Compose starts `decepticon-quantum-agent` on the historical `langgraph` service. Published `v2.2.2` still uses Python LangGraph.
+The **always-on** management plane (LiteLLM, PostgreSQL, Neo4j, Skillogy, LangGraph) and the OpenShell gateway stay up across the whole engagement; everything else is **dynamic-spawn** — specialist workloads (BloodHound CE, Sliver C2, REA/Ghidra, …) come up only when the orchestrator calls `ops_start(...)` (see [ADR-0006](docs/adr/0006-agent-driven-container-lifecycle.md)). Networks: management on `decepticon-net`; C2 server and reversing services on `sandbox-net`; engagement sandboxes on neither. Live source Compose starts `decepticon-quantum-agent` on the historical `langgraph` service. Published `v2.2.2` still uses Python LangGraph.
 
 → **[Architecture deep dive](docs/architecture.md)** · **[Knowledge graph](docs/knowledge-graph.md)**
 

@@ -9,8 +9,8 @@ Invariants
 ----------
 
 1. **Operational services never join the management network.**
-   The Kali sandbox, the C2 framework, and the optional Ghidra MCP
-   sidecar are sandbox-net only. Adding any of them to
+   The C2 framework and the optional Ghidra MCP sidecar are
+   sandbox-net only. Adding any of them to
    ``decepticon-net`` collapses the management/operational boundary
    that the architecture is built around (see
    ``docs/security/sandbox-isolation.md``).
@@ -24,8 +24,8 @@ Invariants
    loopback publish (see docs/deploy/openshell-gateway.md).
 
 3. **No service mounts the Docker socket** except the allowlisted
-   ``DOCKER_SOCKET_SERVICES``. The HTTP-only sandbox migration removed
-   ``/var/run/docker.sock`` from the LangGraph service deliberately;
+   ``DOCKER_SOCKET_SERVICES``. The LangGraph service does not mount
+   ``/var/run/docker.sock``, deliberately;
    reintroducing it on a service that runs *agent code* would re-open a
    container-escape path. The OpenShell gateway is trusted admission
    infra (not agent code) and holds the compute socket by design — that
@@ -37,9 +37,9 @@ Invariants
    the contributor's LAN. The existing compose already follows this
    convention; the test fences it.
 
-5. **Dual-homed services are explicitly allowlisted.** Today
-   ``neo4j`` and ``langgraph`` are intentionally on both networks.
-   Adding a third forces an explicit update to ``DUAL_HOMED_SERVICES``
+5. **Dual-homed services are explicitly allowlisted.** Today only
+   ``langgraph`` is intentionally on both networks.
+   Adding a second forces an explicit update to ``DUAL_HOMED_SERVICES``
    below, which is what we want — silent additions are how an
    isolation boundary erodes.
 
@@ -70,17 +70,15 @@ SANDBOX_NET = "sandbox-net"
 # targets or expose adversary-tooling interfaces.
 OPERATIONAL_ONLY: frozenset[str] = frozenset(
     {
-        "sandbox",
         "c2-sliver",
         "rea-mcp",
     }
 )
 
-# The only services permitted on BOTH networks. Adding a third
+# The only services permitted on BOTH networks. Adding another
 # requires an ADR + a deliberate update here.
 DUAL_HOMED_SERVICES: frozenset[str] = frozenset(
     {
-        "neo4j",
         "langgraph",
     }
 )
@@ -91,7 +89,7 @@ DUAL_HOMED_SERVICES: frozenset[str] = frozenset(
 # It is a client, not an agent: it executes operator keystrokes, never
 # model-directed commands, so it is not the container-escape surface this
 # guard exists for. `openshell-gateway` is the OpenShell admission control
-# plane (profile: openshell): holding the compute socket IS its job — that is
+# plane: holding the compute socket IS its job — that is
 # how it creates sandbox containers — and it runs no agent code. The socket's
 # privilege (threat A) is addressed by the engine choice (rootless Docker /
 # Podman), documented in docs/deploy/openshell-gateway.md, not by withholding
@@ -146,7 +144,7 @@ def _rendered_compose() -> dict:
         # render sees every service. The list mirrors the profiles
         # defined in docker-compose.yml; extend here when a new
         # profile is added.
-        "COMPOSE_PROFILES": "c2-sliver,reversing,cli,openshell",
+        "COMPOSE_PROFILES": "c2-sliver,reversing,cli",
         # Fixture values for the required (${VAR:?…}) secret interpolations.
         "LITELLM_MASTER_KEY": "test-fixture-master-key",
         "LITELLM_SALT_KEY": "test-fixture-salt-key",
@@ -212,7 +210,7 @@ def _service_volumes(service: dict) -> list[str]:
 
 
 def test_operational_services_never_on_management_network():
-    """sandbox, c2-sliver, rea-mcp must never appear on decepticon-net.
+    """c2-sliver and rea-mcp must never appear on decepticon-net.
 
     A regression here collapses the management/operational boundary —
     a compromised target-facing container would gain a path to LiteLLM
@@ -273,9 +271,9 @@ def test_no_service_uses_host_networking():
 def test_only_allowlisted_services_mount_docker_socket():
     """``/var/run/docker.sock`` is confined to DOCKER_SOCKET_SERVICES.
 
-    The HTTP-only sandbox migration replaced ``docker exec`` with a
-    FastAPI daemon on port 9999 inside the sandbox container. Mounting
-    the docker socket into a service that runs agent code reintroduces a
+    Agent commands run in OpenShell sandboxes, never through ``docker
+    exec``. Mounting the docker socket into a service that runs agent
+    code introduces a
     container-escape path — a compromised process there can spawn or
     modify peer containers, including the management plane.
     """
@@ -290,9 +288,9 @@ def test_only_allowlisted_services_mount_docker_socket():
     if unexpected:
         msgs.append(
             f"services mounting docker.sock without an allowlist entry: {sorted(unexpected)}\n"
-            "Fix: use the sandbox HTTP daemon (port 9999) instead of docker exec "
-            "(see packages/decepticon/decepticon/backends/), or — if the service runs "
-            "no agent code — add it to DOCKER_SOCKET_SERVICES with the reason."
+            "Fix: run agent commands through OpenShell instead of docker exec, "
+            "or — if the service runs no agent code — add it to "
+            "DOCKER_SOCKET_SERVICES with the reason."
         )
     if stale:
         msgs.append(
@@ -357,9 +355,8 @@ def test_dual_homed_services_are_allowlisted():
     """A service on both networks must be in DUAL_HOMED_SERVICES.
 
     This is the bridge surface — the path between the management and
-    operational networks. Today neo4j (for graph reads from
-    management) and langgraph (for HTTP sandbox transport from
-    management) are the only allowed bridges. A third introduces a
+    operational networks. Today langgraph (for the operational sidecars
+    it calls) is the only allowed bridge. Another introduces a
     new place where prompt-injection or process compromise can pivot
     across the boundary.
 

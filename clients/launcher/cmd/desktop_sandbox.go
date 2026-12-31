@@ -50,7 +50,7 @@ func mountSourceMatchesWorkspaceFor(goos, source, expected string) bool {
 func workspaceMountSource(data []byte) (string, error) {
 	var mounts []dockerMount
 	if err := json.Unmarshal(data, &mounts); err != nil {
-		return "", fmt.Errorf("read existing sandbox mounts: %w", err)
+		return "", fmt.Errorf("read existing mounts: %w", err)
 	}
 	for _, mount := range mounts {
 		if mount.Destination == "/workspace" {
@@ -84,61 +84,49 @@ func inspectWorkspaceContainer(rt containerruntime.Runtime, name string) (*works
 	return &workspaceContainer{running: running == "true", workspace: workspace}, nil
 }
 
-// checkDesktopSandboxMount keeps one engagement from opening a stack whose
-// /workspace belongs to another. A sandbox on the shared workspace root was
-// started outside the launcher (e.g. `docker compose up -d sandbox`); when no
-// run is active, Compose recreates it with the engagement binding on start.
-func checkDesktopSandboxMount(env map[string]string, stackName, home, engagementName, expected string) error {
+// checkStackWorkspaceMount keeps one engagement from opening a stack whose
+// /workspace belongs to another. A server on the shared workspace root was
+// started outside the launcher (e.g. `docker compose up -d`); when no run is
+// active, Compose recreates it with the engagement binding on start.
+func checkStackWorkspaceMount(env map[string]string, stackName, home, engagementName, expected string) error {
 	prefix := "decepticon-"
 	if stackName != "" {
 		prefix += stackName + "-"
 	}
 	rt, err := containerruntime.Detect()
 	if err != nil {
-		return fmt.Errorf("inspect existing sandbox: %w", err)
+		return fmt.Errorf("inspect existing stack: %w", err)
 	}
-	sandbox, err := inspectWorkspaceContainer(rt, prefix+"sandbox")
-	if err != nil || sandbox == nil {
+	server, err := inspectWorkspaceContainer(rt, prefix+"langgraph")
+	if err != nil || server == nil {
 		return err
 	}
-	if sandbox.workspace == "" {
-		return fmt.Errorf("workspace_mount_missing: the existing OSS sandbox has no /workspace mount")
+	if server.workspace == "" {
+		return fmt.Errorf("workspace_mount_missing: the existing OSS langgraph has no /workspace mount")
 	}
-	if mountSourceMatchesWorkspace(sandbox.workspace, expected) {
+	if mountSourceMatchesWorkspace(server.workspace, expected) {
 		return nil
 	}
 	retry := "decepticon attach " + engagementName
-	isolated := func(service, source string) error {
-		return fmt.Errorf("workspace_mount_mismatch: the running %s mounts %s at /workspace, but engagement %s needs %s. "+
-			"That workspace belongs to another engagement and stays isolated, so it is not replaced automatically; "+
-			"run 'decepticon stop', then '%s'", service, source, engagementName, expected, retry)
-	}
 	shared := filepath.Join(home, "workspace")
-	if !mountSourceMatchesWorkspace(sandbox.workspace, shared) {
-		return isolated("sandbox", sandbox.workspace)
+	if !mountSourceMatchesWorkspace(server.workspace, shared) {
+		return fmt.Errorf("workspace_mount_mismatch: the running langgraph mounts %s at /workspace, but engagement %s needs %s. "+
+			"That workspace belongs to another engagement and stays isolated, so it is not replaced automatically; "+
+			"run 'decepticon stop', then '%s'", server.workspace, engagementName, expected, retry)
 	}
-	startedOutside := fmt.Sprintf("the running sandbox mounts the shared workspace %s because it was started outside the launcher, but engagement %s needs %s", sandbox.workspace, engagementName, expected)
+	startedOutside := fmt.Sprintf("the running langgraph mounts the shared workspace %s because it was started outside the launcher, but engagement %s needs %s", server.workspace, engagementName, expected)
 
-	langgraph, err := inspectWorkspaceContainer(rt, prefix+"langgraph")
-	if err != nil {
-		return err
-	}
-	if langgraph != nil {
-		if langgraph.workspace != "" && !mountSourceMatchesWorkspace(langgraph.workspace, shared) && !mountSourceMatchesWorkspace(langgraph.workspace, expected) {
-			return isolated("langgraph", langgraph.workspace)
+	if server.running {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		thread, err := engagement.FindBusyThread(ctx, engagement.DefaultLogsClient(), langgraphBaseURL(env))
+		if err != nil {
+			return fmt.Errorf("workspace_mount_mismatch: %s. Recreating it could interrupt a run, and LangGraph could not confirm that none is active (%v); run 'decepticon stop', then '%s'", startedOutside, err, retry)
 		}
-		if langgraph.running {
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			defer cancel()
-			thread, err := engagement.FindBusyThread(ctx, engagement.DefaultLogsClient(), langgraphBaseURL(env))
-			if err != nil {
-				return fmt.Errorf("workspace_mount_mismatch: %s. Recreating it could interrupt a run, and LangGraph could not confirm that none is active (%v); run 'decepticon stop', then '%s'", startedOutside, err, retry)
-			}
-			if thread != "" {
-				return fmt.Errorf("workspace_mount_mismatch: %s. Recreating it now would interrupt the active run on thread %s; let it finish or run 'decepticon cancel %s', then '%s'", startedOutside, thread, thread, retry)
-			}
+		if thread != "" {
+			return fmt.Errorf("workspace_mount_mismatch: %s. Recreating it now would interrupt the active run on thread %s; let it finish or run 'decepticon cancel %s', then '%s'", startedOutside, thread, thread, retry)
 		}
 	}
-	ui.Warning("Recreating the sandbox for engagement " + engagementName + ": " + startedOutside + ".")
+	ui.Warning("Recreating langgraph for engagement " + engagementName + ": " + startedOutside + ".")
 	return nil
 }

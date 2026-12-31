@@ -352,8 +352,8 @@ class CandidateRenderTest(unittest.TestCase):
             "import json, os, sys\n"
             "from pathlib import Path\n"
             "args = sys.argv[1:]\n"
-            "if (len(args) != 10 or args[:2] != ['compose', '--project-directory']\n"
-            "    or args[3] != '-f' or args[5:] != ['--profile', 'openshell', 'config', '--format', 'json']\n"
+            "if (len(args) != 8 or args[:2] != ['compose', '--project-directory']\n"
+            "    or args[3] != '-f' or args[5:] != ['config', '--format', 'json']\n"
             f"    or Path(args[2]).resolve() != Path({str(self.work)!r}).resolve()\n"
             f"    or Path(args[4]).resolve() != Path({str(self.work / 'docker-compose.yml')!r}).resolve()):\n"
             "    sys.exit('Only the candidate Compose config invocation is permitted')\n"
@@ -418,7 +418,9 @@ class CandidateRenderTest(unittest.TestCase):
             for name, service in rendered["services"].items()
             if not service.get("profiles") and str(service.get("image", "")).startswith("postgres:")
         ]
-        self.assertEqual(sorted(postgres_images), ["postgres", "quantum-db-init"])
+        self.assertEqual(
+            sorted(postgres_images), ["openshell-client-bundle", "postgres", "quantum-db-init"]
+        )
         self.assertNotIn("quantum-postgres", rendered["services"])
         return rendered, environment
 

@@ -3,6 +3,10 @@
 > Why the Kali sandbox runs root with hard capability/mem limits, and
 > what the per-engagement container lifecycle looks like.
 
+> **Historical design.** The shared Compose `sandbox` service this document
+> describes has been removed. Agent commands now run in an OpenShell sandbox per
+> engagement; see [the OpenShell gateway guide](../deploy/openshell-gateway.md).
+
 ## TL;DR
 
 The sandbox is the part of the stack that actually touches targets. It
