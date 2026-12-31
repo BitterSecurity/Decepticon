@@ -2,6 +2,10 @@ package ui
 
 import (
 	"bytes"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -73,5 +77,27 @@ func TestFormThemeUsesDetectedDarkBackground(t *testing.T) {
 	r, g, b = optionForegroundRGB(t, true)
 	if r != 0x34 || g != 0x34 || b != 0x34 {
 		t.Fatalf("light terminal: UnselectedOption fg #%02x%02x%02x, want light-ramp #343434", r, g, b)
+	}
+}
+
+// TestFormsOutsideUIUseFormTheme keeps launcher forms off the raw theme:
+// huh.ThemeFunc(DecepticonTheme) takes Huh's background hint, which is always
+// light for a standalone Form.Run.
+func TestFormsOutsideUIUseFormTheme(t *testing.T) {
+	err := filepath.WalkDir("../..", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		src, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if strings.Contains(string(src), "ui.DecepticonTheme") {
+			t.Errorf("%s uses ui.DecepticonTheme, use ui.FormTheme()", path)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
