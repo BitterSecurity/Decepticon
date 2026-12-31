@@ -355,6 +355,50 @@ class CandidateRestartTests(unittest.TestCase):
                     self.assertEqual(proof.install.request.call_count, 3)
                 self.assertNotIn("private-value", log.getvalue() + str(proof.checks))
 
+    def test_decline_checks_session_lookup_and_exact_fresh_list(self):
+        old = {"thread_id": "private-old", "metadata": {"title": "private-title"}}
+        new = {"thread_id": "private-new"}
+        for lookup, search, rows, restarted, expected in [
+            (404, 200, [], False, True),
+            (404, 200, [new], True, True),
+            (200, 200, [], False, False),
+            (403, 200, [], False, False),
+            (404, 401, [], False, False),
+            (404, 200, [old], False, False),
+            (404, 200, [new, old], True, False),
+            (404, 200, [], True, False),
+            (404, 200, [new, new], True, False),
+            (404, 200, [None], True, False),
+            (404, 200, {}, False, False),
+        ]:
+            with (
+                self.subTest(lookup=lookup, search=search, restarted=restarted),
+                redirect_stdout(StringIO()) as log,
+            ):
+                proof = Proof.__new__(Proof)
+                proof.install = Mock()
+                proof.checks = []
+                proof.install.request.side_effect = [(lookup, old), (search, rows)]
+                proof.conversation = Mock(return_value={"status": 404})
+                proof.target_thread_fingerprint = Mock(
+                    return_value={
+                        key: {"rows": 0} for key in ("thread", "checkpoints", "blobs", "writes")
+                    }
+                )
+                proof.check_excluded_thread(
+                    "candidate-restart" if restarted else "upgrade",
+                    old["thread_id"],
+                    "private-token",
+                    new_thread=new["thread_id"] if restarted else None,
+                )
+                direct, listed = proof.install.request.call_args_list
+                self.assertEqual(direct.args, ("GET", "/threads/private-old"))
+                self.assertEqual(listed.args[:2], ("POST", "/threads/search"))
+                for request in (direct, listed):
+                    self.assertEqual(request.kwargs["token"], "private-token")
+                self.assertEqual(all(check["passed"] for check in proof.checks), expected)
+                self.assertNotIn("private-", str(proof.checks) + log.getvalue())
+
     def test_decline_requires_authenticated_absence_and_all_four_tables(self):
         for status, missing, count, expected in [
             (404, False, 0, True),
@@ -370,6 +414,7 @@ class CandidateRestartTests(unittest.TestCase):
             ):
                 proof = Proof.__new__(Proof)
                 proof.install = Mock()
+                proof.install.request.side_effect = [(404, {}), (200, [])]
                 proof.checks = []
                 proof.conversation = Mock(return_value={"status": status})
                 tables = {key: {"rows": 0} for key in ("thread", "checkpoints", "blobs", "writes")}

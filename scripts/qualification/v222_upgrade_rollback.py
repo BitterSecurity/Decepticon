@@ -920,13 +920,9 @@ class Proof:
             (plan / "roe.json").write_text(json.dumps(roe, indent=2) + "\n")
         (plan.parent / "operator-note.md").write_text("upgrade proof workspace note\n")
 
-    def check_session(
-        self, phase: str, thread: str, question: str, token: str | None = None
-    ) -> None:
-        """Validate both the TUI picker and direct resume, without logging session data."""
-        expected = session_metadata(question)
-        status, row = self.install.request("GET", f"/threads/{thread}", token=token)
-        search_status, rows = self.install.request(
+    def session_list(self, token: str | None) -> tuple[int, object]:
+        """Use the same engagement filter for imported and fresh sessions."""
+        return self.install.request(
             "POST",
             "/threads/search",
             {
@@ -938,6 +934,14 @@ class Proof:
             },
             token=token,
         )
+
+    def check_session(
+        self, phase: str, thread: str, question: str, token: str | None = None
+    ) -> None:
+        """Validate both the TUI picker and direct resume, without logging session data."""
+        expected = session_metadata(question)
+        status, row = self.install.request("GET", f"/threads/{thread}", token=token)
+        search_status, rows = self.session_list(token)
         matches = (
             [r for r in rows if isinstance(r, dict) and r.get("thread_id") == thread]
             if isinstance(rows, list)
@@ -1226,7 +1230,9 @@ class Proof:
                 return False
         return False
 
-    def check_excluded_thread(self, phase: str, thread: str, token: str) -> None:
+    def check_excluded_thread(
+        self, phase: str, thread: str, token: str, *, new_thread: str | None = None
+    ) -> None:
         """A 404 alone cannot distinguish missing state from denied access."""
         self.require(phase, "authenticated client for the fresh installation", bool(token))
         state = self.conversation(self.install, thread, token)
@@ -1235,6 +1241,31 @@ class Proof:
             "declined thread is absent from candidate API",
             state.get("status") == 404,
             state.get("status"),
+        )
+        lookup_status, _ = self.install.request("GET", f"/threads/{thread}", token=token)
+        search_status, sessions = self.session_list(token)
+        # The isolated fixture has no other chats. A subset check could miss
+        # stale titles returned under a different ID or a malformed listing.
+        expected = [] if new_thread is None else [new_thread]
+        listed = (
+            [row.get("thread_id") if isinstance(row, dict) else None for row in sessions]
+            if isinstance(sessions, list)
+            else None
+        )
+        self.check(
+            phase,
+            "declined session is absent from direct lookup and the TUI session list",
+            lookup_status == 404
+            and search_status == 200
+            and thread not in expected
+            and listed == expected,
+            {
+                "lookup_status": lookup_status,
+                "search_status": search_status,
+                "expected_count": len(expected),
+                "listed_count": len(listed) if listed is not None else None,
+                "next": "check the fresh installation's session index and engagement filter",
+            },
         )
         rows = self.target_thread_fingerprint(self.install, phase, thread=thread)
         self.check(
@@ -1264,7 +1295,7 @@ class Proof:
         )
         for thread, saved in before["threads"].items():
             if self.args.start_fresh:
-                self.check_excluded_thread(phase, thread, token)
+                self.check_excluded_thread(phase, thread, token, new_thread=self.candidate_thread)
                 continue
             if self.args.dataset == "conversation":
                 self.check_session(phase, thread, QUESTION, token)

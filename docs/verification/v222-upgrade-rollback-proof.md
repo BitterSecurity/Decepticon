@@ -15,10 +15,11 @@ thread list must agree on the assistant, workspace, engagement, title and last
 use time for each expected session. This checks API responses only.
 
 CI also uses a separate unscoped v2 installation with `--start-fresh`.
-The first migration answer must decline the import. An authenticated 404
-and zero rows for the original thread in all four PostgreSQL tables are
-required before creating a new chat and after restarting v3. The seven
-source hashes must match and the read-only helper must still decode the
+The first migration answer must decline the import. Both thread lookup and
+state lookup must return authenticated 404s, with zero rows for the original
+thread in all four PostgreSQL tables. The filtered session list must be empty
+before creating a new chat and contain only that chat after restarting v3.
+The seven source hashes must match and the read-only helper must still decode the
 original store. This does not test a user-facing export. The third fixture
 keeps the legacy scope unapproved. It requires exit 1 and the launcher's
 specific refusal, no trusted scope before or after, no running API container
