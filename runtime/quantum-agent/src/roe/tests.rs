@@ -181,3 +181,39 @@ fn a_file_that_cannot_be_read_is_not_an_absent_one() {
     assert!(matches!(RoeFile::read(&path), RoeFile::Malformed));
     assert!(!RoeFile::read(&path).enforcement().has_scope());
 }
+
+/// Refusals written out here, so they hold without the recorded cases.
+#[test]
+fn excluded_targets_commands_and_windows_are_refused() {
+    let rules = rules(&json!({"machine_enforcement": {
+        "in_scope": ["10.0.0.0/8", "*.example.com"],
+        "out_of_scope": ["10.1.0.0/255.255.0.0", "vault.example.com", "2001:db8::1"],
+        "forbidden_command_patterns": ["mkfs"],
+        "authorized_windows": [["2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z"]],
+    }}));
+    for target in [
+        "10.1.2.3",
+        "vault.example.com",
+        "http://[2001:db8::1]/",
+        "other.test",
+    ] {
+        assert!(!rules.evaluate_target(target).allow, "{target}");
+    }
+    assert!(rules.evaluate_target("10.2.0.1").allow);
+    assert!(!rules.evaluate_command("mkfs /dev/sda").allow);
+    let late = DateTime::parse_from_rfc3339("2026-01-03T00:00:00Z").unwrap();
+    assert!(!rules.evaluate_time(late).allow);
+}
+
+#[test]
+fn a_missing_or_malformed_block_refuses_every_target() {
+    for document in [
+        json!({}),
+        json!("not json"),
+        json!({"machine_enforcement": {"in_scope": 3}}),
+    ] {
+        let decision = rules(&document).evaluate_target("example.com");
+        assert!(!decision.allow, "{document}");
+        assert_eq!(decision.code, "ROE_CONFIG_MISSING", "{document}");
+    }
+}
