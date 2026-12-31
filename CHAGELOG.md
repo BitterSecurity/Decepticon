@@ -19,6 +19,7 @@ dated version section and add a comparison link.
 
 - Changelog sync review for merged maintenance and release records ([PR #2262](https://github.com/BitterSecurity/Decepticon/pull/2262)).
 - Proposed checking that migration verification leaves an empty database untouched and documenting why a restored copy can fail the identity check ([PR #2261](https://github.com/BitterSecurity/Decepticon/pull/2261)).
+- Proposed retrying an unconfirmed TUI cancellation on the same run with Ctrl+C ([PR #2263](https://github.com/BitterSecurity/Decepticon/pull/2263), [issue #2242](https://github.com/BitterSecurity/Decepticon/issues/2242)).
 - fix\(dev\): stop make starting thousands of shells ([PR #2240](https://github.com/BitterSecurity/Decepticon/pull/2240)).
 - fix\(launcher\): start on native Windows and replace the retired Cerebras default ([PR #2237](https://github.com/BitterSecurity/Decepticon/pull/2237)).
 - fix\(llm\): give every offered provider working default models ([PR #2236](https://github.com/BitterSecurity/Decepticon/pull/2236)).
