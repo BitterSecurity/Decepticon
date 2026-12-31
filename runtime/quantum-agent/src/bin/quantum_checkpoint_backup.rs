@@ -260,14 +260,19 @@ fn inspect(path: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn write_snapshot(stage: &Path, source: &str, tables: &[String], digest: &str) -> io::Result<()> {
-    let dump_path = stage.join(DUMP);
-    let dump_arg = dump_path.to_str().ok_or_else(|| {
+// pg_dump and pg_restore must use the exact path whose digest we check.
+fn dump_argument(path: &Path) -> io::Result<&str> {
+    path.to_str().ok_or_else(|| {
         io::Error::new(
             io::ErrorKind::InvalidInput,
             "backup directory must use UTF-8; choose a different parent directory",
         )
-    })?;
+    })
+}
+
+fn write_snapshot(stage: &Path, source: &str, tables: &[String], digest: &str) -> io::Result<()> {
+    let dump_path = stage.join(DUMP);
+    let dump_arg = dump_argument(&dump_path)?;
     tool(
         "pg_dump",
         &[
@@ -366,13 +371,14 @@ fn validate(source: &str, snapshot: &Path) -> io::Result<()> {
 
 fn restore(snapshot: &Path, target: &str) -> io::Result<()> {
     let (dir, recorded) = read_snapshot(snapshot)?;
+    let dump_path = dir.join(DUMP);
+    let dump_arg = dump_argument(&dump_path)?;
     require_stopped(target, "target")?;
     if !public_tables(target)?.is_empty() {
         return Err(io::Error::other(
             "target database already has tables; restore only into an empty database",
         ));
     }
-    let dump_arg = dir.join(DUMP).to_string_lossy().into_owned();
     tool(
         "pg_restore",
         &[
@@ -381,7 +387,7 @@ fn restore(snapshot: &Path, target: &str) -> io::Result<()> {
             "--no-owner",
             "--single-transaction",
             "--exit-on-error",
-            &dump_arg,
+            dump_arg,
         ],
     )?;
     let restored = public_tables(target)?;
@@ -403,6 +409,20 @@ fn restore(snapshot: &Path, target: &str) -> io::Result<()> {
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn distinguish_invalid_bytes_from_a_literal_replacement_character() {
+        use std::os::unix::ffi::OsStrExt;
+
+        let invalid = Path::new(std::ffi::OsStr::from_bytes(b"snap-\xff"));
+        let valid = Path::new("snap-\u{fffd}");
+        assert_eq!(invalid.to_string_lossy(), valid.to_str().unwrap());
+        assert_eq!(
+            dump_argument(invalid).unwrap_err().kind(),
+            io::ErrorKind::InvalidInput
+        );
+        assert_eq!(dump_argument(valid).unwrap(), "snap-\u{fffd}");
+    }
 
     #[test]
     fn preserve_interrupted_backup_on_pid_reuse() {

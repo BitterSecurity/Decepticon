@@ -144,6 +144,25 @@ class QuantumCheckpointBackupTests(unittest.TestCase):
             "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()",
         )
 
+    def test_restore_rejects_lossy_snapshot_path_before_writing(self) -> None:
+        src, dst = db_uri(self.src), db_uri(self.dst)
+        self.cli("backup", src, str(self.snapshot))
+        # A UTF-8 replacement character names a different, valid backup.
+        other = self.root / "snap-\ufffd"
+        psql(src, "UPDATE store SET body = 'other'")
+        self.cli("backup", src, str(other))
+        original = self.root / os.fsdecode(b"snap-\xff")
+        self.snapshot.rename(original)
+        create_database(self.dst)
+        failed = self.cli("restore", str(original), dst, status=1)
+        self.assertEqual(
+            psql(dst, "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"), "0"
+        )
+        self.assertIn("UTF-8", failed.stderr)
+        original.rename(self.snapshot)
+        self.cli("restore", str(self.snapshot), dst)
+        self.assertEqual(psql(dst, "SELECT body FROM store"), "original")
+
     def test_restore_error_rolls_back_created_tables_and_allows_retry(self) -> None:
         src, dst = db_uri(self.src), db_uri(self.dst)
         self.cli("backup", src, str(self.snapshot))

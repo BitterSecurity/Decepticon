@@ -160,7 +160,10 @@ unchanged database are not byte-equal, so `validate` does not compare dump
 file hashes.
 
 `restore` loads the dump into an empty database named by `TARGET_URI`. Create
-that database first. Restore refuses a target that already has tables, and
+that database first. Use a UTF-8 path for the snapshot and all its parent
+directories. If the path cannot be represented exactly, restore stops before
+connecting to the target. Move the intact snapshot to a UTF-8 path and retry.
+Restore refuses a target that already has tables, and
 refuses a target that has another client session. It never drops the source
 database and never runs `pg_restore --clean`. The dump runs in one transaction.
 If a SQL statement fails during `pg_restore`, PostgreSQL rolls back the
