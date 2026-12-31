@@ -69,6 +69,9 @@ RUN set -eu; \
 FROM ${OPENSHELL_GATEWAY_IMAGE}
 COPY --from=drivers /out/openshell-driver-docker /out/openshell-driver-podman /usr/local/libexec/openshell/
 COPY --from=sandbox-runtime /out/openshell-sandbox /usr/local/libexec/openshell/openshell-sandbox
+# The official image already runs as 1000:1000; restate it, as upstream's
+# Dockerfile.gateway does, so the final stage declares a non-root user.
+USER 1000:1000
 COPY --from=drivers /out/LICENSE /usr/share/doc/openshell-desktop/LICENSE
 LABEL org.opencontainers.image.source="https://github.com/BitterSecurity/Decepticon" \
       org.opencontainers.image.description="OpenShell 0.1.15 gateway with the Docker and Podman compute drivers from ai-openshell/desktop v0.1.15" \
