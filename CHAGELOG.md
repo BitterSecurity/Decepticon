@@ -17,6 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed checking that migration verification leaves an empty database untouched and documenting why a restored copy can fail the identity check ([PR #2261](https://github.com/BitterSecurity/Decepticon/pull/2261)).
+
 - Proposed making the OpenShell gateway a required service and removing the legacy `sandbox` Compose service and `SANDBOX_URL`; the `decepticon-sandbox` image is still published for OpenShell sandboxes ([PR #2253](https://github.com/BitterSecurity/Decepticon/pull/2253); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).
 - Proposed keeping one OpenShell sandbox per engagement and never replacing it: an approved network-only RoE change is applied to the running sandbox, while a different image or startup-only policy, a missing or failed sandbox, and a leftover policy-hash sandbox are refused until an operator acts ([PR #2252](https://github.com/BitterSecurity/Decepticon/pull/2252); [issue #1394](https://github.com/BitterSecurity/Decepticon/issues/1394)).
 - Proposed serving the OpenShell gateway over TLS with client-certificate authentication, handing the client bundle to the server only, and removing the `DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED` opt-in ([PR #2246](https://github.com/BitterSecurity/Decepticon/pull/2246); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).

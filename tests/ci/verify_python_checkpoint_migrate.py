@@ -309,9 +309,17 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
 
     def test_migrate_keeps_ids_and_refuses_unsafe_targets(self) -> None:
         create_database(self.dst)
-        missing_receipt = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
-        self.assertIn("receipt", missing_receipt.stderr)
-        migrated = self.cli("migrate", str(self.source), db_uri(self.dst), hide_python=True)
+        target = db_uri(self.dst)
+        missing_history = self.cli("verify", str(self.source), target, status=1)
+        self.assertIn("target schema migration history is missing", missing_history.stderr)
+        self.assertNotIn("migration receipt verified", missing_history.stdout)
+        self.assertEqual(
+            psql(target, "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"), "0"
+        )
+        self.assertEqual(file_hashes(self.source), self.before)
+
+        # The same database must still be usable after read-only verification.
+        migrated = self.cli("migrate", str(self.source), target, hide_python=True)
         self.assertIn(f"migrated database {self.dst}", migrated.stdout)
         self.assertIn("migrated-readable 1", migrated.stdout)
         self.assertIn("SOURCE not modified", migrated.stdout)
