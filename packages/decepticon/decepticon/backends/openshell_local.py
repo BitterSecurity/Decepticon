@@ -127,15 +127,23 @@ def _client():
 
     endpoint = os.environ.get("DECEPTICON_OPENSHELL_ENDPOINT", "").strip()
     if endpoint:
-        # A gateway configured with user auth (e.g. an OIDC provider)
-        # can be reached by issuing a token to the launcher/client via
-        # DECEPTICON_OPENSHELL_BEARER_TOKEN. Unset (the loopback local
-        # stack) keeps the tokenless client the unauthenticated opt-in
-        # admits.
+        options: dict[str, Any] = {"timeout": 30.0}
+        # The shipped gateway requires a client certificate. The SDK takes
+        # host:port, so the bundle directory is what selects TLS.
+        tls_dir = os.environ.get("DECEPTICON_OPENSHELL_TLS_DIR", "").strip()
+        if tls_dir:
+            from openshell import TlsConfig
+
+            options["tls"] = TlsConfig(
+                ca_path=Path(tls_dir, "ca.crt"),
+                cert_path=Path(tls_dir, "tls.crt"),
+                key_path=Path(tls_dir, "tls.key"),
+            )
+        # For a gateway that takes user identity from a token (e.g. OIDC).
         token = os.environ.get("DECEPTICON_OPENSHELL_BEARER_TOKEN", "").strip()
         if token:
-            return SandboxClient(endpoint, timeout=30.0, bearer_token=token)
-        return SandboxClient(endpoint, timeout=30.0)
+            options["bearer_token"] = token
+        return SandboxClient(endpoint, **options)
     return SandboxClient.from_active_cluster(timeout=30.0)
 
 

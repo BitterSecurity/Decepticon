@@ -331,14 +331,6 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if err := migrateLegacyCredentials(env); err != nil {
 		return fmt.Errorf("upgrade legacy credentials: %w", err)
 	}
-	// The gateway is loopback/bridge-only and this stack ships no OIDC
-	// provider for the tokenless SDK client, so persist the loopback
-	// opt-in on first start (respecting an explicit operator value) or
-	// the default `openshell` provider can never admit out of the box.
-	if err := ensureOpenShellLoopbackOptIn(env); err != nil {
-		return fmt.Errorf("ensure OpenShell admission opt-in: %w", err)
-	}
-
 	// 2.6. Set CLAUDE_CREDENTIALS_VOLUME for conditional mount in docker-compose.
 	// When the credentials file exists, mount it into litellm. Otherwise mount
 	// a null source so docker doesn't create it as a directory.
@@ -568,9 +560,6 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		return fmt.Errorf("prepare OpenShell gateway: %w; inspect with `decepticon doctor`", gwErr)
 	}
 	ui.Info("Sandbox boundary · OpenShell gateway: " + gwLabel)
-	if strings.TrimSpace(os.Getenv(openshell.AllowUnauthenticatedEnv)) != "1" {
-		ui.Warning("OpenShell admission is authenticated and this stack has no OIDC provider configured, so the default openshell provider will fail with UNAUTHENTICATED. Set " + openshell.AllowUnauthenticatedEnv + "=1 in .env only for the loopback-only local-dev opt-in.")
-	}
 
 	ui.Info("[4/5] Services · starting and waiting for readiness")
 	// A running agent must never have an editable draft scope. Record the
@@ -758,36 +747,6 @@ func waitForStartupServices(ctx context.Context, c *compose.Compose, env map[str
 // host.docker.internal in /etc/hosts; native-WSL Docker installs need
 // the Windows host IP from /etc/resolv.conf; an Ollama running inside
 // the WSL distro itself sits on 127.0.0.1. Whichever returns 2xx wins.
-// ensureOpenShellLoopbackOptIn makes the default `openshell` provider
-// work out of the box on this stack's topology. The gateway publishes
-// loopback-only host ports and otherwise lives on the internal bridge
-// network, and the stack ships no OIDC provider — while the SDK
-// SandboxClient sends no bearer token — so authenticated-by-default
-// admission can only fail with UNAUTHENTICATED. When the operator has
-// not set the opt-in at all, persist the loopback-scoped opt-in (=1) to
-// .env once (with a warning) instead of requiring a manual env edit;
-// an explicit value in .env or the process environment (including 0,
-// which fails closed) is always respected.
-func ensureOpenShellLoopbackOptIn(env map[string]string) error {
-	key := openshell.AllowUnauthenticatedEnv
-	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
-		env[key] = v
-		return nil
-	}
-	if v := strings.TrimSpace(env[key]); v != "" {
-		return os.Setenv(key, v)
-	}
-	if err := config.SetEnvKeys(config.EnvPath(), map[string]string{key: "1"}); err != nil {
-		return err
-	}
-	env[key] = "1"
-	if err := os.Setenv(key, "1"); err != nil {
-		return err
-	}
-	ui.Warning("Persisted " + key + "=1 in " + config.EnvPath() + ": the OpenShell gateway is reachable only via the internal bridge network and loopback-published ports, and this stack has no OIDC provider for the tokenless SDK client. Set it to 0 in .env to enforce authenticated admission (which fails closed until an OIDC provider is configured).")
-	return nil
-}
-
 // ensureQuantumAPIToken persists a bearer token for the local Quantum agent
 // API on upgraded installs that predate DECEPTICON_QUANTUM_API_TOKEN. The
 // server refuses an unauthenticated non-loopback bind, and Compose starts it

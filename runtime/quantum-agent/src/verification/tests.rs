@@ -6,8 +6,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use tokio::sync::Notify;
 
 use crate::sandbox::client::SessionRequest;
+use crate::sandbox::gateway::client_config;
 use crate::sandbox::roe::{PolicyOptions, read_workspace_policy, sandbox_name};
-use openshell_sdk::{ClientConfig, DeleteOptions, OpenShellClient};
+use openshell_sdk::{DeleteOptions, OpenShellClient};
 use quantum_agent_harness::agents::{AgentOpts, create_quantum_agent};
 use quantum_agent_harness::prelude::{GenericFakeChatModel, ModelInfo, messages};
 
@@ -440,7 +441,8 @@ async fn canceling_negative_command_kills_the_same_session() {
 }
 
 /// Opt in with a running OpenShell gateway and a Decepticon sandbox image:
-/// DECEPTICON_OPENSHELL_ENDPOINT=http://127.0.0.1:8080 \
+/// DECEPTICON_OPENSHELL_ENDPOINT=https://127.0.0.1:8080 \
+/// DECEPTICON_OPENSHELL_TLS_DIR=/path/to/mtls \
 /// DECEPTICON_OPENSHELL_IMAGE=decepticon-sandbox:current-source \
 /// cargo test --lib live_openshell_workspace_verifier -- --ignored
 ///
@@ -457,12 +459,7 @@ async fn live_openshell_workspace_verifier() {
         .expect("set DECEPTICON_OPENSHELL_ENDPOINT for the live OpenShell test");
     let image = std::env::var("DECEPTICON_OPENSHELL_IMAGE")
         .expect("set DECEPTICON_OPENSHELL_IMAGE for the live OpenShell test");
-    let gateway = if endpoint.contains("://") {
-        endpoint
-    } else {
-        format!("http://{endpoint}")
-    };
-    let client = OpenShellClient::connect(ClientConfig::new(gateway))
+    let client = OpenShellClient::connect(client_config(&endpoint).expect("gateway TLS"))
         .await
         .expect("connect to OpenShell gateway");
     let fixture = tempfile::tempdir().expect("unique host workspace");

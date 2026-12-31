@@ -1,8 +1,7 @@
 # OpenShell gateway — Podman compute driver (rootless, recommended).
 # Rendered by the launcher (internal/openshell): @DATA@ is replaced with the
 # gateway data dir (user-writable; the gateway runs --userns=keep-id as the
-# host user, so JWT keys must be user-owned) and @ALLOW_UNAUTHENTICATED@
-# with true only under DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1.
+# host user, so its keys must be user-owned).
 [openshell]
 version = 2
 
@@ -11,10 +10,21 @@ bind_address        = "0.0.0.0:8080"
 health_bind_address = "0.0.0.0:8081"
 log_level           = "info"
 compute_driver      = "podman"
-disable_tls         = true
+guest_tls_ca        = "@DATA@/tls/ca.crt"
+
+# TLS and mTLS user auth from the bundle openshell-gateway-init generates. A
+# caller needs a client certificate from this CA. guest_tls_ca above is what the
+# sandbox supervisor verifies on its https callback.
+[openshell.gateway.tls]
+cert_path      = "@DATA@/tls/server/tls.crt"
+key_path       = "@DATA@/tls/server/tls.key"
+client_ca_path = "@DATA@/tls/ca.crt"
+
+[openshell.gateway.mtls_auth]
+enabled = true
 
 [openshell.gateway.auth]
-allow_unauthenticated_users = @ALLOW_UNAUTHENTICATED@
+allow_unauthenticated_users = false
 
 [openshell.gateway.gateway_jwt]
 signing_key_path = "@DATA@/tls/jwt/signing.pem"
@@ -28,7 +38,6 @@ default_image         = "ghcr.io/bittersecurity/decepticon-sandbox:latest"
 sandbox_runtime_path  = "/usr/local/libexec/openshell/openshell-sandbox"
 supervisor_image      = "quay.io/ai-openshell/supervisor:0.1.15"
 image_pull_policy     = "if_not_present"
-grpc_endpoint         = ""
 ssh_socket_path       = "/run/openshell/ssh.sock"
 network_name          = "decepticon-openshell"
 app_armor_profile     = "Unconfined"
