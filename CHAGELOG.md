@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed aligning the English, Korean and Turkish README demos, installation steps, benchmark visuals and documentation links ([PR #2264](https://github.com/BitterSecurity/Decepticon/pull/2264)).
 - Changelog sync review for merged maintenance and release records ([PR #2262](https://github.com/BitterSecurity/Decepticon/pull/2262)).
 - Proposed checking that migration verification leaves an empty database untouched and documenting why a restored copy can fail the identity check ([PR #2261](https://github.com/BitterSecurity/Decepticon/pull/2261)).
 - Proposed retrying an unconfirmed TUI cancellation on the same run with Ctrl+C ([PR #2263](https://github.com/BitterSecurity/Decepticon/pull/2263), [issue #2242](https://github.com/BitterSecurity/Decepticon/issues/2242)).
