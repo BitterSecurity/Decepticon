@@ -49,13 +49,19 @@
   <video src="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96" width="800" controls></video>
 </div>
 
-<p align="center"><a href="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96">Watch the CLI demo on GitHub</a></p>
+## Web demo · SaaS
+
+This earlier commercial demo shows the web interface. The open-source installer provides the CLI shown above.
+
+<div align="center">
+  <video src="https://github.com/user-attachments/assets/7a9b233c-fd72-4633-a408-03953c345a15" width="800" controls></video>
+</div>
 
 <p align="center">
 <a href="https://tally.so/r/6DxRLJ?utm_source=github"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-desktop-compact.webp"><img align="top" src="assets/readme/decepticon-desktop.webp" width="100%" alt="Decepticon Desktop is coming soon to macOS, Windows and Linux. Join the waitlist."></picture></a>
 </p>
 
-[Explore the interactive preview](https://decepticon.red/#workspace-preview) · [Watch the walkthrough](https://github.com/user-attachments/assets/f50fdac0-9b8e-41ba-ad38-93bcb51ad1d0)
+[Explore the interactive preview](https://decepticon.red/#workspace-preview)
 
 ## Install
 
@@ -154,6 +160,12 @@ The "AI + hacking" space is full of demos that run nmap and print a report. That
 | Features | [REA and Ghidra](docs/features/rea-reversing.md) · [Blue Cell](docs/features/blue-cell.md) · [Offensive Vaccine](docs/offensive-vaccine.md) |
 | Project | [All docs](docs/README.md) · [Roadmap](docs/v3-parity.md) · [Changelog](CHAGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) |
 
+<p align="center">
+<a href="CONTRIBUTING.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-contribute-compact.webp"><img align="top" src="assets/readme/decepticon-contribute.webp" width="32%" alt="Contribute"></picture></a>
+<a href="SECURITY.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-report-compact.webp"><img align="top" src="assets/readme/decepticon-report.webp" width="32%" alt="Report a vulnerability"></picture></a>
+<a href="https://discord.gg/TZUYsZgrRG"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-community-compact.webp"><img align="top" src="assets/readme/decepticon-community.webp" width="32%" alt="Community on Discord"></picture></a>
+</p>
+
 <details>
 <summary><strong>Engagement workflow and scope</strong></summary>
 
@@ -225,6 +237,10 @@ Management services use `decepticon-net`. C2 and reversing services use `sandbox
 
 ### Agents
 
+<p align="center">
+<a href="docs/agents.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-agents-compact.webp"><img align="top" src="assets/readme/decepticon-agents.webp" width="100%" alt="Specialists for orchestration, reconnaissance, exploitation, post-exploitation, vulnerability research and individual domains"></picture></a>
+</p>
+
 Each specialist starts with a fresh context window for each objective. The [agent roster](docs/agents.md) lists the roles and their responsibilities.
 
 | Group | Focus |
@@ -235,6 +251,10 @@ Each specialist starts with a fresh context window for each objective. The [agen
 | Domain specialists | Active Directory, cloud and smart contracts |
 
 ### Models and providers
+
+<p align="center">
+<a href="docs/models.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-models-compact.webp"><img align="top" src="assets/readme/decepticon-models.webp" width="100%" alt="Works with Anthropic, OpenAI, Google Gemini, DeepSeek, xAI, Mistral, MiniMax, OpenRouter, Nvidia NIM and Ollama"></picture></a>
+</p>
 
 Decepticon supports local models through Ollama and hosted models from multiple providers. Choose a profile and list your providers in order of preference. Decepticon uses that order to select a fallback for each model tier.
 
@@ -254,6 +274,8 @@ Configure via `decepticon onboard`. → **[Full model reference & fallback examp
 <details>
 <summary><strong>Desktop screenshots</strong></summary>
 
+Workspace preview · [Watch the walkthrough](https://github.com/user-attachments/assets/f50fdac0-9b8e-41ba-ad38-93bcb51ad1d0)
+
 ![Operation plan in the sample workspace](assets/web-preview/02-operation-plan.png)
 
 ![Saved browser view in the sample workspace](assets/web-preview/03-browser-view.png)
@@ -262,6 +284,10 @@ Configure via `decepticon onboard`. → **[Full model reference & fallback examp
 
 <details>
 <summary><strong>Roadmap</strong></summary>
+
+<p align="center">
+<a href="docs/v3-parity.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-roadmap-compact.webp"><img align="top" src="assets/readme/decepticon-roadmap.webp" width="100%" alt="Roadmap in priority order: Rust port, Quantum Agent runtime, desktop app, mobile app, AutoBot integration"></picture></a>
+</p>
 
 In priority order, with progress tracked in the [public scoreboard](docs/v3-parity.md).
 
