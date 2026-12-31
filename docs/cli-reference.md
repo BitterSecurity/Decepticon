@@ -245,13 +245,21 @@ busy, error, and malformed threads are recorded as unsupported. A nonempty
 source key that the Quantum `decepticon` schema does not accept stays
 unsupported. Empty extra keys do not block migrated-readable. On success the
 command prints the target database name, the migrated-readable count, the
-unsupported count, that `SOURCE` was not modified, that default Compose was
-not switched, and that resume remains unsupported. It does not print message
-text, checkpoint values, or secrets such as `proxy_api_key`.
+unsupported count and whether the source was modified. The migration
+command does not switch the Compose configuration or start a run.
 
-This command does not resume a migrated thread by starting a run.
-`legacy_checkpoint_audit` still reports `migration_supported` false. Default
-Compose still starts Python LangGraph.
+`python_checkpoint_migrate verify` checks the existing target schema before
+reading the migration receipt. On an empty database it reports missing
+migration history and leaves the database empty. A missing receipt in an
+initialized database is a separate failure. Preserve the source and target
+for investigation in either case.
+
+The migration intent records the PostgreSQL cluster identifier, database
+OID and database name. Restoring a dump into another database can preserve
+every row while changing that identity. In this case verification refuses
+the copy. Keep the original database and its backup. Do not edit the intent
+or receipt to make a copy pass. A successful backup comparison alone does
+not establish that migrated sessions can resume.
 
 ---
 
