@@ -181,7 +181,7 @@ existing one to a newly approved RoE as described in the
 `sandbox::provision` then verifies the effective policy before returning it.
 `sandbox::admission`
 performs authenticated SDK reads and verifies the
-effective policy, loaded ACK, full binding label and stable sandbox generation
+effective policy, loaded ACK, full binding and stable sandbox generation
 across a before/after read. Its local admission source attaches to a ready
 sandbox, rechecks the operator-owned RoE bytes and live gateway observations
 on each operation, and renews only the same binding and runtime generation.
