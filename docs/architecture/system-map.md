@@ -78,7 +78,7 @@ decepticon  (bare command) / decepticon start
   -> compose up --profile cli --profile openshell
   -> services: postgres, litellm, neo4j, sandbox, langgraph,
      time-window-resumer, skillogy, cli, openshell-gateway-init,
-     openshell-gateway
+     openshell-client-bundle, openshell-gateway
   -> Ink TUI (clients/tui) -> LangGraph HTTP :2024
   -> Python graphs from langgraph.json
   -> LiteLLM, Neo4j, Skillogy, HTTP sandbox :9999, OpenShell gateway
@@ -314,8 +314,8 @@ Default no-profile services: `litellm`, `postgres`, `neo4j`, `sandbox`,
 `langgraph`, `time-window-resumer`, `skillogy`.
 
 Launcher default start adds profiles `cli` and `openshell`:
-`cli`, `openshell-gateway-init`,
-`openshell-gateway`. The current launcher closure has 10 services; the
+`cli`, `openshell-gateway-init`, `openshell-client-bundle`,
+`openshell-gateway`. The current launcher closure has 11 services; the
 recorded Stage 0 / A0 baseline retains its historical 11-service set.
 Its eleventh service, `openshell-public-web-image`, was a one-shot image
 check and is absent from the current Compose stack.
