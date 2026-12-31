@@ -291,8 +291,8 @@ func TestResolveLMStudioModel_AutoSelectsSoleLoadedModel(t *testing.T) {
 	if res.Warning != "" {
 		t.Errorf("auto-select must not warn, got %q", res.Warning)
 	}
-	if !strings.Contains(res.Notice, "llama-3.1-8b-instruct") {
-		t.Errorf("notice should name the selected model, got %q", res.Notice)
+	if !strings.Contains(res.Notice, "only loaded model") {
+		t.Errorf("notice should explain automatic selection, got %q", res.Notice)
 	}
 	if hitPath != "/v1/models" {
 		t.Errorf("base ending in /v1 should query /v1/models once, hit %q", hitPath)
@@ -319,8 +319,8 @@ func TestResolveLMStudioModel_MultipleLoadedMismatchWarnsAndKeeps(t *testing.T) 
 	if res.Model != "model-c" || res.Changed {
 		t.Errorf("ambiguous mismatch must keep entered model, got %+v", res)
 	}
-	if !strings.Contains(res.Warning, "model-a") || !strings.Contains(res.Warning, "model-b") {
-		t.Errorf("warning should list served models, got %q", res.Warning)
+	if !strings.Contains(res.Warning, "2 models") {
+		t.Errorf("warning should report the served model count, got %q", res.Warning)
 	}
 }
 
@@ -334,7 +334,7 @@ func TestResolveLMStudioModel_NoModelLoadedWarnsDistinctly(t *testing.T) {
 	if !strings.Contains(res.Warning, "no model loaded") {
 		t.Errorf("reachable-but-empty must say so, got %q", res.Warning)
 	}
-	if strings.Contains(res.Warning, "could not reach") {
+	if strings.Contains(res.Warning, "connection failed") {
 		t.Errorf("reachable-but-empty must not read as server-down, got %q", res.Warning)
 	}
 }
@@ -345,31 +345,31 @@ func TestResolveLMStudioModel_ServerDownWarnsAndKeeps(t *testing.T) {
 	if res.Model != defaultLMStudioModel || res.Changed {
 		t.Errorf("unreachable server must keep entered model, got %+v", res)
 	}
-	if !strings.Contains(res.Warning, "could not reach LM Studio") {
+	if !strings.Contains(res.Warning, "LM Studio model discovery failed (connection failed)") {
 		t.Errorf("server-down warning should be distinct, got %q", res.Warning)
 	}
 }
 
-func TestResolveLMStudioModel_HTTPErrorIsUnreachable(t *testing.T) {
+func TestResolveLMStudioModel_HTTPErrorReportsStatus(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "boom", http.StatusInternalServerError)
 	}))
 	t.Cleanup(srv.Close)
 
 	res := resolveLMStudioModel(srv.Client(), srv.URL+"/v1", defaultLMStudioModel)
-	if !strings.Contains(res.Warning, "could not reach") || !strings.Contains(res.Warning, "HTTP 500") {
-		t.Errorf("HTTP error should warn as unreachable with status, got %q", res.Warning)
+	if !strings.Contains(res.Warning, "HTTP 500") || strings.Contains(res.Warning, "connection failed") {
+		t.Errorf("HTTP error should report the response status, got %q", res.Warning)
 	}
 }
 
-func TestResolveLMStudioModel_MalformedBodyIsUnreachable(t *testing.T) {
+func TestResolveLMStudioModel_MalformedBodyReportsJSON(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("<html>oops</html>"))
 	}))
 	t.Cleanup(srv.Close)
 
 	res := resolveLMStudioModel(srv.Client(), srv.URL+"/v1", defaultLMStudioModel)
-	if res.Model != defaultLMStudioModel || !strings.Contains(res.Warning, "could not reach") {
+	if res.Model != defaultLMStudioModel || !strings.Contains(res.Warning, "expected a JSON model list") {
 		t.Errorf("malformed body must warn and keep entered model, got %+v", res)
 	}
 }
@@ -392,7 +392,7 @@ func TestResolveLMStudioModel_TimeoutBoundsWait(t *testing.T) {
 	if elapsed := time.Since(start); elapsed > 2*time.Second {
 		t.Errorf("discovery must respect its deadline, took %v", elapsed)
 	}
-	if !strings.Contains(res.Warning, "could not reach") {
+	if !strings.Contains(res.Warning, "request timed out") {
 		t.Errorf("timed-out discovery should warn as unreachable, got %q", res.Warning)
 	}
 }
@@ -425,13 +425,13 @@ func TestResolveOllamaModel_ServerDownWarnsAndKeeps(t *testing.T) {
 	if res.Model != defaultOllamaModel || res.Changed {
 		t.Errorf("unreachable Ollama must keep entered model, got %+v", res)
 	}
-	if !strings.Contains(res.Warning, "could not reach Ollama") {
+	if !strings.Contains(res.Warning, "Ollama model discovery failed (connection failed)") {
 		t.Errorf("expected distinct server-down warning, got %q", res.Warning)
 	}
 }
 
 func TestReconcileLocalModel_ServerCasingWins(t *testing.T) {
-	res := reconcileLocalModel("LM Studio", "http://x/v1", "Qwen2.5-Coder-7B-Instruct",
+	res := reconcileLocalModel("LM Studio", "Qwen2.5-Coder-7B-Instruct",
 		[]string{"qwen2.5-coder-7b-instruct", "other"}, nil, "hint")
 	if res.Model != "qwen2.5-coder-7b-instruct" || !res.Changed {
 		t.Errorf("expected server casing to win, got %+v", res)
@@ -465,5 +465,57 @@ func TestNonPlaceholderValidator(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), "fake-secret-value") {
 		t.Errorf("validator must not echo the entered value, got %q", err)
+	}
+}
+
+func TestModelDiscoveryDiagnosticsKeepValuesPrivate(t *testing.T) {
+	const marker = "private-sentinel"
+	for _, test := range []struct {
+		name   string
+		status int
+		body   string
+		want   string
+	}{
+		{"http", 403, marker, "HTTP 403"},
+		{"invalid JSON", 200, marker, "JSON"},
+		{"empty", 200, `{"data":[]}`, "no model loaded"},
+		{"multiple", 200, `{"data":[{"id":"private-sentinel-a"},{"id":"private-sentinel-b"}]}`, "2 models"},
+		{"sole", 200, `{"data":[{"id":"private-sentinel-a"}]}`, "only loaded model"},
+		{"case", 200, `{"data":[{"id":"PRIVATE-SENTINEL"}]}`, "spelling"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(test.status)
+				_, _ = w.Write([]byte(test.body))
+			}))
+			t.Cleanup(srv.Close)
+			base := strings.Replace(srv.URL, "://", "://user:"+marker+"@", 1) + "/" + marker
+			res := resolveLMStudioModel(srv.Client(), base, marker)
+			message := res.Warning + res.Notice
+			if strings.Contains(strings.ToLower(message), marker) || strings.Contains(message, srv.URL) || !strings.Contains(message, test.want) {
+				t.Errorf("expected a value-free diagnostic containing %q", test.want)
+			}
+		})
+	}
+}
+
+func TestProviderGateDiagnosticsKeepValuesPrivate(t *testing.T) {
+	const marker = "private-sentinel"
+	env := customEnv()
+	env["CUSTOM_OPENAI_MODEL"] = marker
+	env["OLLAMA_API_BASE"] = "http://" + marker + ".invalid"
+	for _, probe := range []*endpointProbe{
+		{Err: errors.New(marker)},
+		{Reachable: true, Status: http.StatusOK, Models: []string{marker + "-other"}},
+	} {
+		got := evaluateOnboardGate(onboardGateInput{
+			Methods: []string{methodCustomOpenAIAPI, methodOllamaLocal},
+			Env:     env, HomeDir: t.TempDir(), Custom: probe,
+			OllamaProbe: &ollamaProbeResult{},
+		})
+		messages := strings.Join(got.Warnings, " ") + strings.Join(got.Problems, " ")
+		if len(got.Warnings) == 0 || !gateProblemsContain(got, "OLLAMA_API_BASE") || strings.Contains(messages, marker) {
+			t.Error("provider gate must retain its warning and blocking error without input values")
+		}
 	}
 }
