@@ -12,6 +12,8 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use url::Url;
 
+use crate::engagement::bound_engagement;
+
 const DEFAULT_PORTS: &[u16] = &[80, 443, 8000, 8080, 8443];
 const FORBIDDEN_METADATA: &[&str] = &[
     "169.254.169.254",
@@ -706,21 +708,44 @@ pub fn sandbox_binding_digest(
         }
     }
     let workspace = resolved_workspace(workspace_path)?;
-    let identity = json!({
+    identity_digest(&json!({
         "version":1,"workspace":workspace.to_string_lossy(),"policy":roe_hash,"approval":approval_hash
-    });
-    let canonical = python_canonical(&identity)?;
+    }))
+}
+
+fn identity_digest(identity: &Value) -> Result<String, String> {
+    let canonical = python_canonical(identity)?;
     Ok(BASE32_NOPAD
         .encode(&Sha256::digest(canonical))
         .to_lowercase())
 }
 
+/// Identifies the engagement that owns a sandbox. It never depends on the
+/// policy, so an approval reaches the running sandbox.
+pub(super) fn engagement_digest(workspace_path: &str) -> Result<String, String> {
+    owner_digest(bound_engagement().as_deref(), workspace_path)
+}
+
+fn owner_digest(bound: Option<&str>, workspace_path: &str) -> Result<String, String> {
+    let identity = match bound {
+        // Launcher-bound stacks mount every engagement at /workspace.
+        Some(engagement) => json!({"version":1,"engagement":engagement}),
+        None => {
+            let workspace = resolved_workspace(workspace_path)?;
+            json!({"version":1,"workspace":workspace.to_string_lossy()})
+        }
+    };
+    identity_digest(&identity)
+}
+
+/// The name of the engagement's one sandbox. The hashes do not change it; they
+/// stay in the signature because a Work graph pinned caller passes them.
 pub fn sandbox_name(
     workspace_path: &str,
-    roe_hash: &str,
-    approval_hash: &str,
+    _roe_hash: &str,
+    _approval_hash: &str,
 ) -> Result<String, String> {
-    let digest = sandbox_binding_digest(workspace_path, roe_hash, approval_hash)?;
+    let digest = engagement_digest(workspace_path)?;
     Ok(format!("dcpt-{}", &digest[..14]))
 }
 
@@ -784,15 +809,36 @@ mod tests {
     }
 
     #[test]
-    fn native_startup_policy_gets_a_new_immutable_sandbox_binding() {
+    fn a_launcher_bound_process_owns_by_engagement_name() {
+        let alpha = owner_digest(Some("alpha"), "/workspace").unwrap();
+        assert_ne!(owner_digest(Some("beta"), "/workspace").unwrap(), alpha);
+        assert_eq!(
+            owner_digest(Some("alpha"), "/tmp/elsewhere").unwrap(),
+            alpha
+        );
+        assert_ne!(owner_digest(None, "/workspace").unwrap(), alpha);
+    }
+
+    #[test]
+    fn a_policy_change_moves_the_binding_and_keeps_the_sandbox_name() {
         let options = PolicyOptions::from_values(&HashMap::new()).expect("options");
         let policy = compile_openshell_policy(&json!({"in_scope":["example.com"]}), &options);
         let old_hash = "e91330a791f6820537e0a88b9ac224fd64ddab8e7b84599120c87aaf52833dee";
         let approval = format!("{:x}", Sha256::digest(b"approved"));
         assert_ne!(policy.canonical_hash, old_hash);
         assert_ne!(
-            sandbox_name("/tmp/native-policy", &policy.canonical_hash, &approval).unwrap(),
-            sandbox_name("/tmp/native-policy", old_hash, &approval).unwrap()
+            sandbox_binding_digest("/tmp/native-policy", &policy.canonical_hash, &approval)
+                .unwrap(),
+            sandbox_binding_digest("/tmp/native-policy", old_hash, &approval).unwrap()
+        );
+        let name = sandbox_name("/tmp/native-policy", &policy.canonical_hash, &approval).unwrap();
+        assert_eq!(
+            sandbox_name("/tmp/native-policy", old_hash, &approval).unwrap(),
+            name
+        );
+        assert_ne!(
+            sandbox_name("/tmp/other-policy", old_hash, &approval).unwrap(),
+            name
         );
     }
 
@@ -810,11 +856,7 @@ mod tests {
                     record["result"]["digest"],
                     "{name}"
                 );
-                assert_eq!(
-                    sandbox_name(workspace, policy, approval).expect("name"),
-                    record["result"]["name"],
-                    "{name}"
-                );
+                // The recorded name is Python's, which still follows the binding.
                 continue;
             }
             let env: HashMap<String, String> =

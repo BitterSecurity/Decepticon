@@ -10,7 +10,7 @@ use super::admission::LocalAdmissionSource;
 use super::client::SandboxDaemonClient;
 use super::daemon::start_managed_daemon;
 use super::provision::ensure_policy_sandbox;
-use super::roe::{PolicyOptions, WorkspacePolicy, read_workspace_policy};
+use super::roe::{PolicyOptions, WorkspacePolicy, engagement_digest, read_workspace_policy};
 use super::transport::OpenShellTransport;
 
 pub struct LocalBinding {
@@ -19,23 +19,25 @@ pub struct LocalBinding {
     pub daemon: Arc<SandboxDaemonClient>,
 }
 
-#[derive(Clone, Hash, PartialEq, Eq)]
+#[derive(PartialEq, Eq)]
 struct BindingKey {
     path: PathBuf,
     policy_hash: String,
     approval_hash: String,
 }
 
-type BindingCell = Arc<tokio::sync::OnceCell<Arc<LocalBinding>>>;
+/// An engagement's one admitted binding. Holding the lock while the sandbox
+/// changes makes a concurrent resolve wait for the result.
+type BindingSlot = Arc<tokio::sync::Mutex<Option<(BindingKey, Arc<LocalBinding>)>>>;
 
-/// One cache per trusted local host. Only complete RoE and policy identities
-/// are cache keys; a changed approved document gets a fresh sandbox binding.
+/// One cache per trusted local host. A changed approved document revokes the
+/// engagement's binding before its sandbox takes the new policy.
 pub struct LocalBindingResolver {
     client: OpenShellClient,
     openshell_workspace: String,
     image: Option<String>,
     options: PolicyOptions,
-    bindings: tokio::sync::Mutex<HashMap<BindingKey, BindingCell>>,
+    bindings: tokio::sync::Mutex<HashMap<String, BindingSlot>>,
 }
 
 impl LocalBindingResolver {
@@ -58,44 +60,47 @@ impl LocalBindingResolver {
     }
 
     pub async fn resolve(&self, workspace_path: &str) -> Result<Arc<LocalBinding>, String> {
+        let engagement = engagement_digest(workspace_path)?;
+        let slot = self
+            .bindings
+            .lock()
+            .await
+            .entry(engagement)
+            .or_default()
+            .clone();
+        let mut held = slot.lock().await;
+        // Read under the lock, so a waiter cannot reapply a replaced approval.
         let policy = read_workspace_policy(workspace_path, &self.options)?;
         let key = BindingKey {
             path: policy.workspace.clone(),
             policy_hash: policy.compiled.canonical_hash.clone(),
             approval_hash: policy.approval_hash.clone(),
         };
-        let cell = {
-            let mut bindings = self.bindings.lock().await;
-            bindings.retain(|old, cell| {
-                if old.path == key.path && old != &key {
-                    if let Some(binding) = cell.get() {
-                        binding.transport.close();
-                    }
-                    false
-                } else {
-                    true
-                }
-            });
-            bindings
-                .entry(key)
-                .or_insert_with(|| Arc::new(tokio::sync::OnceCell::new()))
-                .clone()
-        };
-        let binding = cell
-            .get_or_try_init(|| async move {
-                bind_policy(
-                    self.client.clone(),
-                    policy,
-                    &self.openshell_workspace,
-                    self.image.as_deref(),
-                    None,
-                )
-                .await
-                .map(Arc::new)
-            })
-            .await?;
+        if let Some((current, binding)) = held.as_ref()
+            && *current == key
+            && binding.source.verify_current().await.is_ok()
+        {
+            return Ok(binding.clone());
+        }
+        // Revoke first, so a failed change leaves nothing admitted. Binding
+        // again also says why a cached binding stopped verifying.
+        if let Some((_, old)) = held.take() {
+            old.transport.close();
+        }
+        let binding = Arc::new(
+            bind_policy(
+                self.client.clone(),
+                policy,
+                &self.openshell_workspace,
+                self.image.as_deref(),
+                None,
+            )
+            .await?,
+        );
+        *held = Some((key, binding.clone()));
+        drop(held);
         binding.source.verify_current().await?;
-        Ok(binding.clone())
+        Ok(binding)
     }
 }
 

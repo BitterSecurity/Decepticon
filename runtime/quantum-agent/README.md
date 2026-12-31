@@ -173,12 +173,15 @@ hashes recomputed to match.
 official SDK protobuf and rejects a changed policy hash. Its effective-policy
 comparison allows only the supervisor's documented proxy baseline paths;
 network, process, landlock and all other policy fields must match exactly.
-`sandbox::provision` creates a sandbox with the compiled policy and full
-binding label in the initial SDK request, waits for readiness, and verifies
-the effective policy before returning it. Existing names are accepted only
-when their live policy and complete binding match. `sandbox::admission`
+`sandbox::provision` keeps one sandbox per engagement, named after the
+engagement and not the policy. `sandbox::reconcile` creates it once, with the
+compiled policy, an engagement label and binding annotations, and afterwards
+only writes approved network rules to it, as described in the
+[sandbox lifecycle](../../docs/deploy/openshell-gateway.md#engagement-sandbox-lifecycle).
+`sandbox::provision` then verifies the effective policy before returning it.
+`sandbox::admission`
 performs authenticated SDK reads and verifies the
-effective policy, loaded ACK, full binding label and stable sandbox generation
+effective policy, loaded ACK, full binding and stable sandbox generation
 across a before/after read. Its local admission source attaches to a ready
 sandbox, rechecks the operator-owned RoE bytes and live gateway observations
 on each operation, and renews only the same binding and runtime generation.
@@ -188,15 +191,15 @@ required before server cutover. `sandbox::local` assembles the trusted
 local path: read approved RoE, create or verify the confined sandbox, start the
 retained daemon, check its exact readiness identity, attach the live admission
 source, then expose a transport that checks admission for every call. The
-local resolver shares one binding per complete workspace, policy and approval
-identity, rechecks the live binding on reuse, and closes the old transport
-when the approved RoE changes. This still uses the existing Python sandbox
+local resolver holds one binding per engagement, applies one approval at a
+time, rechecks the live binding on reuse, and closes the old transport before
+the sandbox takes a changed RoE. This still uses the existing Python sandbox
 image; replacing that daemon and
 registering the per-run binding in the default server remain.
 The Rust engagement policy now asks OpenShell v0.1.12 to fail startup if
 Landlock cannot enforce the filesystem rules and selects workload UID:GID
-1000:1000. Both settings are part of the canonical policy hash, so an older
-sandbox name is never silently reused. Admission checks the gateway's
+1000:1000. Both settings are fixed at sandbox start, so a change to either
+is refused for an engagement that already has a sandbox. Admission checks the gateway's
 effective policy, loaded acknowledgment, and resolved workload identity.
 The sandbox image provides a writable `/workspace` for that nonroot process;
 the default Python Compose service keeps its existing root-run behavior.
