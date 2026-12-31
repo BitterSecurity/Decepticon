@@ -9,6 +9,94 @@ from unittest.mock import Mock
 from scripts.qualification.v222_upgrade_rollback import Proof
 
 
+class LegacyDecisionTests(unittest.TestCase):
+    def test_only_measured_refusal_blocks_instead_of_failing(self):
+        from tempfile import TemporaryDirectory
+
+        from scripts.qualification.v222_upgrade_rollback import ENGAGEMENT
+
+        denial = "existing workspace scope needs explicit operator approval"
+        for case in (
+            "refused",
+            "other-error",
+            "unexpected-start",
+            "crash",
+            "trusted",
+            "link",
+            "prior",
+            "service",
+            "docker-error",
+            "changed",
+        ):
+            with self.subTest(case=case), TemporaryDirectory() as root, redirect_stdout(StringIO()):
+                proof = Proof.__new__(Proof)
+                proof.args = Mock(workspace="legacy")
+                proof.checks = []
+                proof.project = "isolated"
+                proof.source_sha256 = {"before": {"file": "saved"}}
+                proof.source_hashes = Mock(
+                    return_value={"file": "changed" if case == "changed" else "saved"}
+                )
+                install = proof.install = Mock(home=Path(root), env={})
+                trusted = install.home / "trusted" / ENGAGEMENT / "roe.json"
+                trusted.parent.mkdir(parents=True)
+                if case == "prior":
+                    trusted.write_text("private")
+
+                def serve(label):
+                    if case == "trusted":
+                        trusted.write_text("private")
+                    if case == "link":
+                        trusted.symlink_to("missing")
+                    return {"unexpected-start": 0, "crash": -9}.get(
+                        case, 1
+                    ), "private" if case == "other-error" else denial
+
+                install.serve.side_effect = serve
+                install.run.return_value = (
+                    1 if case == "docker-error" else 0,
+                    "private" if case == "service" else "",
+                )
+                if case in ("other-error", "unexpected-start", "crash", "prior"):
+                    with self.assertRaises(RuntimeError):
+                        proof.start_candidate()
+                    if case == "prior":
+                        install.serve.assert_not_called()
+                else:
+                    self.assertFalse(proof.start_candidate())
+                    proof.probe_candidate({"env": {}, "workspace": {}}, False, True)
+                    install.request.assert_not_called()
+                    self.assertEqual(sum(bool(c.get("blocked")) for c in proof.checks), 2)
+                    self.assertTrue(
+                        all(c["passed"] is False for c in proof.checks if c.get("blocked"))
+                    )
+                    self.assertIn(
+                        "label=com.docker.compose.project=isolated", install.run.call_args.args[1]
+                    )
+                self.assertEqual(
+                    proof.outcome(), ("blocked", 2) if case == "refused" else ("failed", 1)
+                )
+                self.assertNotIn("private", str(proof.checks))
+
+    def test_unknown_or_empty_evidence_never_passes(self):
+        proof = Proof.__new__(Proof)
+        for checks in (
+            [],
+            [{}],
+            [{"passed": None}],
+            [{"passed": "unknown"}],
+            [{"passed": False}, {"passed": False, "blocked": True}],
+        ):
+            proof.checks = checks
+            self.assertEqual(proof.outcome(), ("failed", 1))
+        proof.checks = [{"passed": True}]
+        self.assertEqual(proof.outcome(), ("passed", 0))
+        with redirect_stdout(StringIO()) as log:
+            self.assertFalse(proof.check("qualification", "status", "private-unknown"))
+        self.assertNotIn("private", log.getvalue() + str(proof.checks))
+        self.assertEqual(proof.outcome(), ("failed", 1))
+
+
 class CandidateRestartTests(unittest.TestCase):
     def test_decline_requires_authenticated_absence_and_all_four_tables(self):
         for status, missing, count, expected in [

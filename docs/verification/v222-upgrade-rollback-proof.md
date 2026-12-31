@@ -14,7 +14,12 @@ and zero rows for the original thread in all four PostgreSQL tables are
 required before creating a new chat and after restarting v3. The seven
 source hashes must match and the read-only helper must still decode the
 original store. This does not test a user-facing export. The third fixture
-keeps the legacy scope unapproved and reports startup failures separately.
+keeps the legacy scope unapproved. It requires exit 1 and the launcher's
+specific refusal, no trusted scope before or after, no running API container
+for this Compose project and unchanged source hashes. A crash, an unknown
+error or unattended success fails the test. Startup after operator review
+and its API check remain blocked. The workflow stays unsuccessful until
+those checks have independent evidence.
 
 The rollback measurements below belong to the historical `--round-trip`
 scenario. CI no longer runs that scenario. Its failures remain recorded.
@@ -177,8 +182,10 @@ python3 scripts/qualification/v222_upgrade_rollback.py \
 ```
 
 Add `--dataset state-only` or `--restart-before-upgrade` for the other two cases.
-The script exits 1 while any check fails and writes `report.json` plus one log per
-launcher command. It removes its containers and volumes unless `--keep` is given,
+The script writes `report.json` with an `outcome` and a log per launcher command.
+Only `passed` exits 0. A failed check exits 1 even when other checks are blocked.
+When the only outstanding checks are blocked, the result is `blocked` and
+the exit code is 2. Blocked checks carry `passed: false` and `blocked: true`. It removes its containers and volumes unless `--keep` is given,
 and leaves its `/tmp/decepticon-rollback-*` directories, which hold the backup.
 
 The current script has no local public-web image workaround: the candidate

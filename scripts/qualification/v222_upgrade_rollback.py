@@ -24,6 +24,7 @@ import secrets
 import select
 import shutil
 import socket
+import stat
 import struct
 import subprocess
 import sys
@@ -417,10 +418,30 @@ class Proof:
         self.run_catalog_summary: dict[str, object] = {}
 
     def check(self, phase: str, name: str, passed: bool, detail: object = "") -> bool:
+        if type(passed) is not bool:
+            passed, detail = False, "invalid check result, expected a boolean"
         self.checks.append({"phase": phase, "name": name, "passed": passed, "detail": detail})
         print(f"{'PASS' if passed else 'FAIL'} [{phase}] {name} {detail if not passed else ''}")
         sys.stdout.flush()
         return passed
+
+    def block(self, phase: str, name: str, reason: str) -> None:
+        # Preserve the boolean contract for older readers of report.json.
+        self.checks.append(
+            {"phase": phase, "name": name, "passed": False, "blocked": True, "detail": reason}
+        )
+        print(f"BLOCKED [{phase}] {name} {reason}", flush=True)
+
+    def outcome(self) -> tuple[str, int]:
+        if not self.checks or any(
+            c.get("passed") is not True
+            and not (c.get("passed") is False and c.get("blocked") is True)
+            for c in self.checks
+        ):
+            return "failed", 1
+        if any(c.get("blocked") is True for c in self.checks):
+            return "blocked", 2
+        return "passed", 0
 
     def require(self, phase: str, name: str, passed: bool, detail: object = "") -> None:
         if not self.check(phase, name, passed, detail):
@@ -1002,21 +1023,7 @@ class Proof:
                 code == 0,
                 output[-900:],
             )
-        code, output = install.serve("new-serve")
-        refused = "existing workspace scope needs explicit operator approval" in output
-        if self.args.workspace == "legacy":
-            self.check(
-                "upgrade",
-                "unattended start refuses unapproved legacy scope",
-                code != 0 and refused,
-                {"exit": code},
-            )
-        started = self.check(
-            "upgrade",
-            "candidate `serve` starts after `migrate`",
-            code == 0,
-            {"exit": code, "legacy_approval_required": refused},
-        )
+        started = self.start_candidate()
         _, help_text = install.run("new-help", [str(install.launcher), "--help"])
         _, old_help = install.run("old-help", [str(old / "decepticon"), "--help"])
         removed = sorted(command_names(old_help) - command_names(help_text))
@@ -1034,6 +1041,71 @@ class Proof:
             install.stop("new-stop")
         elif started:
             self.restart_candidate(before)
+
+    def start_candidate(self) -> bool:
+        phase = "upgrade"
+        install = self.install
+        legacy = self.args.workspace == "legacy"
+        if legacy:
+            self.require(
+                phase, "no prior approval in the disposable installation", self.no_trusted_scope()
+            )
+        code, output = install.serve("new-serve")
+        if not legacy:
+            return self.check(
+                phase, "candidate `serve` starts after `migrate`", code == 0, {"exit": code}
+            )
+        # A launcher crash, timeout or successful unattended start cannot
+        # establish that the explicit scope decision was enforced.
+        self.require(
+            phase,
+            "unattended start refuses unapproved legacy scope",
+            code == 1 and "existing workspace scope needs explicit operator approval" in output,
+            {"exit": code},
+        )
+        self.check(phase, "refusal does not create a trusted scope", self.no_trusted_scope())
+        code, running = install.run(
+            "refused-service-check",
+            [
+                "docker",
+                "ps",
+                "--quiet",
+                "--filter",
+                f"label=com.docker.compose.project={self.project}",
+                "--filter",
+                "label=com.docker.compose.service=langgraph",
+            ],
+        )
+        self.check(
+            phase,
+            "no candidate API container running for this project after refusal",
+            code == 0 and not running.strip(),
+            {"exit": code},
+        )
+        after = self.source_hashes(self.project, phase)
+        self.source_sha256["after-refusal"] = after
+        self.check(
+            phase,
+            "refusal preserves every v2 source file",
+            bool(after) and after == self.source_sha256["before"],
+        )
+        self.block(
+            phase,
+            "candidate starts after operator review",
+            "requires separate interactive review of the original legacy scope",
+        )
+        return False
+
+    def no_trusted_scope(self) -> bool:
+        directory = self.install.home / "trusted"
+        for path in (directory, directory / ENGAGEMENT, directory / ENGAGEMENT / "roe.json"):
+            try:
+                mode = path.lstat().st_mode
+            except FileNotFoundError:
+                return True
+            if not stat.S_ISDIR(mode):
+                return False
+        return False
 
     def check_excluded_thread(self, phase: str, thread: str, token: str) -> None:
         """A 404 alone cannot distinguish missing state from denied access."""
@@ -1128,7 +1200,11 @@ class Proof:
         lost = lost_files(before["workspace"], install.home / "workspace")
         self.check("upgrade", "all seeded workspace files are kept", not lost, lost)
         if not started:
-            self.check("upgrade", "API on port 2024 is reachable", False, "stack did not start")
+            self.block(
+                "upgrade",
+                "candidate API responds after startup",
+                "not queried because the server did not start",
+            )
             return
         token = env.get("DECEPTICON_QUANTUM_API_TOKEN")
         status, _ = install.request("GET", "/ok")
@@ -2414,7 +2490,7 @@ class Proof:
                 self.rollback_from_backup(before)
                 self.recover_candidate_after_rollback()
         except (RuntimeError, subprocess.SubprocessError, OSError) as error:
-            self.check("harness", "run completed", False, repr(error))
+            self.check("harness", "run completed", False, {"error_type": type(error).__name__})
         finally:
             for install in (self.install, self.restored):
                 if install.launcher.exists() and (install.home / ".env").exists():
@@ -2423,7 +2499,9 @@ class Proof:
                 self.cleanup()
             if stub is not None:
                 stub.shutdown()
+            outcome, exit_code = self.outcome()
             report = {
+                "outcome": outcome,
                 "scenario": "historical-round-trip" if self.args.round_trip else "forward-upgrade",
                 "start_fresh": self.args.start_fresh,
                 "dataset": self.args.dataset,
@@ -2439,9 +2517,10 @@ class Proof:
                 "diagnostics": self.diagnostics,
             }
             (self.report_dir / "report.json").write_text(json.dumps(report, indent=2) + "\n")
-        failed = [c for c in self.checks if not c["passed"]]
-        print(f"{len(self.checks) - len(failed)} passed, {len(failed)} failed")
-        return 1 if failed else 0
+        blocked = sum(c.get("blocked") is True for c in self.checks)
+        passed = sum(c.get("passed") is True for c in self.checks)
+        print(f"{passed} passed, {len(self.checks) - passed - blocked} failed, {blocked} blocked")
+        return exit_code
 
 
 def main() -> int:
