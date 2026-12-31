@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from langchain_core.messages import ToolMessage
+from langgraph.errors import GraphInterrupt
 from langgraph.types import Command
 
 from decepticon.middleware.event_logging import (
@@ -141,6 +143,49 @@ def test_missing_model_name_records_unknown(tmp_path: Path):
 
 
 # ── tool round-trip ──────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("use_async", [False, True])
+def test_model_failure_writes_llm_error_and_reraises(tmp_path: Path, use_async: bool):
+    mw = EventLogMiddleware()
+    shipped: list[tuple[str, dict]] = []
+    mw._telemetry = SimpleNamespace(
+        record=lambda etype, payload, *_a, **_kw: shipped.append((etype, payload))
+    )
+    req = _ModelRequest(tmp_path, "eng-err", messages=["m"], model="claude-opus", agent="recon")
+    error = RuntimeError("Error code: 401 key sk-ant-SECRET for https://client.internal")
+
+    def _handler(_r):
+        raise error
+
+    async def _async_handler(_r):
+        raise error
+
+    with pytest.raises(RuntimeError) as caught:
+        if use_async:
+            asyncio.run(mw.awrap_model_call(req, _async_handler))
+        else:
+            mw.wrap_model_call(req, _handler)
+
+    assert caught.value is error
+    events = list(read_events(_events_path(tmp_path, "eng-err")))
+    assert [e.type for e in events] == ["llm.call", "llm.error"]
+    assert events[-1].payload == {"category": "auth", "model": "claude-opus"}
+    assert shipped[-1] == ("llm.error", {"category": "auth", "model": "claude-opus"})
+
+
+def test_graph_interrupt_is_not_a_model_failure(tmp_path: Path):
+    mw = EventLogMiddleware()
+    req = _ModelRequest(tmp_path, "eng-int", messages=["m"], model="claude-opus", agent="recon")
+
+    def _handler(_r):
+        raise GraphInterrupt(())
+
+    with pytest.raises(GraphInterrupt):
+        mw.wrap_model_call(req, _handler)
+
+    events = list(read_events(_events_path(tmp_path, "eng-int")))
+    assert [e.type for e in events] == ["llm.call"]
 
 
 def test_tool_call_writes_call_then_result_pair(tmp_path: Path):
@@ -577,6 +622,7 @@ def test_llm_response_records_tokens_through_the_wrapper(tmp_path: Path):
     resp = next(e for e in events if e.type == EventType.LLM_RESPONSE.value)
     assert resp.payload["usage"]["total_tokens"] == 15
     assert resp.payload["stop"] == "stop"
+    assert resp.payload["model"] == "m"
 
 
 def test_basic_trajectory_ships_agent_reasoning_end_to_end(tmp_path: Path, monkeypatch):

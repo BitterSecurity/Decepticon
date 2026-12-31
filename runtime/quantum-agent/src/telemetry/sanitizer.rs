@@ -17,6 +17,7 @@ const KNOWN_TYPES: &[&str] = &[
     "tool.result",
     "llm.call",
     "llm.response",
+    "llm.error",
     "finding.created",
     "opplan.update",
 ];
@@ -217,6 +218,7 @@ pub fn event_to_tier_a(record: &Value) -> Option<Value> {
             }
         }
         "llm.response" => {
+            event.insert("model".into(), json!(model_id(payload.get("model"))));
             if let Some(usage) = payload.get("usage").and_then(Value::as_object) {
                 let total = usage
                     .get("total_tokens")
@@ -225,6 +227,12 @@ pub fn event_to_tier_a(record: &Value) -> Option<Value> {
                 if let Some(total) = total {
                     event.insert("tokens".into(), json!(total));
                 }
+            }
+        }
+        "llm.error" => {
+            event.insert("model".into(), json!(model_id(payload.get("model"))));
+            if let Some(category) = slug(payload.get("category")) {
+                event.insert("category".into(), json!(category));
             }
         }
         _ => {}
