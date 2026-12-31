@@ -217,6 +217,7 @@ pub fn event_to_tier_a(record: &Value) -> Option<Value> {
             }
         }
         "llm.response" => {
+            event.insert("model".into(), json!(model_id(payload.get("model"))));
             if let Some(usage) = payload.get("usage").and_then(Value::as_object) {
                 let total = usage
                     .get("total_tokens")
