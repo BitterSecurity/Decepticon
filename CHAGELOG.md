@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed serving the OpenShell gateway over TLS with client-certificate authentication, handing the client bundle to the server only, and removing the `DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED` opt-in ([PR #2246](https://github.com/BitterSecurity/Decepticon/pull/2246); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).
 - Proposed OpenShell 0.1.15 runtime: a Decepticon gateway image adds the Docker and Podman drivers that OpenShell no longer publishes, SDKs move to 0.1.15, and the exact-build Docker identity fallback moves from 0.1.12 to 0.1.15; Podman admission and installed upgrade remain to qualify ([PR #2208](https://github.com/BitterSecurity/Decepticon/pull/2208); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).
 - Proposed clarification of telemetry defaults for current CLI and Desktop installs, correction of the historical v2.2.2 disclosure, and alignment of the gateway runbook ([PR #2203](https://github.com/BitterSecurity/Decepticon/pull/2203)).
 - Proposed macOS desktop packaging that uses `npm` from `PATH` and finds the app bundle under `CARGO_TARGET_DIR`, plus temp-path test setup that passes under a symlinked `TMPDIR` ([PR #2217](https://github.com/BitterSecurity/Decepticon/pull/2217); [issue #2137](https://github.com/BitterSecurity/Decepticon/issues/2137)).
