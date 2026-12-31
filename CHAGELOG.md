@@ -18,7 +18,7 @@ dated version section and add a comparison link.
 ## [Unreleased]
 
 - Proposed admission of Podman-backed OpenShell sandboxes from the qualified 0.1.15 gateway and driver build, measured on native rootless Podman ([PR #2248](https://github.com/BitterSecurity/Decepticon/pull/2248); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).
-- Proposed guidance and regression tests for comparing two independently retained workspace backups before restoring files ([PR #2251](https://github.com/BitterSecurity/Decepticon/pull/2251)).
+- Proposed guidance and regression tests for checking workspace backups against an independent copy and retrying interrupted restores ([PR #2251](https://github.com/BitterSecurity/Decepticon/pull/2251)).
 - Proposed OpenShell 0.1.15 runtime: a Decepticon gateway image adds the Docker and Podman drivers that OpenShell no longer publishes, SDKs move to 0.1.15, and the exact-build Docker identity fallback moves from 0.1.12 to 0.1.15; Podman admission and installed upgrade remain to qualify ([PR #2208](https://github.com/BitterSecurity/Decepticon/pull/2208); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).
 - Proposed `llm.error` telemetry events for failed model calls in the Python and Rust runtimes, carrying a model id and a coarse failure category but no error text ([PR #2247](https://github.com/BitterSecurity/Decepticon/pull/2247); [issue #2093](https://github.com/BitterSecurity/Decepticon/issues/2093)).
 - Proposed `model` attribution on `llm.response` telemetry events in the Python and Rust runtimes ([PR #2213](https://github.com/BitterSecurity/Decepticon/pull/2213); [issue #2093](https://github.com/BitterSecurity/Decepticon/issues/2093)).

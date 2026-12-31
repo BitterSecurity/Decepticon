@@ -111,7 +111,8 @@ restoring. Keep both directories stable and separate throughout the check.
 ```bash
 python3 scripts/workspace_backup.py inspect ./trusted-backup &&
   python3 scripts/workspace_backup.py validate ./trusted-backup/workspace ./workspace-backup &&
-  python3 scripts/workspace_backup.py restore ./workspace-backup ./recovered-workspace
+  python3 scripts/workspace_backup.py restore ./workspace-backup ./recovered-workspace &&
+  python3 scripts/workspace_backup.py validate ./recovered-workspace ./trusted-backup
 ```
 
 The first command checks the reference against its own manifest. The second
@@ -122,6 +123,13 @@ can indicate a different snapshot or damaged data. Keep both copies and
 confirm which snapshot you intended to restore. A match covers workspace
 files only and cannot establish that a separately saved database belongs
 to the same point in time.
+
+After an interruption, check whether the destination exists. If it is absent,
+repeat the checks and restore to the unused path. If it exists, keep it intact
+and run the final comparison above. Use a fresh path for any retry. A forced
+stop can leave a private `.workspace-backup-*` directory beside the intended
+destination. It may contain partial copies of sensitive files. Keep it private
+and never use it as a recovery source.
 
 Restore verifies the backup again, then publishes to a fresh directory; it
 never merges with or overwrites an existing path. Its report names the
