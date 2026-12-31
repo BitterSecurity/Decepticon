@@ -217,7 +217,7 @@ elif suffix == "modified_default":
 elif suffix == "modified_version":
     data["assistant_versions"][0]["name"] = "user-edited"
 elif suffix in ("cron", "run"):
-    data["crons" if suffix == "cron" else "runs"].append({"user": "record"})
+    data["crons" if suffix == "cron" else "runs"].append({"user": "private-ops-marker"})
 elif suffix == "unknown_ops":
     data["unmapped"] = {"user": "record"}
 elif suffix == "unknown_empty_thread_value":
@@ -309,9 +309,17 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
 
     def test_migrate_keeps_ids_and_refuses_unsafe_targets(self) -> None:
         create_database(self.dst)
-        missing_receipt = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
-        self.assertIn("receipt", missing_receipt.stderr)
-        migrated = self.cli("migrate", str(self.source), db_uri(self.dst), hide_python=True)
+        target = db_uri(self.dst)
+        missing_history = self.cli("verify", str(self.source), target, status=1)
+        self.assertIn("target schema migration history is missing", missing_history.stderr)
+        self.assertNotIn("migration receipt verified", missing_history.stdout)
+        self.assertEqual(
+            psql(target, "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"), "0"
+        )
+        self.assertEqual(file_hashes(self.source), self.before)
+
+        # The same database must still be usable after read-only verification.
+        migrated = self.cli("migrate", str(self.source), target, hide_python=True)
         self.assertIn(f"migrated database {self.dst}", migrated.stdout)
         self.assertIn("migrated-readable 1", migrated.stdout)
         self.assertIn("SOURCE not modified", migrated.stdout)
@@ -744,7 +752,7 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
                 "unsupported custom assistant identity or graph",
             ),
             ("cron", ".langgraph_ops.pckl", "ops cron has unknown or non-JSON fields"),
-            ("run", ".langgraph_ops.pckl", "ops runs"),
+            ("run", ".langgraph_ops.pckl", "terminal run has unknown or missing fields"),
             ("unknown_ops", ".langgraph_ops.pckl", "ops collection"),
             ("unknown_empty_thread_value", ".langgraph_ops.pckl", "unsupported key"),
             (
@@ -755,7 +763,7 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
             ("bad_ops_shape", ".langgraph_ops.pckl", "ops assistants"),
             ("store", "store.pckl", "namespace is not a string tuple"),
             ("vectors", "store.vectors.pckl", "contains unmapped data"),
-            ("retry", ".langgraph_retry_counter.pckl", "contains unmapped data"),
+            ("retry", ".langgraph_retry_counter.pckl", "retry counter key is not a UUID"),
         )
         for suffix, filename, reason in cases:
             with self.subTest(suffix=suffix):
@@ -765,7 +773,7 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
                     subprocess.run([PYTHON, "-c", MUTATE_OPS, str(path), suffix], check=True)
                 else:
                     data = pickle.loads(original)
-                    data["user-key"] = {"payload": "preserve"}
+                    data["private-key-marker"] = {"payload": "private-value-marker"}
                     path.write_bytes(pickle.dumps(data))
                 changed = file_hashes(self.source)
                 database = f"{self.dst}_{suffix}"
@@ -774,7 +782,6 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
                 refused = self.cli("migrate", str(self.source), db_uri(database), status=1)
                 self.assertEqual(file_hashes(self.source), changed)
                 path.write_bytes(original)
-                self.assertIn(reason, refused.stderr)
                 self.assertEqual(
                     psql(
                         db_uri(database),
@@ -782,6 +789,9 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
                     ),
                     "0",
                 )
+                self.assertIn(reason, refused.stderr)
+                for marker in ("private-key-marker", "private-value-marker", "private-ops-marker"):
+                    self.assertNotIn(marker, refused.stdout + refused.stderr)
         extra = self.source / "unknown.pckl"
         extra.write_bytes(pickle.dumps({"user-key": "preserve"}))
         changed = file_hashes(self.source)
