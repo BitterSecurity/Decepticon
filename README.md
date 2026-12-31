@@ -43,15 +43,11 @@
 <a href="#install">Install</a> · <a href="#use-from-claude-code-or-codex">Claude Code &amp; Codex</a> · <a href="#use-as-a-library-pip">Python SDK</a> · <a href="#benchmark">Benchmark</a> · <a href="#why-decepticon">Why Decepticon?</a> · <a href="#documentation">Documentation</a>
 </p>
 
-## CLI demo
+## Demo
 
 <div align="center">
   <video src="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96" width="800" controls></video>
 </div>
-
-## Web demo · SaaS
-
-This earlier commercial demo shows the web interface. The open-source installer provides the CLI shown above.
 
 <div align="center">
   <video src="https://github.com/user-attachments/assets/7a9b233c-fd72-4633-a408-03953c345a15" width="800" controls></video>
