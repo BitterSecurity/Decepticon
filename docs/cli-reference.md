@@ -168,10 +168,18 @@ BIN="$(scripts/dev-rust.sh --print-target-dir)/debug/quantum_checkpoint_backup"
 The first store is the stopped Quantum database, typically
 `decepticon_quantum`. `backup` writes a new snapshot directory with
 `manifest.json` and a custom-format `decepticon_quantum.dump` of that one
-database. It refuses an existing destination and refuses a live writer when
+database. Use a trusted, private parent directory with a UTF-8 path.
+The backup is built in an owner-only directory and published without
+replacing an existing destination, even if it appears during the dump.
+An interrupted backup can leave a private `.quantum-checkpoint-backup-*`
+directory. Preserve it separately and retry in a fresh directory. Do not
+use partial files for recovery. Backup also refuses a live writer when
 `pg_stat_activity` shows another client session.
 
-`inspect` checks the manifest and the stored dump digest. Its summary omits
+`inspect` checks the manifest structure and the stored dump checksum.
+Its JSON includes `verified_scope` and `database_content_checked: false`.
+A verified checksum cannot establish that the listed tables match the
+database or that the archive restores successfully. The summary omits
 row values but includes the database name in `source_database`. Replace
 that name with a synthetic example before sharing the summary. Keep the
 dump and manifest private.
@@ -182,9 +190,19 @@ unchanged database are not byte-equal, so `validate` does not compare dump
 file hashes.
 
 `restore` loads the dump into an empty database named by `TARGET_URI`. Create
-that database first. Restore refuses a target that already has tables, and
+that database first. Use a UTF-8 path for the snapshot and all its parent
+directories. If the path cannot be represented exactly, restore stops before
+connecting to the target. Move the intact snapshot to a UTF-8 path and retry.
+Restore refuses a target that already has tables, and
 refuses a target that has another client session. It never drops the source
-database and never runs `pg_restore --clean`. On success it prints the target
+database and never runs `pg_restore --clean`. The dump runs in one transaction.
+If a SQL statement fails during `pg_restore`, PostgreSQL rolls back the
+changes from that transaction. Check the target before retrying. The tool compares
+the table inventory and row contents after commit. If either comparison
+fails, preserve the populated database for diagnosis and use an intact
+backup and a new empty target for the next attempt.
+
+On success it prints the target
 database name and that session checkpoints were restored from the named
 snapshot. It also prints that LangGraph `langgraph_data`, WorkStore, leftover
 volumes, workspace files, and live runtime state were not restored.
