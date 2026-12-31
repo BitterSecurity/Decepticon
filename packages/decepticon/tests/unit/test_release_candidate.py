@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -161,6 +162,33 @@ class ReleaseCandidateTests(unittest.TestCase):
             if history.exists()
             else []
         )
+
+    def test_candidate_image_names_match_build_and_stable_inventories(self) -> None:
+        self.stage("2.2.3-rc.1")
+        workflows = ROOT / ".github/workflows"
+        jobs = yaml.safe_load((workflows / "release.yml").read_text())["jobs"]
+        standard = jobs["docker"]["strategy"]["matrix"]["include"]
+        native = jobs["docker-heavy"]["strategy"]["matrix"]["include"]
+        merged = jobs["docker-heavy-merge"]["strategy"]["matrix"]["image"]
+        # One manifest per native image, even when platforms build separately.
+        self.assertCountEqual(merged, {row["image"] for row in native})
+        expected = [row["image"] for row in standard] + merged
+        self.assertEqual(len(expected), len(set(expected)))
+
+        refs = (self.draft / "image-digests.txt").read_text().splitlines()
+        names = [ref.rsplit("/", 1)[-1].split(":", 1)[0] for ref in refs]
+        self.assertCountEqual(names, expected)
+        record = (self.draft / "release-candidate.txt").read_text().splitlines()
+        self.assertCountEqual(
+            [line.split()[2] for line in record if line.startswith("image ")], expected
+        )
+
+        stable = yaml.safe_load((workflows / "promote-stable.yml").read_text())
+        steps = stable["jobs"]["promote-stable"]["steps"]
+        scripts = "\n".join(step.get("run", "") for step in steps)
+        inventories = re.findall(r"(?ms)^\s*images=\((.*?)\)", scripts)
+        self.assertEqual(len(inventories), 1)
+        self.assertCountEqual(inventories[0].split(), expected)
 
     def test_qualified_release_promotes_only_approved_image_digests(self) -> None:
         self.stage()
