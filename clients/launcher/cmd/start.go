@@ -478,7 +478,7 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		return fmt.Errorf("record engagement workspace for opscontrol: %w", err)
 	}
 	if existingEngagement != "" {
-		if err := checkDesktopSandboxMount(env, strings.TrimSpace(os.Getenv("DECEPTICON_STACK_NAME")), home, existingEngagement, choice.WorkspacePath); err != nil {
+		if err := checkStackWorkspaceMount(env, strings.TrimSpace(os.Getenv("DECEPTICON_STACK_NAME")), home, existingEngagement, choice.WorkspacePath); err != nil {
 			return err
 		}
 	}
@@ -550,12 +550,11 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		defer os.Remove(overlay)
 		c.OverlayFile = overlay
 	}
-	// Stand up the OpenShell admission gateway alongside the stack so the
-	// default `openshell` sandbox provider can admit this engagement out of
-	// the box. The compute engine is chosen from the detected container
-	// runtime (podman → rootless, else docker); the exported OPENSHELL_* env
-	// reaches compose via ComposeCommandEnv()'s os.Environ() forwarding.
-	gwProfile, gwLabel, gwErr := openshell.PrepareGateway(home, c.Runtime)
+	// Prepare the OpenShell gateway that runs this engagement's commands. The
+	// compute engine is chosen from the detected container runtime (podman →
+	// rootless, else docker); the exported OPENSHELL_* env reaches compose via
+	// ComposeCommandEnv()'s os.Environ() forwarding.
+	gwLabel, gwErr := openshell.PrepareGateway(home, c.Runtime)
 	if gwErr != nil {
 		return fmt.Errorf("prepare OpenShell gateway: %w; inspect with `decepticon doctor`", gwErr)
 	}
@@ -568,10 +567,10 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if err := engagement.MarkTrustedStarted(home, choice.Engagement); err != nil {
 		return fmt.Errorf("lock trusted engagement scope before service start: %w", err)
 	}
-	startServices := func() error { return c.Up(compose.Profiles.CLI, gwProfile) }
+	startServices := func() error { return c.Up(compose.Profiles.CLI) }
 	if existingEngagement != "" && !attachInteractive {
 		startServices = func() error {
-			if err := c.Up(gwProfile); err != nil {
+			if err := c.Up(); err != nil {
 				return err
 			}
 			return c.UpDesktop()

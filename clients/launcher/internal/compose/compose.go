@@ -69,17 +69,11 @@ var Profiles = struct {
 	C2        string
 	AD        string
 	Reversing string
-	OpenShell string
 }{
 	CLI:       "cli",
 	C2:        "c2-sliver",
 	AD:        "ad",
 	Reversing: "reversing",
-	// OpenShell is the standing sandbox-admission gateway. Unlike the
-	// specialist workloads, `decepticon start` activates it alongside
-	// `cli` so the default `openshell` sandbox provider can admit
-	// engagements out of the box (see internal/openshell).
-	OpenShell: "openshell",
 }
 
 // AllProfiles returns every profile flag the launcher should pass
@@ -93,7 +87,6 @@ func AllProfiles() []string {
 		"--profile", Profiles.C2,
 		"--profile", Profiles.AD,
 		"--profile", Profiles.Reversing,
-		"--profile", Profiles.OpenShell,
 	}
 }
 
@@ -271,9 +264,11 @@ func startupTimeoutSeconds() string {
 }
 
 // Down stops and removes containers using all profiles for clean teardown.
+// --remove-orphans also retires containers of services a newer compose file no
+// longer defines, which would otherwise keep running and pin their networks.
 func (c *Compose) Down() error {
 	args := AllProfiles()
-	args = append(args, "down")
+	args = append(args, "down", "--remove-orphans")
 	return c.run(args, false)
 }
 
@@ -373,30 +368,6 @@ func (c *Compose) RunInteractive(profiles []string, service string, env map[stri
 		return fmt.Errorf("%s compose run %s: %w", c.Runtime.Name, service, err)
 	}
 	return nil
-}
-
-// CleanScratch removes legacy root-level scratch/session directories inside
-// the running sandbox. Current bash tooling writes these directories under
-// each engagement workspace; this cleanup only retires leftovers from older
-// versions.
-func (c *Compose) CleanScratch() {
-	cmd := exec.Command(
-		c.Runtime.ContainerBin(),
-		"exec",
-		ContainerName("sandbox"),
-		"rm",
-		"-rf",
-		"/workspace/.scratch",
-		"/workspace/.sessions",
-	)
-	env, err := c.composeEnv()
-	if err != nil {
-		return
-	}
-	cmd.Env = env
-	cmd.Stdout = nil
-	cmd.Stderr = nil
-	_ = cmd.Run()
 }
 
 // RemoveOrphanedCLI removes any leftover CLI containers.

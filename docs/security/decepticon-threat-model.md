@@ -16,8 +16,9 @@ Three trust planes:
    `langgraph` service, LiteLLM, PostgreSQL, Neo4j. Source Compose runs
    `decepticon-quantum-server` on that service. Published `v2.2.2` still runs
    Python LangGraph.
-3. **Operational plane.** Everything on `sandbox-net`: the Kali
-   sandbox, Sliver C2 server (when active), target infrastructure.
+3. **Operational plane.** The engagement sandboxes the OpenShell gateway
+   creates, the Sliver C2 server on `sandbox-net` (when active), target
+   infrastructure.
 
 Bridges between planes are the highest-impact compromise paths.
 
@@ -32,38 +33,30 @@ Bridges between planes are the highest-impact compromise paths.
             │   decepticon-net (mgmt)    │
             │                            │
             │  langgraph ──► litellm ──► [Anthropic/OpenAI/...]
-            │      │           ▲
-            │      │           │ holds every API key + OAuth file
-            │      │           │
-            │      ▼           │
-            │   neo4j  ◄───────────────────────────┐
-            │      │                                │
-            │      │ DUAL-HOMED                     │
-            │      │                                │
-            │      ▼                                │
-            │            sandbox-net ──────────────┘
-            │              │
-            │              │ kg_query, kg_add_*
-            │              │ over Bolt
-            │              ▼
-            │           sandbox (Kali)
-            │              │
-            │              │ HTTP requests, file reads, banner grabs
-            │              ▼
-            │           TARGETS (legitimate threat surface)
-            └────────────────────────────┘
+            │      │    │                │
+            │      │    ▼                │
+            │      │   neo4j             │
+            │      ▼                     │
+            │  openshell-gateway         │
+            └──────┬─────────────────────┘
+                   │ creates, enforces RoE policy
+                   ▼
+            engagement sandbox (Kali)
+                   │ HTTP requests, file reads, banner grabs
+                   ▼
+            TARGETS (legitimate threat surface)
 ```
 
 The following bridges are relevant to the threat model (not a proof of current isolation):
 
 | Bridge | Carries | Compromised → |
 |--------|---------|----------------|
-| **Neo4j dual-homing** | Cypher / APOC procedures | sandbox → mgmt plane RCE if APOC procedures are unrestricted |
+| **OpenShell gateway** | Sandbox creation through the compute socket | gateway → host compute daemon |
 | **LiteLLM** | OAuth files + provider API keys | full LLM-provider compromise; engagement spend; cross-customer cred theft |
 | **Plugin entry-points** | Arbitrary Python on `import decepticon` | `pip install` of one malicious bundle → agent-startup RCE |
 
-The `langgraph` service also joins `sandbox-net`. The diagram above omits that
-direct network membership. Neo4j is not the only cross-plane network surface.
+The `langgraph` service also joins `sandbox-net`, where the optional C2 and
+reversing services run. The diagram above omits that network.
 The operator CLI still mounts Docker's socket for service control.
 Use [current architecture](../architecture.md) and the actual Compose networks,
 ports, authentication and mounts when assessing reachability. “Done” labels in
@@ -97,16 +90,15 @@ Per-asset analysis.
 | **Denial of service** | Per-engagement model-tier spend not capped | `BudgetEnforcementMiddleware` (in `_BASE_SLOTS`) hard-pauses at the per-engagement / per-agent USD cap | Done — opt-in via `DECEPTICON_BUDGET__*` ([security-controls](./security-controls.md)) |
 | **Elevation of privilege** | Compromised LiteLLM → upstream provider impersonation | Provider keys held server-side; client can't extract | Done (LiteLLM design) |
 
-### Asset: Sandbox container
+### Asset: Engagement sandbox
 
 | Threat | Vector | Mitigation | Status |
 |--------|--------|-----------|--------|
-| **Spoofing** | Sandbox HTTP daemon has no auth by default | `SANDBOX_TOKEN` env enables Bearer auth; loopback-only deploys are fine without | Partial |
+| **Spoofing** | A client drives the gateway without authority | The gateway requires a client certificate from its own CA; Compose gives it to the server only | Done ([gateway authentication](../deploy/openshell-gateway.md#gateway-authentication)) |
 | **Tampering** | Agent's command rewritten by hostile banner | UntrustedOutputMiddleware + injection detector | Done ([prompt-injection-defense](./prompt-injection-defense.md)) |
 | **Tampering** | Out-of-scope target reached | OpenShell policy compiled from `plan/roe.json` refuses out-of-scope connections. The former RoE guardrail middleware was removed. | Done ([RoE machine enforcement](./roe-machine-enforcement.md)) |
 | **Repudiation** | Operator denies engagement actions | Engagement event log (`events.jsonl`), OpenShell supervisor OCSF records and the HMAC-chained evidence chain-of-custody manifest | Done |
-| **Information disclosure** | One Kali container shared across engagements | Per-engagement sandbox containers (planned, see Tier 3) | Open |
-| **Denial of service** | Tool processes can exhaust resources within their limits | Compose enforces `mem_limit: 4g` and `pids_limit: 4096` for the sandbox | Bounded, not eliminated |
+| **Information disclosure** | One sandbox shared across engagements | Each engagement gets its own OpenShell sandbox | Done |
 | **Elevation of privilege** | Sandbox kernel exploit → host | Firecracker microVM per objective (planned, multi-tenant deployments only) | Open |
 
 ### Asset: agent orchestrator
@@ -157,8 +149,8 @@ The chains that matter, ranked by realistic damage:
 
 Tracked in this PR's roadmap, in order of priority:
 
-1. **Per-engagement Cypher user** (`decepticon-sandbox-<engagement>`, rotating Bolt token). Caps the impact of a single sandbox compromise to that engagement's portion of the graph.
-2. **Per-engagement sandbox container** (Docker SDK based lifecycle, one container per engagement open). Eliminates the "Engagement A's `.scratch/` is visible to Engagement B" leak. Tier 3 of this PR ships the design + compose hardening; full lifecycle ships in a follow-up.
+1. ~~**Per-engagement Cypher user**~~ — dropped. Engagement sandboxes have no network route to Neo4j.
+2. ~~**Per-engagement sandbox container**~~ — **shipped** as OpenShell engagement sandboxes.
 3. ~~**Per-engagement budget cap**~~ — **shipped.** `BudgetEnforcementMiddleware` (in `_BASE_SLOTS`) soft-warns at a configurable fraction of the cap and hard-pauses the run at 100%, scoped per-engagement and per-agent. Enable via `DECEPTICON_BUDGET__ENGAGEMENT_USD` / `DECEPTICON_BUDGET__PER_AGENT_USD`; see [security-controls](./security-controls.md). Automatic model-tier downgrade at threshold is not implemented.
 4. **Plugin bundle signature** (PluginBundle ships an Ed25519 signature; operator pins trust set; `pip install` of an unpinned bundle is rejected at boot).
 5. **Firecracker microVM sandbox** (one ~125ms-boot microVM per objective). Kernel boundary instead of namespace boundary. Multi-tenant deployments only; OSS keeps Docker.

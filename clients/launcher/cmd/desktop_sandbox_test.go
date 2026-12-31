@@ -102,7 +102,7 @@ func newAttachFixture(t *testing.T) attachFixture {
 }
 
 func (f attachFixture) check(env map[string]string) error {
-	return checkDesktopSandboxMount(env, "", f.home, "decep0", f.expected)
+	return checkStackWorkspaceMount(env, "", f.home, "decep0", f.expected)
 }
 
 func requireMismatch(t *testing.T, err error, mentions ...string) {
@@ -117,41 +117,40 @@ func requireMismatch(t *testing.T, err error, mentions ...string) {
 	}
 }
 
-func TestAttachAcceptsSandboxOfTheEngagementOrNone(t *testing.T) {
+func TestAttachAcceptsServerOfTheEngagementOrNone(t *testing.T) {
 	f := newAttachFixture(t)
 	fakeDocker(t, map[string]fakeContainer{})
 	if err := f.check(nil); err != nil {
-		t.Fatalf("no sandbox yet: %v", err)
+		t.Fatalf("no stack yet: %v", err)
 	}
-	fakeDocker(t, map[string]fakeContainer{"decepticon-sandbox": {workspace: f.expected, running: true}})
+	fakeDocker(t, map[string]fakeContainer{"decepticon-langgraph": {workspace: f.expected, running: true}})
 	if err := f.check(nil); err != nil {
-		t.Fatalf("sandbox already bound to the engagement: %v", err)
+		t.Fatalf("server already bound to the engagement: %v", err)
 	}
 }
 
-func TestAttachRefusesSandboxWithoutWorkspaceMount(t *testing.T) {
+func TestAttachRefusesServerWithoutWorkspaceMount(t *testing.T) {
 	f := newAttachFixture(t)
-	fakeDocker(t, map[string]fakeContainer{"decepticon-sandbox": {running: true}})
+	fakeDocker(t, map[string]fakeContainer{"decepticon-langgraph": {running: true}})
 	if err := f.check(nil); err == nil || !strings.HasPrefix(err.Error(), "workspace_mount_missing:") {
 		t.Fatalf("expected workspace_mount_missing, got %v", err)
 	}
 }
 
-func TestAttachRecoversSandboxMountingSharedWorkspace(t *testing.T) {
+func TestAttachRecoversStoppedServerMountingSharedWorkspace(t *testing.T) {
 	f := newAttachFixture(t)
 	fakeDocker(t, map[string]fakeContainer{
-		"decepticon-sandbox": {workspace: f.shared, running: true},
+		"decepticon-langgraph": {workspace: f.shared, running: false},
 	})
 
 	if err := f.check(nil); err != nil {
-		t.Fatalf("a sandbox started outside the launcher must be recreated for the engagement, got %v", err)
+		t.Fatalf("a server started outside the launcher must be recreated for the engagement, got %v", err)
 	}
 }
 
 func TestAttachRecoversSharedWorkspaceWhenLangGraphIsIdle(t *testing.T) {
 	f := newAttachFixture(t)
 	fakeDocker(t, map[string]fakeContainer{
-		"decepticon-sandbox":   {workspace: f.shared, running: true},
 		"decepticon-langgraph": {workspace: f.shared, running: true},
 	})
 	fakeBusyThreads(t, "")
@@ -164,7 +163,6 @@ func TestAttachRecoversSharedWorkspaceWhenLangGraphIsIdle(t *testing.T) {
 func TestAttachRefusesSharedWorkspaceWithActiveRun(t *testing.T) {
 	f := newAttachFixture(t)
 	fakeDocker(t, map[string]fakeContainer{
-		"decepticon-sandbox":   {workspace: f.shared, running: true},
 		"decepticon-langgraph": {workspace: f.shared, running: true},
 	})
 	thread := "01a16679-e6af-4d09-a238-57ae6af4e79c"
@@ -177,7 +175,6 @@ func TestAttachRefusesSharedWorkspaceWithActiveRun(t *testing.T) {
 func TestAttachRefusesSharedWorkspaceWhenRunsCannotBeChecked(t *testing.T) {
 	f := newAttachFixture(t)
 	fakeDocker(t, map[string]fakeContainer{
-		"decepticon-sandbox":   {workspace: f.shared, running: true},
 		"decepticon-langgraph": {workspace: f.shared, running: true},
 	})
 	server := httptest.NewServer(http.NotFoundHandler())
@@ -191,25 +188,14 @@ func TestAttachRefusesSharedWorkspaceWhenRunsCannotBeChecked(t *testing.T) {
 	requireMismatch(t, f.check(nil), f.shared, "could not confirm", "decepticon stop", "decepticon attach decep0")
 }
 
-func TestAttachRefusesSandboxOfAnotherEngagement(t *testing.T) {
+func TestAttachRefusesServerOfAnotherEngagement(t *testing.T) {
 	f := newAttachFixture(t)
 	other := filepath.Join(f.shared, "other")
 	fakeDocker(t, map[string]fakeContainer{
-		"decepticon-sandbox": {workspace: other, running: true},
-	})
-
-	requireMismatch(t, f.check(nil), other, f.expected, "decepticon stop", "decepticon attach decep0")
-}
-
-func TestAttachRefusesSharedSandboxBesideAnotherEngagementsLangGraph(t *testing.T) {
-	f := newAttachFixture(t)
-	other := filepath.Join(f.shared, "other")
-	fakeDocker(t, map[string]fakeContainer{
-		"decepticon-sandbox":   {workspace: f.shared, running: true},
 		"decepticon-langgraph": {workspace: other, running: false},
 	})
 
-	requireMismatch(t, f.check(nil), "langgraph", other, f.expected, "decepticon stop")
+	requireMismatch(t, f.check(nil), "langgraph", other, f.expected, "decepticon stop", "decepticon attach decep0")
 }
 
 func TestMountSourceMatchesWorkspaceOnWindows(t *testing.T) {
