@@ -8,6 +8,12 @@ workspace files, settings and v2 source hashes. A failed startup still fails
 qualification. This does not establish reverse compatibility, restoration
 after a failed upgrade or interrupted graph resumption.
 
+The conversation fixture follows the TUI write sequence. It creates the v2
+thread and then patches its metadata. The candidate sends metadata on creation.
+After each chat, after import and after restart, direct lookup and the filtered
+thread list must agree on the assistant, workspace, engagement, title and last
+use time for each expected session. This checks API responses only.
+
 CI also uses a separate unscoped v2 installation with `--start-fresh`.
 The first migration answer must decline the import. An authenticated 404
 and zero rows for the original thread in all four PostgreSQL tables are

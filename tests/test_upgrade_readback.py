@@ -6,7 +6,7 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import Mock
 
-from scripts.qualification.v222_upgrade_rollback import Proof
+from scripts.qualification.v222_upgrade_rollback import QUESTION, Proof, session_metadata
 
 
 class CleanupTests(unittest.TestCase):
@@ -209,7 +209,66 @@ class LegacyDecisionTests(unittest.TestCase):
         self.assertEqual(proof.outcome(), ("failed", 1))
 
 
+def session_responses(thread, question):
+    def row():
+        return {"thread_id": thread, "metadata": session_metadata(question)}
+
+    return [(200, row()), (200, [row()])]
+
+
 class CandidateRestartTests(unittest.TestCase):
+    def test_session_requires_matching_direct_and_filtered_results(self):
+        from scripts.qualification.v222_upgrade_rollback import ENGAGEMENT
+
+        for case in (
+            "valid",
+            "assistant",
+            "workspace",
+            "engagement",
+            "duplicate",
+            "wrong",
+            "status",
+            "malformed",
+            "empty",
+        ):
+            with self.subTest(case=case), redirect_stdout(StringIO()) as log:
+                proof = Proof.__new__(Proof)
+                proof.checks = []
+                proof.install = Mock()
+                responses = session_responses("old", QUESTION)
+                direct = responses[0][1]
+                rows = responses[1][1]
+                if case == "assistant":
+                    direct["metadata"]["assistantId"] = "private-agent"
+                elif case == "workspace":
+                    rows[0]["metadata"]["workspace_path"] = "private-workspace"
+                elif case == "engagement":
+                    del rows[0]["metadata"]["engagement_name"]
+                elif case == "duplicate":
+                    rows.append(rows[0])
+                elif case == "wrong":
+                    direct["thread_id"] = "private-id"
+                elif case == "status":
+                    responses[1] = (403, rows)
+                elif case == "malformed":
+                    responses[0] = (200, None)
+                elif case == "empty":
+                    rows.clear()
+                else:
+                    rows.append({"thread_id": "other"})
+                    direct["metadata"]["extra"] = "private-extra"
+                proof.install.request.side_effect = responses
+                if case == "valid":
+                    proof.check_session("upgrade", "old", QUESTION, "private-token")
+                    lookup, search = proof.install.request.call_args_list
+                    self.assertEqual(lookup.args, ("GET", "/threads/old"))
+                    self.assertEqual(search.args[:2], ("POST", "/threads/search"))
+                    self.assertEqual(search.args[2]["metadata"], {"engagement_name": ENGAGEMENT})
+                else:
+                    with self.assertRaises(RuntimeError):
+                        proof.check_session("upgrade", "old", QUESTION, "private-token")
+                self.assertNotIn("private-", str(proof.checks) + log.getvalue())
+
     def test_gateway_is_required_before_installation(self):
         from unittest.mock import patch
 
@@ -285,6 +344,7 @@ class CandidateRestartTests(unittest.TestCase):
                     (200, inventory),
                     (200, {"thread_id": "new"}),
                     (200, result),
+                    *session_responses("new", CANDIDATE_QUESTION),
                     (200, {"values": valid}),
                     (200, {"values": valid}),
                 ]
@@ -328,6 +388,8 @@ class CandidateRestartTests(unittest.TestCase):
     def test_restart_requires_both_generations_and_different_start(self):
         from tempfile import TemporaryDirectory
 
+        from scripts.qualification.v222_upgrade_rollback import CANDIDATE_QUESTION
+
         for problem in (
             "none",
             "same-start",
@@ -363,6 +425,11 @@ class CandidateRestartTests(unittest.TestCase):
                 first = "test langgraph true 2026-12-31T00:01:00Z"
                 second = first if problem == "same-start" else first.replace("01:", "02:")
                 install.run.side_effect = [(0, first), (0, ""), (0, second)]
+                proof.args = Mock(start_fresh=False, dataset="conversation")
+                install.request.side_effect = [
+                    *session_responses("old", QUESTION),
+                    *session_responses("new", CANDIDATE_QUESTION),
+                ]
                 install.serve.return_value = (0, "")
                 proof.source_sha256 = {"before": {"file": "same"}}
                 proof.source_hashes = Mock(
@@ -557,11 +624,19 @@ class RollbackReadbackTests(unittest.TestCase):
                 proof.install.request.side_effect = [
                     (200, [{"graph_id": "decepticon", "assistant_id": "assistant"}]),
                     (200, {"thread_id": "original"}),
+                    (200, {}),
                     (200, {"messages": expected}),
+                    *session_responses("original", QUESTION),
                     (200, {"values": {"messages": messages}}),
                 ]
                 if messages == expected:
                     self.assertIn("original", proof.seed()["threads"])
+                    calls = proof.install.request.call_args_list
+                    self.assertEqual(calls[1].args, ("POST", "/threads", {}))
+                    self.assertEqual(
+                        calls[2].args,
+                        ("PATCH", "/threads/original", {"metadata": session_metadata(QUESTION)}),
+                    )
                 else:
                     with self.assertRaisesRegex(RuntimeError, "exact seeded conversation"):
                         proof.seed()

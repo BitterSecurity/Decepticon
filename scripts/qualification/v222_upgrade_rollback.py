@@ -177,6 +177,17 @@ def assistant_inventory(seed: object, candidate: object) -> dict[str, object]:
     }
 
 
+def session_metadata(question: str) -> dict[str, str]:
+    # The TUI uses these fields for list filtering, display and session isolation.
+    return {
+        "assistantId": "decepticon",
+        "title": question[:100],
+        "lastUsed": "2026-01-01T00:00:00.000Z",
+        "engagement_name": ENGAGEMENT,
+        "workspace_path": "/workspace",
+    }
+
+
 def chat_input(question: str = QUESTION) -> dict[str, object]:
     """The first turn as the CLI sends it: a message bound to the engagement."""
     return {
@@ -909,6 +920,52 @@ class Proof:
             (plan / "roe.json").write_text(json.dumps(roe, indent=2) + "\n")
         (plan.parent / "operator-note.md").write_text("upgrade proof workspace note\n")
 
+    def check_session(
+        self, phase: str, thread: str, question: str, token: str | None = None
+    ) -> None:
+        """Validate both the TUI picker and direct resume, without logging session data."""
+        expected = session_metadata(question)
+        status, row = self.install.request("GET", f"/threads/{thread}", token=token)
+        search_status, rows = self.install.request(
+            "POST",
+            "/threads/search",
+            {
+                "metadata": {"engagement_name": ENGAGEMENT},
+                "sort_by": "updated_at",
+                "sort_order": "desc",
+                "limit": 100,
+                "offset": 0,
+            },
+            token=token,
+        )
+        matches = (
+            [r for r in rows if isinstance(r, dict) and r.get("thread_id") == thread]
+            if isinstance(rows, list)
+            else []
+        )
+
+        def differences(item: object) -> list[str]:
+            metadata = item.get("metadata") if isinstance(item, dict) else None
+            if not isinstance(metadata, dict) or item.get("thread_id") != thread:
+                return ["thread_id or metadata"]
+            return [key for key, value in expected.items() if metadata.get(key) != value]
+
+        direct = differences(row)
+        listed = differences(matches[0]) if len(matches) == 1 else ["unique session"]
+        self.require(
+            phase,
+            ("original" if question == QUESTION else "new")
+            + " session retains TUI metadata in lookup and search",
+            status == 200 and search_status == 200 and not direct and not listed,
+            {
+                "lookup_status": status,
+                "search_status": search_status,
+                "lookup_mismatches": direct,
+                "search_mismatches": listed,
+                "next": "check the session metadata and engagement filter before resuming",
+            },
+        )
+
     def seed(self) -> dict[str, object]:
         install = self.install
         code, _ = install.serve("old-serve")
@@ -923,14 +980,22 @@ class Proof:
         )
 
         def new_thread() -> str:
-            status, thread = install.request(
-                "POST", "/threads", {"metadata": {"graph_id": "decepticon"}}
+            body = (
+                {}
+                if self.args.dataset == "conversation"
+                else {"metadata": {"graph_id": "decepticon"}}
             )
+            status, thread = install.request("POST", "/threads", body)
             self.require("seed", "v2.2.2 creates a thread", status == 200, status)
             return thread["thread_id"]
 
         if self.args.dataset == "conversation":
             thread = new_thread()
+            # v2.2.2 creates an empty thread and saves picker metadata separately.
+            status, _ = install.request(
+                "PATCH", f"/threads/{thread}", {"metadata": session_metadata(QUESTION)}
+            )
+            self.require("seed", "v2.2.2 saves TUI session metadata", status == 200, status)
             status, result = install.request(
                 "POST",
                 f"/threads/{thread}/runs/wait",
@@ -961,6 +1026,8 @@ class Proof:
                 },
             )
             self.require("seed", "v2.2.2 saves thread state", status == 200, str(result)[:600])
+        if self.args.dataset == "conversation":
+            self.check_session("seed", thread, QUESTION)
         saved = self.conversation(install, thread)
         self.require(
             "seed",
@@ -1199,6 +1266,8 @@ class Proof:
             if self.args.start_fresh:
                 self.check_excluded_thread(phase, thread, token)
                 continue
+            if self.args.dataset == "conversation":
+                self.check_session(phase, thread, QUESTION, token)
             now = self.conversation(install, thread, token)
             self.check(
                 phase,
@@ -1217,6 +1286,7 @@ class Proof:
                 and self.candidate_conversation.get("messages")
             ),
         )
+        self.check_session(phase, self.candidate_thread, CANDIDATE_QUESTION, token)
         now = self.conversation(install, self.candidate_thread, token)
         self.check(
             phase,
@@ -1290,6 +1360,8 @@ class Proof:
             if self.args.start_fresh:
                 self.check_excluded_thread("upgrade", thread, token)
                 continue
+            if self.args.dataset == "conversation":
+                self.check_session("upgrade", thread, QUESTION, token)
             now = self.conversation(install, thread, token)
             self.check(
                 "upgrade",
@@ -1298,7 +1370,7 @@ class Proof:
                 now.get("status"),
             )
         status, thread = install.request(
-            "POST", "/threads", {"metadata": {"graph_id": "decepticon"}}, token=token
+            "POST", "/threads", {"metadata": session_metadata(CANDIDATE_QUESTION)}, token=token
         )
         if not self.check("upgrade", "POST /threads creates a thread", status == 200, status):
             return
@@ -1319,6 +1391,7 @@ class Proof:
             {"status": status, "expected": "one human question followed by the exact AI reply"},
         )
         if status == 200:
+            self.check_session("upgrade", self.candidate_thread, CANDIDATE_QUESTION, token)
             self.candidate_conversation = self.conversation(install, self.candidate_thread, token)
             self.check(
                 "upgrade",
