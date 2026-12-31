@@ -261,14 +261,20 @@ fn inspect(path: &Path) -> io::Result<()> {
 }
 
 fn write_snapshot(stage: &Path, source: &str, tables: &[String], digest: &str) -> io::Result<()> {
-    let dump_arg = stage.join(DUMP).to_string_lossy().into_owned();
+    let dump_path = stage.join(DUMP);
+    let dump_arg = dump_path.to_str().ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "backup directory must use UTF-8; choose a different parent directory",
+        )
+    })?;
     tool(
         "pg_dump",
         &[
             "--format=custom",
             "--no-owner",
             "--file",
-            &dump_arg,
+            dump_arg,
             "--dbname",
             source,
         ],
@@ -286,6 +292,7 @@ fn write_snapshot(stage: &Path, source: &str, tables: &[String], digest: &str) -
     Ok(())
 }
 
+#[cfg(target_os = "linux")]
 fn backup(source: &str, snapshot: &Path) -> io::Result<()> {
     let destination = std::path::absolute(snapshot)?;
     if destination.exists() {
@@ -295,21 +302,48 @@ fn backup(source: &str, snapshot: &Path) -> io::Result<()> {
     let tables = public_tables(source)?;
     require_quantum_tables(&tables)?;
     let digest = content_digest(source, &tables)?;
+    publish_snapshot(&destination, |stage| {
+        write_snapshot(stage, source, &tables, &digest)
+    })?;
+    println!("backup complete: {}", destination.display());
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn publish_snapshot(
+    destination: &Path,
+    write: impl FnOnce(&Path) -> io::Result<()>,
+) -> io::Result<()> {
+    use rustix::fs::{CWD, RenameFlags, renameat_with};
+    use std::os::unix::fs::DirBuilderExt;
+
     let parent = destination
         .parent()
         .ok_or_else(|| io::Error::other("snapshot needs a parent"))?;
     fs::create_dir_all(parent)?;
     let stage = parent.join(format!(".quantum-checkpoint-backup-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&stage);
-    fs::create_dir(&stage)?;
-    let result = write_snapshot(&stage, source, &tables, &digest)
-        .and_then(|()| fs::rename(&stage, &destination));
+    if stage == destination {
+        return Err(io::Error::other(
+            "snapshot name reserved for staging; choose a different name",
+        ));
+    }
+    // A reused PID can name a previous interrupted backup. Never clean it up.
+    fs::DirBuilder::new().mode(0o700).create(&stage).map_err(|err| {
+        if err.kind() == io::ErrorKind::AlreadyExists {
+            io::Error::new(err.kind(), "backup staging path already exists; preserve it and retry in a fresh directory")
+        } else {
+            err
+        }
+    })?;
+    let result = write(&stage).and_then(|()| {
+        // The destination may have appeared while pg_dump was running.
+        renameat_with(CWD, &stage, CWD, destination, RenameFlags::NOREPLACE)?;
+        Ok(())
+    });
     if result.is_err() {
         let _ = fs::remove_dir_all(&stage);
     }
-    result?;
-    println!("backup complete: {}", destination.display());
-    Ok(())
+    result
 }
 
 fn validate(source: &str, snapshot: &Path) -> io::Result<()> {
@@ -363,4 +397,48 @@ fn restore(snapshot: &Path, target: &str) -> io::Result<()> {
         "Not restored: LangGraph langgraph_data, WorkStore, leftover volumes, workspace files, live runtime state"
     );
     Ok(())
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn preserve_interrupted_backup_on_pid_reuse() {
+        let root = tempfile::tempdir().unwrap();
+        let stage = root
+            .path()
+            .join(format!(".quantum-checkpoint-backup-{}", std::process::id()));
+        let destination = root.path().join("snapshot");
+        assert!(publish_snapshot(&stage, |_| panic!("reserved name")).is_err());
+        fs::create_dir(&stage).unwrap();
+        let prior = stage.join(DUMP);
+        fs::write(&prior, b"previous").unwrap();
+        let error = publish_snapshot(&destination, |_| panic!("staging collision")).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read(prior).unwrap(), b"previous");
+        assert!(!destination.exists());
+    }
+
+    #[test]
+    fn preserve_concurrent_destination_and_retry_privately() {
+        let root = tempfile::tempdir().unwrap();
+        let destination = root.path().join("snapshot");
+        let error = publish_snapshot(&destination, |stage| {
+            fs::write(stage.join(DUMP), b"new")?;
+            fs::create_dir(&destination)
+        })
+        .unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read_dir(&destination).unwrap().count(), 0);
+        assert_eq!(fs::read_dir(root.path()).unwrap().count(), 1);
+        fs::remove_dir(&destination).unwrap();
+        publish_snapshot(&destination, |stage| fs::write(stage.join(DUMP), b"retry")).unwrap();
+        assert_eq!(fs::read(destination.join(DUMP)).unwrap(), b"retry");
+        assert_eq!(
+            destination.metadata().unwrap().permissions().mode() & 0o077,
+            0
+        );
+    }
 }

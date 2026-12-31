@@ -141,7 +141,12 @@ BIN="$(scripts/dev-rust.sh --print-target-dir)/debug/quantum_checkpoint_backup"
 The first store is the stopped Quantum database, typically
 `decepticon_quantum`. `backup` writes a new snapshot directory with
 `manifest.json` and a custom-format `decepticon_quantum.dump` of that one
-database. It refuses an existing destination and refuses a live writer when
+database. Use a trusted, private parent directory with a UTF-8 path.
+The backup is built in an owner-only directory and published without
+replacing an existing destination, even if it appears during the dump.
+An interrupted backup can leave a private `.quantum-checkpoint-backup-*`
+directory. Preserve it separately and retry in a fresh directory. Do not
+use partial files for recovery. Backup also refuses a live writer when
 `pg_stat_activity` shows another client session.
 
 `inspect` checks the manifest and the stored dump digest. Its summary omits
