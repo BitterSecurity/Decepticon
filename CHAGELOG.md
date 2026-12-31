@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review for merged maintenance and release records ([PR #2262](https://github.com/BitterSecurity/Decepticon/pull/2262)).
 - fix\(dev\): stop make starting thousands of shells ([PR #2240](https://github.com/BitterSecurity/Decepticon/pull/2240)).
 - fix\(launcher\): start on native Windows and replace the retired Cerebras default ([PR #2237](https://github.com/BitterSecurity/Decepticon/pull/2237)).
 - fix\(llm\): give every offered provider working default models ([PR #2236](https://github.com/BitterSecurity/Decepticon/pull/2236)).
