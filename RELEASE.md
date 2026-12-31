@@ -117,8 +117,12 @@ authorization to publish; follow the user's or maintainer's actual release scope
    CLI connection and changed behavior. Source builds and mocks do not replace
    this check. Keep evidence free of credentials, tokens and private target data.
 6. **Publication readiness.** Verify the candidate's three wheels and sdists,
-   launcher assets, config and skill checksums, seven image versions/platforms,
-   digests and image signing/SBOM results. The candidate job verifies the
+   launcher assets, config and skill checksums. For each distinct image in the
+   [release build matrices](.github/workflows/release.yml), verify the version,
+   supported platforms, manifest digest, signature and SBOM results. Compare
+   image names against `image-digests.txt` and `release-candidate.txt`. Count
+   each image once even when the workflow builds its platforms separately.
+   The candidate job verifies the
    downloaded Linux launcher digest and reported version, checks config against
    the manifest, compares rendered default-service image tags to
    the candidate inventory, and checks one response from the pinned LiteLLM
@@ -205,7 +209,8 @@ authorization to publish; follow the user's or maintainer's actual release scope
 See [update-channels.md](docs/update-channels.md) for implemented behavior:
 
 - **latest** is the default and selects the newest published final. It does not
-  track `main`. The release publish job moves the seven `:latest` image tags.
+  track `main`. The final release moves `:latest` for each image in the
+  approved digest manifest.
 - **stable** is opt-in and normally waits at least **seven days** after publication.
   The scheduled promotion workflow enforces a seven-day minimum. Client-side
   resolution has documented first-release/fallback exceptions; a channel is not
@@ -262,7 +267,7 @@ and installers can select GitHub releases directly, independently of GHCR.
 | `build-python` | Three versioned candidate wheels and sdists in the `python-dist` artifact. |
 | `launcher` | Six platform binaries, draft release, binary/config/agent-skill checksums. |
 | `docker` | Multi-arch LiteLLM, Quantum Agent, CLI and Skillogy. |
-| `docker-heavy` / `docker-heavy-merge` | Native amd64/arm64 sandbox and c2-sliver; REA amd64. |
+| `docker-heavy` / `docker-heavy-merge` | Native amd64/arm64 builds for sandbox, c2-sliver and OpenShell gateway. REA supports amd64 only. |
 | `stage-candidate` | Attach the image-digest manifest and candidate record to the draft. |
 | `publish-pypi` | Verify the approved candidate and upload its prebuilt distributions through Trusted Publishing. |
 | `publish-release` | Match published PyPI digests and image manifests, promote final `:latest`, undraft. |
