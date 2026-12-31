@@ -12,8 +12,8 @@
     "group": "standard",
     "bash": true,
     "date": "2026-12-02T12:34:00+00:00",
-    "sha256": "2b0e2bd7cadbef6e17e5ea0adff60509b843a69efe4cf30f1f2988fd69477f88",
-    "chars": 31551
+    "sha256": "8811793cf312d93c92e89c1a956bcf697690eee65566d6af63ee220118c6da79",
+    "chars": 31804
   },
   {
     "role": "autohunt",
