@@ -1150,7 +1150,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "requires an isolated live OpenShell 0.1.15 Docker or Podman gateway and bound sandbox"]
     async fn stock_docker_gateway_admits_loaded_nonroot_policy() {
-        use openshell_sdk::ClientConfig;
+        use crate::sandbox::gateway::client_config;
 
         let endpoint = std::env::var("DECEPTICON_OPENSHELL_LIVE_ENDPOINT")
             .expect("DECEPTICON_OPENSHELL_LIVE_ENDPOINT");
@@ -1158,7 +1158,7 @@ mod tests {
             .expect("DECEPTICON_OPENSHELL_LIVE_SANDBOX");
         let binding = std::env::var("DECEPTICON_OPENSHELL_LIVE_BINDING")
             .expect("DECEPTICON_OPENSHELL_LIVE_BINDING");
-        let client = OpenShellClient::connect(ClientConfig::new(endpoint))
+        let client = OpenShellClient::connect(client_config(&endpoint).expect("gateway TLS"))
             .await
             .expect("live gateway");
         let mut grpc = client.raw_grpc_fresh().await.expect("authenticated RPC");

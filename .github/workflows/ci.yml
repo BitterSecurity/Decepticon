@@ -678,7 +678,7 @@ jobs:
           set -euo pipefail
           # The official gateway image fails this check: it ships no drivers.
           for engine in docker podman; do
-            sed -e 's#@DATA@#/tmp/osdata#' -e 's#@ALLOW_UNAUTHENTICATED@#false#' \
+            sed -e 's#@DATA@#/tmp/osdata#' \
               "clients/launcher/internal/openshell/gateway.${engine}.toml.tmpl" > "$RUNNER_TEMP/gateway.${engine}.toml"
             chmod 0644 "$RUNNER_TEMP/gateway.${engine}.toml"
             docker run --rm --network none \

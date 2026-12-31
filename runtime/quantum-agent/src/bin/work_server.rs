@@ -10,7 +10,7 @@ use std::{
 #[cfg(any(unix, windows))]
 use decepticon_quantum_runtime::local_attach::{LocalListener, serve_local_with_execution_runtime};
 use decepticon_quantum_runtime::{
-    sandbox::work_reconciliation::openshell_reconciliation_runner,
+    sandbox::{gateway::client_config, work_reconciliation::openshell_reconciliation_runner},
     work_intake::IntakeEngine,
     work_service::{self, WorkExecutionRuntime, WorkRuntimeRegistry, WorkServiceShutdownReason},
     work_store::{PinnedSandboxImage, ProcessInstanceId, WorkStore},
@@ -53,7 +53,7 @@ fn sandbox_image_from_env() -> Result<Option<PinnedSandboxImage>, Box<dyn std::e
     }
 }
 
-fn openshell_endpoint_from_env() -> Result<Option<String>, Box<dyn std::error::Error>> {
+fn openshell_config_from_env() -> Result<Option<ClientConfig>, Box<dyn std::error::Error>> {
     let endpoint = match std::env::var("DECEPTICON_OPENSHELL_ENDPOINT") {
         Ok(value) => value.trim().to_owned(),
         Err(std::env::VarError::NotPresent) => return Ok(None),
@@ -64,24 +64,20 @@ fn openshell_endpoint_from_env() -> Result<Option<String>, Box<dyn std::error::E
     if endpoint.is_empty() {
         return Ok(None);
     }
-    let endpoint = if endpoint.contains("://") {
-        endpoint
-    } else {
-        format!("http://{endpoint}")
-    };
-    url::Url::parse(&endpoint)
+    let config = client_config(&endpoint)?;
+    url::Url::parse(&config.gateway)
         .map_err(|error| format!("OpenShell gateway connection failed: {error}"))?;
-    Ok(Some(endpoint))
+    Ok(Some(config))
 }
 
 async fn execution_client(
     sandbox_image: Option<PinnedSandboxImage>,
-    endpoint: Option<String>,
+    gateway: Option<ClientConfig>,
 ) -> Result<(Option<PinnedSandboxImage>, Option<OpenShellClient>), Box<dyn std::error::Error>> {
-    let Some(endpoint) = endpoint else {
+    let Some(gateway) = gateway else {
         return Ok((sandbox_image, None));
     };
-    let client = OpenShellClient::connect(ClientConfig::new(endpoint))
+    let client = OpenShellClient::connect(gateway)
         .await
         .map_err(|error| format!("OpenShell gateway connection failed: {error}"))?;
     let health = client
@@ -145,7 +141,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("absolute home required".into());
     }
     let sandbox_image = sandbox_image_from_env()?;
-    let openshell_endpoint = openshell_endpoint_from_env()?;
+    let openshell_config = openshell_config_from_env()?;
     let mut secret = [0u8; 32];
     let mut stdin = std::io::stdin().lock();
     stdin.read_exact(&mut secret)?;
@@ -160,7 +156,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .classify_abandoned_quantum_attempts(&process_id)
         .await?;
     let (sandbox_image, openshell_client) =
-        execution_client(sandbox_image, openshell_endpoint).await?;
+        execution_client(sandbox_image, openshell_config).await?;
     let service_shutdown = work_service::WorkServiceShutdown::new();
     let (execution, runtime_registry) =
         execution_runtime(store.clone(), sandbox_image, openshell_client);

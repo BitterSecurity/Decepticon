@@ -603,7 +603,8 @@ async fn live_openshell_ingests_seven_mib_nmap_artifact() {
     use std::collections::HashMap;
     use std::time::Duration;
 
-    use openshell_sdk::{ClientConfig, DeleteOptions, OpenShellClient};
+    use crate::sandbox::gateway::client_config;
+    use openshell_sdk::{DeleteOptions, OpenShellClient};
 
     use crate::sandbox::local::LocalBindingResolver;
     use crate::sandbox::roe::{PolicyOptions, read_workspace_policy, sandbox_name};
@@ -612,7 +613,7 @@ async fn live_openshell_ingests_seven_mib_nmap_artifact() {
         std::env::var("DECEPTICON_OPENSHELL_ENDPOINT").expect("set DECEPTICON_OPENSHELL_ENDPOINT");
     let image =
         std::env::var("DECEPTICON_OPENSHELL_IMAGE").expect("set DECEPTICON_OPENSHELL_IMAGE");
-    let client = OpenShellClient::connect(ClientConfig::new(endpoint))
+    let client = OpenShellClient::connect(client_config(&endpoint).expect("gateway TLS"))
         .await
         .expect("connect to isolated OpenShell gateway");
     let fixture = tempfile::tempdir().expect("unique host workspace");

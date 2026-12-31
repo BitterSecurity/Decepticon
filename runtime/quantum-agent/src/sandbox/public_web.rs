@@ -205,7 +205,7 @@ pub type PublicWebSandboxRef = Arc<PublicWebSandbox>;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use openshell_sdk::ClientConfig;
+    use crate::sandbox::gateway::client_config;
 
     #[test]
     fn web_image_change_creates_a_distinct_sandbox_binding() {
@@ -252,12 +252,7 @@ mod tests {
     async fn live_search_uses_public_policy_without_engagement_roe() {
         let endpoint = std::env::var("DECEPTICON_OPENSHELL_ENDPOINT")
             .expect("DECEPTICON_OPENSHELL_ENDPOINT for live test");
-        let gateway = if endpoint.contains("://") {
-            endpoint
-        } else {
-            format!("http://{endpoint}")
-        };
-        let client = OpenShellClient::connect(ClientConfig::new(gateway))
+        let client = OpenShellClient::connect(client_config(&endpoint).expect("gateway TLS"))
             .await
             .expect("gateway connection");
         let workspace =
