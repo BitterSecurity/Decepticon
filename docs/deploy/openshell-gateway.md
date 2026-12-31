@@ -3,9 +3,8 @@
 The default sandbox provider is `openshell` (`backends/providers.py`) — every
 engagement sandbox is born confined by the kernel policy compiled from its
 `plan/roe.json`. That provider needs a running **OpenShell gateway** to admit
-against. This stack ships one as a compose service (profile `openshell`) so an
-out-of-the-box install can actually run an engagement; without it the resolver
-stays unbound and no run can execute.
+against. This stack ships one as a default compose service; it is the only way
+the stack runs sandbox commands.
 
 The gateway, supervisor and sandbox all run OpenShell 0.1.15. Keep the three
 components, the Rust `openshell-sdk` and the Python `openshell` package on the
@@ -46,14 +45,9 @@ make openshell-up ENGINE=podman   # rootless boundary (recommended)
 make openshell-down               # tear down (keeps the gateway data dir)
 ```
 
-`make openshell-up` brings the whole stack up with `--profile openshell`, sets
-the engine-specific env, and points `langgraph` at the gateway
-(`DECEPTICON_OPENSHELL_ENDPOINT`). Equivalent manual form:
-
-```bash
-DECEPTICON_OPENSHELL_ENDPOINT=openshell-gateway:8080 \
-  docker compose --profile openshell up -d
-```
+`make openshell-up` brings the whole stack up with the engine-specific env for
+the gateway. With the Docker engine, a plain `docker compose up -d` does the
+same.
 
 The gateway serves TLS and requires a client certificate. Nothing has to be
 configured: the first start generates a private CA, a server certificate and a

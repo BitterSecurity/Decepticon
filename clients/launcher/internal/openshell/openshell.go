@@ -1,8 +1,7 @@
 // Package openshell prepares the standing OpenShell gateway compose service
-// (profile: openshell) that the default `openshell` sandbox provider admits
-// against. It picks the compute engine from the detected container runtime,
-// renders the engine's gateway TOML, and exports the OPENSHELL_* environment
-// the compose service reads.
+// that every agent command runs through. It picks the compute engine from the
+// detected container runtime, renders the engine's gateway TOML, and exports the
+// OPENSHELL_* environment the compose service reads.
 //
 // Why the launcher renders the TOML itself: SyncConfigFiles ships only
 // docker-compose.yml + litellm.yaml, not containers/, so the gateway config
@@ -44,13 +43,12 @@ const dataPlaceholder = "@DATA@"
 
 // PrepareGateway resolves the compute engine from rt, renders the gateway
 // TOML into DECEPTICON_HOME, creates the data dir when the launcher owns it,
-// and exports the OPENSHELL_* env the compose `openshell` profile consumes.
+// and exports the OPENSHELL_* env the compose gateway services consume.
 //
-// It returns the compose profile to activate ("openshell") and a short human
-// label for the boundary banner. The caller must call this BEFORE compose up
-// so the exported env reaches the compose subprocess (ComposeCommandEnv
-// forwards os.Environ()).
-func PrepareGateway(home string, rt runtime.Runtime) (profile, label string, err error) {
+// It returns a short human label for the boundary banner. The caller must call
+// this BEFORE compose up so the exported env reaches the compose subprocess
+// (ComposeCommandEnv forwards os.Environ()).
+func PrepareGateway(home string, rt runtime.Runtime) (label string, err error) {
 	engine := "docker"
 	if rt.Name == "podman" {
 		engine = "podman"
@@ -72,11 +70,11 @@ func PrepareGateway(home string, rt runtime.Runtime) (profile, label string, err
 		// own the JWT keys + supervisor binary it extracts here.
 		dataDir = filepath.Join(home, "openshell")
 		if mkErr := os.MkdirAll(filepath.Join(dataDir, "tls"), 0o700); mkErr != nil {
-			return "", "", fmt.Errorf("create openshell data dir: %w", mkErr)
+			return "", fmt.Errorf("create openshell data dir: %w", mkErr)
 		}
 		sock = podmanSocket(rt)
 		if sock == "" {
-			return "", "", fmt.Errorf("podman runtime selected but no Podman API socket found (start podman.socket)")
+			return "", fmt.Errorf("podman runtime selected but no Podman API socket found (start podman.socket)")
 		}
 		userns = "keep-id"
 		user = fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid())
@@ -98,7 +96,7 @@ func PrepareGateway(home string, rt runtime.Runtime) (profile, label string, err
 	rendered := strings.ReplaceAll(tmpl, dataPlaceholder, dataDir)
 	tomlPath := filepath.Join(home, "openshell-gateway.toml")
 	if wErr := os.WriteFile(tomlPath, []byte(rendered), 0o600); wErr != nil {
-		return "", "", fmt.Errorf("write gateway toml: %w", wErr)
+		return "", fmt.Errorf("write gateway toml: %w", wErr)
 	}
 
 	podmanSock := ""
@@ -115,7 +113,7 @@ func PrepareGateway(home string, rt runtime.Runtime) (profile, label string, err
 		"OPENSHELL_DATA_DIR":            dataDir,
 	} {
 		if sErr := os.Setenv(k, v); sErr != nil {
-			return "", "", fmt.Errorf("set %s: %w", k, sErr)
+			return "", fmt.Errorf("set %s: %w", k, sErr)
 		}
 	}
 
@@ -124,7 +122,7 @@ func PrepareGateway(home string, rt runtime.Runtime) (profile, label string, err
 	} else {
 		label = "Docker"
 	}
-	return "openshell", label, nil
+	return label, nil
 }
 
 // podmanSocket returns the Podman API socket path for the detected runtime:

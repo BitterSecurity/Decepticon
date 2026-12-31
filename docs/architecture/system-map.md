@@ -75,13 +75,13 @@ install.sh / install.ps1
 decepticon  (bare command) / decepticon start
   -> onboard if .env is absent
   -> migrate.Registry() on every start
-  -> compose up --profile cli --profile openshell
-  -> services: postgres, litellm, neo4j, sandbox, langgraph,
-     time-window-resumer, skillogy, cli, openshell-gateway-init,
-     openshell-client-bundle, openshell-gateway
+  -> compose up --profile cli
+  -> services: postgres, litellm, neo4j, openshell-sandbox-image,
+     openshell-gateway-init, openshell-client-bundle, openshell-gateway,
+     langgraph, time-window-resumer, skillogy, cli
   -> Ink TUI (clients/tui) -> LangGraph HTTP :2024
   -> Python graphs from langgraph.json
-  -> LiteLLM, Neo4j, Skillogy, HTTP sandbox :9999, OpenShell gateway
+  -> LiteLLM, Neo4j, Skillogy, OpenShell gateway
 ```
 
 `decepticon serve --engagement` starts the same stack without opening the
@@ -210,11 +210,11 @@ Plugin graphs currently registered in `graph_registry.py`:
 | Event logs `events.jsonl` | Workspace/runtime files | Same or Quantum event log | Export, telemetry | required |
 | Telemetry identity `$DECEPTICON_HOME/telemetry` | Host files | Same | CLI and agent container | required |
 | OpenShell data dir | Host bind, default `/var/lib/openshell` | Same | Gateway | required |
-| Default sandbox container | Kali image, Python `decepticon_sandbox.server` :9999 | Isolated sandbox; daemon may stay until a measured port | LangGraph `HTTPSandbox` | required |
+| Engagement sandbox | Kali `decepticon-sandbox` image, created by the OpenShell gateway | Same | Quantum server through the gateway | required |
 | OpenShell gateway services | Upstream gateway + init | Same permission boundary | Default start | required |
-| `decepticon-sandbox-web` | Rust binary in `sandbox` image | Same image, separate web policy | OpenShell public-web path | required |
+| `decepticon-sandbox-web` | Rust binary in `decepticon-sandbox` image | Same image, separate web policy | OpenShell public-web path | required |
 | `decepticon-sandbox-scanner` | Rust native CLI | Same | Admitted scanner tool | required |
-| Python sandbox web/browser modules | Python in sandbox image | Keep where the Kali tool path still needs them | Sandbox daemon, browser tools | required today |
+| Python sandbox web/browser modules | Python in sandbox image | Keep where the Kali tool path still needs them | Browser tools | required today |
 | Optional `rea-mcp` | Profile `reversing` | Same optional workload | Reverser path | required when reversing |
 | Optional `c2-sliver` | Profile `c2-sliver` | Same optional workload | `ops_start` | required when C2 is used |
 | Optional BHCE `ad` profile | `bhce-postgres-init`, `bhce-neo4j`, `bhce` | Same optional workload | AD operator path | required when AD is used |
@@ -310,15 +310,15 @@ and execution-intent paths in `work_service.rs`. Desktop invokes
 
 ## Compose service inventory
 
-Default no-profile services: `litellm`, `postgres`, `neo4j`, `sandbox`,
-`langgraph`, `time-window-resumer`, `skillogy`.
+Default no-profile services: `litellm`, `postgres`, `neo4j`,
+`openshell-sandbox-image`, `openshell-gateway-init`,
+`openshell-client-bundle`, `openshell-gateway`, `langgraph`,
+`time-window-resumer`, `skillogy`. `openshell-sandbox-image` is a one-shot
+that pulls or builds the image the gateway runs engagement sandboxes from.
 
-Launcher default start adds profiles `cli` and `openshell`:
-`cli`, `openshell-gateway-init`, `openshell-client-bundle`,
-`openshell-gateway`. The current launcher closure has 11 services; the
-recorded Stage 0 / A0 baseline retains its historical 11-service set.
-Its eleventh service, `openshell-public-web-image`, was a one-shot image
-check and is absent from the current Compose stack.
+Launcher default start adds profile `cli` (`cli`), for 11 services. The
+recorded Stage 0 / A0 baseline retains its historical 11-service set, which
+had the removed `sandbox` service and `openshell-public-web-image`.
 
 Optional profiles: `reversing` (`rea-mcp`), `c2-sliver` (`c2-sliver`),
 `ad` (`bhce-postgres-init`, `bhce-neo4j`, `bhce`), `c2-havoc`

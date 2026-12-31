@@ -205,6 +205,25 @@ class RustBackupTests(unittest.TestCase):
                         self.assertEqual(copy.read_bytes(), original.read_bytes())
         self.no_stage()
 
+    def test_independent_reference_rejects_another_valid_snapshot(self):
+        note = self.source / "note"
+        note.write_bytes(b"first")
+        os.utime(note, ns=(STAMP, STAMP))
+        self.cli(PYTHON, "backup", "source", "reference")
+        self.cli(self.rust, "backup", "source", "same")
+        note.write_bytes(b"other")
+        os.utime(note, ns=(STAMP, STAMP))
+        self.cli(self.rust, "backup", "source", "changed")
+        for command in (PYTHON, self.rust):
+            with self.subTest(command=command[0]):
+                for bundle in ("reference", "same", "changed"):
+                    self.cli(command, "inspect", bundle)
+                self.cli(command, "validate", "reference/workspace", "same")
+                mismatch = self.cli(command, "validate", "reference/workspace", "changed", status=1)
+                self.assertEqual(mismatch.stdout, "")
+                self.assertIn("original workspace differs from the backup", mismatch.stderr)
+        self.no_stage()
+
     def test_refusal_and_retry(self):
         original = self.source / "file"
         original.write_bytes(b"untouched")
@@ -297,11 +316,20 @@ class RustBackupTests(unittest.TestCase):
     def paused_backup(self):
         with (self.source / "file").open("wb") as file:
             file.truncate(32 * 1024 * 1024)
-        command = [*self.rust, "backup", "source", "result"]
+        with self.paused_transfer(self.rust, "backup", "source", self.result) as child:
+            yield child
+
+    @contextmanager
+    def paused_transfer(self, tool, action, source, destination):
+        command = [*tool, action, source, destination]
+        parent = destination.parent
         with subprocess.Popen(command, cwd=self.root, stderr=subprocess.PIPE) as child:
             try:
                 deadline = time.monotonic() + 10
-                while not (stages := list(self.root.glob(".workspace-backup-*"))):
+                while True:
+                    stages = list(parent.glob(".workspace-backup-*"))
+                    if stages and (action == "backup" or (stages[0] / "result/file").is_file()):
+                        break
                     self.assertIsNone(child.poll())
                     self.assertLess(time.monotonic(), deadline)
                     time.sleep(0.001)
@@ -314,6 +342,34 @@ class RustBackupTests(unittest.TestCase):
                 if child.poll() is None:
                     child.kill()
                     child.wait()
+
+    def test_interrupted_restore_leaves_no_destination_and_allows_retry(self):
+        with (self.source / "file").open("wb") as file:
+            file.truncate(32 * 1024 * 1024)
+        self.cli(PYTHON, "backup", "source", "bundle")
+        for tool, verifier in ((self.rust, PYTHON), (PYTHON, self.rust)):
+            for sig in (signal.SIGINT, signal.SIGKILL):
+                with (
+                    self.subTest(tool=tool[0], sig=sig),
+                    tempfile.TemporaryDirectory(dir=self.root) as scratch,
+                ):
+                    parent = Path(scratch)
+                    dest = parent / "restored"
+                    with self.paused_transfer(tool, "restore", "bundle", dest) as child:
+                        child.send_signal(sig)
+                        if sig == signal.SIGINT:
+                            child.send_signal(signal.SIGCONT)
+                        _, stderr = child.communicate(timeout=30)
+                        expected = 130 if sig == signal.SIGINT else -signal.SIGKILL
+                        self.assertEqual(child.returncode, expected, stderr)
+                    self.assertFalse(dest.exists())
+                    if sig == signal.SIGINT:
+                        self.assertFalse(list(parent.glob(".workspace-backup-*")))
+                    # A killed process may leave private staging data. Retry without
+                    # touching it and verify both copies with the other implementation.
+                    self.cli(verifier, "validate", "source", "bundle")
+                    self.cli(tool, "restore", "bundle", dest)
+                    self.cli(verifier, "validate", dest, "bundle")
 
     def test_empty_destination_created_after_preflight(self):
         with self.paused_backup() as child:

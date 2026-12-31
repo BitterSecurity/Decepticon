@@ -154,7 +154,7 @@ Red는 생성 시 운영자가 검토한 `plan/roe.json`의 기계 판독 범위
 
 **진짜 인터랙티브 셸.** 실제 공격 도구들은 인터랙티브합니다 (`msfconsole`, `sliver-client`, `evil-winrm`). Decepticon은 영구 tmux 세션에서 명령을 실행하고 인터랙티브 프롬프트를 자동 감지합니다 — 도구가 프롬프트를 띄우면 우회책 없이 후속 명령을 보냅니다.
 
-**하드닝된 샌드박스 격리.** 모든 명령은 운영 네트워크(`sandbox-net`)의 Kali Linux 샌드박스에서 실행되며, 관리망(`decepticon-net`)과 분리되어 있습니다. LangGraph는 샌드박스 HTTP API로 도구 실행을 제어합니다. → **[아키텍처](docs/architecture.md)**
+**하드닝된 샌드박스 격리.** 모든 명령은 OpenShell 게이트웨이가 인게이지먼트마다 생성하는 Kali Linux 샌드박스에서 실행됩니다. 샌드박스는 교전 규칙(RoE)에서 컴파일한 네트워크 정책을 따르며 관리망(`decepticon-net`) 밖에 있습니다. → **[아키텍처](docs/architecture.md)**
 
 **공격이 방어를 만든다.** 계획 중인 [공격형 백신](docs/offensive-vaccine.md) 루프는 발견된 취약점을 공격 → 방어 → 검증 사이클로 전환하는 방향입니다.
 
