@@ -1,15 +1,23 @@
 //! Retryable filesystem projections. The checkpoint remains the single-writer authority.
 
 use std::fmt;
+use std::fs::OpenOptions;
+use std::path::{Path, PathBuf};
 
 use quantum_agent_harness::backends::BackendCx;
 use quantum_agent_harness::prelude::BackendRef;
 use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
+use tokio::sync::Mutex;
 
-use super::model::{ArtifactKind, ArtifactRegistry, InformationLogEntry, InformationLogProjection};
+use super::model::{
+    Artifact, ArtifactKind, ArtifactRegistry, InformationLogEntry, InformationLogProjection,
+    OperationReceipt,
+};
 use super::render::render_info_log;
+
+static PUBLICATION_LOCK: Mutex<()> = Mutex::const_new(());
 
 pub const REGISTRY_PATH: &str = "plan/artifact-registry.json";
 pub const INFO_PATH: &str = "findings/info_observations-and-negative-results.md";
@@ -249,13 +257,11 @@ fn posix_relpath(path: &str, start: &str) -> String {
     }
 }
 
-// Treat workspace data only as a veto. Never import paths or operations
-// from a potentially modified projection into a trusted checkpoint.
-async fn require_compatible_registry(
-    registry: &ArtifactRegistry,
+async fn load_registry(
+    checkpoint: &ArtifactRegistry,
     backend: &BackendRef,
     cx: &mut BackendCx,
-) -> Result<(), MaterializationError> {
+) -> Result<Option<ArtifactRegistry>, MaterializationError> {
     let path = workspace_path(REGISTRY_PATH);
     let responses = backend
         .download_files(cx, std::slice::from_ref(&path))
@@ -269,38 +275,165 @@ async fn require_compatible_registry(
     }
     match response.error.as_deref() {
         Some("file_not_found") => {
-            return require_unproven_registry_recovery(registry, backend, cx).await;
+            require_unproven_registry_recovery(checkpoint, backend, cx).await?;
+            return Ok(None);
         }
         Some(_) => return Err(invalid()),
         None => {}
     }
     let bytes = response.content.as_deref().unwrap_or(&[]);
     if bytes.is_empty() {
-        return require_unproven_registry_recovery(registry, backend, cx).await;
+        require_unproven_registry_recovery(checkpoint, backend, cx).await?;
+        return Ok(None);
     }
     let previous: ArtifactRegistry = serde_json::from_slice(bytes).map_err(|_| invalid())?;
     previous.validate().map_err(|_| invalid())?;
-    let compatible = previous.information_log_uuid == registry.information_log_uuid
-        && previous
+    Ok(Some(previous))
+}
+
+fn artifact_covers(newer: &Artifact, older: &Artifact) -> bool {
+    newer.document_uuid == older.document_uuid
+        && newer.number == older.number
+        && newer.revisions.starts_with(&older.revisions)
+        && (newer.draft_version > older.draft_version
+            || (newer.draft_version == older.draft_version && newer.draft == older.draft))
+}
+
+fn operation_covered(newer: &ArtifactRegistry, key: &str, receipt: &OperationReceipt) -> bool {
+    newer.operations.get(key) == Some(receipt)
+        || newer
             .operations
-            .iter()
-            .all(|(key, receipt)| registry.operations.get(key) == Some(receipt))
-        && previous.artifacts.iter().all(|(key, old)| {
-            registry.artifacts.get(key).is_some_and(|new| {
-                old.document_uuid == new.document_uuid
-                    && old.number == new.number
-                    && new.revisions.starts_with(&old.revisions)
-                    && (new.draft_version > old.draft_version
-                        || (new.draft_version == old.draft_version && new.draft == old.draft))
-            })
-        });
-    if !compatible {
-        return Err(MaterializationError::new(
-            REGISTRY_PATH,
-            "Artifact registry conflict",
-        ));
+            .get(&format!("{}:{key}", receipt.document_uuid))
+            == Some(receipt)
+}
+
+fn registry_covers(newer: &ArtifactRegistry, older: &ArtifactRegistry) -> bool {
+    older
+        .operations
+        .iter()
+        .all(|(key, receipt)| operation_covered(newer, key, receipt))
+        && older.artifacts.iter().all(|(key, old)| {
+            newer
+                .artifacts
+                .get(key)
+                .is_some_and(|current| artifact_covers(current, old))
+        })
+}
+
+fn merge_registries(
+    disk: &ArtifactRegistry,
+    checkpoint: &ArtifactRegistry,
+) -> Result<ArtifactRegistry, MaterializationError> {
+    let conflict = || MaterializationError::new(REGISTRY_PATH, "Artifact registry conflict");
+    let mut merged = disk.clone();
+    for (key, incoming) in &checkpoint.artifacts {
+        match merged.artifacts.get(key) {
+            None => {
+                merged.artifacts.insert(key.clone(), incoming.clone());
+            }
+            Some(existing) if artifact_covers(incoming, existing) => {
+                merged.artifacts.insert(key.clone(), incoming.clone());
+            }
+            Some(existing) if artifact_covers(existing, incoming) => {}
+            Some(_) => return Err(conflict()),
+        }
     }
-    Ok(())
+    for (key, receipt) in &disk.operations {
+        match checkpoint.operations.get(key) {
+            None => {
+                merged.operations.insert(key.clone(), receipt.clone());
+            }
+            Some(prior) if prior == receipt => {}
+            Some(_) => {
+                merged
+                    .operations
+                    .insert(format!("{}:{key}", receipt.document_uuid), receipt.clone());
+            }
+        }
+    }
+    for (key, receipt) in &checkpoint.operations {
+        merged.operations.insert(key.clone(), receipt.clone());
+    }
+    for (kind, value) in &checkpoint.next_numbers {
+        let current = merged.next_numbers.get(kind).copied().unwrap_or(0);
+        merged.next_numbers.insert(*kind, current.max(*value));
+    }
+    merged.materialized = false;
+    merged
+        .validate()
+        .map_err(|_| MaterializationError::new(REGISTRY_PATH, "Artifact registry conflict"))?;
+    Ok(merged)
+}
+
+fn disk_only_adds_independent_documents(
+    disk: &ArtifactRegistry,
+    checkpoint: &ArtifactRegistry,
+) -> bool {
+    let extra = disk
+        .artifacts
+        .keys()
+        .any(|key| !checkpoint.artifacts.contains_key(key));
+    extra
+        && checkpoint.artifacts.iter().all(|(key, artifact)| {
+            disk.artifacts
+                .get(key)
+                .is_some_and(|current| artifact_covers(current, artifact))
+        })
+}
+
+fn reconcile_registry(
+    checkpoint: &ArtifactRegistry,
+    disk: Option<ArtifactRegistry>,
+) -> Result<ArtifactRegistry, MaterializationError> {
+    let Some(disk) = disk else {
+        return Ok(checkpoint.clone());
+    };
+    let conflict = || MaterializationError::new(REGISTRY_PATH, "Artifact registry conflict");
+    let checkpoint_covers_disk = registry_covers(checkpoint, &disk);
+    let disk_covers_checkpoint = registry_covers(&disk, checkpoint);
+    let same_history = disk.information_log_uuid == checkpoint.information_log_uuid;
+    if checkpoint_covers_disk && same_history {
+        return Ok(checkpoint.clone());
+    }
+    if disk_covers_checkpoint && checkpoint.artifacts.is_empty() {
+        return Err(conflict());
+    }
+    if disk_covers_checkpoint && !checkpoint_covers_disk && same_history {
+        if disk_only_adds_independent_documents(&disk, checkpoint) {
+            return merge_registries(&disk, checkpoint);
+        }
+        return Err(conflict());
+    }
+    if checkpoint_covers_disk || disk_covers_checkpoint || !same_history {
+        return merge_registries(&disk, checkpoint);
+    }
+    Err(conflict())
+}
+
+fn host_lock_path(cx: &BackendCx) -> Option<PathBuf> {
+    let workspace = cx.state.get("workspace_path")?.as_str()?;
+    let root = Path::new(workspace);
+    root.exists()
+        .then(|| root.join("plan").join(".artifact-registry.lock"))
+}
+
+pub(super) fn acquire_host_lock(path: &Path) -> Result<std::fs::File, MaterializationError> {
+    let unavailable = |error: std::io::Error| {
+        MaterializationError::new(
+            REGISTRY_PATH,
+            format!("Workspace lock unavailable: {error}"),
+        )
+    };
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(unavailable)?;
+    }
+    let file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .map_err(unavailable)?;
+    file.lock().map_err(unavailable)?;
+    Ok(file)
 }
 
 /// Write snapshots, views, then the publication envelope. Never claim atomic CAS.
@@ -309,7 +442,60 @@ pub async fn materialize(
     backend: &BackendRef,
     cx: &mut BackendCx,
 ) -> Result<ArtifactRegistry, MaterializationError> {
-    require_compatible_registry(registry, backend, cx).await?;
+    let _guard = PUBLICATION_LOCK.lock().await;
+    let _lock_file = match host_lock_path(cx) {
+        Some(path) => Some(acquire_host_lock(&path)?),
+        None => None,
+    };
+    let conflict = || MaterializationError::new(REGISTRY_PATH, "Artifact registry conflict");
+    for _ in 0..8 {
+        let target = reconcile_registry(registry, load_registry(registry, backend, cx).await?)?;
+        let published = publish(&target, backend, cx).await?;
+        if let Some(after) = load_registry(registry, backend, cx).await?
+            && registry_covers(&after, &published)
+        {
+            return Ok(after);
+        }
+    }
+    Err(conflict())
+}
+
+fn require_unique_publication_paths(
+    registry: &ArtifactRegistry,
+) -> Result<(), MaterializationError> {
+    let mut claimed = std::collections::HashMap::new();
+    for artifact in registry.artifacts.values() {
+        if artifact.revisions.is_empty() || artifact.draft.kind == ArtifactKind::InfoEntry {
+            continue;
+        }
+        let owner = artifact.document_uuid.to_string();
+        let current = artifact
+            .revisions
+            .last()
+            .expect("checked revisions")
+            .relative_path
+            .as_str();
+        for path in std::iter::once(current).chain(artifact.aliases.iter().map(String::as_str)) {
+            if let Some(previous) = claimed.get(path)
+                && previous != &owner
+            {
+                return Err(MaterializationError::new(
+                    REGISTRY_PATH,
+                    "Artifact registry conflict",
+                ));
+            }
+            claimed.insert(path.to_string(), owner.clone());
+        }
+    }
+    Ok(())
+}
+
+async fn publish(
+    registry: &ArtifactRegistry,
+    backend: &BackendRef,
+    cx: &mut BackendCx,
+) -> Result<ArtifactRegistry, MaterializationError> {
+    require_unique_publication_paths(registry)?;
     for artifact in registry.artifacts.values() {
         for revision in &artifact.revisions {
             let path = format!(
