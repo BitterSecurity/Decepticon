@@ -17,7 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed a local PostgreSQL restore drill for committed Markdown source bytes ([PR #2350](https://github.com/BitterSecurity/Decepticon/pull/2350)).
+- Changelog sync review for the PostgreSQL restore drill ([PR #2351](https://github.com/BitterSecurity/Decepticon/pull/2351)).
+- Merged a local PostgreSQL restore drill for committed Markdown source bytes ([PR #2350](https://github.com/BitterSecurity/Decepticon/pull/2350)).
 - Changelog sync review for v3 startup and public dependency checks ([PR #2349](https://github.com/BitterSecurity/Decepticon/pull/2349)).
 - Merged fixing LiteLLM baseline startup and proxy-aware OAuth requests ([PR #2346](https://github.com/BitterSecurity/Decepticon/pull/2346)).
 - Merged checks that reject missing file contents and mismatched paths before confirming an artifact transfer ([PR #2342](https://github.com/BitterSecurity/Decepticon/pull/2342)).
