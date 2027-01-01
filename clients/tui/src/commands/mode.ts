@@ -1,7 +1,6 @@
-import { existsSync } from "node:fs";
 import type { Command } from "./types.js";
 import { getAssistantOverride, setAssistantOverride } from "./assistantOverride.js";
-import { blueConfigPath, blueMonitorReady, blueUp, engagementLabel } from "./blue.js";
+import { blueMonitorReady, blueStartHint } from "./blue.js";
 
 const ASSISTANTS = {
   intake: "decepticon_intake",
@@ -49,24 +48,10 @@ const mode: Command = {
       return;
     }
     const next = selected;
-    const rest = args.trim().replace(/^blue\b/, "").trim();
     try {
       if (next === "blue" && !(await blueMonitorReady())) {
-        // Fail-closed: Blue requires a running AutoBot sensor. Entering Blue
-        // auto-boots the stack from the engagement blue.json (or an explicit
-        // target) — if that fails, the operator stays in the current mode.
-        const label = engagementLabel();
-        const hasConfig = Boolean(label) && existsSync(blueConfigPath(label));
-        const target = rest ? rest.split(/\s+/)[0] : "";
-        if (!hasConfig && !target) {
-          ctx.addSystemEvent(
-            "Blue requires a running AutoBot sensor. Start one with " +
-            "/mode blue 127.0.0.1:3000, or configure the engagement first: " +
-            "/blue engagement create --label <label> --target 127.0.0.1:3000",
-          );
-          return;
-        }
-        await blueUp(`up${target ? ` ${target}` : ""}${rest.includes("--logs") ? rest.slice(rest.indexOf("--logs")) : ""}`, ctx);
+        ctx.addSystemEvent("Blue requires a running AutoBot sensor. " + blueStartHint);
+        return;
       }
       const assistant = ASSISTANTS[next];
       if (ctx.selectAssistant && !(await ctx.selectAssistant(assistant))) {

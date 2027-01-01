@@ -67,7 +67,7 @@ describe("CLI run modes", () => {
     expect(getAssistantOverride()).toBe("autobot");
   });
 
-  it("attempts the sensor boot on Blue entry and stays out on failure", async () => {
+  it("keeps sensor lifecycle on the host even with a local config", async () => {
     vi.stubEnv("DECEPTICON_ENGAGEMENT", "tui-live");
     const configRoot = mkdtempSync(path.join(tmpdir(), "mode-blue-config-"));
     vi.stubEnv("DECEPTICON_BLUE_WORKSPACE", configRoot);
@@ -78,10 +78,7 @@ describe("CLI run modes", () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
     const { ctx, selected, messages } = context();
     await mode.execute("blue", ctx);
-    // The boot attempt runs (blueUp → the sensor compose); in the test env
-    // it cannot complete, so the operator stays in the current mode with
-    // the failure surfaced — fail-closed, never a silent dead assistant.
-    expect(messages.join("\n")).toContain("Blue unavailable");
+    expect(messages.join("\n")).toContain("decepticon blue start");
     expect(selected).toEqual([]);
     rmSync(configRoot, { recursive: true, force: true });
   });

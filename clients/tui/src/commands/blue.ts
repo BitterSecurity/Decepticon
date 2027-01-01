@@ -1,6 +1,5 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { isIP } from "node:net";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import type { Command, CommandContext } from "./types.js";
@@ -83,7 +82,7 @@ export function parseLocalUpstream(input: string): string {
 
 export function parseBlueUpArgs(input: string): { upstream: string; logDir?: string } {
   const match = /^up\s+(\S+)(?:\s+--logs(?:\s+|=)(.+))?$/.exec(input.trim());
-  if (!match) throw new Error("Usage: /blue up 127.0.0.1:3000 [--logs /absolute/host/logs]");
+  if (!match) throw new Error("Usage: /blue up");
   const upstream = parseLocalUpstream(match[1]);
   if (!match[2]) return { upstream };
   let logDir = match[2].trim();
@@ -95,17 +94,6 @@ export function parseBlueUpArgs(input: string): { upstream: string; logDir?: str
     throw new Error("--logs needs an absolute directory path on the Docker host");
   }
   return { upstream, logDir };
-}
-
-function composeArgs(logsOverlay = false, engagementOverlay = engagementProjectSuffix() !== ""): string[] {
-  const file = process.env.BLUE_SENSOR_COMPOSE_FILE ?? "/app/blue-sensor/compose.runtime.yaml";
-  const logsFile = process.env.BLUE_SENSOR_LOGS_COMPOSE_FILE ?? "/app/blue-sensor/compose.logs.yaml";
-  const engagementFile = process.env.BLUE_SENSOR_ENGAGEMENT_COMPOSE_FILE ?? "/app/blue-sensor/compose.engagement.yaml";
-  const project = process.env.DECEPTICON_COMPOSE_PROJECT ?? "decepticon";
-  const envFile = process.env.DECEPTICON_COMPOSE_ENV_FILE;
-  return ["compose", "-f", file, ...(logsOverlay ? ["-f", logsFile] : []),
-    ...(engagementOverlay ? ["-f", engagementFile] : []),
-    "-p", `${project}-blue${engagementProjectSuffix()}`, ...(envFile ? ["--env-file", envFile] : [])];
 }
 
 // The Blue workspace root is Blue-owned and deliberately sits outside the Red
@@ -149,20 +137,6 @@ function runPythonCli(args: string[]): Promise<string> {
   });
 }
 
-// Single-sourced validation and mapping live in the python package; the TUI
-// consumes the validated compose environment instead of re-parsing blue.json.
-async function loadEngagementSensorEnv(): Promise<Record<string, string>> {
-  const output = await runPythonCli(["blue-engagement", "env"]);
-  let payload: { env?: Record<string, string> };
-  try {
-    payload = JSON.parse(output);
-  } catch {
-    throw new Error(`blue-engagement env returned unexpected output: ${output.slice(0, 200)}`);
-  }
-  if (!payload.env) throw new Error("blue-engagement env returned no environment mapping.");
-  return payload.env;
-}
-
 function sensorUrl(): string {
   return process.env.BLUE_SENSOR_URL ?? "http://127.0.0.1:18081";
 }
@@ -174,8 +148,8 @@ function monitorUrl(): string {
 export async function blueMonitorReady(): Promise<boolean> {
   try {
     const [monitor, sensor] = await Promise.all([
-      fetch(`${monitorUrl()}/metrics`, { signal: AbortSignal.timeout(5000) }),
-      fetch(`${sensorUrl()}/metrics`, { signal: AbortSignal.timeout(5000) }),
+      fetch(`${monitorUrl()}/metrics`, { signal: AbortSignal.timeout(5000), redirect: "error" }),
+      fetch(`${sensorUrl()}/metrics`, { signal: AbortSignal.timeout(5000), redirect: "error" }),
     ]);
     return monitor.ok && sensor.ok;
   } catch {
@@ -221,67 +195,11 @@ async function queryMonitor<T>(path: string): Promise<T> {
   return (await response.json()) as T;
 }
 
-function runDocker(args: string[], environment: NodeJS.ProcessEnv): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const child = spawn("docker", args, {
-      env: environment,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    let stdout = "";
-    let stderr = "";
-    child.stdout?.on("data", (chunk: Buffer) => { stdout += chunk.toString(); });
-    child.stderr?.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
-    child.on("error", reject);
-    child.on("close", (code) => {
-      if (code === 0) resolve(stdout || stderr);
-      else reject(new Error(`docker exited ${code}: ${stderr.slice(-1200)}`));
-    });
-  });
-}
+export const blueStartHint = "Start the sensor on the host with decepticon blue start --file /absolute/path/to/compose.runtime.yaml.";
 
-// Compose interpolates the whole merged model even for ps/down, so the
-// engagement overlay's required BLUE_ENGAGEMENT_DIR must be present on every
-// engagement-scoped invocation — not only on `up` (which gets it from the
-// python env mapping).
-function blueWorkspaceDir(): string {
-  const override = process.env.DECEPTICON_BLUE_WORKSPACE?.trim();
-  if (override) return override;
-  return join(homedir(), ".decepticon", "blue", engagementLabel());
-}
-
-function runCompose(args: string[], environment: NodeJS.ProcessEnv, logsOverlay = false, engagementOverlay?: boolean): Promise<string> {
-  const overlays = engagementOverlay ?? engagementProjectSuffix() !== "";
-  const effective = overlays && !environment.BLUE_ENGAGEMENT_DIR
-    ? { ...environment, BLUE_ENGAGEMENT_DIR: blueWorkspaceDir() }
-    : environment;
-  return runDocker([...composeArgs(logsOverlay, overlays), ...args], effective);
-}
-
-interface DockerMount {
-  Type?: string;
-  Source?: string;
-  Destination?: string;
-}
-
-async function enrolledLogSource(): Promise<string> {
-  const id = (await runCompose(["ps", "-q", "blue-collector"], process.env)).trim();
-  if (!id) return "collector not running";
-  const mounts = JSON.parse(await runDocker(
-    ["inspect", "--format", "{{json .Mounts}}", id], process.env,
-  )) as DockerMount[];
-  const mount = mounts.find((item) => item.Destination === "/target-logs");
-  return mount?.Type === "bind" ? mount.Source ?? "unknown" : "none (proxy only)";
-}
-
-async function hostGatewayIp(): Promise<string> {
-  const address = (process.env.BLUE_HOST_GATEWAY_IP ?? await runDocker(
-    ["network", "inspect", "bridge", "--format", "{{(index .IPAM.Config 0).Gateway}}"],
-    process.env,
-  )).trim();
-  if (isIP(address) !== 4) {
-    throw new Error("Cannot determine the Docker host gateway IPv4 address");
-  }
-  return address;
+function logSource(metrics: SensorMetrics): string {
+  // The receiver can confirm observed records, never a host mount path.
+  return metrics.collector_sources?.target_logs?.files_opened_total ? "collector observed files" : "unknown";
 }
 
 function formatEvent(event: SensorEvent): string {
@@ -311,6 +229,8 @@ export function assessBlueCoverage(logSource: string, metrics: SensorMetrics): s
     lines.push("Target logs: no host log directory enrolled.");
   } else if (logSource === "collector not running") {
     lines.push("Target logs: collector is not running.");
+  } else if (logSource === "unknown") {
+    lines.push("Target logs: host enrollment unknown; no open files confirmed by the receiver.");
   } else if (!target || target.files_opened_total === 0) {
     lines.push(`Target logs: ${logSource} is mounted, but no matching top-level file has been opened.`);
   } else if (
@@ -324,41 +244,9 @@ export function assessBlueCoverage(logSource: string, metrics: SensorMetrics): s
   return lines;
 }
 
-export async function blueUp(args: string, context: CommandContext): Promise<void> {
-  const [, value = ""] = args.trim().split(/\s+/);
-  const label = engagementLabel();
-  const hasConfig = Boolean(label) && existsSync(blueConfigPath(label));
-  const explicit = value ? parseBlueUpArgs(args) : null;
-  if (!hasConfig && !explicit) {
-    throw new Error(
-      "Usage: /blue up 127.0.0.1:3000 [--logs /absolute/host/logs] — or create the engagement Blue config first: /blue engagement create --label <label> --target 127.0.0.1:3000",
-    );
-  }
-  // With an engagement the reviewed blue.json provides the defaults; explicit
-  // arguments override for this run without rewriting the file. Validation is
-  // fail-closed in the python package.
-  const engagementEnv = hasConfig ? await loadEngagementSensorEnv() : {};
-  const upstream = explicit?.upstream ?? engagementEnv.BLUE_TARGET_UPSTREAM;
-  const logDir = explicit?.logDir ?? engagementEnv.BLUE_TARGET_LOG_DIR;
-  if (!upstream) throw new Error("No target upstream resolved from the engagement Blue config.");
-  const gateway = await hostGatewayIp();
-  const project = process.env.DECEPTICON_COMPOSE_PROJECT ?? "decepticon";
-  context.addSystemEvent(`Starting Blue sensor for ${upstream}${label && hasConfig ? ` (engagement ${label})` : ""}…`);
-  await runCompose(["up", "-d", "--build", "--wait", "--wait-timeout", "600"], {
-    ...process.env,
-    ...engagementEnv,
-    ...(explicit?.upstream ? { BLUE_TARGET_UPSTREAM: explicit.upstream } : {}),
-    ...(logDir ? { BLUE_TARGET_LOG_DIR: logDir } : {}),
-    BLUE_HOST_GATEWAY_IP: gateway,
-    DECEPTICON_CORE_NETWORK: `${project}_decepticon-net`,
-  }, Boolean(logDir));
-  const targetName = engagementEnv.BLUE_TARGET_ID ? `${engagementEnv.BLUE_TARGET_ID} (${upstream})` : upstream;
-  context.addSystemEvent(`Blue Cell is monitoring ${targetName}${logDir ? ` and logs in ${logDir}` : ""}. Send traffic to http://127.0.0.1:18080; use /blue status to inspect coverage.`);
-}
-
 const blue: Command = {
   name: "blue",
-  description: "Review Blue incidents and manage the local sensor",
+  description: "Review Blue incidents and sensor status",
   argumentHint: "<inbox|bookmarks|bookmark|unbookmark|status|verify|sources|events|incidents|metrics|up|engagement|analyze|stop>",
   complete: (args) =>
     args.includes(" ")
@@ -375,7 +263,7 @@ const blue: Command = {
         return;
       }
       if (action === "up") {
-        await blueUp(args, context);
+        context.addSystemEvent(blueStartHint);
         return;
       }
       if (action === "engagement") {
@@ -393,12 +281,11 @@ const blue: Command = {
         return;
       }
       if (action === "stop" || action === "down") {
-        await runCompose(["down"], process.env);
-        context.addSystemEvent("Blue sensor stopped. Stored events and bodies remain in Docker volumes.");
+        context.addSystemEvent("Stop the sensor on the host with decepticon blue stop --file /absolute/path/to/compose.runtime.yaml.");
         return;
       }
       if (action === "status") {
-        const output = await runCompose(["ps"], process.env);
+        let output = "Sensor: unavailable. " + blueStartHint;
         let watch = "";
         let coverage: string;
         try {
@@ -408,7 +295,10 @@ const blue: Command = {
           watch = "\nAI watch: unavailable";
         }
         try {
-          const [source, metrics] = await Promise.all([enrolledLogSource(), query<SensorMetrics>("/metrics")]);
+          const metrics = await query<SensorMetrics>("/metrics");
+          if (!Number.isSafeInteger(metrics.latest_seq) || metrics.latest_seq < 0) throw new Error("Invalid sensor response");
+          output = "Sensor: connected";
+          const source = logSource(metrics);
           const targetCollector = metrics.collector_sources?.target_logs;
           coverage = `\nCoverage: logs=${source}; collector=${metrics.collector_available ? "ready" : "unavailable"}; ` +
             `log_files_opened=${targetCollector?.files_opened_total ?? "unknown"}; ` +
@@ -428,7 +318,7 @@ const blue: Command = {
         } catch {
           coverage = "\nCoverage: sensor or source unavailable";
         }
-        context.addSystemEvent((output.trim() || "Blue sensor is not running. Use /blue up 127.0.0.1:3000.") + watch + coverage);
+        context.addSystemEvent(output + watch + coverage);
         return;
       }
       if (action === "sources") {
@@ -443,8 +333,8 @@ const blue: Command = {
         return;
       }
       if (action === "verify") {
-        const [source, metrics] = await Promise.all([enrolledLogSource(), query<SensorMetrics>("/metrics")]);
-        context.addSystemEvent(assessBlueCoverage(source, metrics).join("\n"));
+        const metrics = await query<SensorMetrics>("/metrics");
+        context.addSystemEvent(assessBlueCoverage(logSource(metrics), metrics).join("\n"));
         return;
       }
       if (action === "metrics") {
@@ -491,7 +381,7 @@ const blue: Command = {
         context.submit("Inspect the latest local target telemetry with blue_sensor_scan, investigate noteworthy events with blue_sensor_body when useful, and report evidence, uncertainty, and immediate defensive actions.");
         return;
       }
-      throw new Error("Usage: /blue inbox [incident-id] | bookmarks | bookmark <incident-id> | unbookmark <incident-id> | up 127.0.0.1:3000 [--logs /absolute/host/logs] | status | verify | sources [1-100] | events [1-100] | incidents [1-100] | metrics | analyze | stop");
+      throw new Error("Usage: /blue inbox [incident-id] | bookmarks | bookmark <incident-id> | unbookmark <incident-id> | up | status | verify | sources [1-100] | events [1-100] | incidents [1-100] | metrics | analyze | stop");
     } catch (error) {
       context.addSystemEvent(`Blue sensor: ${error instanceof Error ? error.message : String(error)}`);
     }
