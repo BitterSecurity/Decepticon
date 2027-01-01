@@ -14,3 +14,6 @@ WITH fresh AS (
 INSERT INTO document_archive.originals (revision, path, body)
 SELECT revision, decode(path, 'hex'), decode(body, 'hex')
 FROM fresh CROSS JOIN pg_temp.source_documents;
+
+-- Run pending constraint triggers before comparing the final stored bytes.
+SET CONSTRAINTS ALL IMMEDIATE;

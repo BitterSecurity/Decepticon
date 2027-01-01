@@ -157,6 +157,23 @@ if grep -q 'private-diagnostic' "$tmp/failure"; then
     exit 1
 fi
 psql -X -v ON_ERROR_STOP=1 -c 'DROP FUNCTION reject_original() CASCADE'
+# A deferred constraint trigger may change a row after the insert statement.
+# The receipt must describe the final bytes or the entire snapshot must roll back.
+psql -X -v ON_ERROR_STOP=1 <<'SQL'
+CREATE FUNCTION change_original() RETURNS trigger LANGUAGE plpgsql
+    SECURITY DEFINER SET search_path = pg_catalog AS $$
+BEGIN
+    UPDATE document_archive.originals SET body = 'changed'
+    WHERE revision = NEW.revision AND path = NEW.path;
+    RETURN NULL;
+END $$;
+CREATE CONSTRAINT TRIGGER change_original AFTER INSERT ON document_archive.originals
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION change_original();
+SQL
+reject archive writer store --source-id "$source_a"
+[[ $(psql -XAtc 'SELECT count(*) FROM document_archive.snapshots') == 1 ]]
+[[ $(psql -XAtc "SELECT count(*) FROM document_archive.originals WHERE revision = '$(git rev-parse HEAD)'") == 0 ]]
+psql -X -v ON_ERROR_STOP=1 -c 'DROP FUNCTION change_original() CASCADE'
 archive writer store --source-id "$source_a"
 archive writer store --source-id "$source_a"
 reject_substitution reader verify --source-id "$source_a"
