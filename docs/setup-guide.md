@@ -732,28 +732,9 @@ See [Models](models.md) for the full role-to-model mapping.
 
 ## Web Dashboard
 
-The web dashboard is optional. Start it from the interactive CLI with `/web`, then open:
-
-```
-http://localhost:3000
-```
-
-**Features:**
-
-- Real-time engagement monitoring
-- Agent activity and conversation timeline
-- Attack chain visualization (Neo4j knowledge graph)
-- Model usage and cost tracking
-- Terminal access to the sandbox environment
-
-**Custom port:**
-
-```bash
-# In ~/.decepticon/.env
-WEB_PORT=8080
-```
-
-See [Web Dashboard](web-dashboard.md) for the full feature reference.
+General support for the optional dashboard has ended. Use the terminal CLI.
+Existing installations are covered by the [security policy](../SECURITY.md#legacy-oss-web-dashboard).
+The [archived dashboard guide](web-dashboard.md) describes the legacy component.
 
 ---
 
@@ -837,8 +818,8 @@ This single command:
 
 1. **Validates** your `.env` configuration
 2. **Pulls** Docker images (first run only, ~2 GB)
-3. **Starts** 7 services in dependency order:
-   - PostgreSQL → LiteLLM proxy → Neo4j → Sandbox → LangGraph → Web Dashboard → CLI
+3. **Starts** the core services in dependency order.
+   - PostgreSQL → LiteLLM proxy → Neo4j → Sandbox → LangGraph → CLI
 4. **Waits** for all healthchecks to pass (~60-120s first run, ~10s subsequent)
 5. **Shows** the engagement picker
 6. **Launches** the interactive terminal CLI
@@ -853,13 +834,13 @@ Once running, you have:
 | **LangGraph** | 2024 | Agent runtime — hosts all 17 agents as a streaming API |
 | **Neo4j** | 7474/7687 | Knowledge graph — persistent attack chain memory |
 | **Sandbox** | (internal) | Isolated Kali Linux — runs all offensive tools |
-| **Web Dashboard** | 3000 | Browser UI — real-time monitoring, graph visualization |
-| **Terminal Server** | 3003 | WebSocket bridge — embeds CLI in the web dashboard |
+| **Legacy Web Dashboard** (optional) | 3000 | Browser UI — real-time monitoring, graph visualization |
+| **Legacy Terminal Server** (optional) | 3003 | WebSocket bridge — embeds CLI in the web dashboard |
 | **PostgreSQL** | 5432 | Persistence — LiteLLM usage logs, web dashboard data |
 
 ### Step 5: Create Your First Engagement
 
-**Option A — Terminal CLI:**
+**Terminal CLI:**
 
 ```bash
 # Decepticon shows the engagement picker after launch
@@ -869,13 +850,6 @@ Once running, you have:
 # Existing workspaces with missing scope can use /scope import <file> --confirm
 # Inside the session, use /mode plan, /mode red, or /mode blue
 ```
-
-**Option B — Web Dashboard:**
-
-1. Open `http://localhost:3000`
-2. Click "New Engagement"
-3. Enter a name, one root URL or IP/CIDR target, and an authorization reference
-4. Confirm authorization, choose Red, Plan, or Blue, and click "Create"
 
 ### Step 6: Optional Soundwave Plan
 
@@ -918,13 +892,6 @@ All commands execute inside the **sandboxed Kali container** — zero host expos
 - Live streaming of agent activity, tool calls, sub-agent dispatch
 - `Ctrl+O` to toggle transcript mode (full event history)
 - `Ctrl+C` to pause (resume with `/resume`)
-
-**Web Dashboard (`http://localhost:3000`):**
-- Live attack graph visualization (Neo4j-backed)
-- Agent activity timeline
-- OPPLAN progress tracker
-- Findings table with severity ratings
-- Embedded terminal (same CLI, in-browser)
 
 ### Step 9: Post-Engagement
 
