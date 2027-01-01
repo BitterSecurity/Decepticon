@@ -26,7 +26,12 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
 mod calendar;
+mod manifest;
+mod source;
 mod target_schema;
+
+use manifest::{OPS, RETRY, SHARDS};
+use source::{SourceStore, copy_store, hashes, open_source, refuse_live};
 
 // Published Decepticon v2.2.2 image sha256:dfebfd8b01cab108abd66ce83b0ba30c4fbc43d3334b53c3504021f6640811cb,
 // /app/langgraph.json and langgraph_api/graph.py. This is the historical SOURCE roster,
@@ -140,8 +145,6 @@ impl Ord for HashableValue {
 }
 
 const USAGE: &str = "usage: python_checkpoint_migrate [-h] {inspect,catalog,run-catalog,preflight,migrate,verify} SOURCE [TARGET]";
-const OPS: &str = ".langgraph_ops.pckl";
-
 const QUANTUM_KEYS: &[&str] = &[
     "messages",
     "engagement_name",
@@ -212,11 +215,6 @@ enum Action {
     Preflight(OsString),
     Migrate(OsString, OsString),
     Verify(OsString, OsString),
-}
-
-struct SourceStore {
-    dir: PathBuf,
-    files: Vec<SourceFile>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
@@ -455,7 +453,6 @@ fn database_name(uri: &str) -> io::Result<String> {
 
 fn inspect(source: &Path) -> io::Result<()> {
     let store = open_source(source)?;
-    refuse_missing(&store)?;
     println!(
         "{}",
         serde_json::to_string_pretty(&json!({
@@ -475,25 +472,8 @@ fn inspect(source: &Path) -> io::Result<()> {
 /// the normalized field SHA is only a comparison aid, not a raw row digest.
 fn catalog(source: &Path) -> io::Result<()> {
     let store = open_source(source)?;
-    refuse_missing(&store)?;
     refuse_live(&store)?;
-    let expected = [
-        ".langgraph_checkpoint.1.pckl",
-        ".langgraph_checkpoint.2.pckl",
-        ".langgraph_checkpoint.3.pckl",
-        ".langgraph_ops.pckl",
-        ".langgraph_retry_counter.pckl",
-        "store.pckl",
-        "store.vectors.pckl",
-    ]
-    .into_iter()
-    .collect::<BTreeSet<_>>();
-    let actual = store
-        .files
-        .iter()
-        .map(|file| file.name.as_str())
-        .collect::<BTreeSet<_>>();
-    if actual != expected {
+    if !manifest::complete(store.files.iter().map(|file| file.name.as_str())) {
         return Err(decode_error(
             "catalog requires exactly seven v2.2.2 source files",
         ));
@@ -522,25 +502,8 @@ fn catalog(source: &Path) -> io::Result<()> {
 /// Include counters whose run rows were deleted by the old API.
 fn run_catalog(source: &Path) -> io::Result<()> {
     let store = open_source(source)?;
-    refuse_missing(&store)?;
     refuse_live(&store)?;
-    let expected = [
-        ".langgraph_checkpoint.1.pckl",
-        ".langgraph_checkpoint.2.pckl",
-        ".langgraph_checkpoint.3.pckl",
-        OPS,
-        ".langgraph_retry_counter.pckl",
-        "store.pckl",
-        "store.vectors.pckl",
-    ]
-    .into_iter()
-    .collect::<BTreeSet<_>>();
-    let actual = store
-        .files
-        .iter()
-        .map(|file| file.name.as_str())
-        .collect::<BTreeSet<_>>();
-    if actual != expected {
+    if !manifest::complete(store.files.iter().map(|file| file.name.as_str())) {
         return Err(decode_error(
             "run-catalog requires exactly seven v2.2.2 source files",
         ));
@@ -554,7 +517,7 @@ fn run_catalog(source: &Path) -> io::Result<()> {
         return Err(decode_error("run-catalog source changed during snapshot"));
     }
     let ops = load_pickle(&work.source.join(OPS))?;
-    let retry = load_pickle(&work.source.join(".langgraph_retry_counter.pckl"))?;
+    let retry = load_pickle(&work.source.join(RETRY))?;
     let report = run_inventory(&store.files, &ops, &retry)?;
     if hashes(&open_source(&store.dir)?) != before {
         return Err(decode_error("run-catalog source changed during decode"));
@@ -694,7 +657,7 @@ fn run_inventory(
         "source_files": files,
         "source_inventory_sha256": hex(&Sha256::digest(serde_json::to_vec(files).map_err(io::Error::other)?)),
         "source_ops_sha256": file_sha(OPS)?,
-        "source_retry_sha256": file_sha(".langgraph_retry_counter.pckl")?,
+        "source_retry_sha256": file_sha(RETRY)?,
         "run_rows": run_rows,
         "counter_rows": counter_rows,
     }))
@@ -833,7 +796,6 @@ struct PreparedSource {
 // migrate repeats it because the stopped source may change between commands.
 fn prepare_source(source: &Path) -> io::Result<PreparedSource> {
     let store = open_source(source)?;
-    refuse_missing(&store)?;
     refuse_live(&store)?;
     let before = hashes(&store);
     let work = WorkDir::create()?;
@@ -962,7 +924,6 @@ fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
     require_assistant_journal_key()?;
     require_store_journal_key()?;
     let store = open_source(source)?;
-    refuse_missing(&store)?;
     refuse_live(&store)?;
     require_public_search_path(&target.uri)?;
     let intent = read_intent(target)?;
@@ -1719,153 +1680,6 @@ fn read_receipt(target: &TargetDb) -> io::Result<MigrationReceipt> {
     })
 }
 
-fn open_source(source: &Path) -> io::Result<SourceStore> {
-    let dir = resolve_store(source)?;
-    for ancestor in dir.ancestors() {
-        if fs::symlink_metadata(ancestor)?.file_type().is_symlink() {
-            return Err(io::Error::other("SOURCE path contains a symlink"));
-        }
-    }
-    let mut files = Vec::new();
-    for entry in fs::read_dir(&dir)? {
-        let entry = entry?;
-        let path = entry.path();
-        if !entry.file_type()?.is_file() {
-            return Err(io::Error::other("SOURCE contains a non-regular entry"));
-        }
-        let name = entry
-            .file_name()
-            .into_string()
-            .map_err(|_| io::Error::other("SOURCE contains a non-UTF-8 file name"))?;
-        let (sha256, bytes) = file_digest(&path)?;
-        files.push(SourceFile {
-            name,
-            bytes,
-            sha256,
-        });
-    }
-    files.sort_by(|a, b| a.name.cmp(&b.name));
-    Ok(SourceStore { dir, files })
-}
-
-fn resolve_store(source: &Path) -> io::Result<PathBuf> {
-    let source = std::path::absolute(source)?;
-    if fs::symlink_metadata(&source).is_ok_and(|entry| entry.file_type().is_symlink()) {
-        return Err(io::Error::other("SOURCE directory is a symlink"));
-    }
-    if looks_like_store(&source) {
-        return Ok(source);
-    }
-    let nested = source.join(".langgraph_api");
-    if looks_like_store(&nested) {
-        return Ok(nested);
-    }
-    Err(io::Error::other(
-        "SOURCE is not a stopped .langgraph_api store",
-    ))
-}
-
-fn looks_like_store(dir: &Path) -> bool {
-    dir.is_dir()
-        && dir.join(OPS).is_file()
-        && checkpoint_shards(dir).map(|n| n > 0).unwrap_or(false)
-}
-
-fn checkpoint_shards(dir: &Path) -> io::Result<usize> {
-    let mut count = 0usize;
-    if !dir.is_dir() {
-        return Ok(0);
-    }
-    for entry in fs::read_dir(dir)? {
-        let name = entry?.file_name();
-        let name = name.to_string_lossy();
-        if name.starts_with(".langgraph_checkpoint.") && name.ends_with(".pckl") {
-            count += 1;
-        }
-    }
-    Ok(count)
-}
-
-fn refuse_missing(store: &SourceStore) -> io::Result<()> {
-    if !store.dir.join(OPS).is_file() {
-        return Err(io::Error::other("missing ops file"));
-    }
-    if checkpoint_shards(&store.dir)? == 0 {
-        return Err(io::Error::other("missing checkpoint shard"));
-    }
-    Ok(())
-}
-
-fn refuse_live(store: &SourceStore) -> io::Result<()> {
-    for file in &store.files {
-        if file.name.ends_with(".pckl.tmp") || file.name.ends_with(".tmp") {
-            return Err(io::Error::other("SOURCE is live; stop writers first"));
-        }
-    }
-    if store.dir.join(".langgraph_checkpoint.1.pckl.tmp").exists() {
-        return Err(io::Error::other("SOURCE is live; stop writers first"));
-    }
-    if live_writer_present(&store.dir)? {
-        return Err(io::Error::other("SOURCE is live; stop writers first"));
-    }
-    Ok(())
-}
-
-fn live_writer_present(store: &Path) -> io::Result<bool> {
-    let store = fs::canonicalize(store)?;
-    let parent = store
-        .file_name()
-        .and_then(|name| name.to_str())
-        .filter(|name| *name == ".langgraph_api")
-        .and_then(|_| store.parent().map(Path::to_path_buf));
-    let proc = Path::new("/proc");
-    if !proc.is_dir() {
-        return Ok(false);
-    }
-    for entry in fs::read_dir(proc)? {
-        let entry = entry?;
-        let pid = entry.file_name();
-        let Some(pid) = pid.to_str() else {
-            continue;
-        };
-        if !pid.bytes().all(|byte| byte.is_ascii_digit()) {
-            continue;
-        }
-        let base = proc.join(pid);
-        if let Ok(cwd) = fs::read_link(base.join("cwd"))
-            && (cwd == store || parent.as_ref().is_some_and(|path| cwd == *path))
-        {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
-fn hashes(store: &SourceStore) -> BTreeMap<String, String> {
-    store
-        .files
-        .iter()
-        .map(|file| (file.name.clone(), file.sha256.clone()))
-        .collect()
-}
-
-fn copy_store(source: &Path, dest: &Path) -> io::Result<()> {
-    for entry in fs::read_dir(source)? {
-        let entry = entry?;
-        if !entry.file_type()?.is_file() {
-            return Err(io::Error::other("SOURCE contains a non-regular entry"));
-        }
-        let copied = dest.join(entry.file_name());
-        fs::copy(entry.path(), &copied)?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&copied, fs::Permissions::from_mode(0o600))?;
-        }
-    }
-    Ok(())
-}
-
 struct WorkDir {
     _root: tempfile::TempDir,
     source: PathBuf,
@@ -1907,9 +1721,9 @@ impl WorkDir {
 
 fn decode_copy(work: &WorkDir) -> io::Result<DecodedStore> {
     let (items, retry_counts) = preflight_auxiliary_files(&work.source)?;
-    let storage = load_pickle(&work.source.join(".langgraph_checkpoint.1.pckl"))?;
-    let writes = load_pickle(&work.source.join(".langgraph_checkpoint.2.pckl"))?;
-    let blobs = load_pickle(&work.source.join(".langgraph_checkpoint.3.pckl"))?;
+    let storage = load_pickle(&work.source.join(SHARDS[0]))?;
+    let writes = load_pickle(&work.source.join(SHARDS[1]))?;
+    let blobs = load_pickle(&work.source.join(SHARDS[2]))?;
     let ops = load_pickle(&work.source.join(OPS))?;
     let storage =
         pickle_dict(&storage).ok_or_else(|| decode_error("store pickles have the wrong shape"))?;
@@ -1981,41 +1795,25 @@ fn decode_copy(work: &WorkDir) -> io::Result<DecodedStore> {
 fn preflight_auxiliary_files(
     source: &Path,
 ) -> io::Result<(Vec<DecodedItem>, BTreeMap<uuid::Uuid, u32>)> {
-    const CHECKPOINT_FILES: &[&str] = &[
-        ".langgraph_checkpoint.1.pckl",
-        ".langgraph_checkpoint.2.pckl",
-        ".langgraph_checkpoint.3.pckl",
-        OPS,
-    ];
-    const AUXILIARY_FILES: &[&str] = &[
-        ".langgraph_retry_counter.pckl",
-        "store.pckl",
-        "store.vectors.pckl",
-    ];
     let names = fs::read_dir(source)?
         .map(|entry| {
             entry?.file_name().into_string().map_err(|_| {
                 decode_error("non-UTF-8 source file; migration refused before target writes")
             })
         })
-        .collect::<io::Result<BTreeSet<_>>>()?;
-    if names.len() != CHECKPOINT_FILES.len() + AUXILIARY_FILES.len()
-        || CHECKPOINT_FILES
-            .iter()
-            .chain(AUXILIARY_FILES)
-            .any(|name| !names.contains(*name))
-    {
+        .collect::<io::Result<Vec<_>>>()?;
+    if !manifest::complete(names.iter().map(String::as_str)) {
         return Err(decode_error(
             "unknown or missing source file; migration refused before target writes",
         ));
     }
     let mut items = Vec::new();
     let mut retry_counts = BTreeMap::new();
-    for name in AUXILIARY_FILES {
+    for name in manifest::AUXILIARY {
         let value = load_pickle(&source.join(name))?;
-        if *name == "store.pckl" {
+        if name == manifest::ITEMS {
             items = decode_store_items(&value)?;
-        } else if *name == ".langgraph_retry_counter.pckl" {
+        } else if name == RETRY {
             retry_counts = decode_run_retry_counts(&value)?;
         } else if !matches!(value, PickleValue::Dict(ref entries) if entries.is_empty()) {
             return Err(decode_error(format!(
@@ -4779,22 +4577,6 @@ fn public_tables(uri: &str) -> io::Result<Vec<String>> {
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
-}
-
-fn file_digest(path: &Path) -> io::Result<(String, u64)> {
-    let mut file = File::open(path)?;
-    let mut hasher = Sha256::new();
-    let mut bytes = 0_u64;
-    let mut buffer = [0_u8; 128 * 1024];
-    loop {
-        let count = file.read(&mut buffer)?;
-        if count == 0 {
-            break;
-        }
-        hasher.update(&buffer[..count]);
-        bytes += count as u64;
-    }
-    Ok((hex(&hasher.finalize()), bytes))
 }
 
 #[cfg(test)]

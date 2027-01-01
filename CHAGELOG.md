@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed stricter offline checkpoint inspection. Partial inventories require a recognized shard, and both catalogs and migration use the same seven-file manifest ([PR #2407](https://github.com/BitterSecurity/Decepticon/pull/2407)).
 - Changelog sync review for calendar validation and release records ([PR #2406](https://github.com/BitterSecurity/Decepticon/pull/2406)).
 - Added a workflow to repair the missing Skillogy SBOM for v3.0.0 ([PR #2405](https://github.com/BitterSecurity/Decepticon/pull/2405)).
 - Recorded the v3.0.0 release and version metadata ([PR #2404](https://github.com/BitterSecurity/Decepticon/pull/2404)).
