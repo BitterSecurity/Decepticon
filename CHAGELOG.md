@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed saved-history checks before TUI display or adoption. TUI selection and CLI logs hide internal messages, and malformed state replies are rejected ([PR #2411](https://github.com/BitterSecurity/Decepticon/pull/2411)).
 - Changelog sync review for offline manifest validation and Cargo lockfile checks ([PR #2410](https://github.com/BitterSecurity/Decepticon/pull/2410)).
 - Merged stricter offline checkpoint inspection. Partial inventories require a recognized shard, and both catalogs and migration use the same seven-file manifest ([PR #2407](https://github.com/BitterSecurity/Decepticon/pull/2407)).
 - Changelog sync review for calendar validation and release records ([PR #2406](https://github.com/BitterSecurity/Decepticon/pull/2406)).

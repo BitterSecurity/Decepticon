@@ -24,7 +24,7 @@ vi.mock("@langchain/langgraph-sdk", () => ({
 }));
 
 vi.mock("../utils/threadStore.js", async importOriginal => ({
-  threadMetadata: (await importOriginal<typeof import("../utils/threadStore.js")>()).threadMetadata,
+  ...await importOriginal<typeof import("../utils/threadStore.js")>(),
   touchThread: vi.fn(async () => {}),
   loadThreadByIndex: vi.fn(async () => null),
   listThreads: vi.fn(async () => []),
@@ -597,6 +597,65 @@ describe("useAgent — engagement handoff lifecycle", () => {
     act(() => result.current.submit("continue"));
     await act(async () => { await vi.runAllTimersAsync(); });
     expect((mockState.client!.runs.stream as Mock).mock.calls.at(-1)?.[0]).toBe(thread);
+  });
+
+  it.each([
+    { checkpoint: { thread_id: "other" } },
+    { parent_checkpoint: { thread_id: "other" } },
+    { values: { engagement_name: "unrelated" } },
+    { values: { workspace_path: "/foreign" } },
+    { values: null },
+    { values: [] },
+    { values: { messages: "invalid" } },
+    { values: { messages: [null] } },
+  ])("refuses inconsistent saved state before showing messages or questions %#", async invalid => {
+    vi.stubEnv("DECEPTICON_THREAD_ID", "saved");
+    mockState.client!.threads.getState.mockResolvedValueOnce({
+      values: { messages: [{ type: "human", content: "비공개 🔒" }] },
+      tasks: [{ interrupts: [{ value: { type: "ask_user_question", id: "private", question: "비공개 🔒" } }] }],
+      ...invalid,
+    });
+    const { result } = renderHook(() => useAgent());
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current.error).toBeTruthy();
+    expect(result.current.error).not.toContain("비공개");
+    expect(result.current.threadId).toBeNull();
+    expect(result.current.events).toEqual([]);
+    expect(result.current.activeQuestion).toBeNull();
+  });
+
+  it("rejects a foreign selection without clearing existing history or touching it", async () => {
+    const store = await import("../utils/threadStore.js");
+    vi.stubEnv("DECEPTICON_THREAD_ID", "saved");
+    mockState.client!.threads.getState
+      .mockResolvedValueOnce({ values: { messages: [{ type: "human", content: "existing" }] } })
+      .mockResolvedValueOnce({ checkpoint: { thread_id: "other" }, values: { messages: [{ type: "ai", content: "private" }] } });
+    const { result } = renderHook(() => useAgent());
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current.threadId).toBe("saved");
+    vi.mocked(store.touchThread).mockClear();
+    act(() => result.current.resume("chosen", true));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current.threadId).toBe("saved");
+    expect(result.current.events.map(e => e.content)).toContain("existing");
+    expect(result.current.events.map(e => e.content)).not.toContain("private");
+    expect(store.touchThread).not.toHaveBeenCalled();
+  });
+
+  it("shows repeated saved messages in order without internal entries", async () => {
+    const { result } = renderHook(() => useAgent());
+    mockState.client!.threads.getState.mockResolvedValueOnce({
+      values: { messages: [
+        { type: "human", content: "첫째 📚" },
+        { type: "ai", content: "private", additional_kwargs: { decepticon_internal: true } },
+        { type: "ai", content: "둘째" },
+        { type: "human", content: "첫째 📚" },
+      ] },
+    });
+    act(() => result.current.resume("chosen", true));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current.events.filter(e => e.type !== "system").map(e => e.content))
+      .toEqual(["첫째 📚", "둘째", "첫째 📚"]);
   });
 
   it("restores the validated latest session transcript before allowing input", async () => {

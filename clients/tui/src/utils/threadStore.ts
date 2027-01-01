@@ -91,6 +91,14 @@ async function fetchEntry(threadId: string, signal?: AbortSignal): Promise<Threa
 }
 
 function checkStateIdentity(threadId: string, state: ThreadState): void {
+  if (!state?.values || typeof state.values !== "object" || Array.isArray(state.values)) {
+    throw new SessionScopeError(threadId, "Invalid saved session state.");
+  }
+  const messages = state.values.messages;
+  if (messages != null && (!Array.isArray(messages) ||
+      messages.some(message => !message || typeof message !== "object" || Array.isArray(message)))) {
+    throw new SessionScopeError(threadId, "Invalid saved messages.");
+  }
   // Empty and older states may omit the references entirely.
   for (const ref of [state.checkpoint, state.parent_checkpoint]) {
     if (ref != null && ref.thread_id !== threadId) {
@@ -131,13 +139,16 @@ export async function readThreadSnapshot(threadId: string): Promise<unknown> {
   const signal = AbortSignal.timeout(10_000);
   const saved = await validateThread(threadId, signal);
   const state = await getClient().threads.getState(threadId, undefined, { signal });
-  checkStateIdentity(threadId, state);
-  const values = state.values;
-  if (values && typeof values === "object") {
-    if (("engagement_name" in values && values.engagement_name && values.engagement_name !== process.env.DECEPTICON_ENGAGEMENT) ||
-        ("workspace_path" in values && values.workspace_path && values.workspace_path !== (saved.workspacePath ?? runtimeWorkspace()))) {
-      throw new SessionScopeError(threadId, "Checkpoint belongs to a different engagement or workspace.");
-    }
-  }
+  checkSavedState(saved, state);
   return state;
+}
+
+/** Validate the response before displaying any stored messages or questions. */
+export function checkSavedState(saved: ThreadEntry, state: ThreadState): void {
+  checkStateIdentity(saved.threadId, state);
+  const values = state.values;
+  if (("engagement_name" in values && values.engagement_name && values.engagement_name !== saved.engagementName) ||
+      ("workspace_path" in values && values.workspace_path && values.workspace_path !== (saved.workspacePath ?? runtimeWorkspace()))) {
+    throw new SessionScopeError(saved.threadId, "Checkpoint belongs to a different engagement or workspace.");
+  }
 }

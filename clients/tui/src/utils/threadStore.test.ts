@@ -208,6 +208,7 @@ it("rejects a different session before returning data or updating legacy metadat
   let legacy = false;
   let checkpoint: unknown = null;
   let parent: unknown = null;
+  let values: unknown = { title: "비공개 🔒" };
   let writes = 0;
   let reads = 0;
   const server = createServer((request, response) => {
@@ -215,7 +216,7 @@ it("rejects a different session before returning data or updating legacy metadat
     if (request.method === "PATCH") writes++;
     if (request.url?.endsWith("/state")) {
       reads++;
-      response.end(JSON.stringify({ checkpoint, parent_checkpoint: parent, values: { title: "비공개 🔒" } }));
+      response.end(JSON.stringify({ checkpoint, parent_checkpoint: parent, values }));
       return;
     }
     response.end(JSON.stringify({
@@ -251,6 +252,15 @@ it("rejects a different session before returning data or updating legacy metadat
     await expect(readThreadSnapshot("saved")).resolves.toMatchObject({ values: { title: "비공개 🔒" } });
     checkpoint = null;
     await expect(readThreadSnapshot("saved")).resolves.toBeTruthy();
+    values = {};
+    await expect(readThreadSnapshot("saved")).resolves.toMatchObject({ values: {} });
+    for (values of [undefined, null, [], { messages: [null] }]) {
+      legacy = false;
+      await expect(readThreadSnapshot("saved")).rejects.toThrow("Invalid saved");
+      legacy = true;
+      await expect(claimLegacyThread("saved")).rejects.toThrow("Invalid saved");
+      expect(writes).toBe(0);
+    }
   } finally {
     vi.unstubAllEnvs();
     server.closeAllConnections();

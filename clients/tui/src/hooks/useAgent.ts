@@ -17,7 +17,7 @@ import { runtimeWorkspace } from "../utils/runtimeWorkspace.js";
 
 import { useState, useCallback, useRef, useEffect } from "react";
 import { Client } from "@langchain/langgraph-sdk";
-import { threadMetadata, touchThread, loadThreadByIndex, validateThread, listThreads } from "../utils/threadStore.js";
+import { threadMetadata, touchThread, loadThreadByIndex, validateThread, checkSavedState, listThreads } from "../utils/threadStore.js";
 import type { ActiveQuestion, AgentEvent, AskUserOption } from "../types.js";
 import {
   type SubagentCustomEvent,
@@ -356,6 +356,7 @@ export function useAgent({
         await assertSavedAssistantAvailable(saved.assistantId, apiUrl);
         const state = await clientRef.current.threads.getState(candidate);
         if (stopped) return;
+        checkSavedState(saved, state);
         const messages = (state.values as { messages?: LangChainMessage[] })?.messages ?? [];
         lastCountRef.current = messages.length;
         eventsRef.current = messages.flatMap((message): AgentEvent[] => {
@@ -1155,8 +1156,9 @@ export function useAgent({
       let previousCount = 0;
       let previousQuestion: ActiveQuestion | null = null;
       if (previous) {
-        await validateThread(previous.threadId);
+        const validated = await validateThread(previous.threadId);
         const state = await clientRef.current.threads.getState(previous.threadId);
+        checkSavedState(validated, state);
         const messages = (state.values as { messages?: LangChainMessage[] })?.messages ?? [];
         previousCount = messages.length;
         previousQuestion = restoredQuestion(state);
@@ -1546,6 +1548,7 @@ export function useAgent({
           if (!hasThread && saved.assistantId === "autobot") blueRestoreBlockedRef.current = true;
           await assertSavedAssistantAvailable(saved.assistantId, apiUrl);
           const state = await client.threads.getState(value);
+          checkSavedState(saved, state);
           eventsRef.current = [];
           setEvents([]);
           runIdRef.current = null;
@@ -1566,6 +1569,7 @@ export function useAgent({
           lastCountRef.current = msgs.length;
 
           for (const msg of msgs) {
+            if (msg.additional_kwargs?.decepticon_internal === true) continue;
             if (msg.type === "human") {
               const text = extractText(msg.content);
               if (text) addEvent({ type: "user", content: text });
