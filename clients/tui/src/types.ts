@@ -65,7 +65,10 @@ export interface AgentEvent {
   subagent?: string;
   /** Runtime invocation identity; absent for legacy untagged streams. */
   sessionId?: string;
+  /** Local display time used to interleave live events and sessions. */
   timestamp: number;
+  /** Restored messages only. Null when the source has no usable creation time. */
+  messageCreatedAt?: string | null;
   // ask_user_question payload (for type === "ask_user_question").
   // `sourceId` is the deduplication key from the backend tool_call_id.
   sourceId?: string;
