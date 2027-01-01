@@ -83,12 +83,8 @@ DUAL_HOMED_SERVICES: frozenset[str] = frozenset(
     }
 )
 
-# The only services permitted to mount the host docker socket. `cli` needs
-# it for the /blue slash command, which shells out to `docker compose`
-# against the host daemon to manage the local Blue Cell sensor.
-# It is a client, not an agent: it executes operator keystrokes, never
-# model-directed commands, so it is not the container-escape surface this
-# guard exists for. `openshell-gateway` is the OpenShell admission control
+# The CLI reads sensor APIs and must never own the host daemon.
+# Only openshell-gateway is the OpenShell admission control
 # plane: holding the compute socket IS its job — that is
 # how it creates sandbox containers — and it runs no agent code. The socket's
 # privilege (threat A) is addressed by the engine choice (rootless Docker /
@@ -98,7 +94,6 @@ DUAL_HOMED_SERVICES: frozenset[str] = frozenset(
 # update — it is the regression this test catches.
 DOCKER_SOCKET_SERVICES: frozenset[str] = frozenset(
     {
-        "cli",
         "openshell-gateway",
     }
 )
