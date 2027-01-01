@@ -98,11 +98,152 @@ async fn git_name_status(base: &str, head: &str) -> Result<Result<String, String
         ))),
         Ok(Err(error)) => Err(python_error("OSError", error.to_string())),
         Ok(Ok(output)) if !output.status.success() => {
-            let stderr = String::from_utf8_lossy(&output.stderr);
+            let stderr = decode_utf8(&output.stderr)?;
             Ok(Err(format!("git diff failed: {}", strip(&stderr))))
         }
-        Ok(Ok(output)) => Ok(Ok(String::from_utf8_lossy(&output.stdout).into_owned())),
+        Ok(Ok(output)) => Ok(Ok(decode_utf8(&output.stdout)?)),
     }
+}
+fn decode_utf8(bytes: &[u8]) -> Result<String, Fail> {
+    String::from_utf8(bytes.to_vec())
+        .map_err(|error| python_error("UnicodeDecodeError", utf8_decode_message(error.as_bytes())))
+}
+fn utf8_decode_message(bytes: &[u8]) -> String {
+    let mut index = 0;
+    while index < bytes.len() {
+        let lead = bytes[index];
+        let width = match lead {
+            0x00..=0x7f => 1,
+            0xc2..=0xdf => 2,
+            0xe0..=0xef => 3,
+            0xf0..=0xf4 => 4,
+            _ => {
+                return format!(
+                    "'utf-8' codec can't decode byte 0x{lead:02x} in position {index}: invalid start byte"
+                );
+            }
+        };
+        if index + width > bytes.len() {
+            if width > 1 && index + 1 == bytes.len() {
+                return format!(
+                    "'utf-8' codec can't decode byte 0x{lead:02x} in position {index}: unexpected end of data"
+                );
+            }
+            let end = bytes.len() - 1;
+            return format!(
+                "'utf-8' codec can't decode bytes in position {index}-{end}: unexpected end of data"
+            );
+        }
+        if bytes[index + 1..index + width]
+            .iter()
+            .any(|byte| byte & 0xc0 != 0x80)
+            || std::str::from_utf8(&bytes[index..index + width]).is_err()
+        {
+            return format!(
+                "'utf-8' codec can't decode byte 0x{lead:02x} in position {index}: invalid continuation byte"
+            );
+        }
+        index += width;
+    }
+    "'utf-8' codec can't decode byte 0x00 in position 0: invalid start byte".into()
+}
+const NONFINITE: &str = "__py_nonfinite__";
+fn parse_python_json(text: &str) -> Result<Value, ()> {
+    if let Ok(value) = serde_json::from_str(text) {
+        return Ok(value);
+    }
+    serde_json::from_str(&rewrite_nonfinite(text)?).map_err(|_| ())
+}
+fn rewrite_nonfinite(text: &str) -> Result<String, ()> {
+    let mut out = String::new();
+    let mut chars = text.chars().peekable();
+    let mut in_str = false;
+    let mut escape = false;
+    let mut changed = false;
+    while let Some(ch) = chars.next() {
+        if in_str {
+            out.push(ch);
+            if escape {
+                escape = false;
+            } else if ch == '\\' {
+                escape = true;
+            } else if ch == '"' {
+                in_str = false;
+            }
+            continue;
+        }
+        if ch == '"' {
+            in_str = true;
+            out.push(ch);
+            continue;
+        }
+        let rest: String = std::iter::once(ch).chain(chars.clone()).collect();
+        let token = if rest.starts_with("-Infinity") {
+            Some(("-Infinity", "-inf"))
+        } else if rest.starts_with("Infinity") {
+            Some(("Infinity", "inf"))
+        } else if rest.starts_with("NaN") {
+            Some(("NaN", "nan"))
+        } else {
+            None
+        };
+        if let Some((raw, kind)) = token
+            && rest[raw.len()..]
+                .chars()
+                .next()
+                .is_none_or(|next| !next.is_ascii_alphanumeric())
+        {
+            for _ in 1..raw.len() {
+                chars.next();
+            }
+            out.push_str(&format!("{{\"{NONFINITE}\":\"{kind}\"}}"));
+            changed = true;
+        } else {
+            out.push(ch);
+        }
+    }
+    if changed { Ok(out) } else { Err(()) }
+}
+fn nonfinite_kind(value: &Value) -> Option<&str> {
+    value.get(NONFINITE).and_then(Value::as_str)
+}
+fn py_type_name(value: &Value) -> &'static str {
+    if nonfinite_kind(value).is_some() {
+        "float"
+    } else {
+        type_name(value)
+    }
+}
+fn py_object(value: &Value) -> Result<&Map<String, Value>, Fail> {
+    if nonfinite_kind(value).is_some() {
+        return Err(python_error(
+            "AttributeError",
+            "'float' object has no attribute 'get'",
+        ));
+    }
+    object(value).map_err(|_| {
+        python_error(
+            "AttributeError",
+            format!("'{}' object has no attribute 'get'", py_type_name(value)),
+        )
+    })
+}
+fn python_number(number: &serde_json::Number) -> String {
+    let raw = number.to_string();
+    if raw.bytes().any(|byte| matches!(byte, b'.' | b'e' | b'E')) {
+        python_float(number.as_f64().unwrap_or(f64::NAN))
+    } else {
+        raw
+    }
+}
+fn python_float(value: f64) -> String {
+    let mut text = format!("{value:?}");
+    if let Some((mantissa, exp)) = text.split_once('e') {
+        let exp: i32 = exp.parse().unwrap_or(0);
+        let sign = if exp < 0 { '-' } else { '+' };
+        text = format!("{mantissa}e{sign}{:02}", exp.abs());
+    }
+    text
 }
 fn parse_changes(stdout: &str) -> Vec<Value> {
     let mut changes = Vec::new();
@@ -199,12 +340,15 @@ fn change_items(changes: Value) -> Result<Vec<Value>, Fail> {
             .collect()),
         other => Err(python_error(
             "TypeError",
-            format!("'{}' object is not iterable", type_name(&other)),
+            format!("'{}' object is not iterable", py_type_name(&other)),
         )),
     }
 }
 fn plan_entry(change: &Value) -> Result<Option<Value>, Fail> {
-    if !object(change)?.get("security_relevant").is_some_and(truthy) {
+    if !py_object(change)?
+        .get("security_relevant")
+        .is_some_and(truthy)
+    {
         return Ok(None);
     }
     let map = change.as_object().expect("security_relevant came from get");
@@ -212,7 +356,7 @@ fn plan_entry(change: &Value) -> Result<Option<Value>, Fail> {
     let filepath = file.as_str().ok_or_else(|| {
         python_error(
             "AttributeError",
-            format!("'{}' object has no attribute 'lower'", type_name(file)),
+            format!("'{}' object has no attribute 'lower'", py_type_name(file)),
         )
     })?;
     let ext = item(map, "extension")?.as_str().unwrap_or("");
@@ -225,11 +369,14 @@ fn plan_entry(change: &Value) -> Result<Option<Value>, Fail> {
     })))
 }
 fn plan_from_json(diff_json: &str) -> Result<String, Fail> {
-    let diff: Value = match serde_json::from_str(diff_json) {
+    let diff: Value = match parse_python_json(diff_json) {
         Ok(value) => value,
         Err(_) => return Ok(pretty(&json!({ "error": "invalid diff_json" }))),
     };
-    let changes = object(&diff)?.get("changes").cloned().unwrap_or(json!([]));
+    let changes = py_object(&diff)?
+        .get("changes")
+        .cloned()
+        .unwrap_or(json!([]));
     let mut plan = Vec::new();
     for change in change_items(changes)? {
         if let Some(entry) = plan_entry(&change)? {
@@ -272,7 +419,7 @@ fn string_type_error(name: &str, value: &Value) -> String {
         truncate_input_value(&python_repr(value)),
         match value {
             Value::Number(number) if number.is_i64() || number.is_u64() => "int",
-            other => type_name(other),
+            other => py_type_name(other),
         }
     )
 }
@@ -302,7 +449,7 @@ fn python_repr(value: &Value) -> String {
         Value::Null => "None".into(),
         Value::Bool(true) => "True".into(),
         Value::Bool(false) => "False".into(),
-        Value::Number(number) => number.to_string(),
+        Value::Number(number) => python_number(number),
         Value::String(text) => python_repr_str(text),
         Value::Array(items) => format!(
             "[{}]",
@@ -543,6 +690,22 @@ mod tests {
     }
 
     #[test]
+    fn utf8_decode_message_matches_python() {
+        assert_eq!(
+            utf8_decode_message(b"A\tbad\xff.py\n"),
+            "'utf-8' codec can't decode byte 0xff in position 5: invalid start byte"
+        );
+        assert_eq!(
+            utf8_decode_message(b"\xc3"),
+            "'utf-8' codec can't decode byte 0xc3 in position 0: unexpected end of data"
+        );
+        assert_eq!(
+            utf8_decode_message(b"\xc3("),
+            "'utf-8' codec can't decode byte 0xc3 in position 0: invalid continuation byte"
+        );
+    }
+
+    #[test]
     fn pathlib_suffix_matches_posix_python() {
         assert_eq!(python_suffix("Dockerfile"), "");
         assert_eq!(python_suffix(".env"), "");
@@ -653,6 +816,18 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+        match plan_from_json("NaN") {
+            Err(Fail::Py(kind, message)) => {
+                assert_eq!(kind, "AttributeError");
+                assert_eq!(message, "'float' object has no attribute 'get'");
+            }
+            other => panic!("{other:?}"),
+        }
+        let nested = plan_from_json(
+            r#"{"changes":[{"security_relevant":true,"file":"auth.py","extension":".py","status":"added","x":NaN}]}"#,
+        )
+        .unwrap();
+        assert_eq!(parse(&nested)["total_test_targets"], 1);
         match plan_from_json(r#"{"changes":[{"security_relevant":true,"file":"a.py"}]}"#) {
             Err(Fail::Py(kind, message)) => {
                 assert_eq!(kind, "KeyError");
@@ -670,6 +845,16 @@ mod tests {
                 assert_eq!(
                     message,
                     "1 validation error for get_diff_scope\ndiff_base\n  Input should be a valid string [type=string_type, input_value=1, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type"
+                );
+            }
+            other => panic!("{other:?}"),
+        }
+        let args: Value = serde_json::from_str(r#"{"diff_base":1e2}"#).unwrap();
+        match parse_scope_args(args.as_object().unwrap()) {
+            Err(Fail::Py(_, message)) => {
+                assert!(
+                    message.contains("input_value=100.0, input_type=float"),
+                    "{message}"
                 );
             }
             other => panic!("{other:?}"),
