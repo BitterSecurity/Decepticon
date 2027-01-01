@@ -10,6 +10,9 @@ body:
         Keep backups, their manifests, and database dumps private. Omit real file and database names.
         Replace sensitive details with synthetic examples, including in screenshots.
 
+        Need to [request telemetry deletion](https://github.com/BitterSecurity/Decepticon/blob/main/TELEMETRY.md#where-it-goes-and-for-how-long)?
+        If you post publicly, ask only for a private contact. Keep your `install_id` and the output of `telemetry status` and `telemetry preview` private.
+
   - type: textarea
     id: description
     attributes:

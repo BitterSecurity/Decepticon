@@ -1,0 +1,4 @@
+contact_links:
+  - name: Telemetry deletion guidance
+    url: https://github.com/BitterSecurity/Decepticon/blob/main/TELEMETRY.md#where-it-goes-and-for-how-long
+    about: Learn how to ask for a private contact without posting your installation ID.
