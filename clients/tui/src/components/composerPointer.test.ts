@@ -22,3 +22,9 @@ it("bounds a long pasted paragraph around the cursor without losing its offsets"
   const previous = visualCursor("abcdef", 4, -1, 3);
   expect(previous).toBe(1);
 });
+
+it("keeps a spacing vowel sign with its base across terminal rows", () => {
+  const value = "का한";
+  expect(cursorAtCell(value, 3, 1, 0)).toBe(0);
+  expect(cursorAtCell(value, 3, 0, 1)).toBe(2);
+});
