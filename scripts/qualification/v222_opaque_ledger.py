@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copy the seven stopped v2.2.2 checkpoint files without decoding pickle.
+"""Copy the seven stopped v2.2.2 checkpoint files on Linux without decoding pickle.
 
 This is a recovery archive, not a migration or a claim that Quantum can run the
 archived state. Keep the original source stopped and independently backed up.
@@ -57,6 +57,8 @@ def open_regular(dir_fd: int, name: str) -> int:
 
 
 def directory_fd(path: pathlib.Path) -> int:
+    if sys.platform != "linux":
+        raise LedgerError("opaque checkpoint archives require Linux")
     if not path.is_absolute() or ".." in path.parts:
         raise LedgerError("path must be absolute without parent traversal")
     fd = os.open("/", DIR_FLAGS)

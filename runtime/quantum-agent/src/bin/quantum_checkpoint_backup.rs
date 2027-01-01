@@ -88,12 +88,11 @@ fn parse_args() -> Result<Option<Action>, String> {
 }
 
 fn run(action: Action) -> io::Result<()> {
-    #[cfg(not(target_os = "linux"))]
-    {
-        let _ = action;
+    // Keep argument validation identical on every host. Unsupported hosts
+    // must stop before a path lookup, database connection or subprocess.
+    if !cfg!(target_os = "linux") {
         return Err(io::Error::other("requires Linux"));
     }
-    #[cfg(target_os = "linux")]
     match action {
         Action::Inspect(snapshot) => inspect(Path::new(&snapshot)),
         Action::Backup(source, snapshot) => backup(&uri(&source)?, Path::new(&snapshot)),
@@ -335,7 +334,6 @@ fn write_snapshot(stage: &Path, source: &str, tables: &[String], digest: &str) -
     Ok(())
 }
 
-#[cfg(target_os = "linux")]
 fn backup(source: &str, snapshot: &Path) -> io::Result<()> {
     let destination = std::path::absolute(snapshot)?;
     if destination.exists() {
@@ -350,6 +348,15 @@ fn backup(source: &str, snapshot: &Path) -> io::Result<()> {
     })?;
     println!("backup complete: {}", destination.display());
     Ok(())
+}
+
+// Other platforms have no qualified atomic no-replace publisher.
+#[cfg(not(target_os = "linux"))]
+fn publish_snapshot(
+    _destination: &Path,
+    _write: impl FnOnce(&Path) -> io::Result<()>,
+) -> io::Result<()> {
+    Err(io::Error::other("requires Linux"))
 }
 
 #[cfg(target_os = "linux")]
