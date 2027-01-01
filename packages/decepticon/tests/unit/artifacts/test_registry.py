@@ -1,5 +1,7 @@
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
+from threading import Barrier
 from types import SimpleNamespace
 from typing import cast
 from uuid import uuid4
@@ -646,3 +648,51 @@ def test_unreadable_registry_cannot_be_replaced(tmp_path: Path) -> None:
         materialize(committed(initial()), FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
     assert path.read_bytes() == b"{"
     assert not (path.parent / "artifacts").exists()
+
+
+def _committed_finding(title: str, slug: str, key: str) -> ArtifactRegistry:
+    created = create(
+        ArtifactRegistry(),
+        draft().model_copy(update={"title": title, "slug": slug}),
+        f"create-{key}",
+    )
+    return committed(created)
+
+
+def _listed_ids(workspace: Path) -> set[str]:
+    registry = ArtifactRegistry.model_validate_json(
+        (workspace / "plan/artifact-registry.json").read_bytes()
+    )
+    return {str(artifact.document_uuid) for artifact in registry.artifacts.values()}
+
+
+def test_second_thread_document_stays_listed_in_shared_workspace(tmp_path: Path) -> None:
+    first = _committed_finding("스레드 A 문서", "thread-a-finding", "a")
+    second = _committed_finding("스레드 B 문서", "thread-b-finding", "b")
+    materialize(first, FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+    materialize(second, FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+    expected = {
+        str(list_artifacts(first)[0].document_uuid),
+        str(list_artifacts(second)[0].document_uuid),
+    }
+    assert _listed_ids(tmp_path) == expected
+
+
+def test_concurrent_first_save_lists_both_thread_documents(tmp_path: Path) -> None:
+    first = _committed_finding("스레드 A 문서", "thread-a-finding", "a")
+    second = _committed_finding("스레드 B 문서", "thread-b-finding", "b")
+    expected = {
+        str(list_artifacts(first)[0].document_uuid),
+        str(list_artifacts(second)[0].document_uuid),
+    }
+    barrier = Barrier(2)
+
+    def publish(registry: ArtifactRegistry) -> None:
+        barrier.wait()
+        materialize(registry, FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(publish, first), pool.submit(publish, second)]
+        for future in futures:
+            future.result()
+    assert _listed_ids(tmp_path) == expected

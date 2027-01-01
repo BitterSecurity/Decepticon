@@ -764,3 +764,89 @@ async fn stale_registry_is_rejected_before_any_writes() {
     assert!(materialize(&published, &backend, &mut cx).await.is_err());
     assert_eq!(std::fs::read(path).unwrap(), b"{");
 }
+
+fn committed_named(slug: &str, key: &str) -> ArtifactRegistry {
+    let cases = cases();
+    let mut draft: ArtifactDraft = field(&cases, "draft");
+    draft.slug = slug.into();
+    draft.title = slug.into();
+    let created = create(
+        &ArtifactRegistry::default(),
+        draft,
+        &format!("create-{key}"),
+    )
+    .unwrap();
+    let artifact = list_artifacts(&created, None)[0];
+    commit(
+        &created,
+        &CommitRequest {
+            document_uuid: artifact.document_uuid,
+            expected_revision: artifact.revision(),
+            operation_key: format!("commit-{key}"),
+            reason: "handoff".into(),
+        },
+        &field(&cases, "actor"),
+    )
+    .unwrap()
+}
+
+fn listed_ids(root: &std::path::Path) -> Vec<String> {
+    let registry: ArtifactRegistry =
+        serde_json::from_slice(&std::fs::read(run_file(root, REGISTRY_PATH)).unwrap()).unwrap();
+    let mut ids: Vec<_> = registry.artifacts.keys().cloned().collect();
+    ids.sort();
+    ids
+}
+
+#[tokio::test]
+async fn second_thread_document_stays_listed_in_shared_workspace() {
+    let root = tempfile::tempdir().unwrap();
+    let backend = filesystem_backend(root.path());
+    let first = committed_named("thread-a-finding", "a");
+    let second = committed_named("thread-b-finding", "b");
+    let mut cx = BackendCx::new(&workspace_state(), None, None);
+    materialize(&first, &backend, &mut cx).await.unwrap();
+    materialize(&second, &backend, &mut cx).await.unwrap();
+    let mut expected: Vec<_> = first
+        .artifacts
+        .keys()
+        .chain(second.artifacts.keys())
+        .cloned()
+        .collect();
+    expected.sort();
+    assert_eq!(listed_ids(root.path()), expected);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn concurrent_first_save_lists_both_thread_documents() {
+    let root = tempfile::tempdir().unwrap();
+    let first = committed_named("thread-a-finding", "a");
+    let second = committed_named("thread-b-finding", "b");
+    let mut expected: Vec<_> = first
+        .artifacts
+        .keys()
+        .chain(second.artifacts.keys())
+        .cloned()
+        .collect();
+    expected.sort();
+    let barrier = Arc::new(tokio::sync::Barrier::new(2));
+    let left_root = root.path().to_path_buf();
+    let right_root = root.path().to_path_buf();
+    let left_barrier = barrier.clone();
+    let right_barrier = barrier.clone();
+    let left = tokio::spawn(async move {
+        let backend = filesystem_backend(&left_root);
+        let mut cx = BackendCx::new(&workspace_state(), None, None);
+        left_barrier.wait().await;
+        materialize(&first, &backend, &mut cx).await
+    });
+    let right = tokio::spawn(async move {
+        let backend = filesystem_backend(&right_root);
+        let mut cx = BackendCx::new(&workspace_state(), None, None);
+        right_barrier.wait().await;
+        materialize(&second, &backend, &mut cx).await
+    });
+    left.await.unwrap().unwrap();
+    right.await.unwrap().unwrap();
+    assert_eq!(listed_ids(root.path()), expected);
+}
