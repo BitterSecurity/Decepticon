@@ -19,6 +19,7 @@ dated version section and add a comparison link.
 
 - Changelog sync review for workspace boundaries, removal disclosures and local opt-out scope ([PR #2386](https://github.com/BitterSecurity/Decepticon/pull/2386)).
 - Merged Cargo workspace boundary checks and separate source, database and receipt modules in the offline archive ([PR #2384](https://github.com/BitterSecurity/Decepticon/pull/2384)).
+- Proposed separating archive manifest checks from PostgreSQL and rejecting unterminated Git output ([PR #2388](https://github.com/BitterSecurity/Decepticon/pull/2388)).
 - Changelog sync review for private telemetry files ([PR #2380](https://github.com/BitterSecurity/Decepticon/pull/2380)).
 - Merged private, exclusive file creation for telemetry exports, processed copies and quarantine. Use new filenames for retries ([PR #2379](https://github.com/BitterSecurity/Decepticon/pull/2379)).
 - Changelog sync review for the January 1 LiteLLM cost metadata ([PR #2378](https://github.com/BitterSecurity/Decepticon/pull/2378)).

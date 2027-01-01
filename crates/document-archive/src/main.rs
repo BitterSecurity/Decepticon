@@ -1,4 +1,5 @@
 //! Offline backup of committed Markdown originals. Never interpret the body.
+mod manifest;
 mod postgres;
 mod receipt;
 mod source;

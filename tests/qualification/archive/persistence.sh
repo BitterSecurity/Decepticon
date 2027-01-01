@@ -71,6 +71,26 @@ for action in store verify; do
     done
     reject env PATH="$tmp/stub:$PATH" STUB_RESPONSE="$receipt" STUB_STATUS=1 "$tmp/document-archive" "$action"
 done
+# A zero exit from Git must not certify a prefix of the source tree.
+mkdir "$tmp/partial"
+REAL_GIT=$(command -v git)
+export REAL_GIT
+cat > "$tmp/partial/git" <<'STUB'
+#!/bin/sh
+if [ "$1" = ls-tree ]; then
+    oid=$("$REAL_GIT" rev-parse HEAD:SKILL.md) || exit 1
+    printf '100644 blob %s\tSKILL.md\000100644 blob %s\tcopy/SKILL.m' "$oid" "$oid"
+else
+    exec "$REAL_GIT" "$@"
+fi
+STUB
+chmod +x "$tmp/partial/git"
+if PATH="$tmp/partial:$PATH" archive writer store >"$tmp/failure" 2>&1; then
+    echo "Accepted incomplete source tree" >&2
+    exit 1
+fi
+grep -q 'invalid tree entry' "$tmp/failure"
+[[ $(psql -XAtc 'SELECT count(*) FROM document_archive.snapshots') == 1 ]]
 psql -X -v ON_ERROR_STOP=1 -c 'REVOKE INSERT ON document_archive.originals FROM archive_writer'
 reject archive writer store
 [[ $(psql -XAtc 'SELECT count(*) FROM document_archive.snapshots') == 1 ]]
