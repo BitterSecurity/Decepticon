@@ -326,3 +326,69 @@ it.each([
     await new Promise<void>(resolve => server.close(() => resolve()));
   }
 });
+
+it("checks session page boundaries against the HTTP response before returning any history", async () => {
+  const offsets: number[] = [];
+  let firstSize = 100;
+  let next: string | undefined = "100";
+  let total = "101";
+  let tail = 2;
+  let denyTail = false;
+  const server = createServer(async (request, response) => {
+    let body = "";
+    for await (const chunk of request) body += chunk;
+    const { offset } = JSON.parse(body);
+    offsets.push(offset);
+    if (offset && denyTail) {
+      response.writeHead(403, { "Content-Type": "application/json" });
+      response.end(JSON.stringify({ detail: "History access revoked" }));
+      return;
+    }
+    response.setHeader("Content-Type", "application/json");
+    response.setHeader("X-Pagination-Total", offset ? String(offset + tail) : total);
+    if (!offset && next !== undefined) response.setHeader("X-Pagination-Next", next);
+    response.end(JSON.stringify(Array.from({ length: offset ? tail : firstSize }, (_, i) => ({
+      thread_id: String(offset + i), metadata: { engagement_name: "A", title: "기록 🔒" },
+    }))));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new TypeError("Expected TCP port");
+  vi.resetModules();
+  vi.stubEnv("DECEPTICON_API_URL", `http://127.0.0.1:${address.port}`);
+  vi.stubEnv("DECEPTICON_ENGAGEMENT", "A");
+  try {
+    const { listThreads } = await import("./threadStore.js");
+    // The first total is a lower bound, not the final count.
+    expect(await listThreads()).toHaveLength(102);
+    expect(offsets.splice(0)).toEqual([0, 100]);
+    denyTail = true;
+    await expect(listThreads()).rejects.toThrow("History access revoked");
+    denyTail = false;
+    firstSize = 99;
+    await expect(listThreads()).rejects.toThrow("Invalid session page");
+    firstSize = 101;
+    await expect(listThreads()).rejects.toThrow("Invalid session page");
+    firstSize = 100;
+    for (next of ["99", "101", "1e2", "100, 100"]) {
+      await expect(listThreads()).rejects.toThrow("Invalid session page");
+    }
+    next = "100";
+    tail = 0;
+    await expect(listThreads()).rejects.toThrow("Invalid session page");
+    next = undefined;
+    for (total of ["99", "-1", "9007199254740992"]) {
+      await expect(listThreads()).rejects.toThrow("Invalid session page");
+    }
+    total = "100";
+    offsets.length = 0;
+    expect(await listThreads()).toHaveLength(100);
+    expect(offsets).toEqual([0]);
+    await expect(listThreads({ limit: 1 })).rejects.toThrow("Invalid session page");
+  } finally {
+    vi.unstubAllEnvs();
+    server.closeAllConnections();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+});

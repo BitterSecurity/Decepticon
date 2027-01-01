@@ -18,9 +18,11 @@ export interface ThreadListOptions {
   readonly assistantId?: string;
 }
 let client: Client | undefined;
+function clientConfig() {
+  return quantumClientConfig(process.env.DECEPTICON_API_URL || "http://localhost:2024");
+}
 function getClient(): Client {
-  const apiUrl = process.env.DECEPTICON_API_URL || "http://localhost:2024";
-  return client ??= new Client(quantumClientConfig(apiUrl));
+  return client ??= new Client(clientConfig());
 }
 function entry(thread: { thread_id: string; updated_at: string; metadata?: Record<string, unknown> | null }): ThreadEntry {
   const metadata = thread.metadata ?? {};
@@ -53,17 +55,53 @@ export function threadMetadata(assistantId: string, title: string, workspacePath
 export async function touchThread(threadId: string): Promise<void> {
   await getClient().threads.update(threadId, { metadata: { lastUsed: new Date().toISOString() } });
 }
+const invalidPage = "Invalid session page. Refresh the session list.";
+
+function pageNumber(headers: Headers, name: string): number | undefined {
+  const raw = headers.get(name);
+  if (raw === null) return undefined;
+  const value = Number(raw);
+  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value)) throw new Error(invalidPage);
+  return value;
+}
+
 export async function listThreads(options: ThreadListOptions = {}): Promise<ThreadEntry[]> {
   const scope = options.scope ?? "current";
   const metadata: Record<string, unknown> = {};
   if (scope === "current") metadata.engagement_name = process.env.DECEPTICON_ENGAGEMENT ?? "";
   if (options.assistantId) metadata.assistantId = options.assistantId;
+  // The SDK returns only the JSON body. Keep response headers local to this
+  // traversal so concurrent searches cannot overwrite one another's offsets.
+  const config = clientConfig();
+  let headers = new Headers();
+  const searchClient = new Client({
+    ...config,
+    callerOptions: {
+      ...config.callerOptions,
+      fetch: async (...args: Parameters<typeof fetch>) => {
+        const response = await fetch(...args);
+        headers = response.headers;
+        return response;
+      },
+    },
+  });
   const result: ThreadEntry[] = [];
   const seen = new Set<string>();
   let offset = options.offset ?? 0;
   const limit = options.limit ?? 100;
+  let minimumTotal = 0;
   for (;;) {
-    const page = await getClient().threads.search({ metadata, sortBy: "updated_at", sortOrder: "desc", limit, offset });
+    const page = await searchClient.threads.search({ metadata, sortBy: "updated_at", sortOrder: "desc", limit, offset });
+    if (!Array.isArray(page) || page.length > limit) throw new Error(invalidPage);
+    const end = offset + page.length;
+    const next = pageNumber(headers, "x-pagination-next");
+    const total = pageNumber(headers, "x-pagination-total");
+    // QuantumAgent reports a lower bound (end + 1) while more rows exist.
+    if (next !== undefined && (next !== end || page.length !== limit)) throw new Error(invalidPage);
+    if (next !== undefined) minimumTotal = Math.max(minimumTotal, end + 1);
+    if (total !== undefined && total < Math.max(minimumTotal, end)) throw new Error(invalidPage);
+    minimumTotal = total ?? minimumTotal;
+    if (page.length < limit && end < minimumTotal) throw new Error(invalidPage);
     for (const row of page) {
       const id = row.thread_id;
       if (typeof id !== "string" || !id.trim() || seen.has(id)) {
@@ -78,7 +116,7 @@ export async function listThreads(options: ThreadListOptions = {}): Promise<Thre
       }
       if (scope !== "legacy" || thread.legacyMetadata) result.push(thread);
     }
-    if (options.limit !== undefined || page.length < limit) return result;
+    if (options.limit !== undefined || page.length < limit || end === total) return result;
     offset += page.length;
   }
 }
