@@ -108,6 +108,35 @@ if DROP_RECORD=yes PATH="$tmp/partial:$PATH" archive writer store >"$tmp/failure
     exit 1
 fi
 grep -q 'source inventory mismatch' "$tmp/failure"
+# Preserve the full path list while replacing one blob reference, or
+# return different bytes of the same length from a successful cat-file.
+mkdir "$tmp/substitute"
+cat > "$tmp/substitute/git" <<'STUB'
+#!/bin/sh
+case "$FAULT:$1" in
+    reference:ls-tree)
+        full=$("$REAL_GIT" rev-parse HEAD:SKILL.md) || exit 1
+        empty=$("$REAL_GIT" rev-parse HEAD:empty/SKILL.md) || exit 1
+        printf '100644 blob %s\tSKILL.md\000100644 blob %s\tcopy/SKILL.md\000100644 blob %s\tempty/SKILL.md\000' "$empty" "$full" "$empty"
+        ;;
+    body:cat-file) printf 'fake' ;;
+    short:cat-file) printf '\000\377' ;;
+    *) exec "$REAL_GIT" "$@" ;;
+esac
+STUB
+chmod +x "$tmp/substitute/git"
+reject_substitution() {
+    local fault
+    for fault in reference body short; do
+        if FAULT="$fault" PATH="$tmp/substitute:$PATH" archive "$@" >"$tmp/failure" 2>&1; then
+            echo "Accepted source substitution: $fault" >&2
+            exit 1
+        fi
+        grep -Eq 'source (inventory|blob) mismatch' "$tmp/failure"
+        if grep -Eq 'fake|^Verified ' "$tmp/failure"; then exit 1; fi
+    done
+}
+reject_substitution writer store
 [[ $(psql -XAtc 'SELECT count(*) FROM document_archive.snapshots') == 1 ]]
 psql -X -v ON_ERROR_STOP=1 -c 'REVOKE INSERT ON document_archive.originals FROM archive_writer'
 reject archive writer store
@@ -130,6 +159,7 @@ fi
 psql -X -v ON_ERROR_STOP=1 -c 'DROP FUNCTION reject_original() CASCADE'
 archive writer store --source-id "$source_a"
 archive writer store --source-id "$source_a"
+reject_substitution reader verify --source-id "$source_a"
 archive reader verify --source-id "$source_a"
 reject archive reader verify --source-id "$source_b"
 reject archive writer store --source-id "$source_b"
