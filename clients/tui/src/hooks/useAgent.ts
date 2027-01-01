@@ -1037,7 +1037,8 @@ export function useAgent({
           "Server cancellation did not acknowledge within 10 seconds.",
         );
         retryTargetRef.current = null;
-        addSystemEvent("Cancelled.");
+        // A rollback acknowledgement does not establish that background activity stopped.
+        addSystemEvent("Cancellation request acknowledged. Background activity may still be running.");
       } catch (error) {
         stream?.abort();
         const hint = retryTargetRef.current
