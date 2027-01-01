@@ -1,20 +1,7 @@
 """LiteLLM custom handler for Codex / ChatGPT OAuth authentication.
 
-Uses the Codex CLI credential store as the source of truth:
-``~/.codex/auth.json`` (or ``CODEX_AUTH_PATH`` / ``CODEX_HOME``). Unlike
-LiteLLM's native ``chatgpt`` provider — which keeps a parallel store at
-``~/.config/litellm/chatgpt/auth.json`` and requires a manual ``codex
-login`` re-import — this handler reads and writes the same file Codex CLI
-itself uses, so a refresh on either side is visible to both.
-
-Key behaviors:
-  - ``FileBackedCache`` watches ``auth.json`` mtime so a host-side
-    ``codex login`` is picked up by the running container without restart.
-  - Refreshes are written back atomically (temp + rename, 0o600) so a
-    racing host reader never sees a partial file.
-  - 401 from chatgpt.com triggers a single forced refresh + replay; if the
-    second attempt also 401s, raise ``AuthenticationError`` with the
-    response body so the user knows to rerun ``codex login``.
+Only the host Codex CLI rotates credentials. Reload the proxy after an
+atomic host replacement if a file bind still refers to the old file.
 
 Registration: dispatched from ``auth_handler.py`` via the ``auth/gpt-*``
 model prefix.
@@ -25,7 +12,6 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import AsyncIterator, Iterator
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -39,16 +25,11 @@ from oauth_token_store import (
     FileBackedCache,
     decode_jwt_payload,
     is_jwt_expired,
-    oauth_refresh_request,
     read_json_file,
     with_retry_on_401,
-    write_json_atomic,
 )
 
-CHATGPT_AUTH_BASE = "https://auth.openai.com"
-CHATGPT_OAUTH_TOKEN_URL = f"{CHATGPT_AUTH_BASE}/oauth/token"
 CHATGPT_API_BASE = "https://chatgpt.com/backend-api/codex"
-CHATGPT_CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann"
 
 DEFAULT_ORIGINATOR = "codex_cli_rs"
 DEFAULT_USER_AGENT = "codex_cli_rs/0.0.0 (Unknown 0; unknown) unknown"
@@ -112,16 +93,6 @@ def _read_auth() -> dict[str, Any]:
     return auth
 
 
-def _write_auth(auth: dict[str, Any]) -> None:
-    """Persist auth back to the Codex CLI store and refresh the cache key."""
-    path = _codex_auth_path()
-    write_json_atomic(path, auth)
-    # Even if the on-disk write failed (read-only mount), keep the
-    # in-process cache up to date so the rest of the container session
-    # uses the refreshed token.
-    _auth_cache.replace(auth)
-
-
 def _extract_account_id(id_token: str | None, access_token: str | None) -> str | None:
     for token in (id_token, access_token):
         auth_claims = decode_jwt_payload(token).get("https://api.openai.com/auth")
@@ -132,50 +103,17 @@ def _extract_account_id(id_token: str | None, access_token: str | None) -> str |
     return None
 
 
-def _refresh_tokens(auth: dict[str, Any]) -> dict[str, Any]:
-    tokens = auth["tokens"]
-    data = oauth_refresh_request(
-        CHATGPT_OAUTH_TOKEN_URL,
-        {
-            "client_id": CHATGPT_CLIENT_ID,
-            "grant_type": "refresh_token",
-            "refresh_token": tokens["refresh_token"],
-            "scope": "openid profile email",
-        },
-        provider_label="auth",
-    )
-    access_token = data.get("access_token")
-    id_token = data.get("id_token")
-    if not access_token or not id_token:
-        # Never interpolate the raw token response (it carries access /
-        # refresh / id tokens). Report only the names of the fields that are
-        # expected but absent / empty.
-        missing = [name for name in ("access_token", "id_token") if not data.get(name)]
-        raise litellm.AuthenticationError(
-            message="Codex ChatGPT refresh response missing fields: " + ", ".join(missing),
-            model="auth",
-            llm_provider="auth",
-        )
-
-    tokens["access_token"] = access_token
-    tokens["id_token"] = id_token
-    tokens["refresh_token"] = data.get("refresh_token", tokens["refresh_token"])
-    account_id = _extract_account_id(id_token, access_token)
-    if account_id:
-        tokens["account_id"] = account_id
-    auth["auth_mode"] = "chatgpt"
-    auth["last_refresh"] = datetime.now(UTC).isoformat().replace("+00:00", "Z")
-    _write_auth(auth)
-    return auth
-
-
 def get_codex_access_token(force_refresh: bool = False) -> tuple[str, str | None]:
     """Return ``(access_token, account_id)`` ready for header injection."""
     auth = _read_auth()
     token = auth["tokens"]["access_token"]
     if force_refresh or is_jwt_expired(token, skew_seconds=DEFAULT_JWT_SKEW_SECONDS):
-        auth = _refresh_tokens(auth)
-        token = auth["tokens"]["access_token"]
+        _auth_cache.invalidate()
+        raise litellm.AuthenticationError(
+            message="Run 'codex login' on the host and restart the proxy to reload credentials.",
+            model="auth",
+            llm_provider="auth",
+        )
     tokens = auth["tokens"]
     account_id = tokens.get("account_id") or _extract_account_id(tokens.get("id_token"), token)
     return token, account_id

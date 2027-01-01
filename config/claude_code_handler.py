@@ -6,9 +6,8 @@ Supports all Anthropic subscription tiers:
   - Claude Max       — Opus/Sonnet/Haiku, 20x higher rate limits
   - Claude Team/Enterprise — organization-managed OAuth tokens
 
-The handler reads OAuth tokens from Claude Code CLI credential stores,
-auto-refreshes expired tokens, and spoofs Claude Code request headers
-so requests are indistinguishable from the native CLI.
+Only the host CLI renews credentials. This handler reads the visible file
+and never exchanges or writes refresh tokens.
 
 This file is mounted into the LiteLLM container alongside litellm.yaml.
 No dependency on the ``decepticon`` package — it depends only on the
@@ -25,7 +24,6 @@ from __future__ import annotations
 
 import json
 import os
-import time
 from collections.abc import AsyncIterator, Iterable, Iterator
 from pathlib import Path
 from typing import Any
@@ -40,10 +38,8 @@ from oauth_token_store import (
     DEFAULT_REFRESH_BUFFER_SECONDS,
     FileBackedCache,
     is_timestamp_expired,
-    oauth_refresh_request,
     read_json_file,
     with_retry_on_401,
-    write_json_atomic,
 )
 
 # ── Token storage ────────────────────────────────────────────────────
@@ -58,9 +54,7 @@ CREDENTIALS_PATH = Path(
 )
 LEGACY_CREDENTIALS_PATH = Path(os.path.expanduser("~/.config/anthropic/q/tokens.json"))
 
-TOKEN_URL = "https://platform.claude.com/v1/oauth/token"
 ANTHROPIC_API_BASE = "https://api.anthropic.com"
-CLIENT_ID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
 
 OAUTH_TOKEN_PATTERN = "sk-ant-oat01-"
 
@@ -141,112 +135,26 @@ def _load_tokens() -> dict[str, Any] | None:
     return _credentials_cache.get()
 
 
-def _refresh_token(tokens: dict[str, Any]) -> dict[str, Any]:
-    """Synchronously refresh an expired token via the platform OAuth endpoint."""
-    previous = read_json_file(CREDENTIALS_PATH)
-    data = oauth_refresh_request(
-        TOKEN_URL,
-        {
-            "grant_type": "refresh_token",
-            "refresh_token": tokens["refreshToken"],
-            "client_id": CLIENT_ID,
-        },
-        json_body=True,
-        timeout=30,
-        provider_label="auth",
-    )
-    # The refresh endpoint normally returns access_token; a malformed or
-    # error-shaped response would otherwise blow up with a raw KeyError.
-    # Never interpolate ``data`` here — it carries the freshly minted
-    # access / refresh tokens. Report only the missing field name.
-    access_token = data.get("access_token")
-    if not access_token:
+def get_access_token(force_refresh: bool = False) -> str:
+    """Read host-owned credentials. Never rotate the host refresh token."""
+    if force_refresh:
+        _credentials_cache.invalidate()
+    tokens = _load_tokens()
+    if (
+        force_refresh
+        or tokens is None
+        or is_timestamp_expired(
+            tokens.get("expiresAt"), buffer_seconds=DEFAULT_REFRESH_BUFFER_SECONDS
+        )
+    ):
         raise litellm.AuthenticationError(
             message=(
-                "Claude Code token refresh response missing field: access_token. "
-                "Run 'claude /login' and retry."
+                "Renew Claude Code credentials on the host and restart the proxy "
+                "to pick up the current file. If using an environment token, update it."
             ),
             model="auth",
             llm_provider="auth",
         )
-
-    now = time.time()
-    new_tokens = {
-        "accessToken": access_token,
-        "refreshToken": data.get("refresh_token") or tokens["refreshToken"],
-        "expiresAt": int(now + (data.get("expires_in") or 3600)),
-        "scopes": (data.get("scope") or "").split(),
-        "updatedAt": int(now * 1000),
-    }
-
-    # Keep non-OAuth fields and the nested credential shape used by the host CLI.
-    # Do not knowingly replace a changed login. This comparison is not a
-    # cross-process lock and cannot see a replacement hidden by a bind mount.
-    document = read_json_file(CREDENTIALS_PATH)
-    if document != previous:
-        _credentials_cache.invalidate()
-        if document is not None and (current := _normalize_credentials(document)) is not None:
-            return current
-        raise litellm.AuthenticationError(
-            message="Claude Code credentials changed during refresh. Run 'claude /login' and retry.",
-            model="auth",
-            llm_provider="auth",
-        )
-    if document is None:
-        document = new_tokens
-    elif (
-        isinstance(nested := document.get("claudeAiOauth"), dict)
-        and _normalize_credentials(document) is nested
-    ):
-        new_tokens["expiresAt"] *= 1000
-        document["claudeAiOauth"] = {**nested, **new_tokens}
-    else:
-        document.update(new_tokens)
-    write_json_atomic(CREDENTIALS_PATH, document)
-    _credentials_cache.replace(new_tokens)
-    return new_tokens
-
-
-def get_access_token(force_refresh: bool = False) -> str:
-    """Return a valid access token, refreshing on demand.
-
-    Resolution order:
-      1. ``ANTHROPIC_OAUTH_TOKEN`` env override (never refreshed).
-      2. Cached / on-disk tokens; if expired or ``force_refresh`` is True,
-         call the platform refresh endpoint and persist the new tokens.
-
-    ``force_refresh`` is set by the 401 retry wrapper when the upstream
-    rejects a previously-cached token. We bypass the timestamp check in
-    that case because the wallclock TTL may be ahead of the server's
-    revocation state.
-    """
-    if force_refresh:
-        _credentials_cache.invalidate()
-
-    tokens = _load_tokens()
-    if tokens is None:
-        raise litellm.AuthenticationError(
-            message="No Claude Code OAuth tokens found. Run 'decepticon onboard' to authenticate.",
-            model="auth",
-            llm_provider="auth",
-        )
-
-    # ANTHROPIC_OAUTH_TOKEN override carries expiresAt=0 → never expires.
-    if force_refresh and tokens.get("refreshToken"):
-        tokens = _refresh_token(tokens)
-    elif is_timestamp_expired(
-        tokens.get("expiresAt"), buffer_seconds=DEFAULT_REFRESH_BUFFER_SECONDS
-    ):
-        # Re-read from disk — Claude Code may have already refreshed the token.
-        _credentials_cache.invalidate()
-        fresh = _load_tokens()
-        if fresh is not None and not is_timestamp_expired(
-            fresh.get("expiresAt"), buffer_seconds=DEFAULT_REFRESH_BUFFER_SECONDS
-        ):
-            tokens = fresh
-        elif tokens.get("refreshToken"):
-            tokens = _refresh_token(tokens)
-
     return tokens["accessToken"]
 
 
