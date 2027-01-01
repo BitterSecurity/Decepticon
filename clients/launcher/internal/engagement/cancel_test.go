@@ -3,6 +3,7 @@ package engagement
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -130,5 +131,51 @@ func TestCancelRunDoesNotEchoServerBody(t *testing.T) {
 	err := CancelRun(context.Background(), server.Client(), server.URL, "thread", "run")
 	if err == nil || err.Error() != "run cancel returned HTTP 403" {
 		t.Fatal("cancel failure should report only the HTTP status")
+	}
+}
+func TestFindBusyThreadRequiresExplicitEmptyListForIdle(t *testing.T) {
+	for _, reply := range []string{
+		"null", "[{}]", "[null]", `[{"thread_id":""}]`, `[{"thread_id":"private-value"}]`,
+		"[] []", "[] trailing", "[]" + strings.Repeat(" ", 8<<20),
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.WriteString(w, reply)
+		}))
+		thread, err := FindBusyThread(context.Background(), server.Client(), server.URL)
+		server.Close()
+		if err == nil || thread != "" {
+			t.Errorf("invalid busy response of length %d accepted", len(reply))
+		}
+		if err != nil && strings.Contains(err.Error(), "private-value") {
+			t.Error("server data in error")
+		}
+	}
+}
+func TestFindBusyThreadReturnsTheBusyIDOrEmpty(t *testing.T) {
+	busy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/threads/search" || r.Method != http.MethodPost {
+			http.NotFound(w, r)
+			return
+		}
+		body, _ := io.ReadAll(r.Body)
+		if !strings.Contains(string(body), `"busy"`) {
+			http.Error(w, "expected a busy-status search", http.StatusBadRequest)
+			return
+		}
+		_, _ = w.Write([]byte(`[{"thread_id":"01a16679-e6af-4d09-a238-57ae6af4e79c"}]`))
+	}))
+	t.Cleanup(busy.Close)
+	thread, err := FindBusyThread(context.Background(), busy.Client(), busy.URL)
+	if err != nil || thread != "01a16679-e6af-4d09-a238-57ae6af4e79c" {
+		t.Fatalf("busy thread = %q, %v", thread, err)
+	}
+
+	idle := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`[]`))
+	}))
+	t.Cleanup(idle.Close)
+	thread, err = FindBusyThread(context.Background(), idle.Client(), idle.URL)
+	if err != nil || thread != "" {
+		t.Fatalf("idle search = %q, %v", thread, err)
 	}
 }

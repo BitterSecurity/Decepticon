@@ -41,6 +41,7 @@ dated version section and add a comparison link.
 - Merged adding direct demo links for mobile clients that hide embedded video players in all three READMEs ([PR #2278](https://github.com/BitterSecurity/Decepticon/pull/2278)).
 - Merged grouping both videos under one Demo heading in all three READMEs ([PR #2267](https://github.com/BitterSecurity/Decepticon/pull/2267)).
 - Changelog sync review for platform checks, setup and telemetry ([PR #2283](https://github.com/BitterSecurity/Decepticon/pull/2283)).
+- Proposed refusing to infer an idle workspace from incomplete or invalid thread search responses ([PR #2339](https://github.com/BitterSecurity/Decepticon/pull/2339)).
 - Changelog sync review for cancellation and validation fixes ([PR #2288](https://github.com/BitterSecurity/Decepticon/pull/2288)).
 - Changelog sync review for OSS safety and interface fixes ([PR #2304](https://github.com/BitterSecurity/Decepticon/pull/2304)).
 - Changelog sync review for cancellation privacy ([PR #2308](https://github.com/BitterSecurity/Decepticon/pull/2308)).
