@@ -419,19 +419,19 @@ async fn seed_search_with_opts(
     .unwrap();
 }
 
-fn prerequisite_files() -> [(&'static str, &'static str); 5] {
+fn prerequisite_files(registry: &str) -> [(&'static str, &str); 5] {
     [
         ("plan/mission.md", "mission"),
         ("recon/SUMMARY.md", "recon"),
         ("findings/info_observations-and-negative-results.md", "info"),
         ("findings/objective-results.md", "results"),
-        ("plan/artifact-registry.json", "{}"),
+        ("plan/artifact-registry.json", registry),
     ]
 }
 
 fn write_prerequisite_artifacts(root: &std::path::Path) {
     let base = root.join("workspace/run-a");
-    for (relative, body) in prerequisite_files() {
+    for (relative, body) in prerequisite_files(&created_registry()) {
         let path = base.join(relative);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         if !path.exists() {
@@ -443,7 +443,7 @@ fn write_prerequisite_artifacts(root: &std::path::Path) {
 async fn seed_prerequisite_state_files(saver: &Saver, thread: &str) {
     let seed = Arc::new(seed_graph());
     let mut files = serde_json::Map::new();
-    for (relative, body) in prerequisite_files() {
+    for (relative, body) in prerequisite_files(&created_registry()) {
         files.insert(
             format!("/workspace/run-a/{relative}"),
             json!({"content": body, "encoding": "utf-8"}),
