@@ -437,6 +437,8 @@ async def _cancel_run_fail_closed(request: Any) -> Response:
     from langgraph_runtime.ops import Runs
 
     sub = await Runs.Stream.subscribe(run_id, thread_id)
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + confirm_timeout_secs()
     try:
         async with connect() as conn:
             await Runs.cancel(
@@ -446,19 +448,33 @@ async def _cancel_run_fail_closed(request: Any) -> Response:
                 thread_id=thread_id,
                 reason=f"{action} requested via POST /threads/{{thread_id}}/runs/{{run_id}}/cancel",
             )
-    except Exception:
-        await sub.__aexit__(None, None, None)
-        raise
-    try:
-        async for _mode, _chunk, _meta in Runs.Stream.join(
-            run_id,
-            stream_channel=sub,
-            thread_id=thread_id,
-        ):
-            pass
+        remaining = deadline - loop.time()
+        if remaining <= 0:
+            return Response(status_code=202)
+        try:
+            await asyncio.wait_for(
+                _drain_run_stream(run_id, thread_id, sub),
+                timeout=remaining,
+            )
+        except TimeoutError:
+            return Response(status_code=202)
     finally:
         await sub.__aexit__(None, None, None)
 
-    if await confirm_run_stopped(str(run_id)):
+    remaining = deadline - loop.time()
+    if remaining <= 0:
+        return Response(status_code=202)
+    if await confirm_run_stopped(str(run_id), timeout=remaining):
         return Response(status_code=200)
     return Response(status_code=202)
+
+
+async def _drain_run_stream(run_id: Any, thread_id: Any, sub: Any) -> None:
+    from langgraph_runtime.ops import Runs
+
+    async for _mode, _chunk, _meta in Runs.Stream.join(
+        run_id,
+        stream_channel=sub,
+        thread_id=thread_id,
+    ):
+        pass
