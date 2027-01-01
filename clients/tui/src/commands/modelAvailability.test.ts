@@ -150,8 +150,8 @@ it("rejects placeholder OAuth env tokens", () => {
     { DECEPTICON_AUTH_CLAUDE_CODE: "true", ANTHROPIC_OAUTH_TOKEN: "x".repeat(30) })).toBe(true);
   // Empty token stays neutral: the credential file lives on the host.
   expect(isConfiguredModel("auth/claude-sonnet-5", { DECEPTICON_AUTH_CLAUDE_CODE: "true" })).toBe(true);
-  expect(isConfiguredModel("grok-sub/grok-4.3", { DECEPTICON_AUTH_GROK: "true" })).toBe(true);
-  expect(isConfiguredModel("grok-sub/grok-4.3", {})).toBe(false);
+  expect(isConfiguredModel("grok-sub/grok-4.7", { DECEPTICON_AUTH_GROK: "true" })).toBe(true);
+  expect(isConfiguredModel("grok-sub/grok-4.7", {})).toBe(false);
   expect(isConfiguredModel("gemini-sub/gemini-2.5-pro",
     { DECEPTICON_AUTH_GEMINI: "true", GEMINI_ACCESS_TOKEN: "your-gemini-access-token-here" })).toBe(false);
   expect(isConfiguredModel("copilot/gpt-5.5",

@@ -154,7 +154,7 @@ func TestDesktopSubscriptionRuntimeRoutesWithoutCopiedCredential(t *testing.T) {
 	}{
 		{"chatgpt", "auth/gpt-5.6-sol", "DECEPTICON_AUTH_CHATGPT: 'true'"},
 		{"claude_code", "auth/claude-sonnet-5-5", "DECEPTICON_AUTH_CLAUDE_CODE: 'true'"},
-		{"grok", "grok-sub/grok-4.3", "DECEPTICON_AUTH_GROK: 'true'"},
+		{"grok", "grok-sub/grok-4.7", "DECEPTICON_AUTH_GROK: 'true'"},
 	} {
 		t.Run(tc.provider, func(t *testing.T) {
 			t.Setenv("DECEPTICON_DESKTOP_PROVIDER", tc.provider)

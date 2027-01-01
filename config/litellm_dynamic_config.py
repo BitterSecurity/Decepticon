@@ -964,8 +964,8 @@ _SUBSCRIPTION_SHADOW_PRICING: dict[str, tuple[float, float]] = {
     "copilot/claude-sonnet-4-6": (0.000003, 0.000015),
     "copilot/gpt-5.4-mini": (0.00000075, 0.0000045),
     "copilot/gpt-5.3-codex": (0.00000175, 0.000014),
-    "grok-sub/grok-4.3": (0.00000125, 0.0000025),
-    "grok-sub/grok-4-1-fast-reasoning": (0.0000002, 0.0000005),
+    "grok-sub/grok-4.7": (0.000002, 0.000006),
+    "grok-sub/grok-4.6": (0.000002, 0.000006),
     "pplx-sub/sonar-pro": (0.000003, 0.000015),
     "pplx-sub/sonar": (0.000001, 0.000001),
 }
@@ -1092,17 +1092,17 @@ _SUBSCRIPTION_ROUTES: dict[str, list[dict[str, Any]]] = {
         },
     ],
     "DECEPTICON_AUTH_GROK": [
-        # grok-3 / grok-3-mini retired by xAI on 2026-05-15. Replaced
-        # with the current production lineup: grok-4.3 (flagship) and
-        # grok-4-1-fast-reasoning (cost-efficient MID). Both slugs are
-        # NOT in ``open_ai_chat_completion_models`` so no sentinel needed.
+        # grok-3 / grok-3-mini retired by xAI on 2026-05-15. HIGH and MID
+        # follow the LiteLLM xAI cost map names grok-4.7 and grok-4.6.
+        # Both slugs are NOT in ``open_ai_chat_completion_models`` so no
+        # sentinel needed.
         {
-            "model_name": "grok-sub/grok-4.3",
-            "litellm_params": {"model": "grok-sub/grok-4.3"},
+            "model_name": "grok-sub/grok-4.7",
+            "litellm_params": {"model": "grok-sub/grok-4.7"},
         },
         {
-            "model_name": "grok-sub/grok-4-1-fast-reasoning",
-            "litellm_params": {"model": "grok-sub/grok-4-1-fast-reasoning"},
+            "model_name": "grok-sub/grok-4.6",
+            "litellm_params": {"model": "grok-sub/grok-4.6"},
         },
     ],
     "DECEPTICON_AUTH_PERPLEXITY": [
@@ -1125,7 +1125,7 @@ _SUBSCRIPTION_FALLBACKS: dict[str, list[dict[str, list[str]]]] = {
         {"copilot/claude-sonnet-4-6": ["copilot/gpt-5.4-mini"]},
     ],
     "DECEPTICON_AUTH_GROK": [
-        {"grok-sub/grok-4.3": ["grok-sub/grok-4-1-fast-reasoning"]},
+        {"grok-sub/grok-4.7": ["grok-sub/grok-4.6"]},
     ],
     "DECEPTICON_AUTH_PERPLEXITY": [
         {"pplx-sub/sonar-pro": ["pplx-sub/sonar"]},

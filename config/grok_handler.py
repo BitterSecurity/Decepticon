@@ -14,7 +14,7 @@ Subscription inference goes to the Grok CLI chat proxy
 (``https://cli-chat-proxy.grok.com/v1/chat/completions``), not the
 pay-as-you-go ``api.x.ai`` developer API.
 
-Model names: grok-sub/grok-4.3, grok-sub/grok-4-1-fast-reasoning, etc.
+Model names: grok-sub/grok-4.7, grok-sub/grok-4.6, etc.
 The slug after ``grok-sub/`` is forwarded as the upstream model id and as
 ``x-grok-model-override``.
 """

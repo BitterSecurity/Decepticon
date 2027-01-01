@@ -275,8 +275,8 @@
     },
     "grok_oauth": {
       "models": {
-        "high": "grok-sub/grok-4.3",
-        "mid": "grok-sub/grok-4-1-fast-reasoning"
+        "high": "grok-sub/grok-4.7",
+        "mid": "grok-sub/grok-4.6"
       },
       "key_env": null,
       "oauth_flag": "DECEPTICON_AUTH_GROK",

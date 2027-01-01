@@ -88,7 +88,7 @@ const SUPPORTED_MODELS: Record<string, string[]> = {
   "MiniMax": ["minimax/MiniMax-M3", "minimax/MiniMax-M2.7-highspeed"],
   "DeepSeek": ["deepseek/deepseek-v4-pro", "deepseek/deepseek-v4-flash"],
   "xAI Grok API": ["xai/grok-4.3", "xai/grok-4-1-fast-reasoning"],
-  "SuperGrok OAuth": ["grok-sub/grok-4.3", "grok-sub/grok-4-1-fast-reasoning"],
+  "SuperGrok OAuth": ["grok-sub/grok-4.7", "grok-sub/grok-4.6"],
   "Mistral": ["mistral/mistral-large-latest", "mistral/codestral-latest"],
   "OpenRouter": [
     "openrouter/anthropic/claude-opus-4-7",

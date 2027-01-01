@@ -746,7 +746,7 @@ Complete list of all supported LLM providers and their pre-configured models:
 | ChatGPT Pro/Plus/Team | `auth/gpt-5.6-sol`, `auth/gpt-5.6-terra`, `auth/gpt-5.6-luna`, plus GPT-5.5/5.4 routes | OAuth | $20–$200/mo |
 | Gemini Advanced | Gemini 2.5 Pro/Flash | OAuth | $20/mo |
 | Copilot Pro | `copilot/gpt-5.5`, `copilot/claude-sonnet-4-6`, `copilot/gpt-5.4-mini` (+ `copilot/gpt-5.3-codex`) | OAuth | $20/mo |
-| SuperGrok | Grok 4.3, Grok 4-1 Fast Reasoning | OAuth | X Premium+ |
+| SuperGrok | Grok 4.7, Grok 4.6 | OAuth | X Premium+ |
 | Perplexity Pro | Sonar Pro, Sonar | OAuth | $20/mo |
 | **API Key Providers (pay-per-token)** | | | |
 | Anthropic | Claude Opus 5.5, Sonnet 5.5, Haiku 4.5, earlier routes | API key | Per token |

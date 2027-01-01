@@ -44,7 +44,7 @@ Tier × AuthMethod matrix
   nvidia_api       llama-3.3-70b-instruct        nemotron-70b-instruct          llama-3.2-3b-instruct
   xai_api          grok-4.3                      grok-4-1-fast-reasoning        — (falls through)
   copilot_oauth    copilot/gpt-5.5               copilot/claude-sonnet-4-6      copilot/gpt-5.4-mini
-  grok_oauth       grok-sub/grok-4.3             grok-sub/grok-4-1-fast-reasoning — (falls through)
+  grok_oauth       grok-sub/grok-4.7             grok-sub/grok-4.6               — (falls through)
   pplx_oauth       pplx-sub/sonar-pro            pplx-sub/sonar                 — (falls through)
 
 OpenAI-compatible gateways / aggregators (oh-my-pi parity)
@@ -357,8 +357,8 @@ METHOD_MODELS: dict[AuthMethod, dict[Tier, str]] = {
     },
     AuthMethod.GROK_OAUTH: {
         # grok-3 / grok-3-mini retired by xAI on 2026-05-15.
-        Tier.HIGH: "grok-sub/grok-4.3",
-        Tier.MID: "grok-sub/grok-4-1-fast-reasoning",
+        Tier.HIGH: "grok-sub/grok-4.7",
+        Tier.MID: "grok-sub/grok-4.6",
     },
     AuthMethod.PERPLEXITY_OAUTH: {
         Tier.HIGH: "pplx-sub/sonar-pro",

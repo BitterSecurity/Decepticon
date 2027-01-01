@@ -301,7 +301,7 @@ def test_validate_model_name_rejects_other_subscription_prefixes() -> None:
     for slug in (
         "gemini-sub/gemini-2.5-pro",
         "copilot/gpt-5.5",
-        "grok-sub/grok-4.3",
+        "grok-sub/grok-4.7",
         "pplx-sub/sonar",
     ):
         with pytest.raises(ValueError, match="not allowed as dynamic API-key model routes"):
@@ -1436,3 +1436,24 @@ def test_subscription_routes_forward_effort_to_their_custom_handlers() -> None:
         if params.get("model", "").startswith("auth/claude-"):
             assert "reasoning_effort" in params.get("allowed_openai_params", [])
     assert not merged.get("litellm_settings", {}).get("drop_params", False)
+
+
+def test_grok_oauth_defaults_register_when_auth_grok_enabled() -> None:
+    from decepticon_core.types.llm import METHOD_MODELS, AuthMethod, Tier  # noqa: PLC0415
+
+    high = METHOD_MODELS[AuthMethod.GROK_OAUTH][Tier.HIGH]
+    mid = METHOD_MODELS[AuthMethod.GROK_OAUTH][Tier.MID]
+    assert high == "grok-sub/grok-4.7"
+    assert mid == "grok-sub/grok-4.6"
+
+    merged = merge_dynamic_models(
+        {"model_list": [], "litellm_settings": {"fallbacks": []}},
+        {"DECEPTICON_AUTH_GROK": "true"},
+    )
+    names = {entry["model_name"] for entry in merged["model_list"]}
+    assert high in names
+    assert mid in names
+    assert "grok-sub/grok-4.3" not in names
+    assert "grok-sub/grok-4-1-fast-reasoning" not in names
+    fallbacks = merged.get("litellm_settings", {}).get("fallbacks", [])
+    assert {high: [mid]} in fallbacks

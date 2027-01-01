@@ -336,7 +336,7 @@ class TestSessionExchangeHardening:
     ("mod", "handler", "model"),
     [
         (copilot, copilot.copilot_handler_instance, "copilot/gpt-5"),
-        (grok, grok.grok_sub_handler_instance, "grok-sub/grok-4.3"),
+        (grok, grok.grok_sub_handler_instance, "grok-sub/grok-4.7"),
         (gemini, gemini.gemini_sub_handler_instance, "gemini-sub/gemini-2.5-pro"),
         (perplexity, perplexity.perplexity_sub_handler_instance, "pplx-sub/sonar-pro"),
     ],
@@ -698,13 +698,13 @@ class TestGrokCLISubscription:
             lambda send, **k: send(False),
         )
         grok.grok_sub_handler_instance.completion(
-            model="grok-sub/grok-4.3",
+            model="grok-sub/grok-4.7",
             messages=[{"role": "user", "content": "hi"}],
             api_base="https://api.x.ai",
         )
         assert captured["url"] == "https://cli-chat-proxy.grok.com/v1/chat/completions"
         assert captured["headers"]["X-XAI-Token-Auth"] == "xai-grok-cli"
-        assert captured["headers"]["x-grok-model-override"] == "grok-4.3"
+        assert captured["headers"]["x-grok-model-override"] == "grok-4.7"
         assert captured["json"]["stream"] is True
         assert "api.x.ai" not in captured["url"]
 
@@ -717,7 +717,7 @@ class TestGrokCLISubscription:
                     "data: [DONE]",
                 ]
             ),
-            "grok-4.3",
+            "grok-4.7",
             200,
         )
         assert payload["choices"][0]["message"]["content"] == "Hello"
