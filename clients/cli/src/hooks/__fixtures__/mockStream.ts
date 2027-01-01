@@ -91,6 +91,7 @@ export type MockClient = {
   runs: {
     stream: ReturnType<typeof vi.fn>;
     cancel: ReturnType<typeof vi.fn>;
+    fetch: ReturnType<typeof vi.fn>;
   };
 };
 
@@ -106,6 +107,7 @@ export function createMockClient(): MockClient {
     runs: {
       stream: vi.fn(() => createMockStream([])),
       cancel: vi.fn(async () => {}),
+      fetch: vi.fn(async () => [undefined, new Response(null, { status: 200 })]),
     },
   };
 }

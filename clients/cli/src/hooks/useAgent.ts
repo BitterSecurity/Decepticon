@@ -33,6 +33,7 @@ import { rolePurpose, type RolePurpose } from "../commands/rolePurpose.js";
 import { assertRedApproved } from "../commands/planMode.js";
 import { readRunControls, runControlInput, runtimeEvent, type RuntimeStatus } from "../utils/runControls.js";
 import { recoverStream } from "../utils/streamRecovery.js";
+import { requestConfirmedPause, type PauseCancelClient } from "../utils/pauseCancel.js";
 import { LiveMessageText } from "../utils/liveMessageText.js";
 
 function workflowSetting(name: string, version = false): string | undefined {
@@ -827,7 +828,7 @@ export function useAgent({
       let timeout: ReturnType<typeof setTimeout> | undefined;
       try {
         await Promise.race([
-          clientRef.current.runs.cancel(threadId, runId, true, "interrupt", { signal: controller.signal }),
+          requestConfirmedPause(clientRef.current as unknown as PauseCancelClient, threadId, runId, controller.signal),
           new Promise<never>((_resolve, reject) => {
             timeout = setTimeout(() => {
               const error = new DOMException("TimeoutError: server pause did not acknowledge within 10 seconds.", "TimeoutError");

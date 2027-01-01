@@ -841,7 +841,7 @@ describe("useAgent — engagement handoff lifecycle", () => {
     const stream = createControllableStream();
     (mockState.client!.runs.stream as Mock).mockReturnValueOnce(stream);
     let acknowledge = () => {};
-    (mockState.client!.runs.cancel as Mock).mockImplementationOnce(() => new Promise<void>((resolve) => { acknowledge = resolve; }));
+    (mockState.client!.runs.fetch as Mock).mockImplementationOnce(() => new Promise<[undefined, Response]>((resolve) => { acknowledge = () => resolve([undefined, new Response(null, { status: 200 })]); }));
     const { result } = renderHook(() => useAgent());
     act(() => result.current.submit("plan"));
     await act(async () => { await vi.runAllTimersAsync(); await stream.emit({ event: "metadata", data: { run_id: "plan-run" } }); });
@@ -852,7 +852,7 @@ describe("useAgent — engagement handoff lifecycle", () => {
     expect(result.current.assistantId).toBe("soundwave");
     await act(async () => { acknowledge(); await switching; });
     expect(result.current.assistantId).toBe("autobot");
-    expect(mockState.client!.runs.cancel).toHaveBeenCalledWith(expect.any(String), "plan-run", true, "interrupt", expect.objectContaining({ signal: expect.any(AbortSignal) }));
+    expect(mockState.client!.runs.fetch).toHaveBeenCalledWith(expect.stringContaining("/runs/plan-run/cancel"), expect.objectContaining({ method: "POST", params: { wait: "1", action: "interrupt" }, withResponse: true, signal: expect.any(AbortSignal) }));
     await act(async () => { await stream.emit({ event: "values", data: { messages: [{ type: "ai", content: "late plan" }] } }); stream.end(); });
     expect(result.current.events.some((event) => event.content === "late plan")).toBe(false);
     await act(async () => { await result.current.selectAssistant("soundwave"); });
@@ -863,7 +863,7 @@ describe("useAgent — engagement handoff lifecycle", () => {
   it.each(["autobot", "soundwave"])("keeps the active mode and never commits %s when server interruption fails", async (next) => {
     const stream = createControllableStream();
     (mockState.client!.runs.stream as Mock).mockReturnValueOnce(stream);
-    (mockState.client!.runs.cancel as Mock).mockRejectedValueOnce(new Error("pause unavailable"));
+    (mockState.client!.runs.fetch as Mock).mockRejectedValueOnce(new Error("pause unavailable"));
     const { result } = renderHook(() => useAgent());
     act(() => result.current.submit("plan"));
     await act(async () => { await vi.runAllTimersAsync(); await stream.emit({ event: "metadata", data: { run_id: "plan-run" } }); });
@@ -939,9 +939,9 @@ describe("useAgent — engagement handoff lifecycle", () => {
     let switching: Promise<boolean> | boolean = false;
     act(() => { switching = result.current.selectAssistant("autobot"); });
     await act(async () => { expect(await result.current.selectAssistant("decepticon")).toBe(false); });
-    expect(mockState.client!.runs.cancel).not.toHaveBeenCalled();
+    expect(mockState.client!.runs.fetch).not.toHaveBeenCalled();
     await act(async () => { await stream.emit({ event: "metadata", data: { run_id: "late-run" } }); await switching; });
-    expect(mockState.client!.runs.cancel).toHaveBeenCalledWith(expect.any(String), "late-run", true, "interrupt", expect.objectContaining({ signal: expect.any(AbortSignal) }));
+    expect(mockState.client!.runs.fetch).toHaveBeenCalledWith(expect.stringContaining("/runs/late-run/cancel"), expect.objectContaining({ method: "POST", params: { wait: "1", action: "interrupt" }, withResponse: true, signal: expect.any(AbortSignal) }));
     expect(result.current.assistantId).toBe("autobot");
     await act(async () => stream.end());
   });
@@ -950,9 +950,9 @@ describe("useAgent — engagement handoff lifecycle", () => {
     const stream = createControllableStream();
     (mockState.client!.runs.stream as Mock).mockReturnValueOnce(stream);
     let cancellationSignal: AbortSignal | undefined;
-    (mockState.client!.runs.cancel as Mock).mockImplementation((_thread: string, _run: string, _wait: boolean, _action: string, options: { signal: AbortSignal }) => {
+    (mockState.client!.runs.fetch as Mock).mockImplementation((_path: string, options: { signal: AbortSignal }) => {
       cancellationSignal = options.signal;
-      return new Promise<void>(() => {});
+      return new Promise(() => {});
     });
     const { result } = renderHook(() => useAgent());
     await act(async () => { result.current.submit("plan"); });
@@ -990,7 +990,7 @@ describe("useAgent — engagement handoff lifecycle", () => {
     await act(async () => { await result.current.selectAssistant("soundwave"); });
     expect(result.current.activeQuestion).toEqual(question);
     expect(result.current.runState).toBe("paused");
-    expect(mockState.client!.runs.cancel).not.toHaveBeenCalled();
+    expect(mockState.client!.runs.fetch).not.toHaveBeenCalled();
   });
 
   it("bounds SDK retry backoff when the cancellation endpoint keeps failing", async () => {
@@ -1003,13 +1003,13 @@ describe("useAgent — engagement handoff lifecycle", () => {
     if (!address || typeof address === "string") throw new TypeError("Expected loopback listener");
     const client = new Client({ apiUrl: `http://127.0.0.1:${address.port}` });
     let cancellationSignal: AbortSignal | undefined;
-    (mockState.client!.runs.cancel as Mock).mockImplementation((thread: string, run: string, wait: boolean, action: "interrupt", options: { signal: AbortSignal }) => {
+    (mockState.client!.runs.fetch as Mock).mockImplementation((path: string, options: { signal: AbortSignal; method: string; params: Record<string, string>; withResponse: true }) => {
       cancellationSignal = options.signal;
       // Node fetch requires its own AbortSignal rather than jsdom's signal.
       const controller = transferableAbortController();
       const abort = () => controller.abort(options.signal.reason);
       options.signal.addEventListener("abort", abort, { once: true });
-      return client.runs.cancel(thread, run, wait, action, { signal: controller.signal })
+      return (client.runs as unknown as { fetch: (path: string, options: { signal: AbortSignal; method: string; params: Record<string, string>; withResponse: true }) => Promise<[unknown, Response]> }).fetch(path, { ...options, signal: controller.signal })
         .finally(() => options.signal.removeEventListener("abort", abort));
     });
     const stream = createControllableStream();
@@ -1037,6 +1037,47 @@ describe("useAgent — engagement handoff lifecycle", () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   }, 20_000);
+
+  it("does not report paused when wait cancel returns HTTP 202", async () => {
+    vi.useRealTimers();
+    const { Client } = await vi.importActual<typeof import("@langchain/langgraph-sdk")>("@langchain/langgraph-sdk");
+    let requests = 0;
+    const server = createServer((request, response) => {
+      if (request.method === "POST" && request.url?.includes("/cancel")) {
+        requests++;
+        response.writeHead(202).end();
+        return;
+      }
+      response.writeHead(404).end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    if (!address || typeof address === "string") throw new TypeError("Expected loopback listener");
+    const client = new Client({ apiUrl: `http://127.0.0.1:${address.port}` });
+    (mockState.client!.runs.fetch as Mock).mockImplementation((path: string, options: { signal: AbortSignal; method: string; params: Record<string, string>; withResponse: true }) => {
+      const controller = transferableAbortController();
+      const abort = () => controller.abort(options.signal.reason);
+      options.signal.addEventListener("abort", abort, { once: true });
+      return (client.runs as unknown as { fetch: (path: string, options: { signal: AbortSignal; method: string; params: Record<string, string>; withResponse: true }) => Promise<[unknown, Response]> }).fetch(path, { ...options, signal: controller.signal })
+        .finally(() => options.signal.removeEventListener("abort", abort));
+    });
+    const stream = createControllableStream();
+    (mockState.client!.runs.stream as Mock).mockReturnValueOnce(stream);
+    const { result } = renderHook(() => useAgent());
+    try {
+      await act(async () => { result.current.submit("plan"); });
+      await act(async () => { await stream.emit({ event: "metadata", data: { run_id: "leftover-run" } }); });
+      await act(async () => { await result.current.interrupt(); });
+      expect(requests).toBeGreaterThan(0);
+      expect(result.current.runState).toBe("streaming");
+      expect(result.current.events.map((event) => event.content)).not.toContain("Paused. Type /resume to continue, or send a new message.");
+      expect(result.current.error).toMatch(/unconfirmed|202|leftover/i);
+    } finally {
+      await act(async () => stream.end());
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
 
   it.each(["resume", "answerQuestion"] as const)("%s rechecks scope and preserves the Red question when approval became stale", async (method) => {
     const { assertRedApproved } = await import("../commands/planMode.js");
@@ -1093,7 +1134,7 @@ describe("useAgent — engagement handoff lifecycle", () => {
     (mockState.client!.threads.getState as Mock).mockImplementationOnce(() => new Promise((resolve) => { finishState = resolve; }));
     await act(async () => { result.current.resume("yes"); });
     await act(async () => { await result.current.selectAssistant("autobot"); });
-    expect(mockState.client!.runs.cancel).not.toHaveBeenCalled();
+    expect(mockState.client!.runs.fetch).not.toHaveBeenCalled();
     await act(async () => { finishState({ values: {} }); });
     expect(result.current.assistantId).toBe("autobot");
     expect(mockState.client!.runs.stream).toHaveBeenCalledTimes(1);
