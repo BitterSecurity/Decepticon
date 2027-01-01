@@ -55,6 +55,9 @@ func (o scopeOptions) windowDays() int {
 // buildRoeDocument encodes the machine-enforced RoE JSON from the normalized
 // scope lists and options, stamping a now→now+N-day authorized window.
 func buildRoeDocument(slug string, lists scopeLists, opts scopeOptions, now time.Time) ([]byte, error) {
+	if err := checkExclusions(lists, opts); err != nil {
+		return nil, err
+	}
 	now = now.UTC()
 	end := now.AddDate(0, 0, opts.windowDays())
 	document := machineRoeDocument{

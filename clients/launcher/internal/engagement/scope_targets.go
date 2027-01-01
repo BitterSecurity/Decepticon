@@ -173,14 +173,14 @@ func buildScopeLists(targets, outOfScope []string) (scopeLists, error) {
 	if err != nil {
 		return scopeLists{}, err
 	}
-	outScope, droppedOut, err := dedupeScopeTargets(splitScopeTargets(outOfScope))
+	outScope, err := normalizeExclusions(outOfScope)
 	if err != nil {
 		return scopeLists{}, err
 	}
 	if outScope == nil {
 		outScope = []string{}
 	}
-	lists := scopeLists{InScope: inScope, OutOfScope: outScope, Dropped: append(dropped, droppedOut...)}
+	lists := scopeLists{InScope: inScope, OutOfScope: outScope, Dropped: dropped}
 	if len(lists.InScope) == 0 {
 		return lists, fmt.Errorf("engagement scope requires at least one in-scope target")
 	}

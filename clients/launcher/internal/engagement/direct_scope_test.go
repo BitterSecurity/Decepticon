@@ -16,7 +16,7 @@ func TestCreateDirectEngagement_MachineScopeFromCreationData(t *testing.T) {
 	// Given a name and operator-entered targets, without prewritten scope.
 	home := t.TempDir()
 	// When creating the engagement.
-	lists, err := buildScopeLists([]string{"https://example.com/login, *.corp.example.com"}, []string{"secret.corp.example.com"})
+	lists, err := buildScopeLists([]string{"https://example.com/login, *.corp.example.com"}, []string{"secret.other.example.com"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func TestCreateDirectEngagement_MachineScopeFromCreationData(t *testing.T) {
 	if fmt.Sprint(doc.MachineEnforcement.InScope) != fmt.Sprint(want) {
 		t.Fatalf("unexpected in_scope: %v", doc.MachineEnforcement.InScope)
 	}
-	if fmt.Sprint(doc.MachineEnforcement.OutOfScope) != fmt.Sprint([]string{"secret.corp.example.com"}) {
+	if fmt.Sprint(doc.MachineEnforcement.OutOfScope) != fmt.Sprint([]string{"secret.other.example.com"}) {
 		t.Fatalf("unexpected out_of_scope: %v", doc.MachineEnforcement.OutOfScope)
 	}
 	// No "mode" field: post-unification enforcement is unconditional (#1057),
@@ -163,7 +163,19 @@ func TestCreateDirectEngagement_GoldenVectors(t *testing.T) {
 		t.Run(tc.Name, func(t *testing.T) {
 			home := t.TempDir()
 			slug := fmt.Sprintf("vector-%02d", i)
-			if _, err := createDirectEngagement(home, slug, mustLists(t, tc.Targets, tc.OutOfScope), scopeOptions{}, time.Now()); err != nil {
+			lists := mustLists(t, tc.Targets, tc.OutOfScope)
+			if fmt.Sprint(lists.InScope) != fmt.Sprint(tc.InScope) || fmt.Sprint(lists.OutOfScope) != fmt.Sprint(tc.Out) {
+				t.Fatal("normalization drift")
+			}
+			// This vector checks normalization only. Its exclusion overlaps
+			// the wildcard and must never be persisted.
+			if tc.Name == "denylist passes through" {
+				if _, err := createDirectEngagement(home, slug, lists, scopeOptions{}, time.Now()); err == nil {
+					t.Fatal("overlap was persisted")
+				}
+				return
+			}
+			if _, err := createDirectEngagement(home, slug, lists, scopeOptions{}, time.Now()); err != nil {
 				t.Fatalf("create: %v", err)
 			}
 			raw, err := os.ReadFile(filepath.Join(home, "workspace", slug, "plan", "roe.json"))

@@ -815,6 +815,9 @@ func collectScope(slug, targets, outOfScope, verb string, seed scopeOptions, inv
 		return scopeLists{}, scopeOptions{}, err
 	}
 
+	if err := checkExclusions(lists, opts); err != nil {
+		return scopeLists{}, scopeOptions{}, err
+	}
 	title := "Create this engagement?"
 	if verb == "Save" {
 		title = "Save scope changes?"
@@ -888,7 +891,10 @@ func promptScopeOptions(seed scopeOptions) (scopeOptions, error) {
 	if err != nil || days <= 0 {
 		days = seed.windowDays()
 	}
-	forb, _, _ := dedupeScopeTargets(splitScopeTargets([]string{forbidden}))
+	forb, err := normalizeExclusions([]string{forbidden})
+	if err != nil {
+		return scopeOptions{}, err
+	}
 	return scopeOptions{
 		WindowDays:            days,
 		ForbiddenDestinations: forb,
