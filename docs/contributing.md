@@ -1,11 +1,15 @@
 # Contributing
 
+First contribution? [Check the vouch requirements](../CONTRIBUTING.md#first-time-contributors)
+before starting work. Write your request in your own words and wait for
+maintainer approval. PRs from unvouched contributors close automatically,
+including drafts.
+
 For agents, skills, business workflows and client adapters, start with the
 [current extension contract](design/extension-contract.md).
 
 For version selection, local product gates, publication, update channels and
-recovery, follow the [OSS release policy](../RELEASE.md). Add a Proposed entry
-with the PR link to the root [CHAGELOG.md](../CHAGELOG.md). The daily workflow
+recovery, follow the [OSS release policy](../RELEASE.md). The daily workflow
 prepares a correction and missing-entry batch for one protected sync PR; it
 never pushes directly to `main`.
 
@@ -171,11 +175,13 @@ When adding a new agent or tool, add corresponding tests in `packages/decepticon
 2. Create a feature branch from `main`: `git checkout -b feat/your-feature`
 3. Make changes — keep commits focused and descriptive
 4. Run `make quality` and ensure all checks pass
-5. Open a Pull Request against `main`
-6. In the PR description, include:
+5. Prepare a PR description that includes:
    - What changed and why
    - How to test the change
    - Any relevant MITRE ATT&CK technique IDs (for new agent capabilities or skills)
+6. Once vouched, open the pull request against `main`
+7. Add a Proposed entry with the PR link under Unreleased in the root
+   [CHAGELOG.md](../CHAGELOG.md) and push it to the same branch
 
 ---
 
