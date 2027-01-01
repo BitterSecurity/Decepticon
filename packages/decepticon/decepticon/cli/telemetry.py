@@ -27,7 +27,11 @@ from decepticon.telemetry.config import (
 )
 from decepticon.telemetry.sink import TelemetrySink
 
-_CONSENT_NOTICE = """\
+_OPT_OUT_SCOPE = (
+    "Requests to your model provider and optional LangSmith tracing have separate settings."
+)
+
+_CONSENT_NOTICE = f"""\
 Decepticon usage telemetry — what you are consenting to share:
 
   basic     Structural stats (event type, agent, tool, status, bucketed
@@ -52,7 +56,8 @@ The code sets no retention period for events or training exports.
 Turning sharing off does not delete data already sent. See TELEMETRY.md.
 
 Run `decepticon-cli telemetry preview` for a sample of structural events only.
-DO_NOT_TRACK=1 or `telemetry off` disables everything.
+DO_NOT_TRACK=1 or `telemetry off` stops Decepticon usage telemetry.
+{_OPT_OUT_SCOPE}
 """
 
 _SAMPLE_EVENTS = [
@@ -151,6 +156,7 @@ def _off() -> int:
     set_persisted_mode(TelemetryMode.OFF)
     sys.stderr.write(
         "Telemetry disabled (persistent opt-out written).\n"
+        f"{_OPT_OUT_SCOPE}\n"
         "Turning sharing off does not delete data already sent.\n"
         "Any existing install_id stays on this device. Keep it private.\n"
         "See TELEMETRY.md for deletion requests.\n"

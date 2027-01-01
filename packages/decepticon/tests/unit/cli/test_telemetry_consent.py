@@ -63,6 +63,9 @@ def test_enable_reports_saved_preference_when_environment_keeps_telemetry_off(
     assert "Saved 'basic' as your telemetry preference." in notice
     assert "telemetry status" in notice
     assert "Telemetry enabled" not in notice
+    assert "disables everything" not in notice
+    assert "stops Decepticon usage telemetry" in notice
+    assert "model provider and optional LangSmith tracing have separate settings" in notice
 
 
 def test_telemetry_md_carries_the_same_disclosure() -> None:
@@ -131,3 +134,4 @@ def test_opt_out_explains_what_remains_private(
     assert "existing install_id" in receipt.err
     assert "private" in receipt.err
     assert "TELEMETRY.md" in receipt.err
+    assert "model provider and optional LangSmith tracing have separate settings" in receipt.err
