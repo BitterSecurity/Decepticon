@@ -736,3 +736,61 @@ def test_missing_workspace_lock_support_fails_closed(
     with pytest.raises(MaterializationError, match="lock"):
         materialize(committed(initial()), FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
     assert not (tmp_path / "plan/artifact-registry.json").exists()
+
+
+def _committed_finding_body(title: str, slug: str, key: str, body: str) -> ArtifactRegistry:
+    created = create(
+        ArtifactRegistry(),
+        draft().model_copy(update={"title": title, "slug": slug, "body": body}),
+        f"create-{key}",
+    )
+    return committed(created)
+
+
+def _assert_listed_views_match_revisions(workspace: Path) -> None:
+    registry = ArtifactRegistry.model_validate_json(
+        (workspace / "plan/artifact-registry.json").read_bytes()
+    )
+    for artifact in registry.artifacts.values():
+        revision = artifact.revisions[-1]
+        assert (workspace / revision.relative_path).read_text() == revision.markdown
+
+
+def test_shared_workspace_same_view_path_keeps_first_revision_readable(tmp_path: Path) -> None:
+    first = _committed_finding_body("스레드 A 문서", "shared-finding", "a", "# Body A unique")
+    second = _committed_finding_body("스레드 B 문서", "shared-finding", "b", "# Body B unique")
+    first_artifact = list_artifacts(first)[0]
+    second_artifact = list_artifacts(second)[0]
+    assert first_artifact.revisions[-1].relative_path == second_artifact.revisions[-1].relative_path
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    materialize(first, backend)
+    with pytest.raises(MaterializationError, match="conflict"):
+        materialize(second, backend)
+    _assert_listed_views_match_revisions(tmp_path)
+    assert _listed_ids(tmp_path) == {str(first_artifact.document_uuid)}
+    assert not (tmp_path / f"plan/artifacts/{second_artifact.document_uuid}").exists()
+    reopened = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    materialize(first, reopened)
+    _assert_listed_views_match_revisions(tmp_path)
+    assert (tmp_path / first_artifact.revisions[-1].relative_path).read_text() == (
+        first_artifact.revisions[-1].markdown
+    )
+
+
+def test_shared_workspace_views_match_each_revision_after_reopen(tmp_path: Path) -> None:
+    first = _committed_finding_body("스레드 A 문서", "thread-a-finding", "a", "# Body A unique")
+    second = _committed_finding_body("스레드 B 문서", "thread-b-finding", "b", "# Body B unique")
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    materialize(first, backend)
+    materialize(second, backend)
+    expected = {
+        str(list_artifacts(first)[0].document_uuid),
+        str(list_artifacts(second)[0].document_uuid),
+    }
+    assert _listed_ids(tmp_path) == expected
+    _assert_listed_views_match_revisions(tmp_path)
+    reopened = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    materialize(first, reopened)
+    materialize(second, reopened)
+    assert _listed_ids(tmp_path) == expected
+    _assert_listed_views_match_revisions(tmp_path)

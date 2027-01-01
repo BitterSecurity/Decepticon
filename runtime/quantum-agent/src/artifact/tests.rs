@@ -834,3 +834,97 @@ fn host_lock_open_failure_fails_closed() {
     let error = super::storage::acquire_host_lock(&lock).unwrap_err();
     assert!(error.detail.contains("Workspace lock unavailable"));
 }
+
+fn committed_named_body(slug: &str, key: &str, body: &str) -> ArtifactRegistry {
+    let cases = cases();
+    let mut draft: ArtifactDraft = field(&cases, "draft");
+    draft.slug = slug.into();
+    draft.title = slug.into();
+    draft.body = body.into();
+    let created = create(
+        &ArtifactRegistry::default(),
+        draft,
+        &format!("create-{key}"),
+    )
+    .unwrap();
+    let artifact = list_artifacts(&created, None)[0];
+    commit(
+        &created,
+        &CommitRequest {
+            document_uuid: artifact.document_uuid,
+            expected_revision: artifact.revision(),
+            operation_key: format!("commit-{key}"),
+            reason: "handoff".into(),
+        },
+        &field(&cases, "actor"),
+    )
+    .unwrap()
+}
+
+fn assert_listed_views_match_revisions(root: &std::path::Path) {
+    let registry: ArtifactRegistry =
+        serde_json::from_slice(&std::fs::read(run_file(root, REGISTRY_PATH)).unwrap()).unwrap();
+    for artifact in registry.artifacts.values() {
+        let revision = artifact.revisions.last().unwrap();
+        assert_eq!(
+            std::fs::read_to_string(run_file(root, &revision.relative_path)).unwrap(),
+            revision.markdown
+        );
+    }
+}
+
+#[tokio::test]
+async fn shared_workspace_same_view_path_keeps_first_revision_readable() {
+    let root = tempfile::tempdir().unwrap();
+    let backend = filesystem_backend(root.path());
+    let first = committed_named_body("shared-finding", "a", "# Body A unique");
+    let second = committed_named_body("shared-finding", "b", "# Body B unique");
+    let first_artifact = list_artifacts(&first, None)[0];
+    let second_artifact = list_artifacts(&second, None)[0];
+    assert_eq!(
+        first_artifact.revisions.last().unwrap().relative_path,
+        second_artifact.revisions.last().unwrap().relative_path
+    );
+    let mut cx = BackendCx::new(&workspace_state(), None, None);
+    materialize(&first, &backend, &mut cx).await.unwrap();
+    let error = materialize(&second, &backend, &mut cx).await.unwrap_err();
+    assert!(error.detail.contains("conflict"));
+    assert_listed_views_match_revisions(root.path());
+    assert_eq!(
+        listed_ids(root.path()),
+        vec![first_artifact.document_uuid.to_string()]
+    );
+    assert!(
+        !run_file(
+            root.path(),
+            &format!("plan/artifacts/{}", second_artifact.document_uuid)
+        )
+        .exists()
+    );
+    materialize(&first, &backend, &mut cx).await.unwrap();
+    assert_listed_views_match_revisions(root.path());
+}
+
+#[tokio::test]
+async fn shared_workspace_views_match_each_revision_after_reopen() {
+    let root = tempfile::tempdir().unwrap();
+    let backend = filesystem_backend(root.path());
+    let first = committed_named_body("thread-a-finding", "a", "# Body A unique");
+    let second = committed_named_body("thread-b-finding", "b", "# Body B unique");
+    let mut expected: Vec<_> = first
+        .artifacts
+        .keys()
+        .chain(second.artifacts.keys())
+        .cloned()
+        .collect();
+    expected.sort();
+    let mut cx = BackendCx::new(&workspace_state(), None, None);
+    materialize(&first, &backend, &mut cx).await.unwrap();
+    materialize(&second, &backend, &mut cx).await.unwrap();
+    assert_eq!(listed_ids(root.path()), expected);
+    assert_listed_views_match_revisions(root.path());
+    materialize(&first, &backend, &mut cx).await.unwrap();
+    materialize(&second, &backend, &mut cx).await.unwrap();
+    assert_eq!(listed_ids(root.path()), expected);
+    assert_listed_views_match_revisions(root.path());
+}
