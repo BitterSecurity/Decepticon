@@ -11,6 +11,7 @@ in the root [CHAGELOG.md](../CHAGELOG.md).
 | --- | --- |
 | Install and start | [Getting started](getting-started.md), [setup](setup-guide.md) |
 | Review data sharing | [Telemetry and consent](../TELEMETRY.md), [retention and deletion requests](../TELEMETRY.md#where-it-goes-and-for-how-long) |
+| Review retained files | [Local data after uninstall](cli-reference.md#local-data-after-uninstall) |
 | Use the terminal | [CLI reference](cli-reference.md), [runtime controls](runtime-controls.md) |
 | Operate an engagement | [Engagement workflow](engagement-workflow.md), [RoE provisioning](roe-provisioning.md) |
 | Observe Blue Cell | [Blue Cell](features/blue-cell.md) |
