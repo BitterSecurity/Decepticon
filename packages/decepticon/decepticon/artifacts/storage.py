@@ -238,15 +238,32 @@ def _reconcile_registry(
     checkpoint_covers_disk = _registry_covers(checkpoint, disk)
     disk_covers_checkpoint = _registry_covers(disk, checkpoint)
     same_history = disk.information_log_uuid == checkpoint.information_log_uuid
+    same_documents = set(disk.artifacts) == set(checkpoint.artifacts)
     if checkpoint_covers_disk and same_history:
         return checkpoint
-    if disk_covers_checkpoint and not checkpoint_covers_disk and same_history:
+    if disk_covers_checkpoint and not checkpoint_covers_disk and same_history and same_documents:
         raise conflict
     if disk_covers_checkpoint and not checkpoint.artifacts:
         raise conflict
-    if checkpoint_covers_disk or disk_covers_checkpoint or not same_history:
+    if checkpoint_covers_disk or disk_covers_checkpoint or not same_history or not same_documents:
         return _merge_registries(disk, checkpoint)
     raise conflict
+
+
+def _claimed_publication_paths(artifact: Artifact) -> tuple[str, ...]:
+    if not artifact.revisions or artifact.draft.kind == ArtifactKind.INFO_ENTRY:
+        return ()
+    return (artifact.revisions[-1].relative_path, *artifact.aliases)
+
+
+def _require_unique_publication_paths(registry: ArtifactRegistry) -> None:
+    claimed: dict[str, str] = {}
+    for key, artifact in registry.artifacts.items():
+        for path in _claimed_publication_paths(artifact):
+            owner = claimed.get(path)
+            if owner is not None and owner != key:
+                raise MaterializationError(REGISTRY_PATH, "Artifact registry conflict")
+            claimed[path] = key
 
 
 def _local_workspace_root(backend: BackendProtocol) -> Path | None:
@@ -317,6 +334,7 @@ def materialize(registry: ArtifactRegistry, backend: BackendProtocol) -> Artifac
     try:
         for _ in range(8):
             target = _reconcile_registry(registry, _load_registry(backend, registry))
+            _require_unique_publication_paths(target)
             published = _publish(target, backend)
             after = _load_registry(backend, published)
             if after is not None and _registry_covers(after, published):

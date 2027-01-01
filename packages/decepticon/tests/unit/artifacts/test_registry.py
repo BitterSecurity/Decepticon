@@ -586,9 +586,7 @@ def test_same_slug_shared_workspace_keeps_each_published_path(tmp_path: Path) ->
         assert first_path.read_bytes() == first_bytes
         assert first_bytes == first_artifact.revisions[-1].markdown.encode()
         assert _listed_ids(tmp_path) == {str(first_artifact.document_uuid)}
-        second_snapshot = (
-            tmp_path / f"plan/artifacts/{second_artifact.document_uuid}/000001.json"
-        )
+        second_snapshot = tmp_path / f"plan/artifacts/{second_artifact.document_uuid}/000001.json"
         assert not second_snapshot.exists()
     else:
         assert _listed_ids(tmp_path) == {
@@ -600,6 +598,36 @@ def test_same_slug_shared_workspace_keeps_each_published_path(tmp_path: Path) ->
     materialize(first, reopened)
     _assert_published_paths_match_revisions(tmp_path)
     assert first_path.read_bytes() == first_artifact.revisions[-1].markdown.encode()
+
+
+def test_renamed_alias_cannot_be_claimed_by_another_document(tmp_path: Path) -> None:
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    registry = materialize(committed(initial()), backend)
+    artifact = list_artifacts(registry)[0]
+    alias = artifact.current_path
+    changed = artifact.draft.model_copy(
+        update={"severity": "medium", "slug": "tenant-document-disclosure"}
+    )
+    renamed = update_draft(
+        registry,
+        DraftUpdate(document_uuid=artifact.document_uuid, expected_draft_version=1, draft=changed),
+        ACTOR,
+    )
+    published = materialize(committed(renamed), backend)
+    current = list_artifacts(published)[0]
+    alias_bytes = (tmp_path / alias).read_bytes()
+    other = _committed_finding("다른 문서", "cross-tenant-document-read", "other")
+    with pytest.raises(MaterializationError, match="registry conflict"):
+        materialize(other, backend)
+    assert (tmp_path / alias).read_bytes() == alias_bytes
+    assert alias_bytes.startswith(b"Moved to [")
+    assert (tmp_path / current.revisions[-1].relative_path).read_bytes() == (
+        current.revisions[-1].markdown.encode()
+    )
+    reopened = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    materialize(published, reopened)
+    _assert_published_paths_match_revisions(tmp_path)
+    assert (tmp_path / alias).read_bytes() == alias_bytes
 
 
 def test_concurrent_first_save_lists_both_thread_documents(tmp_path: Path) -> None:
