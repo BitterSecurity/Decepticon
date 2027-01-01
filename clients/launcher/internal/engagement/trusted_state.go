@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"time"
 )
 
@@ -95,26 +96,72 @@ func trustedStartedPath(home, slug string) string {
 	return filepath.Join(TrustedStateRoot(home), slug, ".started")
 }
 
-func ensureTrustedApprovalsDir(home, slug string) error {
-	directory := filepath.Join(TrustedStateRoot(home), slug, "approvals")
-	if err := os.MkdirAll(directory, 0o700); err != nil {
+// The application home is host-owned. Validate each child before descending.
+// Never change permissions through a pathname that might point elsewhere.
+func ensurePolicyDirs(home, slug string, approvals bool) error {
+	if err := validateTrustedSlug(slug); err != nil {
 		return err
 	}
-	info, err := os.Lstat(directory)
+	if err := os.MkdirAll(home, 0700); err != nil {
+		return err
+	}
+	parent, err := os.OpenRoot(home)
 	if err != nil {
 		return err
 	}
-	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
-		return fmt.Errorf("trusted approvals path is not a real directory: %s", directory)
+	defer parent.Close()
+	names := []string{filepath.Base(TrustedStateRoot(home)), slug}
+	if approvals {
+		names = append(names, "approvals")
+	}
+	for _, name := range names {
+		if err := parent.Mkdir(name, 0700); err != nil && !errors.Is(err, os.ErrExist) {
+			return err
+		}
+		info, err := parent.Lstat(name)
+		if err != nil {
+			return err
+		}
+		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("invalid trusted directory: %s", name)
+		}
+		child, err := parent.OpenRoot(name)
+		if err != nil {
+			return err
+		}
+		defer child.Close()
+		f, err := child.Open(".")
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		actual, err := f.Stat()
+		if err != nil {
+			return err
+		}
+		if !os.SameFile(info, actual) {
+			return fmt.Errorf("trusted directory changed: %s", name)
+		}
+		// Windows uses inherited ACLs. Chmod cannot make those private.
+		if runtime.GOOS != "windows" && actual.Mode().Perm() != 0700 {
+			if err := f.Chmod(0700); err != nil {
+				return err
+			}
+		}
+		parent = child
 	}
 	return nil
+}
+
+func ensureTrustedApprovalsDir(home, slug string) error {
+	return ensurePolicyDirs(home, slug, true)
 }
 
 // MarkTrustedStarted records the scope lock outside the sandbox-writable
 // workspace so deleting plan/.started from the sandbox cannot reopen draft
 // scope editing.
 func MarkTrustedStarted(home, slug string) error {
-	if err := validateTrustedSlug(slug); err != nil {
+	if err := ensurePolicyDirs(home, slug, false); err != nil {
 		return err
 	}
 	destination := trustedStartedPath(home, slug)
@@ -182,7 +229,7 @@ func writeTrustedRoe(home, slug string, raw []byte, overwrite bool) error {
 	if len(raw) > maxRoeBytes {
 		return fmt.Errorf("RoE exceeds the 1 MiB limit")
 	}
-	if err := validateTrustedSlug(slug); err != nil {
+	if err := ensurePolicyDirs(home, slug, false); err != nil {
 		return err
 	}
 	destination := trustedRoePath(home, slug)
