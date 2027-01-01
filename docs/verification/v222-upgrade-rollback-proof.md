@@ -1,7 +1,7 @@
 # Published v2.2.2 forward upgrade qualification
 
 The installed qualification workflow builds the current source candidate and
-runs five disposable v2.2.2 installations with the published installer,
+runs six disposable v2.2.2 installations with the published installer,
 launcher, configuration and images. Each installation uses a separate Compose
 project, home, ports and a local model stub. The harness reports only bounded
 checks and image IDs. No target or user installation is used.
@@ -47,6 +47,15 @@ source and performs the same isolated snapshot restore and published v2.2.2
 launcher/API readback. This tests the existing-target fail-closed path, not a
 partial target write or a mid-transaction interruption.
 
+The sixth installation intentionally fails the second volume creation during
+one isolated v2 snapshot restore. The restore must leave its staged home
+unpublished and only one partial test volume. The harness then verifies that
+the original v2 source is unchanged, restores the same checked archive into a
+new disposable project, and starts/restarts the published v2.2.2 launcher to
+read the original conversation and session metadata through its API. This
+tests interrupted restore recovery without deleting the partial volume until
+the failed project's guarded cleanup.
+
 Run locally with the candidate images tagged for the chosen source and a
 source-built launcher:
 
@@ -69,6 +78,6 @@ for inspection; CI uploads only `report.json`.
 
 A passing source run does **not** qualify v3-to-v2 conversion of new candidate
 state; that reverse conversion is outside this release's support contract.
-Candidate release artifacts, interruption during a migration write or restore,
+Candidate release artifacts, interruption during a migration write,
 and persisted Work graph pin compatibility require separate evidence under
 `RELEASE.md` and issues #1254 and #2044.

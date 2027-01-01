@@ -252,6 +252,21 @@ def command_names(help_text: str) -> set[str]:
     return {line.split()[0] for line in listing.splitlines() if line.strip()}
 
 
+def write_restore_failure_docker(wrapper: Path, real_docker: str, blocked_volume: str) -> None:
+    """Delegate all Docker commands except one disposable restore volume."""
+    if not re.fullmatch(r"dcrollback[0-9a-f]{16}i_postgres_data", blocked_volume):
+        raise ValueError("expected a disposable restore volume")
+    wrapper.write_text(
+        "#!/usr/bin/env python3\n"
+        "import os, sys\n"
+        f"if sys.argv[1:3] == ['volume', 'create'] and sys.argv[-1] == {blocked_volume!r}:\n"
+        "    print('simulated second-volume restore interruption', file=sys.stderr)\n"
+        "    sys.exit(42)\n"
+        f"os.execv({real_docker!r}, [{real_docker!r}, *sys.argv[1:]])\n"
+    )
+    wrapper.chmod(0o700)
+
+
 class Install:
     commands = itertools.count(1)
 
@@ -278,10 +293,19 @@ class Install:
     def log(self, label: str, output: str) -> None:
         (self.log_dir / f"{next(self.commands):02d}-{label}.log").write_text(output)
 
-    def run(self, label: str, args: list[str], timeout: int = 900) -> tuple[int, str]:
+    def run(
+        self,
+        label: str,
+        args: list[str],
+        timeout: int = 900,
+        env_overrides: dict[str, str] | None = None,
+    ) -> tuple[int, str]:
+        env = self.process_env()
+        if env_overrides:
+            env.update(env_overrides)
         done = subprocess.run(
             args,
-            env=self.process_env(),
+            env=env,
             cwd=self.root,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
@@ -1069,6 +1093,8 @@ class Proof:
             self.source_sha256["after-interruption"] == self.source_sha256["before"],
         )
         backup = original.root / "backups/pre-upgrade"
+        if self.args.interrupt_restore is True:
+            self.interrupt_restore_once(backup)
         code, output = original.run(
             "rollback-restore",
             [
@@ -1140,6 +1166,59 @@ class Proof:
                 "v2 checkpoint and messages survive restored restart",
                 self.conversation(restored, thread) == saved,
             )
+
+    def interrupt_restore_once(self, backup: Path) -> None:
+        """Fail only the second volume creation in a disposable restore."""
+        phase = "interrupted-restore"
+        original = self.install
+        failed_project = self.project + "i"
+        failed = Install(original.root.with_name(original.root.name + "i"), self.report_dir)
+        self.require(
+            phase,
+            "failure injection uses a fresh disposable root and project",
+            failed.root.parent == Path("/tmp")
+            and failed.root.name.startswith("decepticon-rollback-")
+            and not os.path.lexists(failed.root)
+            and not any(self.project_resources(failed_project).values()),
+        )
+        self.prepared[failed_project] = failed
+        real_docker = shutil.which("docker")
+        self.require(phase, "Docker executable is available", bool(real_docker))
+        wrapper_dir = original.root / "restore-failure-bin"
+        wrapper_dir.mkdir(mode=0o700)
+        wrapper = wrapper_dir / "docker"
+        blocked_volume = f"{failed_project}_postgres_data"
+        write_restore_failure_docker(wrapper, real_docker, blocked_volume)
+        code, _ = original.run(
+            "injected-restore",
+            [
+                "bash",
+                str(SNAPSHOT_HELPER),
+                "restore",
+                str(backup),
+                str(failed.root),
+                failed_project,
+                str(self.args.port_base + 200),
+            ],
+            env_overrides={"PATH": f"{wrapper_dir}:{original.process_env()['PATH']}"},
+        )
+        resources = self.project_resources(failed_project)
+        self.require(
+            phase,
+            "second volume failure leaves no published v2 home",
+            code == 42
+            and not (failed.root / "user").exists()
+            and resources["volumes"] == [f"{failed_project}_langgraph_data"]
+            and not resources["containers"]
+            and not resources["networks"],
+            {"exit": code, "volume_count": len(resources["volumes"])},
+        )
+        after = self.source_hashes(self.project, phase)
+        self.require(
+            phase,
+            "interrupted restore preserves the original v2 source",
+            after == self.source_sha256["before"],
+        )
 
     # Candidate
 
@@ -1221,8 +1300,12 @@ class Proof:
         else:
             code, output = install.answer_prompt("migrate-yes", migrate, b"y")
         self.source_sha256["after-migrate"] = self.source_hashes(self.project, "upgrade")
-        if self.args.interrupt_after_migrate is True or self.args.fail_with_existing_target is True:
-            expected_completion = self.args.interrupt_after_migrate is True
+        if (
+            self.args.interrupt_after_migrate is True
+            or self.args.fail_with_existing_target is True
+            or self.args.interrupt_restore is True
+        ):
+            expected_completion = not self.args.fail_with_existing_target
             self.check(
                 "upgrade",
                 "migration outcome matches the controlled upgrade boundary",
@@ -1677,7 +1760,7 @@ class Proof:
     @staticmethod
     def project_resources(project: str) -> dict[str, list[str]]:
         """Only query a generated Compose namespace, never the host inventory."""
-        if not re.fullmatch(r"dcrollback[0-9a-f]{16}b?", project):
+        if not re.fullmatch(r"dcrollback[0-9a-f]{16}[bi]?", project):
             raise ValueError("expected a disposable project name")
         resources = {}
         for kind, args in (
@@ -1810,7 +1893,9 @@ class Proof:
             report = {
                 "outcome": outcome,
                 "scenario": (
-                    "interrupted-forward-upgrade-rollback"
+                    "interrupted-v2-restore"
+                    if self.args.interrupt_restore is True
+                    else "interrupted-forward-upgrade-rollback"
                     if self.args.interrupt_after_migrate is True
                     else "failed-forward-migration-rollback"
                     if self.args.fail_with_existing_target is True
@@ -1854,6 +1939,11 @@ def main() -> int:
         action="store_true",
         help="refuse an unverified disposable target, then prove v2 backup restore through the published launcher/API",
     )
+    parser.add_argument(
+        "--interrupt-restore",
+        action="store_true",
+        help="fail a disposable restore volume, then restore anew and read the published v2 API",
+    )
     parser.add_argument("--port-base", type=int, default=31000)
     parser.add_argument("--stub-port", type=int, default=18099)
     parser.add_argument(
@@ -1872,14 +1962,18 @@ def main() -> int:
         or args.restart_before_upgrade
         or args.interrupt_after_migrate
         or args.fail_with_existing_target
+        or args.interrupt_restore
     ):
         parser.error(
             "--start-fresh requires the forward unscoped conversation fixture without a prior restart"
         )
-    if args.interrupt_after_migrate and args.fail_with_existing_target:
+    if (
+        sum((args.interrupt_after_migrate, args.fail_with_existing_target, args.interrupt_restore))
+        > 1
+    ):
         parser.error("choose one controlled rollback boundary")
     if (
-        args.interrupt_after_migrate or args.fail_with_existing_target
+        args.interrupt_after_migrate or args.fail_with_existing_target or args.interrupt_restore
     ) and not 20000 <= args.port_base <= 59895:
         parser.error("controlled rollback needs a port base in 20000..59895")
     return Proof(args).run()
