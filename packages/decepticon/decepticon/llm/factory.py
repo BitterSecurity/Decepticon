@@ -56,6 +56,7 @@ from decepticon_core.types.llm import (
     ProxyConfig,
     Tier,
     is_placeholder_value,
+    qualify_custom_openai_model,
     resolve_chain,
 )
 from decepticon_core.utils.logging import get_logger
@@ -535,9 +536,12 @@ def _llamacpp_local_configured() -> bool:
 def _custom_openai_configured() -> bool:
     """True when a custom OpenAI-compatible endpoint is wired up.
 
-    Requires a real base URL and a real key; a placeholder model
-    disqualifies it instead of silently defaulting.
+    Requires a real base URL, a real key, and an explicit model id.
+    A placeholder or empty model disqualifies the provider instead of
+    silently defaulting to a vendor id the gateway may not serve.
     """
+    if qualify_custom_openai_model(os.getenv("CUSTOM_OPENAI_MODEL", "")) is None:
+        return False
     return _local_provider_configured(
         base_env="CUSTOM_OPENAI_API_BASE",
         model_env="CUSTOM_OPENAI_MODEL",

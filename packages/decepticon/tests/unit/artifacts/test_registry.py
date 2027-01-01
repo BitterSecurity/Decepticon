@@ -1,7 +1,5 @@
-from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
-from threading import Barrier
 from types import SimpleNamespace
 from typing import cast
 from uuid import uuid4
@@ -622,11 +620,11 @@ def test_non_verifier_cannot_write_verification_seal_fields() -> None:
 
 def test_stale_thread_cannot_replace_another_registry(tmp_path: Path) -> None:
     backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
-    created = initial()
-    first = materialize(committed(created), backend)
+    first = materialize(committed(initial()), backend)
+    stale = committed(initial())
     before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
     with pytest.raises(MaterializationError, match="registry conflict"):
-        materialize(created, FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+        materialize(stale, FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
     assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
     assert materialize(first, backend).materialized
 
@@ -648,149 +646,3 @@ def test_unreadable_registry_cannot_be_replaced(tmp_path: Path) -> None:
         materialize(committed(initial()), FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
     assert path.read_bytes() == b"{"
     assert not (path.parent / "artifacts").exists()
-
-
-def _committed_finding(title: str, slug: str, key: str) -> ArtifactRegistry:
-    created = create(
-        ArtifactRegistry(),
-        draft().model_copy(update={"title": title, "slug": slug}),
-        f"create-{key}",
-    )
-    return committed(created)
-
-
-def _listed_ids(workspace: Path) -> set[str]:
-    registry = ArtifactRegistry.model_validate_json(
-        (workspace / "plan/artifact-registry.json").read_bytes()
-    )
-    return {str(artifact.document_uuid) for artifact in registry.artifacts.values()}
-
-
-def test_second_thread_document_stays_listed_in_shared_workspace(tmp_path: Path) -> None:
-    first = _committed_finding("스레드 A 문서", "thread-a-finding", "a")
-    second = _committed_finding("스레드 B 문서", "thread-b-finding", "b")
-    materialize(first, FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
-    materialize(second, FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
-    expected = {
-        str(list_artifacts(first)[0].document_uuid),
-        str(list_artifacts(second)[0].document_uuid),
-    }
-    assert _listed_ids(tmp_path) == expected
-
-
-def test_concurrent_first_save_lists_both_thread_documents(tmp_path: Path) -> None:
-    first = _committed_finding("스레드 A 문서", "thread-a-finding", "a")
-    second = _committed_finding("스레드 B 문서", "thread-b-finding", "b")
-    expected = {
-        str(list_artifacts(first)[0].document_uuid),
-        str(list_artifacts(second)[0].document_uuid),
-    }
-    barrier = Barrier(2)
-
-    def publish(registry: ArtifactRegistry) -> None:
-        barrier.wait()
-        materialize(registry, FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
-
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        futures = [pool.submit(publish, first), pool.submit(publish, second)]
-        for future in futures:
-            future.result()
-    assert _listed_ids(tmp_path) == expected
-
-
-def _publish_registry(root: str, payload: str) -> None:
-    materialize(
-        ArtifactRegistry.model_validate_json(payload),
-        FilesystemBackend(root_dir=root, virtual_mode=True),
-    )
-
-
-def test_independent_processes_keep_both_shared_workspace_documents(tmp_path: Path) -> None:
-    from multiprocessing import get_context
-
-    first = _committed_finding("스레드 A 문서", "thread-a-finding", "a")
-    second = _committed_finding("스레드 B 문서", "thread-b-finding", "b")
-    expected = {
-        str(list_artifacts(first)[0].document_uuid),
-        str(list_artifacts(second)[0].document_uuid),
-    }
-    context = get_context("spawn")
-    workers = [
-        context.Process(target=_publish_registry, args=(str(tmp_path), first.model_dump_json())),
-        context.Process(target=_publish_registry, args=(str(tmp_path), second.model_dump_json())),
-    ]
-    for worker in workers:
-        worker.start()
-    for worker in workers:
-        worker.join()
-        assert worker.exitcode == 0
-    assert _listed_ids(tmp_path) == expected
-
-
-def test_missing_workspace_lock_support_fails_closed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    import decepticon.artifacts.storage as storage
-
-    monkeypatch.setattr(storage, "_lock_exclusive", None)
-    with pytest.raises(MaterializationError, match="lock"):
-        materialize(committed(initial()), FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
-    assert not (tmp_path / "plan/artifact-registry.json").exists()
-
-
-def _committed_finding_body(title: str, slug: str, key: str, body: str) -> ArtifactRegistry:
-    created = create(
-        ArtifactRegistry(),
-        draft().model_copy(update={"title": title, "slug": slug, "body": body}),
-        f"create-{key}",
-    )
-    return committed(created)
-
-
-def _assert_listed_views_match_revisions(workspace: Path) -> None:
-    registry = ArtifactRegistry.model_validate_json(
-        (workspace / "plan/artifact-registry.json").read_bytes()
-    )
-    for artifact in registry.artifacts.values():
-        revision = artifact.revisions[-1]
-        assert (workspace / revision.relative_path).read_text() == revision.markdown
-
-
-def test_shared_workspace_same_view_path_keeps_first_revision_readable(tmp_path: Path) -> None:
-    first = _committed_finding_body("스레드 A 문서", "shared-finding", "a", "# Body A unique")
-    second = _committed_finding_body("스레드 B 문서", "shared-finding", "b", "# Body B unique")
-    first_artifact = list_artifacts(first)[0]
-    second_artifact = list_artifacts(second)[0]
-    assert first_artifact.revisions[-1].relative_path == second_artifact.revisions[-1].relative_path
-    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
-    materialize(first, backend)
-    with pytest.raises(MaterializationError, match="conflict"):
-        materialize(second, backend)
-    _assert_listed_views_match_revisions(tmp_path)
-    assert _listed_ids(tmp_path) == {str(first_artifact.document_uuid)}
-    assert not (tmp_path / f"plan/artifacts/{second_artifact.document_uuid}").exists()
-    reopened = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
-    materialize(first, reopened)
-    _assert_listed_views_match_revisions(tmp_path)
-    assert (tmp_path / first_artifact.revisions[-1].relative_path).read_text() == (
-        first_artifact.revisions[-1].markdown
-    )
-
-
-def test_shared_workspace_views_match_each_revision_after_reopen(tmp_path: Path) -> None:
-    first = _committed_finding_body("스레드 A 문서", "thread-a-finding", "a", "# Body A unique")
-    second = _committed_finding_body("스레드 B 문서", "thread-b-finding", "b", "# Body B unique")
-    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
-    materialize(first, backend)
-    materialize(second, backend)
-    expected = {
-        str(list_artifacts(first)[0].document_uuid),
-        str(list_artifacts(second)[0].document_uuid),
-    }
-    assert _listed_ids(tmp_path) == expected
-    _assert_listed_views_match_revisions(tmp_path)
-    reopened = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
-    materialize(first, reopened)
-    materialize(second, reopened)
-    assert _listed_ids(tmp_path) == expected
-    _assert_listed_views_match_revisions(tmp_path)

@@ -17,18 +17,21 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed documenting the end of general support for the legacy OSS web dashboard and the remaining security coverage for 2.2.x ([PR #2331](https://github.com/BitterSecurity/Decepticon/pull/2331)).
+- Merged the policy ending general support for the legacy OSS web dashboard and defining remaining 2.2.x security coverage ([PR #2331](https://github.com/BitterSecurity/Decepticon/pull/2331)).
+- Changelog sync review for the legacy OSS web dashboard policy ([PR #2336](https://github.com/BitterSecurity/Decepticon/pull/2336)).
 
 - fix\(installer\): verify literal paths and report checksum failure stages on 2.2.x ([PR #2290](https://github.com/BitterSecurity/Decepticon/pull/2290)).
 - Proposed recovering truncated artifact snapshots and empty registry leftovers only when existing files belong to the retrying checkpoint, and rejecting recovery that would drop a prior committed document ([PR #2310](https://github.com/BitterSecurity/Decepticon/pull/2310)).
 - fix\(runtime\): remove unused Python LangGraph image and fix launcher health ([PR #2303](https://github.com/BitterSecurity/Decepticon/pull/2303)).
-- Proposed merging independent artifact registries so two threads sharing one workspace keep both committed documents listed, rejecting colliding view paths before writes and allowing rematerialize after an independent merge, while empty-registry recovery and lock failures stay fail-closed ([PR #2312](https://github.com/BitterSecurity/Decepticon/pull/2312)).
+- Proposed merging independent Rust artifact registries so two threads sharing one workspace keep both committed documents listed, rejecting colliding view paths before writes and allowing rematerialize after an independent merge, while empty-registry recovery and lock failures stay fail-closed ([PR #2312](https://github.com/BitterSecurity/Decepticon/pull/2312)).
 - fix\(quantum\): pin the standard roster to STANDARD\_GRAPH\_IDS ([PR #2307](https://github.com/BitterSecurity/Decepticon/pull/2307)).
 - feat\(quantum\): port unattached exploit\_search ToolRef ([PR #2299](https://github.com/BitterSecurity/Decepticon/pull/2299)).
 - fix\(privacy\): suppress cancellation error bodies and clarify pending activity on 2.2.x ([PR #2306](https://github.com/BitterSecurity/Decepticon/pull/2306)).
 - Merged keeping cancellation error bodies out of the terminal and clarifying that background activity may continue ([PR #2305](https://github.com/BitterSecurity/Decepticon/pull/2305)).
+- Proposed withholding pending calls when a provider refuses a response or a stream ends before confirmation ([PR #2333](https://github.com/BitterSecurity/Decepticon/pull/2333)).
 
 - fix\(config\): reject template endpoints and keys on 2.2.x ([PR #2298](https://github.com/BitterSecurity/Decepticon/pull/2298)).
+- Proposed requiring an explicit custom OpenAI model and rejecting empty or template names after removing provider prefixes ([PR #2309](https://github.com/BitterSecurity/Decepticon/pull/2309)).
 - fix\(launcher\): keep Auth Methods readable on dark terminals in 2.2.x ([PR #2296](https://github.com/BitterSecurity/Decepticon/pull/2296)).
 - feat\(quantum\): port unattached fuzz\_record\_crash ToolRef ([PR #2275](https://github.com/BitterSecurity/Decepticon/pull/2275)).
 - fix\(cli\): stop reporting unconfirmed cancellation as complete on 2.2.x ([PR #2286](https://github.com/BitterSecurity/Decepticon/pull/2286)).

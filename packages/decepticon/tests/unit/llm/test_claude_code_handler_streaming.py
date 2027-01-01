@@ -252,3 +252,37 @@ def test_malformed_data_lines_are_skipped() -> None:
     # Nothing parsed, but the terminator is still produced.
     assert len(chunks) == 1
     assert chunks[0]["is_finished"] is True
+
+
+def test_refusal_discards_earlier_blocks_before_any_call_is_emitted() -> None:
+    chunks = list(
+        _to_chunks(
+            _sse(
+                {
+                    "type": "content_block_start",
+                    "index": 0,
+                    "content_block": {"type": "tool_use", "id": "fixture", "name": "mock"},
+                },
+                {"type": "content_block_stop", "index": 0},
+                {"type": "message_delta", "delta": {"stop_reason": "refusal"}},
+                {"type": "message_stop"},
+            )
+        )
+    )
+    assert chunks[-1]["finish_reason"] == "content_filter"
+    assert all(chunk["tool_use"] is None for chunk in chunks)
+
+
+def test_disconnect_before_message_stop_discards_pending_calls() -> None:
+    events = _sse(
+        {
+            "type": "content_block_start",
+            "index": 0,
+            "content_block": {"type": "tool_use", "id": "fixture", "name": "mock"},
+        },
+        {"type": "content_block_stop", "index": 0},
+        {"type": "message_delta", "delta": {"stop_reason": "tool_use"}},
+    )
+    chunks = list(_to_chunks(events))
+    assert all(chunk["tool_use"] is None for chunk in chunks)
+    assert chunks[-1]["finish_reason"] != "tool_calls"

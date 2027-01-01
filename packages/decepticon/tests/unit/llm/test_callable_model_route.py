@@ -82,6 +82,18 @@ def test_unconfigured_provider_is_rejected_even_with_a_default_model_id() -> Non
         require_callable_model_route("anthropic/claude-opus-4-8")
 
 
+def test_custom_endpoint_without_model_names_the_missing_setting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("CUSTOM_OPENAI_API_BASE", "https://gateway.internal.corp/v1")
+    monkeypatch.setenv("CUSTOM_OPENAI_API_KEY", "gateway-key-without-vendor-prefix")
+    monkeypatch.delenv("CUSTOM_OPENAI_MODEL", raising=False)
+    with pytest.raises(ModelPreflightError, match="CUSTOM_OPENAI_MODEL"):
+        require_callable_model_route("custom/gpt-4o-mini")
+    with pytest.raises(ModelPreflightError, match="CUSTOM_OPENAI_MODEL"):
+        require_callable_model_route(None)
+
+
 def test_preflight_does_not_import_factory() -> None:
     source = Path(__file__).resolve().parents[3] / "decepticon" / "llm" / "preflight.py"
     tree = ast.parse(source.read_text())

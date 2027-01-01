@@ -188,14 +188,19 @@ func customOpenAIModel(env map[string]string) string {
 	}
 	base := realEnvValue(env, "CUSTOM_OPENAI_API_BASE")
 	model := realEnvValue(env, "CUSTOM_OPENAI_MODEL")
-	if base == "" && model == "" {
+	if base == "" || model == "" {
 		return ""
 	}
-	if model == "" {
-		model = "gpt-4o-mini"
-	}
+	return cleanCustomModel(model)
+}
+
+func cleanCustomModel(model string) string {
+	model = strings.TrimSpace(model)
 	for strings.HasPrefix(strings.ToLower(model), "custom/") {
 		model = model[len("custom/"):]
+	}
+	if IsPlaceholder(model) {
+		return ""
 	}
 	return "custom/" + model
 }
