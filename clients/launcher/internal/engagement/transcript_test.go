@@ -90,3 +90,71 @@ func TestTranscriptRefusesOversizedReplyWithValidPrefix(t *testing.T) {
 		t.Fatal("accepted a truncated response")
 	}
 }
+
+func TestNameLookupRequiresCompleteRunReply(t *testing.T) {
+	const id = "01a16679-e6af-4d09-a238-57ae6af4e79c"
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+		allow  bool
+	}{
+		{"forbidden", 403, "private-marker", false},
+		{"unauthorized", 401, "private-marker", false},
+		{"unavailable", 503, "private-marker", false},
+		{"truncated", 200, "[", false},
+		{"trailing", 200, `[{"run_id":"r"}] {}`, false},
+		{"oversize", 200, `[{"run_id":"r"}]` + strings.Repeat(" ", 4<<20), false},
+		{"null", 200, "null", false},
+		{"null item", 200, "[null]", false},
+		{"missing run ID", 200, "[{}]", false},
+		{"foreign", 200, `[{"run_id":"r","thread_id":"other"}]`, false},
+		{"empty or filtered", 200, "[]", false},
+		{"multiple", 200, `[{"run_id":"a"},{"run_id":"b"}]`, false},
+		{"legacy", 200, `[{"run_id":"r"}]`, true},
+		{"matching", 200, `[{"run_id":"r","thread_id":"` + id + `"}]`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/threads/search":
+					fmt.Fprintf(w, `[{"thread_id":"%s"}]`, id)
+				case "/threads/" + id + "/state":
+					io.WriteString(w, `{"values":{"engagement_name":"saved"}}`)
+				case "/threads/" + id + "/runs":
+					w.WriteHeader(tc.status)
+					io.WriteString(w, tc.body)
+				default:
+					t.Errorf("unexpected request %s", r.URL.Path)
+					http.NotFound(w, r)
+				}
+			}))
+			defer server.Close()
+			got, err := ResolveThreadID(t.Context(), server.Client(), server.URL, "saved")
+			if tc.allow {
+				if err != nil || got != id {
+					t.Fatalf("legacy lookup failed: %q, %v", got, err)
+				}
+			} else if got != "" || err == nil || strings.Contains(err.Error(), "private-marker") {
+				t.Fatal("unverified name resolved or exposed server details")
+			}
+		})
+	}
+}
+
+func TestExplicitHistoryIDWithoutRuns(t *testing.T) {
+	const id = "01a16679-e6af-4d09-a238-57ae6af4e79c"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/threads/"+id+"/state" {
+			t.Errorf("unexpected request: %s", r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		io.WriteString(w, `{"values":{}}`)
+	}))
+	defer server.Close()
+	got, err := ResolveThreadID(t.Context(), server.Client(), server.URL, id)
+	if err != nil || got != id {
+		t.Fatalf("explicit lookup failed: %q, %v", got, err)
+	}
+}

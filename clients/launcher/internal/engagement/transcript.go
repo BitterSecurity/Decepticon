@@ -34,7 +34,7 @@ type ThreadState struct {
 // ResolveThreadID maps an engagement name (or an explicit thread id) to a
 // LangGraph thread id via /threads/search plus per-candidate checks: the
 // identity anchor is the newest run's input engagement_name, falling back
-// to the thread state's values copy.
+// to the state name only for a readable run without a name.
 func ResolveThreadID(ctx context.Context, client *http.Client, baseURL, engagement string) (string, error) {
 	engagement = strings.TrimSpace(engagement)
 	if engagement == "" {
@@ -65,7 +65,11 @@ func ResolveThreadID(ctx context.Context, client *http.Client, baseURL, engageme
 		// later engagement's thread then claims the earlier engagement's
 		// name. Verified against a live stack: two threads, one plan.
 		stateName := state.EngagementName
-		if runName, runErr := latestRunEngagementName(ctx, client, baseURL, id); runErr == nil && runName != "" {
+		runName, runErr := latestRunEngagementName(ctx, client, baseURL, id)
+		if runErr != nil {
+			continue // A mutable state name cannot authenticate an unreadable run.
+		}
+		if runName != "" {
 			stateName = runName
 		}
 		if strings.EqualFold(stateName, engagement) {
@@ -94,17 +98,22 @@ func latestRunEngagementName(ctx context.Context, client *http.Client, baseURL, 
 		return "", fmt.Errorf("run list returned HTTP %d", resp.StatusCode)
 	}
 	var runs []struct {
-		Kwargs struct {
+		RunID    string  `json:"run_id"`
+		ThreadID *string `json:"thread_id"`
+		Kwargs   struct {
 			Input struct {
 				EngagementName string `json:"engagement_name"`
 			} `json:"input"`
 		} `json:"kwargs"`
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&runs); err != nil {
-		return "", err
-	}
-	if len(runs) == 0 {
-		return "", nil
+	// The server can return [] for an authorization filter. Require one
+	// complete record before considering the mutable name in state.
+	const maxRuns = 4 << 20
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxRuns+1))
+	if err != nil || len(body) > maxRuns || json.Unmarshal(body, &runs) != nil ||
+		len(runs) != 1 || strings.TrimSpace(runs[0].RunID) == "" ||
+		(runs[0].ThreadID != nil && *runs[0].ThreadID != threadID) {
+		return "", fmt.Errorf("invalid or unavailable run identity")
 	}
 	return strings.TrimSpace(runs[0].Kwargs.Input.EngagementName), nil
 }
