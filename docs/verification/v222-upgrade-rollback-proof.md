@@ -78,6 +78,8 @@ for inspection; CI uploads only `report.json`.
 
 A passing source run does **not** qualify v3-to-v2 conversion of new candidate
 state; that reverse conversion is outside this release's support contract.
-Candidate release artifacts, interruption during a migration write,
-and persisted Work graph pin compatibility require separate evidence under
-`RELEASE.md` and issues #1254 and #2044.
+Candidate release artifacts require separate evidence under `RELEASE.md`
+and issue #1254. A kill during migration writes remains untested by this
+controlled recovery drill. Persisted Work graph pin compatibility is a
+pre-release source-install issue under #2044, outside the public OSS v3 gate;
+Work was not included in the published v2.2.2 OSS installation.
