@@ -158,9 +158,6 @@ jobs:
           - image: decepticon-litellm
             dockerfile: containers/litellm.Dockerfile
             platforms: linux/amd64,linux/arm64
-          - image: decepticon-quantum-agent
-            dockerfile: containers/quantum-agent.Dockerfile
-            platforms: linux/amd64,linux/arm64
           - image: decepticon-cli
             dockerfile: containers/cli.Dockerfile
             platforms: linux/amd64,linux/arm64
@@ -211,8 +208,7 @@ jobs:
           sbom: true
           # Stamp the package version into images at build time. The cli
           # Dockerfile reads this ARG to sed-patch package.json from the
-          # "0.0.0" sentinel; quantum-agent and litellm ignore it
-          # (no ARG declared) which is harmless.
+          # "0.0.0" sentinel; litellm ignores it (no ARG declared).
           build-args: |
             VERSION=${{ steps.version.outputs.version }}
           # Only publish the version tag here — `:latest` is promoted by the
@@ -305,8 +301,8 @@ jobs:
           path: sbom-${{ matrix.image }}.cdx.json
 
   # Split heavy images per platform onto native runners. Sandbox and
-  # c2-sliver have costly Kali apt layers; the sandbox also compiles the Rust
-  # web CLI. Per-platform digests are stitched by docker-heavy-merge.
+  # c2-sliver have costly Kali apt layers; Quantum compiles Rust on each
+  # platform. Per-platform digests are stitched by docker-heavy-merge.
   docker-heavy:
     name: Build & push ${{ matrix.image }} (${{ matrix.platform }})
     if: github.event_name == 'push'
@@ -315,6 +311,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - image: decepticon-quantum-agent
+            dockerfile: containers/quantum-agent.Dockerfile
+            platform: amd64
+            runs-on: ubuntu-latest
+          - image: decepticon-quantum-agent
+            dockerfile: containers/quantum-agent.Dockerfile
+            platform: arm64
+            runs-on: ubuntu-24.04-arm
           - image: decepticon-sandbox
             dockerfile: containers/sandbox.Dockerfile
             platform: amd64
@@ -369,6 +373,8 @@ jobs:
           platforms: linux/${{ matrix.platform }}
           provenance: mode=max
           sbom: ${{ matrix.image != 'decepticon-sandbox' }}
+          build-args: |
+            VERSION=${{ steps.version.outputs.version }}
           outputs: type=image,name=ghcr.io/bittersecurity/${{ matrix.image }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.platform }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}-${{ matrix.platform }}
@@ -397,7 +403,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [decepticon-sandbox, decepticon-c2-sliver, decepticon-rea, decepticon-openshell-gateway]
+        image: [decepticon-quantum-agent, decepticon-sandbox, decepticon-c2-sliver, decepticon-rea, decepticon-openshell-gateway]
     runs-on: ubuntu-latest
     environment: pypi-release
     steps:
