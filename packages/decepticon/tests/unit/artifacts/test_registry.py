@@ -554,3 +554,24 @@ def test_concurrent_first_save_lists_both_thread_documents(tmp_path: Path) -> No
         for future in futures:
             future.result()
     assert _listed_ids(tmp_path) == expected
+
+
+@pytest.mark.parametrize("redirect", [False, True])
+def test_publication_path_conflict_preserves_workspace(tmp_path: Path, redirect: bool) -> None:
+    first = _committed_finding("First", "shared", "first")
+    second = _committed_finding("Second", "other" if redirect else "shared", "second")
+    first_path = list_artifacts(first)[0].revisions[-1].relative_path
+    if redirect:
+        key, doc = next(iter(second.artifacts.items()))
+        second.artifacts[key] = doc.model_copy(update={"aliases": (first_path,)})
+
+    def files() -> dict[Path, bytes]:
+        return {path: path.read_bytes() for path in tmp_path.rglob("*") if path.is_file()}
+
+    materialize(first, FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+    before = files()
+    with pytest.raises(MaterializationError, match="Publication path conflict"):
+        materialize(second, FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+    assert files() == before
+    materialize(first, FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+    assert files() == before
