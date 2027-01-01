@@ -367,6 +367,22 @@ mod cancel_tests {
     }
 
     #[tokio::test]
+    async fn cancel_run_accepts_no_content_but_not_partial_content() {
+        for status in [StatusCode::NO_CONTENT, StatusCode::PARTIAL_CONTENT] {
+            let app = Router::new().route(
+                "/threads/{thread}/runs/{run}/cancel",
+                post(move || async move { status }),
+            );
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let base = format!("http://{}", listener.local_addr().unwrap());
+            let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+            let result = client_for(base).cancel_run("thread-1", "run-1").await;
+            server.abort();
+            assert_eq!(result.is_ok(), status == StatusCode::NO_CONTENT, "{status}");
+        }
+    }
+
+    #[tokio::test]
     async fn cancel_run_waits_for_termination_and_rejects_accepted() {
         let seen = Arc::new(Mutex::new(Vec::<String>::new()));
         let seen_clone = seen.clone();
