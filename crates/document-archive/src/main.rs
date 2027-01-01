@@ -88,6 +88,8 @@ fn main() -> io::Result<()> {
             &format!("revision={revision}"),
         ])
         .stdout(Stdio::piped())
+        // PostgreSQL diagnostics may quote private row values, even on success.
+        .stderr(Stdio::null())
         .stdin(Stdio::piped())
         .spawn()?;
     let result = snapshot(
