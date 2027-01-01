@@ -17,6 +17,9 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- fix\(config\): reject template endpoints and keys on 2.2.x ([PR #2298](https://github.com/BitterSecurity/Decepticon/pull/2298)).
+- fix\(launcher\): keep Auth Methods readable on dark terminals in 2.2.x ([PR #2296](https://github.com/BitterSecurity/Decepticon/pull/2296)).
+- feat\(quantum\): port unattached fuzz\_record\_crash ToolRef ([PR #2275](https://github.com/BitterSecurity/Decepticon/pull/2275)).
 - fix\(cli\): stop reporting unconfirmed cancellation as complete on 2.2.x ([PR #2286](https://github.com/BitterSecurity/Decepticon/pull/2286)).
 - Merged embedding the trimmed web demo and restoring the original magnifying-glass mascot across all three READMEs while retaining the mobile video links ([PR #2284](https://github.com/BitterSecurity/Decepticon/pull/2284)).
 
@@ -26,7 +29,8 @@ dated version section and add a comparison link.
 - Merged grouping both videos under one Demo heading in all three READMEs ([PR #2267](https://github.com/BitterSecurity/Decepticon/pull/2267)).
 - Changelog sync review for platform checks, setup and telemetry ([PR #2283](https://github.com/BitterSecurity/Decepticon/pull/2283)).
 - Changelog sync review for cancellation and validation fixes ([PR #2288](https://github.com/BitterSecurity/Decepticon/pull/2288)).
-- Proposed warning about both legacy sandbox names without network policy enforcement ([PR #2300](https://github.com/BitterSecurity/Decepticon/pull/2300)).
+- Changelog sync review for OSS safety and interface fixes ([PR #2304](https://github.com/BitterSecurity/Decepticon/pull/2304)).
+- Merged warning about both legacy sandbox names without network policy enforcement ([PR #2300](https://github.com/BitterSecurity/Decepticon/pull/2300)).
 - Changelog sync review for backup, cancellation and README changes ([PR #2266](https://github.com/BitterSecurity/Decepticon/pull/2266)).
 - Merged replacing the duplicate CLI player with the earlier SaaS web demo and restoring localized guide artwork in all three READMEs ([PR #2265](https://github.com/BitterSecurity/Decepticon/pull/2265)).
 - Merged aligning the English, Korean and Turkish README demos, installation steps, benchmark visuals and documentation links ([PR #2264](https://github.com/BitterSecurity/Decepticon/pull/2264)).
@@ -34,27 +38,27 @@ dated version section and add a comparison link.
 - Merged checking that migration verification leaves an empty database untouched and documenting why a restored copy can fail the identity check ([PR #2261](https://github.com/BitterSecurity/Decepticon/pull/2261)).
 - Merged retrying an unconfirmed TUI cancellation on the same run with Ctrl+C ([PR #2263](https://github.com/BitterSecurity/Decepticon/pull/2263), [issue #2242](https://github.com/BitterSecurity/Decepticon/issues/2242)).
 - Merged distinguishing TUI cancellation acknowledgement from verified termination of background activity ([PR #2285](https://github.com/BitterSecurity/Decepticon/pull/2285)).
-- Proposed leaving Claude and Codex credential renewal to host CLIs and rejecting proxy rotation ([PR #2295](https://github.com/BitterSecurity/Decepticon/pull/2295)).
+- Merged leaving Claude and Codex credential renewal to host CLIs and rejecting proxy rotation ([PR #2295](https://github.com/BitterSecurity/Decepticon/pull/2295)).
 - fix\(dev\): stop make starting thousands of shells ([PR #2240](https://github.com/BitterSecurity/Decepticon/pull/2240)).
 - fix\(launcher\): start on native Windows and replace the retired Cerebras default ([PR #2237](https://github.com/BitterSecurity/Decepticon/pull/2237)).
 - fix\(llm\): give every offered provider working default models ([PR #2236](https://github.com/BitterSecurity/Decepticon/pull/2236)).
 - fix: v2.2.3 first-run hotfix \(placeholder models, proxy routes, langgraph freeze\) ([PR #2231](https://github.com/BitterSecurity/Decepticon/pull/2231)).
 - fix\(deps\): repair v2.2.x dependency audits ([PR #2232](https://github.com/BitterSecurity/Decepticon/pull/2232)).
 - Merged keeping provider URLs, raw connection errors and model identifiers out of onboarding diagnostics while retaining HTTP status, model counts and configuration guidance ([PR #2257](https://github.com/BitterSecurity/Decepticon/pull/2257)).
-- Proposed offering separate Urdu and Roman Urdu operator response preferences ([PR #2291](https://github.com/BitterSecurity/Decepticon/pull/2291)).
+- Merged offering separate Urdu and Roman Urdu operator response preferences ([PR #2291](https://github.com/BitterSecurity/Decepticon/pull/2291)).
 - docs\(desktop\): establish web-first UI development and component research guide ([PR #2222](https://github.com/BitterSecurity/Decepticon/pull/2222)).
 - Changelog sync review: docs\(changelog\): sync trusted-state merge ([PR #2212](https://github.com/BitterSecurity/Decepticon/pull/2212)).
 - Merged warning when OAuth credentials cannot be saved without logging private file paths or raw operating system messages ([PR #2260](https://github.com/BitterSecurity/Decepticon/pull/2260)).
 - Merged enforcing the Linux checkpoint archive boundary and scoping platform-specific test fixtures ([PR #2277](https://github.com/BitterSecurity/Decepticon/pull/2277)).
-- Proposed documenting lifecycle coverage gaps and limits on telemetry denominators ([PR #2294](https://github.com/BitterSecurity/Decepticon/pull/2294)).
+- Merged documenting lifecycle coverage gaps and limits on telemetry denominators ([PR #2294](https://github.com/BitterSecurity/Decepticon/pull/2294)).
 - Merged making the OpenShell gateway a required service and removing the legacy `sandbox` Compose service and `SANDBOX_URL`; the `decepticon-sandbox` image is still published for OpenShell sandboxes ([PR #2253](https://github.com/BitterSecurity/Decepticon/pull/2253); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).
 - Merged keeping one OpenShell sandbox per engagement and never replacing it: an approved network-only RoE change is applied to the running sandbox, while a different image or startup-only policy, a missing or failed sandbox, and a leftover policy-hash sandbox are refused until an operator acts ([PR #2252](https://github.com/BitterSecurity/Decepticon/pull/2252); [issue #1394](https://github.com/BitterSecurity/Decepticon/issues/1394)).
 - Merged documenting the macOS Colima socket mount limitation and the scope of the host diagnostic ([PR #2279](https://github.com/BitterSecurity/Decepticon/pull/2279)).
-- Proposed managing Blue sensors from the host and using HTTP for terminal status ([PR #2293](https://github.com/BitterSecurity/Decepticon/pull/2293)).
+- Merged managing Blue sensors from the host and using HTTP for terminal status ([PR #2293](https://github.com/BitterSecurity/Decepticon/pull/2293)).
 - Merged comparing release image names across build matrices, candidate records and the stable channel, and correcting the OpenShell gateway inventory in the release checklist ([PR #2254](https://github.com/BitterSecurity/Decepticon/pull/2254)).
 - Merged counting Python telemetry export failures locally without logging private exception messages ([PR #2280](https://github.com/BitterSecurity/Decepticon/pull/2280)).
 - Merged rejecting conflicting or discarded scope exclusions before either saved copy can change ([PR #2287](https://github.com/BitterSecurity/Decepticon/pull/2287)).
-- Proposed rejecting stale registry replacements before altering published files ([PR #2297](https://github.com/BitterSecurity/Decepticon/pull/2297)).
+- Merged rejecting stale registry replacements before altering published files ([PR #2297](https://github.com/BitterSecurity/Decepticon/pull/2297)).
 - Merged serving the OpenShell gateway over TLS with client-certificate authentication, handing the client bundle to the server only, and removing the `DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED` opt-in ([PR #2246](https://github.com/BitterSecurity/Decepticon/pull/2246); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).
 - Merged admission of Podman-backed OpenShell sandboxes from the qualified 0.1.15 gateway and driver build, measured on native rootless Podman ([PR #2248](https://github.com/BitterSecurity/Decepticon/pull/2248); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).
 - Merged guidance and regression tests for checking workspace backups against an independent copy and retrying interrupted restores ([PR #2251](https://github.com/BitterSecurity/Decepticon/pull/2251)).
