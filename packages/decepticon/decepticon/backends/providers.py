@@ -6,10 +6,8 @@ chosen by the host with ``DECEPTICON_SANDBOX_PROVIDER``:
 * ``openshell`` (default) — OpenShell sandbox born confined by the policy
   compiled from ``plan/roe.json``; the only provider with a kernel network
   boundary.
-* ``docker`` — the plain Kali sandbox container reached through its daemon
-  (compose ``sandbox`` service or a per-run ``sandbox_url``). No network
-  boundary; for tests, benchmarks and pre-scope work. ``http`` is a
-  deprecated alias.
+* ``docker`` and its ``http`` alias are deprecated. Neither enforces
+  network policy. The shared Compose service has been removed.
 * any name registered under the ``decepticon.sandbox_providers`` entry-point
   group with a factory ``(run_config: dict) -> sandbox backend`` (for
   example a hosted runtime such as E2B).
@@ -44,14 +42,14 @@ def normalize_provider(name: str | None) -> str | None:
     value = name.strip().lower()
     if not value:
         return None
-    if value in _DEPRECATED_ALIASES:
-        replacement = _DEPRECATED_ALIASES[value]
+    if value == "docker" or value in _DEPRECATED_ALIASES:
         warnings.warn(
-            f"sandbox provider {value!r} is deprecated; use {replacement!r}",
+            f"sandbox provider {value!r} is deprecated and has no network policy "
+            "enforcement. Use the default openshell provider.",
             DeprecationWarning,
             stacklevel=3,
         )
-        return replacement
+        return _DEPRECATED_ALIASES.get(value, value)
     return value
 
 

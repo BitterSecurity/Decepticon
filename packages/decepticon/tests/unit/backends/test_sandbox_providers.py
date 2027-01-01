@@ -105,3 +105,11 @@ def test_explicit_sandbox_wins_outside_a_run(monkeypatch: pytest.MonkeyPatch) ->
         assert bash_mod.get_sandbox() is explicit
     finally:
         bash_mod._sandbox_var.reset(token)
+
+
+@pytest.mark.parametrize("name", [" Docker ", "http"])
+def test_legacy_provider_warns_about_missing_isolation(name: str) -> None:
+    with pytest.warns(DeprecationWarning, match="no network policy") as caught:
+        assert providers.normalize_provider(name) == "docker"
+    assert len(caught) == 1
+    assert "openshell" in str(caught[0].message)

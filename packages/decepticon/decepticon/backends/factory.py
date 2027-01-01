@@ -5,10 +5,8 @@ The provider is chosen once per host in :mod:`decepticon.backends.providers`
 
   - ``openshell`` (default): the trusted admission resolver returns an
     ``OpenShellSandbox`` born confined by the policy compiled from the RoE.
-  - ``docker`` (``http`` is a deprecated alias): an ``HTTPTransportSandbox``
-    talking to the plain sandbox daemon — compose ``http://sandbox:9999``, a
-    sidecar on loopback, or a run's ``configurable.sandbox_url``. No network
-    boundary.
+  - ``docker`` and its ``http`` alias are deprecated. The legacy transport
+    does not enforce network policy. Compose no longer supplies this service.
   - plugins registered under ``decepticon.sandbox_providers``: the entry
     point's factory receives the run config.
 
