@@ -85,6 +85,12 @@ logger = logging.getLogger(__name__)
 # Skills sources — role-specific
 # ─────────────────────────────────────────────────────────────────────
 
+# Roles whose skill directory is not named after the role.
+_SKILL_DIR_BY_ROLE: dict[str, str] = {
+    "cloud_hunter": "cloud",
+    "postexploit": "post-exploit",
+}
+
 
 def skills_sources_for(role: str) -> list[str]:
     """Default SkillsMiddleware ``sources`` list for an OSS role.
@@ -105,7 +111,8 @@ def skills_sources_for(role: str) -> list[str]:
     have to repeat ``[f"/skills/standard/{_ROLE}/", "/skills/shared/"]``
     each.
     """
-    base = [f"/skills/standard/{role}/", "/skills/shared/", *benchmark_skill_sources()]
+    skill_dir = _SKILL_DIR_BY_ROLE.get(role, role)
+    base = [f"/skills/standard/{skill_dir}/", "/skills/shared/", *benchmark_skill_sources()]
     return [*base, *load_plugin_skill_sources(role)]
 
 
