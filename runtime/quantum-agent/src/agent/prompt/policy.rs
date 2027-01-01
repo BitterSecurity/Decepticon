@@ -159,6 +159,17 @@ mod tests {
     }
 
     #[test]
+    fn urdu_scripts_have_distinct_response_policies() {
+        for (code, name) in [
+            ("ur", "Urdu (Arabic script)"),
+            ("ur-Latn", "Roman Urdu (Latin script)"),
+        ] {
+            let policy = language_policy(code).unwrap();
+            assert!(policy.contains(&format!("respond in {name} for all operator-facing prose")));
+        }
+    }
+
+    #[test]
     fn disabled_claude_transform_keeps_prompt() {
         assert_eq!(
             claude_compat("Red Team".into(), "anthropic/claude-opus-4-7", false),

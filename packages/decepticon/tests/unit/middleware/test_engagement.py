@@ -757,6 +757,10 @@ def test_build_language_policy_helper_handles_aliases_and_no_op_cases() -> None:
     """The shared helper is the single source of truth for both paths."""
     from decepticon.agents.prompts import build_language_policy
 
+    for code, name in (("ur", "Urdu (Arabic script)"), ("ur-Latn", "Roman Urdu (Latin script)")):
+        policy = build_language_policy(code)
+        assert policy and f"respond in {name} for all operator-facing prose" in policy
+
     # No-op codes
     assert build_language_policy("") is None
     assert build_language_policy("en") is None
