@@ -417,6 +417,7 @@ dated version section and add a comparison link.
 - Merged disclosure of the text and identifiers that training and quarantine files can retain ([PR #2180](https://github.com/BitterSecurity/Decepticon/pull/2180)).
 - Merged links to private telemetry deletion guidance in the issue chooser and public issue forms ([PR #2373](https://github.com/BitterSecurity/Decepticon/pull/2373)).
 - docs: keep telemetry deletion identifiers out of public issues ([PR #1859](https://github.com/BitterSecurity/Decepticon/pull/1859)).
+- Proposed guidance on private exports, backups, and drafts that can outlive an installation ([PR #2382](https://github.com/BitterSecurity/Decepticon/pull/2382)).
 - Merged documentation of which private workspace files may remain after uninstall ([PR #2176](https://github.com/BitterSecurity/Decepticon/pull/2176)).
 - docs: describe the actual scope of a Compose volume reset ([PR #1858](https://github.com/BitterSecurity/Decepticon/pull/1858)).
 - feat\(desktop\): add macOS app packaging script ([PR #1855](https://github.com/BitterSecurity/Decepticon/pull/1855)).
