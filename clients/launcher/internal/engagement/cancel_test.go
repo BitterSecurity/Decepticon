@@ -99,6 +99,47 @@ func TestCancelRunAccepts204AndSurfacesErrors(t *testing.T) {
 	}
 }
 
+func TestCancelRunWaitsAndRejectsAccepted(t *testing.T) {
+	var wait string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/threads/thread-1/runs/run-active/cancel" || r.Method != http.MethodPost {
+			http.NotFound(w, r)
+			return
+		}
+		wait = r.URL.Query().Get("wait")
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	t.Cleanup(server.Close)
+
+	err := CancelRun(context.Background(), server.Client(), server.URL, "thread-1", "run-active")
+	if wait != "1" {
+		t.Fatalf("cancel must wait for termination, wait=%q", wait)
+	}
+	if err == nil || !strings.Contains(err.Error(), "unconfirmed") {
+		t.Fatalf("HTTP 202 must stay unconfirmed, got %v", err)
+	}
+}
+
+func TestCancelRunSucceedsAfterWaitOK(t *testing.T) {
+	var wait string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/threads/thread-1/runs/run-active/cancel" || r.Method != http.MethodPost {
+			http.NotFound(w, r)
+			return
+		}
+		wait = r.URL.Query().Get("wait")
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(server.Close)
+
+	if err := CancelRun(context.Background(), server.Client(), server.URL, "thread-1", "run-active"); err != nil {
+		t.Fatalf("wait=1 HTTP 200 should confirm cancel: %v", err)
+	}
+	if wait != "1" {
+		t.Fatalf("cancel must wait for termination, wait=%q", wait)
+	}
+}
+
 func TestResolveThreadIDTrustsRunInputOverStateName(t *testing.T) {
 	// Regression for the live-stack finding: under the server
 	// workspace-mapping override a shared plan document reduces the
