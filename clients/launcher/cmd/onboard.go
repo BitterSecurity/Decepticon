@@ -854,7 +854,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 					Validate(nonPlaceholder("CUSTOM_OPENAI_API_KEY", "paste the real API key for your endpoint")),
 				huh.NewInput().
 					Title("CUSTOM_OPENAI_MODEL").
-					Placeholder("model-id-your-endpoint-serves").
+					Placeholder("your-custom-model-here").
 					Value(&customOpenAIModel).
 					Validate(nonPlaceholder("CUSTOM_OPENAI_MODEL", "enter a model id your endpoint actually serves")),
 			).Title("2 / 5  ·  Custom OpenAI Endpoint").
