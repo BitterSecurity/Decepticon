@@ -885,7 +885,7 @@ The wizard walks through 6 screens:
 | 5 | Profile | `eco` (balanced), `max` (performance), `test` (dev), `custom` (any model) |
 | 6 | Observability | Optional LangSmith tracing |
 
-The wizard asks about [basic telemetry](../TELEMETRY.md) separately from LangSmith. Fresh installs preselect sharing. Your objectives, commands, and observations may still contain sensitive text after masking. Select **No** to decline sharing.
+The CLI asks about [usage telemetry](../TELEMETRY.md#version-specific-defaults) separately from LangSmith tracing. Fresh setups preselect sharing. In v2.2.2, accepting **Yes, share** saves `DECEPTICON_TELEMETRY=research`. In the current source, accepting **Basic** saves `DECEPTICON_TELEMETRY=basic`. Both can share your objectives, commands, and observations, which may contain sensitive details even after masking. Choose **No, keep it off** to save `off` in either version.
 
 Configuration saves to `~/.decepticon/.env`. Re-run anytime with `decepticon onboard --reset`.
 
