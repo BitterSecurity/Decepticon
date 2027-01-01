@@ -90,6 +90,152 @@ class CleanupTests(unittest.TestCase):
                     self.assertNotIn("private-", log.getvalue() + str(proof.checks))
 
 
+class ForwardRollbackTests(unittest.TestCase):
+    def test_controlled_failure_and_interruption_restore_before_candidate_start(self):
+        from tempfile import TemporaryDirectory
+
+        from scripts.qualification.v222_upgrade_rollback import UPGRADED_FILES
+
+        for mode, code, output, passes in (
+            ("interrupt", 0, "migration complete", True),
+            ("interrupt", 1, "unexpected migration failure", False),
+            ("target-conflict", 1, "existing Quantum target cannot be verified", True),
+            ("target-conflict", 0, "unexpected migration success", False),
+        ):
+            with (
+                self.subTest(mode=mode, code=code),
+                TemporaryDirectory() as root,
+                redirect_stdout(StringIO()),
+            ):
+                home = Path(root) / "home"
+                home.mkdir()
+                for name in UPGRADED_FILES:
+                    path = home / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text("old release\n")
+                launcher = Path(root) / "decepticon"
+                launcher.write_bytes(b"old launcher")
+                proof = Proof.__new__(Proof)
+                proof.args = Mock(
+                    start_fresh=False,
+                    interrupt_after_migrate=mode == "interrupt",
+                    fail_with_existing_target=mode == "target-conflict",
+                )
+                proof.install = Mock(home=home, launcher=launcher)
+                proof.install.answer_prompt.return_value = (code, output)
+                proof.install_candidate_files = Mock()
+                proof.seed_unverified_target = Mock()
+                proof.source_hashes = Mock(return_value={"source": "unchanged"})
+                proof.source_sha256 = {"before": {"source": "unchanged"}}
+                proof.rollback_after_interrupted_upgrade = Mock()
+                proof.start_candidate = Mock()
+                proof.project = "dcrollback1234567890abcdef"
+                proof.report_dir = Path(root) / "report"
+                proof.checks = []
+                before = {"threads": {"thread": {"status": 200}}}
+
+                proof.upgrade(before)
+
+                self.assertEqual(proof.outcome()[0] == "passed", passes)
+                proof.rollback_after_interrupted_upgrade.assert_called_once_with(before)
+                proof.start_candidate.assert_not_called()
+                self.assertEqual(
+                    proof.seed_unverified_target.call_count, int(mode == "target-conflict")
+                )
+
+    def test_restored_v2_api_must_reopen_the_exact_checkpoint_after_restart(self):
+        from shutil import rmtree
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        from scripts.qualification.v222_upgrade_rollback import ANSWER
+
+        for changed in (False, True):
+            with (
+                self.subTest(changed=changed),
+                TemporaryDirectory(prefix="decepticon-rollback-", dir="/tmp") as root,
+                redirect_stdout(StringIO()),
+            ):
+                source = Path(root)
+                restored_root = source.with_name(source.name + "b")
+                self.addCleanup(rmtree, restored_root, ignore_errors=True)
+                report = source / "report"
+                (report / "old-files").mkdir(parents=True)
+                (report / "old-files/decepticon").write_bytes(b"published-v2-binary")
+                old_home = source / "user/.decepticon"
+                restored_home = restored_root / "user/.decepticon"
+                restored_launcher = restored_root / "user/.local/bin/decepticon"
+                old = Mock(root=source, home=old_home)
+                old.stop.return_value = 0
+                restored = Mock(
+                    root=restored_root,
+                    home=restored_home,
+                    launcher=restored_launcher,
+                    env={"OPERATOR": "keep", "DECEPTICON_HOME": str(restored_home)},
+                )
+                restored.serve.return_value = (0, "")
+                restored.stop.return_value = 0
+                thread = "old-thread"
+                state = {
+                    "values": {
+                        "messages": [
+                            {"type": "human", "content": QUESTION},
+                            {"type": "ai", "content": ANSWER},
+                        ]
+                    },
+                    "checkpoint": {"checkpoint_id": "original-checkpoint"},
+                }
+                second = dict(state, checkpoint={"checkpoint_id": "changed"}) if changed else state
+                restored.request.side_effect = [
+                    *session_responses(thread, QUESTION),
+                    (200, state),
+                    *session_responses(thread, QUESTION),
+                    (200, second),
+                ]
+
+                def restore_snapshot(*_args, **_kwargs):
+                    restored_launcher.parent.mkdir(parents=True)
+                    restored_launcher.write_bytes(b"published-v2-binary")
+                    workspace = restored_home / "workspace"
+                    workspace.mkdir(parents=True)
+                    (workspace / "operator-note.md").write_bytes(b"keep")
+                    return 0, "snapshot restored"
+
+                old.run.side_effect = restore_snapshot
+                proof = Proof.__new__(Proof)
+                proof.install = old
+                proof.project = "dcrollback1234567890abcdef"
+                proof.project_resources = Mock(
+                    return_value={"containers": [], "volumes": [], "networks": []}
+                )
+                proof.prepared = {proof.project: old}
+                proof.args = Mock(port_base=31000, dataset="conversation")
+                proof.report_dir = report
+                proof.source_sha256 = {"before": {"source": "original-hash"}}
+                proof.source_hashes = Mock(return_value={"source": "original-hash"})
+                proof.checks = []
+                saved = {
+                    "status": 200,
+                    "checkpoint_id": "original-checkpoint",
+                    "messages": [["human", QUESTION], ["ai", ANSWER]],
+                }
+                before = {
+                    "env": {"OPERATOR": "keep", "DECEPTICON_HOME": str(old_home)},
+                    "workspace": {"operator-note.md": b"keep"},
+                    "threads": {thread: saved},
+                }
+                with patch(
+                    "scripts.qualification.v222_upgrade_rollback.Install", return_value=restored
+                ):
+                    if changed:
+                        with self.assertRaises(RuntimeError):
+                            proof.rollback_after_interrupted_upgrade(before)
+                    else:
+                        proof.rollback_after_interrupted_upgrade(before)
+                self.assertEqual(proof.outcome()[0], "failed" if changed else "passed")
+                self.assertEqual(restored.serve.call_count, 2)
+
+
 class LegacyDecisionTests(unittest.TestCase):
     def test_main_run_catalog_without_optional_shapes_is_accepted(self):
         import json

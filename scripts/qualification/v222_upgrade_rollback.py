@@ -82,6 +82,7 @@ PORT_KEYS = (
     "NEO4J_BOLT_PORT",
     "LANGGRAPH_PORT",
 )
+RESTORE_PORT_KEYS = (*PORT_KEYS, "WEB_PORT", "TERMINAL_PORT", "SKILLOGY_REST_PORT", "BHCE_PORT")
 
 
 class Stub(BaseHTTPRequestHandler):
@@ -873,9 +874,9 @@ class Proof:
             (plan / "roe.json").write_text(json.dumps(LEGACY_ROE, indent=2) + "\n")
         (plan.parent / "operator-note.md").write_text("upgrade proof workspace note\n")
 
-    def session_list(self, token: str | None) -> tuple[int, object]:
+    def session_list(self, token: str | None, install: Install | None = None) -> tuple[int, object]:
         """Use the same engagement filter for imported and fresh sessions."""
-        return self.install.request(
+        return (install or self.install).request(
             "POST",
             "/threads/search",
             {
@@ -889,12 +890,18 @@ class Proof:
         )
 
     def check_session(
-        self, phase: str, thread: str, question: str, token: str | None = None
+        self,
+        phase: str,
+        thread: str,
+        question: str,
+        token: str | None = None,
+        install: Install | None = None,
     ) -> None:
         """Validate both the TUI picker and direct resume, without logging session data."""
+        selected = install or self.install
         expected = session_metadata(question)
-        status, row = self.install.request("GET", f"/threads/{thread}", token=token)
-        search_status, rows = self.session_list(token)
+        status, row = selected.request("GET", f"/threads/{thread}", token=token)
+        search_status, rows = self.session_list(token, selected)
         matches = (
             [r for r in rows if isinstance(r, dict) and r.get("thread_id") == thread]
             if isinstance(rows, list)
@@ -1031,6 +1038,109 @@ class Proof:
         )
         self.require("backup", "stopped install is archived", code == 0, output[-600:])
 
+    def rollback_after_interrupted_upgrade(self, before: dict[str, object]) -> None:
+        """Reopen the pre-upgrade snapshot with the published v2 launcher.
+
+        The candidate may have created its own target database. Keep that
+        generation in the original disposable project; restore the historical
+        installation to a different root and Compose project.
+        """
+        phase = "failed-upgrade-rollback"
+        original = self.install
+        restored_project = self.project + "b"
+        restored = Install(original.root.with_name(original.root.name + "b"), self.report_dir)
+        self.require(
+            phase,
+            "restore uses a fresh disposable root and project",
+            restored.root.parent == Path("/tmp")
+            and restored.root.name.startswith("decepticon-rollback-")
+            and not os.path.lexists(restored.root)
+            and not any(self.project_resources(restored_project).values()),
+        )
+        self.prepared[restored_project] = restored
+
+        self.require(
+            phase, "candidate services stop before rollback", original.stop("rollback-stop") == 0
+        )
+        self.source_sha256["after-interruption"] = self.source_hashes(self.project, phase)
+        self.check(
+            phase,
+            "original v2 source remains byte-identical after interruption",
+            self.source_sha256["after-interruption"] == self.source_sha256["before"],
+        )
+        backup = original.root / "backups/pre-upgrade"
+        code, output = original.run(
+            "rollback-restore",
+            [
+                "bash",
+                str(SNAPSHOT_HELPER),
+                "restore",
+                str(backup),
+                str(restored.root),
+                restored_project,
+                str(self.args.port_base + 100),
+            ],
+        )
+        self.require(
+            phase, "verified v2 snapshot restores to a new project", code == 0, output[-600:]
+        )
+        old_binary = self.report_dir / "old-files/decepticon"
+        self.require(
+            phase,
+            "restored launcher matches the pre-upgrade v2 executable",
+            hashlib.sha256(restored.launcher.read_bytes()).digest()
+            == hashlib.sha256(old_binary.read_bytes()).digest(),
+        )
+        self.source_sha256["restored"] = self.source_hashes(restored_project, phase)
+        self.require(
+            phase,
+            "restored v2 source files match the pre-upgrade archive",
+            self.source_sha256["restored"] == self.source_sha256["before"],
+        )
+        allowed_changes = {
+            "DECEPTICON_HOME",
+            "DECEPTICON_COMPOSE_PROJECT",
+            "DECEPTICON_STACK_NAME",
+            *RESTORE_PORT_KEYS,
+        }
+        changed = [
+            key
+            for key, value in before["env"].items()
+            if key not in allowed_changes and restored.env.get(key) != value
+        ]
+        self.require(phase, "restored v2 operator settings match", not changed, changed)
+        self.require(
+            phase,
+            "restored v2 workspace files match",
+            tree_contents(restored.home / "workspace") == before["workspace"],
+        )
+
+        code, output = restored.serve("rollback-old-serve")
+        self.require(
+            phase, "published v2.2.2 launcher starts the restored stack", code == 0, output[-600:]
+        )
+        for thread, saved in before["threads"].items():
+            if self.args.dataset == "conversation":
+                self.check_session(phase, thread, QUESTION, install=restored)
+            self.require(
+                phase,
+                "published v2.2.2 API reads the original checkpoint and messages",
+                self.conversation(restored, thread) == saved,
+            )
+        self.require(phase, "restored v2 stack stops", restored.stop("rollback-old-stop") == 0)
+        code, output = restored.serve("rollback-old-restart")
+        self.require(
+            phase, "published v2.2.2 launcher restarts the restored stack", code == 0, output[-600:]
+        )
+        for thread, saved in before["threads"].items():
+            if self.args.dataset == "conversation":
+                self.check_session(phase, thread, QUESTION, install=restored)
+            self.require(
+                phase,
+                "v2 checkpoint and messages survive restored restart",
+                self.conversation(restored, thread) == saved,
+            )
+
     # Candidate
 
     def install_candidate_files(self) -> None:
@@ -1040,6 +1150,52 @@ class Proof:
             shutil.copy2(REPO / name, install.home / name)
         (install.home / ".version").write_text(self.args.tag + "\n")
 
+    def seed_unverified_target(self) -> None:
+        """Create a disposable target DB without a migration receipt."""
+        phase = "failed-upgrade"
+        install = self.install
+        self.require(
+            phase,
+            "target conflict belongs to the prepared disposable project",
+            self.prepared.get(self.project) is install
+            and install.root.parent == Path("/tmp")
+            and install.root.name.startswith("decepticon-rollback-"),
+        )
+        compose = [
+            "docker",
+            "compose",
+            "--project-name",
+            self.project,
+            "--env-file",
+            str(install.home / ".env"),
+            "-f",
+            str(install.home / "docker-compose.yml"),
+        ]
+        code, output = install.run(
+            "conflict-postgres-start",
+            [*compose, "up", "-d", "--no-deps", "--wait", "--wait-timeout", "120", "postgres"],
+        )
+        self.require(phase, "disposable candidate Postgres starts", code == 0, output[-600:])
+        code, output = install.run(
+            "conflict-target-create",
+            [
+                *compose,
+                "exec",
+                "-T",
+                "postgres",
+                "psql",
+                "-v",
+                "ON_ERROR_STOP=1",
+                "-U",
+                "decepticon",
+                "-d",
+                "litellm",
+                "-c",
+                "CREATE DATABASE decepticon_quantum",
+            ],
+        )
+        self.require(phase, "unverified target exists before migration", code == 0, output[-600:])
+
     def upgrade(self, before: dict[str, object]) -> None:
         install = self.install
         old = self.report_dir / "old-files"
@@ -1048,6 +1204,8 @@ class Proof:
             shutil.copy2(install.home / name, old / name)
         shutil.copy2(install.launcher, old / "decepticon")
         self.install_candidate_files()
+        if self.args.fail_with_existing_target is True:
+            self.seed_unverified_target()
 
         migrate = [str(install.launcher), "migrate"]
         if self.args.start_fresh:
@@ -1063,6 +1221,23 @@ class Proof:
         else:
             code, output = install.answer_prompt("migrate-yes", migrate, b"y")
         self.source_sha256["after-migrate"] = self.source_hashes(self.project, "upgrade")
+        if self.args.interrupt_after_migrate is True or self.args.fail_with_existing_target is True:
+            expected_completion = self.args.interrupt_after_migrate is True
+            self.check(
+                "upgrade",
+                "migration outcome matches the controlled upgrade boundary",
+                (code == 0)
+                if expected_completion
+                else (code != 0 and "existing Quantum target cannot be verified" in output),
+                {"exit": code},
+            )
+            self.check(
+                "upgrade",
+                "v2 source files remain byte-identical before rollback",
+                self.source_sha256["after-migrate"] == self.source_sha256["before"],
+            )
+            self.rollback_after_interrupted_upgrade(before)
+            return
         self.require(
             "upgrade",
             "v2 source files are byte-identical after the migration attempt",
@@ -1634,7 +1809,13 @@ class Proof:
             outcome, exit_code = self.outcome()
             report = {
                 "outcome": outcome,
-                "scenario": "forward-upgrade",
+                "scenario": (
+                    "interrupted-forward-upgrade-rollback"
+                    if self.args.interrupt_after_migrate is True
+                    else "failed-forward-migration-rollback"
+                    if self.args.fail_with_existing_target is True
+                    else "forward-upgrade"
+                ),
                 "start_fresh": self.args.start_fresh,
                 "dataset": self.args.dataset,
                 "workspace": self.args.workspace,
@@ -1663,6 +1844,16 @@ def main() -> int:
     parser.add_argument("--dataset", choices=("conversation", "state-only"), default="conversation")
     parser.add_argument("--workspace", choices=("legacy", "unscoped"), default="legacy")
     parser.add_argument("--restart-before-upgrade", action="store_true")
+    parser.add_argument(
+        "--interrupt-after-migrate",
+        action="store_true",
+        help="stop after the migration command and prove v2 backup restore through the published launcher/API",
+    )
+    parser.add_argument(
+        "--fail-with-existing-target",
+        action="store_true",
+        help="refuse an unverified disposable target, then prove v2 backup restore through the published launcher/API",
+    )
     parser.add_argument("--port-base", type=int, default=31000)
     parser.add_argument("--stub-port", type=int, default=18099)
     parser.add_argument(
@@ -1679,10 +1870,18 @@ def main() -> int:
         args.workspace != "unscoped"
         or args.dataset != "conversation"
         or args.restart_before_upgrade
+        or args.interrupt_after_migrate
+        or args.fail_with_existing_target
     ):
         parser.error(
             "--start-fresh requires the forward unscoped conversation fixture without a prior restart"
         )
+    if args.interrupt_after_migrate and args.fail_with_existing_target:
+        parser.error("choose one controlled rollback boundary")
+    if (
+        args.interrupt_after_migrate or args.fail_with_existing_target
+    ) and not 20000 <= args.port_base <= 59895:
+        parser.error("controlled rollback needs a port base in 20000..59895")
     return Proof(args).run()
 
 

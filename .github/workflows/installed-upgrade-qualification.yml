@@ -100,6 +100,24 @@ jobs:
             --launcher "$RUNNER_TEMP/decepticon-candidate" \
             --workspace legacy --tag 3.0.0-dev \
             --report-dir "$RUNNER_TEMP/upgrade-report/legacy"
+      - name: Restore published v2.2.2 after an interrupted forward upgrade
+        if: ${{ !cancelled() && (steps.unscoped.outcome == 'success' || steps.unscoped.outcome == 'failure') }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/qualification/v222_upgrade_rollback.py \
+            --launcher "$RUNNER_TEMP/decepticon-candidate" \
+            --workspace unscoped --interrupt-after-migrate --tag 3.0.0-dev \
+            --report-dir "$RUNNER_TEMP/upgrade-report/interrupted-rollback"
+      - name: Restore published v2.2.2 after a refused target conflict
+        if: ${{ !cancelled() && (steps.unscoped.outcome == 'success' || steps.unscoped.outcome == 'failure') }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/qualification/v222_upgrade_rollback.py \
+            --launcher "$RUNNER_TEMP/decepticon-candidate" \
+            --workspace unscoped --fail-with-existing-target --tag 3.0.0-dev \
+            --report-dir "$RUNNER_TEMP/upgrade-report/failed-rollback"
       - name: Preserve the bounded result without installation secrets
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
