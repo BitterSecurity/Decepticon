@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import export_corpus
 import redact_corpus
+from private_output import create_private_output
 
 
 class PrivateOutputs(unittest.TestCase):
@@ -75,6 +76,12 @@ class PrivateOutputs(unittest.TestCase):
         self.assertNotEqual(self.redact(self.src, self.root / "quarantine"), 0)
         path = self.root / "same"
         self.assertNotEqual(self.redact(path, path), 0)
+
+    def test_close_on_failed_write(self):
+        with self.assertRaises(OSError):
+            with create_private_output(str(self.root / "failed")) as stream:
+                raise OSError("synthetic failure")
+        self.assertTrue(stream.closed)
 
     def test_stdout_remains_open(self):
         self.assertEqual(export_corpus.main([]), 0)
