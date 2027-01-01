@@ -19,6 +19,7 @@ use super::render::render_info_log;
 
 static PUBLICATION_LOCK: Mutex<()> = Mutex::const_new(());
 
+const PENDING: &str = "plan/.artifact-registry.pending";
 pub const REGISTRY_PATH: &str = "plan/artifact-registry.json";
 pub const INFO_PATH: &str = "findings/info_observations-and-negative-results.md";
 
@@ -266,6 +267,51 @@ fn posix_relpath(path: &str, start: &str) -> String {
     }
 }
 
+fn intent(data: &[u8]) -> Vec<u8> {
+    format!("v1:{:x}", Sha256::digest(data)).into_bytes()
+}
+
+async fn prepared(
+    backend: &BackendRef,
+    cx: &mut BackendCx,
+    digest: &[u8],
+) -> Result<bool, MaterializationError> {
+    let path = workspace_path(PENDING);
+    let responses = backend
+        .download_files(cx, std::slice::from_ref(&path))
+        .await;
+    let invalid = || MaterializationError::new(PENDING, "Cannot confirm registry preparation");
+    let [response] = responses.as_slice() else {
+        return Err(invalid());
+    };
+    if response.path != path {
+        return Err(invalid());
+    }
+    match response.error.as_deref() {
+        Some("file_not_found") => Ok(false),
+        Some(_) => Err(invalid()),
+        None => Ok(response.content.as_deref().ok_or_else(invalid)? == digest),
+    }
+}
+
+async fn commit_registry(
+    backend: &BackendRef,
+    cx: &mut BackendCx,
+    data: Vec<u8>,
+) -> Result<(), MaterializationError> {
+    let digest = intent(&data);
+    if !prepared(backend, cx, &digest).await? {
+        upload(backend, cx, PENDING, digest.clone()).await?;
+        if !prepared(backend, cx, &digest).await? {
+            return Err(MaterializationError::new(
+                PENDING,
+                "Unconfirmed registry preparation",
+            ));
+        }
+    }
+    upload(backend, cx, REGISTRY_PATH, data).await
+}
+
 async fn load_registry(
     checkpoint: &ArtifactRegistry,
     backend: &BackendRef,
@@ -295,7 +341,17 @@ async fn load_registry(
         require_unproven_registry_recovery(checkpoint, backend, cx).await?;
         return Ok(None);
     }
-    let previous: ArtifactRegistry = serde_json::from_slice(bytes).map_err(|_| invalid())?;
+    let Ok(previous) = serde_json::from_slice::<ArtifactRegistry>(bytes) else {
+        // Recover only a prefix of the exact checkpoint. Never hydrate from the marker.
+        let mut candidate = checkpoint.clone();
+        candidate.materialized = true;
+        let data = dump_indent2(&candidate)?;
+        if data.starts_with(bytes) && prepared(backend, cx, &intent(&data)).await? {
+            require_unproven_registry_recovery(checkpoint, backend, cx).await?;
+            return Ok(None);
+        }
+        return Err(invalid());
+    };
     previous.validate().map_err(|_| invalid())?;
     Ok(Some(previous))
 }
@@ -458,11 +514,22 @@ pub async fn materialize(
     };
     let conflict = || MaterializationError::new(REGISTRY_PATH, "Artifact registry conflict");
     for _ in 0..8 {
-        let target = reconcile_registry(registry, load_registry(registry, backend, cx).await?)?;
+        let disk = load_registry(registry, backend, cx).await?;
+        let target = reconcile_registry(registry, disk.clone())?;
         let published = publish(&target, backend, cx).await?;
-        if let Some(after) = load_registry(registry, backend, cx).await?
+        let changed = disk.as_ref() != Some(&published);
+        if changed {
+            commit_registry(backend, cx, dump_indent2(&published)?).await?;
+        }
+        if let Some(after) = load_registry(&published, backend, cx).await?
             && registry_covers(&after, &published)
         {
+            // Also finish an interrupted acknowledgement on an unchanged retry.
+            if after == published
+                && prepared(backend, cx, &intent(&dump_indent2(&published)?)).await?
+            {
+                upload(backend, cx, PENDING, b"done".to_vec()).await?;
+            }
             return Ok(after);
         }
     }
@@ -603,7 +670,6 @@ async fn publish(
     result.materialized = true;
     result.information_log = projection;
     result.information_log_history = history;
-    upload(backend, cx, REGISTRY_PATH, dump_indent2(&result)?).await?;
     Ok(result)
 }
 

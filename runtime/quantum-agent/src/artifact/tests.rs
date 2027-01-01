@@ -928,3 +928,36 @@ async fn shared_workspace_views_match_each_revision_after_reopen() {
     assert_eq!(listed_ids(root.path()), expected);
     assert_listed_views_match_revisions(root.path());
 }
+
+#[tokio::test]
+async fn registry_retry_requires_matching_preparation_and_prefix() {
+    use sha2::{Digest, Sha256};
+    let root = tempfile::tempdir().unwrap();
+    let backend = filesystem_backend(root.path());
+    let mut cx = BackendCx::new(&workspace_state(), None, None);
+    let first = committed_finding();
+    let path = run_file(root.path(), REGISTRY_PATH);
+    let pending = run_file(root.path(), "plan/.artifact-registry.pending");
+    let mut expected = first.clone();
+    expected.materialized = true;
+    let bytes = dump_indent2(&expected).unwrap();
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&pending, format!("v1:{:x}", Sha256::digest(&bytes))).unwrap();
+    std::fs::write(&path, &bytes[..55]).unwrap();
+    assert!(
+        materialize(&committed_named("other", "b"), &backend, &mut cx)
+            .await
+            .is_err()
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), &bytes[..55]);
+    std::fs::write(&path, b"wrong").unwrap();
+    assert!(materialize(&first, &backend, &mut cx).await.is_err());
+    std::fs::write(&path, &bytes[..55]).unwrap();
+    materialize(&first, &backend, &mut cx).await.unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(), bytes);
+    std::fs::write(&pending, format!("v1:{:x}", Sha256::digest(&bytes))).unwrap();
+    materialize(&first, &backend, &mut cx).await.unwrap();
+    assert_eq!(std::fs::read(&pending).unwrap(), b"done");
+    std::fs::write(&path, &bytes[..55]).unwrap();
+    assert!(materialize(&first, &backend, &mut cx).await.is_err());
+}

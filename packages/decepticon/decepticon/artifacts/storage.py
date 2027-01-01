@@ -20,6 +20,7 @@ from .models import (
 )
 from .render import INFO_PATH, render_info_log
 
+_PENDING: Final = "plan/.artifact-registry.pending"
 REGISTRY_PATH: Final = "plan/artifact-registry.json"
 
 
@@ -158,6 +159,25 @@ def _require_unproven_registry_recovery(
         raise MaterializationError(REGISTRY_PATH, "Cannot read existing registry")
 
 
+def _intent(data: bytes) -> bytes:
+    return b"v1:" + sha256(data).hexdigest().encode()
+
+
+def _prepared(backend: BackendProtocol, data: bytes) -> bool:
+    try:
+        responses = backend.download_files([_PENDING])
+    except Exception as error:
+        raise MaterializationError(_PENDING, "Cannot verify registry preparation") from error
+    if len(responses) != 1 or responses[0].path != _PENDING:
+        raise MaterializationError(_PENDING, "Unconfirmed preparation response")
+    response = responses[0]
+    if response.error == "file_not_found":
+        return False
+    if response.error is not None or response.content is None:
+        raise MaterializationError(_PENDING, "Cannot read registry preparation")
+    return response.content == _intent(data)
+
+
 def _load_registry(
     backend: BackendProtocol, checkpoint: ArtifactRegistry
 ) -> ArtifactRegistry | None:
@@ -178,6 +198,13 @@ def _load_registry(
     try:
         previous = ArtifactRegistry.model_validate_json(response.content)
     except ValueError:
+        # An unfinished write is repairable only from the exact checkpoint.
+        # The workspace marker alone is never a source of document contents.
+        candidate = checkpoint.model_copy(update={"materialized": True})
+        data = candidate.model_dump_json(indent=2).encode()
+        if data.startswith(response.content) and _prepared(backend, data):
+            _require_unproven_registry_recovery(checkpoint, backend)
+            return None
         raise MaterializationError(REGISTRY_PATH, "Invalid existing registry") from None
     return previous
 
@@ -350,11 +377,18 @@ def materialize(registry: ArtifactRegistry, backend: BackendProtocol) -> Artifac
             raise MaterializationError(REGISTRY_PATH, "Workspace lock unavailable") from error
     try:
         for _ in range(8):
-            published = _publish(
-                _reconcile_registry(registry, _load_registry(backend, registry)), backend
-            )
-            after = _load_registry(backend, registry)
+            disk = _load_registry(backend, registry)
+            published = _publish(_reconcile_registry(registry, disk), backend)
+            changed = published != disk
+            if changed:
+                _commit_registry(backend, published.model_dump_json(indent=2).encode())
+            after = _load_registry(backend, published)
             if after is not None and _registry_covers(after, published):
+                # Also finish an interrupted acknowledgement on an unchanged retry.
+                if after == published and _prepared(
+                    backend, published.model_dump_json(indent=2).encode()
+                ):
+                    _upload(backend, _PENDING, b"done")
                 return after
         raise conflict
     finally:
@@ -427,5 +461,13 @@ def _publish(registry: ArtifactRegistry, backend: BackendProtocol) -> ArtifactRe
         },
         deep=True,
     )
-    _upload(backend, REGISTRY_PATH, result.model_dump_json(indent=2).encode())
     return result
+
+
+def _commit_registry(backend: BackendProtocol, data: bytes) -> None:
+    # Preserve a matching marker if another interruption occurs during retry.
+    if not _prepared(backend, data):
+        _upload(backend, _PENDING, _intent(data))
+        if not _prepared(backend, data):
+            raise MaterializationError(_PENDING, "Unconfirmed registry preparation")
+    _upload(backend, REGISTRY_PATH, data)
