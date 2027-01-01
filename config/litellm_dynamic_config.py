@@ -517,9 +517,7 @@ def _endpoint_models_from_env(source: Mapping[str, str]) -> set[str]:
     routes = list(_ENDPOINT_ROUTES)
     # A custom endpoint is only selected with a URL, a real key, and a model.
     if read("CUSTOM_OPENAI_API_BASE") and _configured_credential(read("CUSTOM_OPENAI_API_KEY")):
-        routes.append(
-            ("custom/", "CUSTOM_OPENAI_API_BASE", "CUSTOM_OPENAI_MODEL", (), "")
-        )
+        routes.append(("custom/", "CUSTOM_OPENAI_API_BASE", "CUSTOM_OPENAI_MODEL", (), ""))
     models: set[str] = set()
     for prefix, base_env, model_env, extra_envs, default_model in routes:
         base, model = read(base_env), read(model_env)
