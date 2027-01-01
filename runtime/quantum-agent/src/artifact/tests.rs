@@ -834,3 +834,31 @@ fn host_lock_open_failure_fails_closed() {
     let error = super::storage::acquire_host_lock(&lock).unwrap_err();
     assert!(error.detail.contains("Workspace lock unavailable"));
 }
+
+#[tokio::test]
+async fn publication_path_conflict_preserves_workspace() {
+    for redirect in [false, true] {
+        let root = tempfile::tempdir().unwrap();
+        let backend = filesystem_backend(root.path());
+        let mut cx = BackendCx::new(&workspace_state(), None, None);
+        let first = committed_named("shared", "first");
+        let mut second = committed_named(if redirect { "other" } else { "shared" }, "second");
+        let original = &first.artifacts.values().next().unwrap().revisions[0];
+        let incoming = second.artifacts.values_mut().next().unwrap();
+        if redirect {
+            incoming.aliases.push(original.relative_path.clone());
+        }
+        let snapshot = format!("plan/artifacts/{}/000001.json", incoming.document_uuid);
+        materialize(&first, &backend, &mut cx).await.unwrap();
+        let path = run_file(root.path(), REGISTRY_PATH);
+        let before = std::fs::read(&path).unwrap();
+        let error = materialize(&second, &backend, &mut cx).await.unwrap_err();
+        assert!(error.detail.contains("Publication path conflict"));
+        assert_eq!(std::fs::read(path).unwrap(), before);
+        assert!(!run_file(root.path(), &snapshot).exists());
+        assert_eq!(
+            std::fs::read_to_string(run_file(root.path(), &original.relative_path)).unwrap(),
+            original.markdown
+        );
+    }
+}

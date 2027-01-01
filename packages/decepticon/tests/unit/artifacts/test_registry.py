@@ -736,3 +736,24 @@ def test_missing_workspace_lock_support_fails_closed(
     with pytest.raises(MaterializationError, match="lock"):
         materialize(committed(initial()), FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
     assert not (tmp_path / "plan/artifact-registry.json").exists()
+
+
+@pytest.mark.parametrize("redirect", [False, True])
+def test_publication_path_conflict_preserves_workspace(tmp_path: Path, redirect: bool) -> None:
+    first = _committed_finding("First", "shared", "first")
+    second = _committed_finding("Second", "other" if redirect else "shared", "second")
+    first_path = list_artifacts(first)[0].revisions[-1].relative_path
+    if redirect:
+        key, doc = next(iter(second.artifacts.items()))
+        second.artifacts[key] = doc.model_copy(update={"aliases": (first_path,)})
+
+    def files() -> dict[Path, bytes]:
+        return {path: path.read_bytes() for path in tmp_path.rglob("*") if path.is_file()}
+
+    materialize(first, FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+    before = files()
+    with pytest.raises(MaterializationError, match="Publication path conflict"):
+        materialize(second, FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+    assert files() == before
+    materialize(first, FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+    assert files() == before
