@@ -20,12 +20,20 @@ const CONFIG_SUFFIXES: &str =
 const ROUTE_MARKERS: &str = "route controller handler endpoint api view resolver";
 const CODE_EXTS: &str = ".py .js .ts .go .rs .java .rb .php .cs .sol";
 fn workspace() -> PathBuf {
-    std::env::var_os("DECEPTICON_WORKSPACE_PATH")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("/workspace"))
+    match std::env::var_os("DECEPTICON_WORKSPACE_PATH") {
+        None => PathBuf::from("/workspace"),
+        Some(value) if value.is_empty() => {
+            std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+        }
+        Some(value) => PathBuf::from(value),
+    }
 }
 fn python_suffix(filepath: &str) -> &str {
-    let name = filepath.rsplit(['/', '\\']).next().unwrap_or(filepath);
+    let name = filepath
+        .trim_end_matches('/')
+        .rsplit('/')
+        .next()
+        .unwrap_or(filepath);
     match name.rfind('.') {
         Some(index) if index > 0 && index + 1 < name.len() => &name[index..],
         _ => "",
@@ -52,9 +60,17 @@ fn status_name(status: &str) -> &str {
         _ => status,
     }
 }
-
 async fn git_name_status(base: &str, head: &str) -> Result<Result<String, String>, Fail> {
+    if base.contains('\0') || head.contains('\0') {
+        return Err(python_error("ValueError", "embedded null byte"));
+    }
     let cwd = workspace();
+    if cwd.is_file() {
+        return Err(python_error(
+            "NotADirectoryError",
+            format!("[Errno 20] Not a directory: '{}'", cwd.to_string_lossy()),
+        ));
+    }
     if !cwd.exists() {
         return Ok(Err(format!(
             "[Errno 2] No such file or directory: '{}'",
@@ -88,7 +104,6 @@ async fn git_name_status(base: &str, head: &str) -> Result<Result<String, String
         Ok(Ok(output)) => Ok(Ok(String::from_utf8_lossy(&output.stdout).into_owned())),
     }
 }
-
 fn parse_changes(stdout: &str) -> Vec<Value> {
     let mut changes = Vec::new();
     for line in stdout.trim().lines() {
@@ -105,7 +120,6 @@ fn parse_changes(stdout: &str) -> Vec<Value> {
     }
     changes
 }
-
 async fn run_scope(diff_base: &str, diff_head: &str) -> Result<String, Fail> {
     match git_name_status(diff_base, diff_head).await? {
         Err(error) => Ok(pretty(&json!({ "error": error }))),
@@ -126,7 +140,6 @@ async fn run_scope(diff_base: &str, diff_head: &str) -> Result<String, Fail> {
         }
     }
 }
-
 fn push_unique(tests: &mut Vec<&'static str>, names: &[&'static str]) {
     for name in names {
         if !tests.contains(name) {
@@ -134,7 +147,6 @@ fn push_unique(tests: &mut Vec<&'static str>, names: &[&'static str]) {
         }
     }
 }
-
 fn suggested_tests(filepath: &str, ext: &str) -> Vec<&'static str> {
     let fp = filepath.to_lowercase();
     let mut tests = Vec::new();
@@ -177,7 +189,6 @@ fn suggested_tests(filepath: &str, ext: &str) -> Vec<&'static str> {
     }
     tests
 }
-
 fn change_items(changes: Value) -> Result<Vec<Value>, Fail> {
     match changes {
         Value::Array(items) => Ok(items),
@@ -192,7 +203,6 @@ fn change_items(changes: Value) -> Result<Vec<Value>, Fail> {
         )),
     }
 }
-
 fn plan_entry(change: &Value) -> Result<Option<Value>, Fail> {
     if !object(change)?.get("security_relevant").is_some_and(truthy) {
         return Ok(None);
@@ -214,7 +224,6 @@ fn plan_entry(change: &Value) -> Result<Option<Value>, Fail> {
         "priority": if status.as_str() == Some("added") { "high" } else { "medium" },
     })))
 }
-
 fn plan_from_json(diff_json: &str) -> Result<String, Fail> {
     let diff: Value = match serde_json::from_str(diff_json) {
         Ok(value) => value,
@@ -232,7 +241,6 @@ fn plan_from_json(diff_json: &str) -> Result<String, Fail> {
         "plan": plan,
     })))
 }
-
 fn text_arg<'a>(
     args: &'a Map<String, Value>,
     name: &str,
@@ -252,14 +260,12 @@ fn text_arg<'a>(
         }
     }
 }
-
 fn missing_error(name: &str, args: &Map<String, Value>) -> String {
     format!(
         "{name}\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit {PYDANTIC_MISSING}",
         truncate_input_value(&python_repr(&Value::Object(args.clone())))
     )
 }
-
 fn string_type_error(name: &str, value: &Value) -> String {
     format!(
         "{name}\n  Input should be a valid string [type=string_type, input_value={}, input_type={}]\n    For further information visit {PYDANTIC_STRING}",
@@ -270,7 +276,6 @@ fn string_type_error(name: &str, value: &Value) -> String {
         }
     )
 }
-
 fn truncate_input_value(repr: &str) -> String {
     if repr.len() <= 50 {
         return repr.to_owned();
@@ -292,7 +297,6 @@ fn truncate_input_value(repr: &str) -> String {
     }
     format!("{}...{}", &repr[..end], &repr[start..])
 }
-
 fn python_repr(value: &Value) -> String {
     match value {
         Value::Null => "None".into(),
@@ -313,7 +317,6 @@ fn python_repr(value: &Value) -> String {
         ),
     }
 }
-
 fn python_repr_str(text: &str) -> String {
     let quote = if text.contains('\'') && !text.contains('"') {
         '"'
@@ -340,7 +343,6 @@ fn python_repr_str(text: &str) -> String {
     out.push(quote);
     out
 }
-
 fn validation_error(tool: &str, errors: &[String]) -> Fail {
     let noun = if errors.len() == 1 { "error" } else { "errors" };
     Fail::Py(
@@ -352,7 +354,6 @@ fn validation_error(tool: &str, errors: &[String]) -> Fail {
         ),
     )
 }
-
 fn parse_scope_args(args: &Map<String, Value>) -> Result<(&str, &str), Fail> {
     let mut errors = Vec::new();
     let diff_base = text_arg(args, "diff_base", Some("main"), &mut errors);
@@ -362,7 +363,6 @@ fn parse_scope_args(args: &Map<String, Value>) -> Result<(&str, &str), Fail> {
         _ => Err(validation_error(SCOPE, &errors)),
     }
 }
-
 fn parse_plan_args(args: &Map<String, Value>) -> Result<&str, Fail> {
     let mut errors = Vec::new();
     match text_arg(args, "diff_json", None, &mut errors) {
@@ -540,6 +540,68 @@ mod tests {
             parse(&missing)["error"],
             "[Errno 2] No such file or directory: '/tmp/does-not-exist-diff-scope'"
         );
+    }
+
+    #[test]
+    fn pathlib_suffix_matches_posix_python() {
+        assert_eq!(python_suffix("Dockerfile"), "");
+        assert_eq!(python_suffix(".env"), "");
+        assert_eq!(python_suffix("foo."), "");
+        assert_eq!(python_suffix("file.py/"), ".py");
+        assert_eq!(python_suffix("a.b\\c"), ".b\\c");
+        assert_eq!(python_suffix("\"a.b\\c\""), ".b\\c\"");
+        assert_eq!(python_suffix("auth.py\tlogin.py"), ".py");
+    }
+
+    #[tokio::test]
+    async fn empty_workspace_env_uses_the_process_cwd() {
+        let repo = fixture_repo();
+        let previous_cwd = std::env::current_dir().unwrap();
+        let _guard = bind_workspace(Path::new(""));
+        std::env::set_current_dir(repo.path()).unwrap();
+        let dumped = run_scope("main", "feat").await.unwrap();
+        std::env::set_current_dir(previous_cwd).unwrap();
+        let value = parse(&dumped);
+        assert_eq!(value["diff_base"], "main");
+        assert!(
+            value["priority_files"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|file| file == "auth.py"),
+            "{dumped}"
+        );
+    }
+
+    #[tokio::test]
+    async fn file_workspace_and_nul_ref_match_python_errors() {
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let file_error = {
+            let _guard = bind_workspace(file.path());
+            run_scope("main", "HEAD").await.unwrap_err()
+        };
+        match file_error {
+            Fail::Py(kind, message) => {
+                assert_eq!(kind, "NotADirectoryError");
+                assert_eq!(
+                    message,
+                    format!("[Errno 20] Not a directory: '{}'", file.path().display())
+                );
+            }
+            other => panic!("{other:?}"),
+        }
+        let repo = fixture_repo();
+        let nul_error = {
+            let _guard = bind_workspace(repo.path());
+            run_scope("main\0evil", "HEAD").await.unwrap_err()
+        };
+        match nul_error {
+            Fail::Py(kind, message) => {
+                assert_eq!(kind, "ValueError");
+                assert_eq!(message, "embedded null byte");
+            }
+            other => panic!("{other:?}"),
+        }
     }
 
     #[test]
