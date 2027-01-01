@@ -339,3 +339,29 @@ def test_llm_error_category_reads_the_original_cause() -> None:
         assert llm_error_category(wrapped) == "auth"
     else:
         pytest.fail("expected the 401 to be translated")
+
+
+@pytest.mark.parametrize(
+    ("method", "env"),
+    [
+        (AuthMethod.OLLAMA_CLOUD, {"OLLAMA_CLOUD_API_KEY": "your-ollama-cloud-key-here"}),
+        (AuthMethod.OLLAMA_CLOUD, {"OLLAMA_API_KEY": " YOUR-KEY-HERE "}),
+        (AuthMethod.OLLAMA_CLOUD, {"OLLAMA_CLOUD_MODEL": "your-cloud-model-here"}),
+        (AuthMethod.OLLAMA_LOCAL, {"OLLAMA_MODEL": "your-ollama-model-here"}),
+        (AuthMethod.OLLAMA_LOCAL, {"OLLAMA_API_BASE": "your-base-here"}),
+        (AuthMethod.LLAMACPP_LOCAL, {"LLAMACPP_MODEL": "your-model-here"}),
+        (AuthMethod.LLAMACPP_LOCAL, {"LLAMACPP_API_BASE": "your-base-here"}),
+    ],
+)
+def test_endpoint_templates_never_opt_in(monkeypatch, method, env) -> None:
+    _set(monkeypatch, env)
+    assert method not in _resolve_credentials().methods
+    assert not resolve_chain(Tier.HIGH, Credentials(methods=[method]))
+    assert not dynamic.collect_requested_models(env)
+
+
+def test_stock_template_does_not_enable_ollama_cloud() -> None:
+    template = (CONFIG_DIR.parent / ".env.example").read_text(encoding="utf-8")
+    assert not any(
+        line.strip().startswith("OLLAMA_CLOUD_API_KEY=") for line in template.splitlines()
+    )

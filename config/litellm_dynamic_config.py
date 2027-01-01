@@ -429,6 +429,8 @@ def _ollama_model_from_env(source: Mapping[str, str]) -> str | None:
     """
     base = _clean_model(source.get("OLLAMA_API_BASE"))
     model = _clean_model(source.get("OLLAMA_MODEL"))
+    if _is_template_placeholder(base or "") or _is_template_placeholder(model or ""):
+        return None
     if base is None and model is None:
         return None
     if model is None:
@@ -521,7 +523,11 @@ def _endpoint_models_from_env(source: Mapping[str, str]) -> set[str]:
     models: set[str] = set()
     for prefix, base_env, model_env, extra_envs, default_model in routes:
         base, model = read(base_env), read(model_env)
-        if not (base or model or any(read(name) for name in extra_envs)):
+        # Use the same first non-empty credential as the proxy itself.
+        key = next((read(name) for name in extra_envs if read(name)), "")
+        if _is_template_placeholder(key):
+            continue
+        if not (base or model or key):
             continue
         if _is_template_placeholder(base) or _is_template_placeholder(model):
             continue

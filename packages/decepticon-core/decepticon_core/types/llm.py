@@ -689,6 +689,8 @@ def _resolve_ollama_model() -> str | None:
     """
     base = os.getenv("OLLAMA_API_BASE", "").strip()
     model = os.getenv("OLLAMA_MODEL", "").strip()
+    if any(is_template_placeholder(value) for value in (base, model)):
+        return None
     if not base and not model:
         return None
     if not model:
@@ -718,6 +720,8 @@ def _resolve_ollama_cloud_model() -> str | None:
     base = os.getenv("OLLAMA_CLOUD_API_BASE", "").strip()
     key = os.getenv("OLLAMA_CLOUD_API_KEY", "").strip() or os.getenv("OLLAMA_API_KEY", "").strip()
     model = os.getenv("OLLAMA_CLOUD_MODEL", "").strip()
+    if any(is_template_placeholder(value) for value in (base, model, key)):
+        return None
     if not base and not key and not model:
         return None
     if not model:
@@ -767,6 +771,8 @@ def _resolve_llamacpp_model() -> str | None:
     """
     base = os.getenv("LLAMACPP_API_BASE", "").strip()
     model = os.getenv("LLAMACPP_MODEL", "").strip()
+    if any(is_template_placeholder(value) for value in (base, model)):
+        return None
     if not base and not model:
         return None
     if not model:

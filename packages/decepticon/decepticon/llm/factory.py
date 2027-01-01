@@ -485,12 +485,7 @@ def _ollama_cloud_configured() -> bool:
     `decepticon onboard` (relying on the default base + model) is still
     detected as a cloud user instead of silently falling through.
     """
-    return bool(
-        os.getenv("OLLAMA_CLOUD_API_BASE", "").strip()
-        or os.getenv("OLLAMA_CLOUD_MODEL", "").strip()
-        or os.getenv("OLLAMA_CLOUD_API_KEY", "").strip()
-        or os.getenv("OLLAMA_API_KEY", "").strip()
-    )
+    return bool(resolve_chain(Tier.HIGH, Credentials(methods=[AuthMethod.OLLAMA_CLOUD])))
 
 
 def _ollama_local_configured() -> bool:
@@ -502,7 +497,7 @@ def _ollama_local_configured() -> bool:
     "not set" so a stray ``OLLAMA_API_BASE=`` line in .env doesn't
     silently enable the method.
     """
-    return bool(os.getenv("OLLAMA_API_BASE", "").strip() or os.getenv("OLLAMA_MODEL", "").strip())
+    return bool(resolve_chain(Tier.HIGH, Credentials(methods=[AuthMethod.OLLAMA_LOCAL])))
 
 
 def _lmstudio_local_configured() -> bool:
@@ -523,9 +518,7 @@ def _llamacpp_local_configured() -> bool:
     to a literal placeholder via LiteLLM's env interpolation, which the
     server happily accepts. See issue #151.
     """
-    return bool(
-        os.getenv("LLAMACPP_API_BASE", "").strip() or os.getenv("LLAMACPP_MODEL", "").strip()
-    )
+    return bool(resolve_chain(Tier.HIGH, Credentials(methods=[AuthMethod.LLAMACPP_LOCAL])))
 
 
 def _custom_openai_configured() -> bool:
