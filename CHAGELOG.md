@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed recovering `decepticon attach` when the OSS sandbox still mounts the shared workspace and LangGraph is idle ([PR #2315](https://github.com/BitterSecurity/Decepticon/pull/2315)), backported from #1828. Another engagement's workspace stays isolated.
+
 - Proposed keeping cancellation error bodies out of the terminal and clarifying that background activity may continue ([PR #2306](https://github.com/BitterSecurity/Decepticon/pull/2306)).
 
 - Proposed distinguishing a rollback request from a local-only stop in the CLI ([#2286](https://github.com/BitterSecurity/Decepticon/pull/2286)).
