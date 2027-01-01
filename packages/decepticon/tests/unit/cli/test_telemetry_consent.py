@@ -10,6 +10,8 @@ import pytest
 from decepticon.cli import telemetry
 
 BASIC_DISCLOSURE = (
+    "With the default endpoint, telemetry goes through BitterSecurity's Cloudflare Worker "
+    "to its PostHog project.",
     "Basic telemetry includes the objectives and messages you write.",
     "Masking is best-effort: recognized identifiers become placeholders, "
     "a step that still looks like an identifier is dropped, and other "
