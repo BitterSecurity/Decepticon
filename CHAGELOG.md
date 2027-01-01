@@ -17,7 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed checking deferred database changes before confirming an archive, rolling back any mismatched snapshot ([PR #2421](https://github.com/BitterSecurity/Decepticon/pull/2421)).
+- Changelog sync review for archive transaction checks ([PR #2422](https://github.com/BitterSecurity/Decepticon/pull/2422)).
+- Merged checking deferred database changes before confirming an archive, rolling back any mismatched snapshot ([PR #2421](https://github.com/BitterSecurity/Decepticon/pull/2421)).
 - Changelog sync review for saved session scope ([PR #2420](https://github.com/BitterSecurity/Decepticon/pull/2420)).
 - Merged protecting saved session scope during listing, mode changes and legacy linking. Linking preserves the original title and last-used metadata ([PR #2419](https://github.com/BitterSecurity/Decepticon/pull/2419)).
 - Changelog sync review for archive source verification ([PR #2418](https://github.com/BitterSecurity/Decepticon/pull/2418)).
