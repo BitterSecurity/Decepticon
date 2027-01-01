@@ -15,7 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
-- Proposed recovering truncated artifact snapshots, merging independent shared-workspace registries, and rejecting publication when two documents claim the same path on the Python 2.2.x path ([PR #2317](https://github.com/BitterSecurity/Decepticon/pull/2317)).
+- Proposed documenting the end of general support for the legacy OSS web dashboard and the remaining security coverage for 2.2.x ([PR #2332](https://github.com/BitterSecurity/Decepticon/pull/2332)).
+
 - Proposed keeping cancellation error bodies out of the terminal and clarifying that background activity may continue ([PR #2306](https://github.com/BitterSecurity/Decepticon/pull/2306)).
 
 - Proposed distinguishing a rollback request from a local-only stop in the CLI ([#2286](https://github.com/BitterSecurity/Decepticon/pull/2286)).
@@ -23,6 +24,7 @@ Keep proposed and unmerged changes out of released sections.
 - Proposed keeping checked and unchecked onboarding options readable on light and dark terminals ([#2296](https://github.com/BitterSecurity/Decepticon/pull/2296)).
 
 - Proposed v2.2.3 Makefile repair ([#2240](https://github.com/BitterSecurity/Decepticon/pull/2240)). The credential lookups added in #2236 made every `make` command start thousands of shells on GNU Make 4.4 or newer. Look the files up without nested shells.
+- Proposed recovering truncated artifact snapshots, merging independent shared-workspace registries, and rejecting publication when two documents claim the same path on the Python 2.2.x path ([PR #2317](https://github.com/BitterSecurity/Decepticon/pull/2317)).
 
 - Proposed v2.2.3 Windows startup repair ([#2237](https://github.com/BitterSecurity/Decepticon/pull/2237)), backported from #1320. Docker Compose reads the Windows `NUL` device as an undefined volume, so native Windows startup failed when any optional credential file was absent. Mount an empty file under `DECEPTICON_HOME` instead. Also default Cerebras to GPT OSS 120B, as in #2220, because Cerebras retired `llama3.1-8b`.
 
