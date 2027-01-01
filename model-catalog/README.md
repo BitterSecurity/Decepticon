@@ -71,6 +71,11 @@ If LiteLLM is unreachable or the map is invalid, refresh keeps the last known
 generated files. Local generation, verification and restore failures exit nonzero
 so that a failed refresh cannot be recorded as a successful review.
 
+Refresh and review reject duplicate JSON keys, non-finite numbers and maps
+with no direct provider matches. Matched review fields are checked before
+writing prices or limits. A rejected map leaves the previous review in place.
+This does not establish that a map containing some matches is complete.
+
 The workflow uses `--require-map` to fail visibly on unavailable or invalid
 input. Local refresh keeps its offline fallback by default. The workflow token
 needs permission to create pull requests under both repository and organization

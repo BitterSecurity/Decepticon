@@ -297,5 +297,59 @@ def test_review_workflow_reports_failure(
         assert "automation/litellm-catalog-review" in (tmp_path / "summary").read_text()
 
 
+@pytest.mark.parametrize(
+    "payload",
+    [
+        "{}",
+        '{"example":{"litellm_provider":"other"}}',
+        '{"example":{},"example":{"litellm_provider":"openai","input_cost_per_token":3e-6}}',
+        '{"example":{"litellm_provider":"openai","input_cost_per_token":1,"input_cost_per_token":2}}',
+        '{"example":{"litellm_provider":"openai","input_cost_per_token":"private-marker"}}',
+        '{"example":{"litellm_provider":"openai","max_input_tokens":true}}',
+        '{"example":{"litellm_provider":"openai","mode":{"value":"private-marker"}}}',
+        '{"example":{"litellm_provider":"openai","input_cost_per_token":NaN}}',
+        '{"example":{"litellm_provider":"openai","input_cost_per_token":1e999}}',
+        '{"example":{"litellm_provider":"openai","input_cost_per_token":2,"deprecation_date":"private-marker"}}',
+    ],
+)
+def test_invalid_review_input_preserves_all_outputs(tmp_path: Path, payload: str) -> None:
+    root = make_tree(tmp_path)
+    source = tmp_path / "upstream.json"
+    source.write_text(payload, encoding="utf-8")
+    directory = root / "model-catalog"
+    report = directory / "upstream-review.json"
+    previous = {
+        path: path.read_bytes()
+        for path in [directory / "catalog.json", report, root / "config/litellm.yaml"]
+    }
+    for strict in (True, False):
+        result = run_refresh(root, source, require_map=strict)
+        assert result.returncode == int(strict)
+        assert "keeping last known catalog" in result.stdout
+        assert "private-marker" not in result.stdout + result.stderr
+        for path, content in previous.items():
+            assert path.read_bytes() == content
+
+    audit = subprocess.run(
+        [
+            sys.executable,
+            str(directory / "audit_upstream.py"),
+            "--map",
+            str(source),
+            "--catalog",
+            str(directory / "catalog.json"),
+            "--output",
+            str(report),
+            "--commit",
+            "a" * 40,
+        ],
+        text=True,
+        capture_output=True,
+    )
+    assert audit.returncode != 0
+    assert "private-marker" not in audit.stdout + audit.stderr
+    assert report.read_bytes() == previous[report]
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main(["-c", "/dev/null", "-p", "no:cacheprovider", __file__, "-v"]))
