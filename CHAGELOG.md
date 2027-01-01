@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review for v3 startup and public dependency checks ([PR #2349](https://github.com/BitterSecurity/Decepticon/pull/2349)).
 - Merged fixing LiteLLM baseline startup and proxy-aware OAuth requests ([PR #2346](https://github.com/BitterSecurity/Decepticon/pull/2346)).
 - Merged checks that reject missing file contents and mismatched paths before confirming an artifact transfer ([PR #2342](https://github.com/BitterSecurity/Decepticon/pull/2342)).
 - Merged recovery checks for interrupted registry writes and protection against rewriting unchanged registries or damaged committed snapshots ([PR #2343](https://github.com/BitterSecurity/Decepticon/pull/2343)).
