@@ -9,6 +9,9 @@ body:
         Use synthetic examples. Do not share secrets, private workspaces or target details.
         Planning to contribute? Read the [first-time contributor policy](https://github.com/BitterSecurity/Decepticon/blob/main/CONTRIBUTING.md#first-time-contributors) before starting work.
 
+        Need to [request telemetry deletion](https://github.com/BitterSecurity/Decepticon/blob/main/TELEMETRY.md#where-it-goes-and-for-how-long)?
+        If you post publicly, ask only for a private contact. Keep your `install_id` and the output of `telemetry status` and `telemetry preview` private.
+
   - type: textarea
     id: problem
     attributes:
