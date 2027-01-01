@@ -17,7 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed protecting saved session scope during listing, mode changes and legacy linking. Linking preserves the original title and last-used metadata ([PR #2419](https://github.com/BitterSecurity/Decepticon/pull/2419)).
+- Changelog sync review for saved session scope ([PR #2420](https://github.com/BitterSecurity/Decepticon/pull/2420)).
+- Merged protecting saved session scope during listing, mode changes and legacy linking. Linking preserves the original title and last-used metadata ([PR #2419](https://github.com/BitterSecurity/Decepticon/pull/2419)).
 - Changelog sync review for archive source verification ([PR #2418](https://github.com/BitterSecurity/Decepticon/pull/2418)).
 - Merged checking Git object IDs and bytes before storing or verifying document originals ([PR #2417](https://github.com/BitterSecurity/Decepticon/pull/2417)).
 - Changelog sync review for saved conversations and the offline migration path ([PR #2416](https://github.com/BitterSecurity/Decepticon/pull/2416)).
