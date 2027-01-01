@@ -131,7 +131,10 @@ impl QuantumClient {
         if status == reqwest::StatusCode::ACCEPTED {
             return Err("cancellation accepted but termination is unconfirmed".to_owned());
         }
-        if !status.is_success() {
+        if !matches!(
+            status,
+            reqwest::StatusCode::OK | reqwest::StatusCode::NO_CONTENT
+        ) {
             return Err(format!("POST {path} failed: HTTP {}", status.as_u16()));
         }
         Ok(())
