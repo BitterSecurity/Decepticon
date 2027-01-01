@@ -330,5 +330,7 @@ counts reset with the exporter and are never included in `telemetry.drop` or
 uploaded. They count client-side failures and cannot establish whether a server
 received a request before a timeout.
 
-See `telemetry-gateway/README.md` for the gateway, and
-`docs/design/2026-06-20-telemetry-data-collection-design.md` for the full design.
+See [how the gateway handles telemetry](telemetry-gateway/README.md).
+The [June 2026 proposal](docs/design/2026-06-20-telemetry-data-collection-design.md)
+is historical. Its suggested consent defaults and preview differ from the
+current behavior described above.

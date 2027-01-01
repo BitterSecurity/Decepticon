@@ -1,5 +1,9 @@
 # Telemetry & Usage Data Collection — Design
 
+> **Historical proposal.** Current consent options differ from this design.
+> See [version-specific defaults](../../TELEMETRY.md#version-specific-defaults)
+> before deciding whether to share data.
+
 > Branch: `claude/decepticon-telemetry-research-5comvf` (2026-06-20).
 > Goal: give maintainers visibility into **what users ask the agents to do and
 > what the agents actually do**, without ever exfiltrating engagement-sensitive
@@ -164,6 +168,10 @@ maintainer pipe. Since OTel, LangSmith, and Langfuse all speak OTLP, Layer 1's
 OTel backbone and Layer 2's BYO observability coexist cleanly.
 
 ## 7. Consent model
+
+> The [current disclosure](../../TELEMETRY.md#what-is-collected) explains that
+> basic telemetry can include your objectives and messages. The local preview
+> shows a structural sample and omits that text.
 
 Opt-in (security/sensitive tool → opt-out is too risky):
 
