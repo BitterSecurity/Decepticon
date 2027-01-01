@@ -832,7 +832,7 @@ def _resolve_llamacpp_model() -> str | None:
     )
 
 
-def _qualify_custom_openai_model(model: str) -> str:
+def qualify_custom_openai_model(model: str) -> str | None:
     """Return one ``custom/`` LiteLLM id for a configured custom model.
 
     Operators may store either the upstream slug or an already-qualified
@@ -842,6 +842,8 @@ def _qualify_custom_openai_model(model: str) -> str:
     slug = model.strip()
     while slug.lower().startswith("custom/"):
         slug = slug[7:]
+    if is_placeholder_value(slug):
+        return None
     return f"custom/{slug}"
 
 
@@ -861,7 +863,7 @@ def _resolve_custom_openai_model() -> str | None:
     model = _real_env_value("CUSTOM_OPENAI_MODEL")
     if not model:
         return None
-    return _qualify_custom_openai_model(model)
+    return qualify_custom_openai_model(model)
 
 
 def _clean_compat_gateway_model(value: str) -> str | None:

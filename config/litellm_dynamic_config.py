@@ -560,7 +560,7 @@ def _custom_openai_model_from_env(source: Mapping[str, str]) -> str | None:
     slug = model
     while slug.lower().startswith("custom/"):
         slug = slug[7:]
-    if not slug:
+    if _is_placeholder_value(slug):
         return None
     return f"custom/{slug}"
 

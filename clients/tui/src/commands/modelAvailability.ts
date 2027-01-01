@@ -44,8 +44,11 @@ function isPlaceholder(value: string | undefined): boolean {
 function isPlaceholderModel(value: string | undefined, prefixes: readonly string[] = []): boolean {
   const text = value?.trim() ?? "";
   if (isPlaceholder(text)) return true;
-  const lower = text.toLowerCase();
-  return prefixes.some((prefix) => lower.startsWith(prefix) && isPlaceholder(text.slice(prefix.length)));
+  return prefixes.some((prefix) => {
+    let slug = text;
+    while (prefix && slug.toLowerCase().startsWith(prefix)) slug = slug.slice(prefix.length);
+    return isPlaceholder(slug);
+  });
 }
 
 // Placeholder check for a full provider/model id: the model part after

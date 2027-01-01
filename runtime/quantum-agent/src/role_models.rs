@@ -113,10 +113,15 @@ fn is_placeholder_model(value: &str, prefixes: &[&str]) -> bool {
         return true;
     }
     prefixes.iter().any(|prefix| {
-        value
-            .get(..prefix.len())
-            .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
-            && is_placeholder(&value[prefix.len()..])
+        let mut slug = value;
+        while !prefix.is_empty()
+            && slug
+                .get(..prefix.len())
+                .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
+        {
+            slug = &slug[prefix.len()..];
+        }
+        is_placeholder(slug)
     })
 }
 
@@ -912,7 +917,10 @@ mod tests {
             assert!(!is_placeholder(value), "{value:?} should be real");
         }
         assert!(is_placeholder_model("lm_studio/none", &["lm_studio/"]));
-        assert!(is_placeholder_model("CUSTOM/custom/your-model", &["custom/"]));
+        assert!(is_placeholder_model(
+            "CUSTOM/custom/your-model",
+            &["custom/"]
+        ));
         assert!(is_placeholder_model_id("ollama_chat/null"));
         assert!(!is_placeholder_model_id("compat/shared/model"));
     }

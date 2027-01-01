@@ -191,8 +191,16 @@ func customOpenAIModel(env map[string]string) string {
 	if base == "" || model == "" {
 		return ""
 	}
+	return cleanCustomModel(model)
+}
+
+func cleanCustomModel(model string) string {
+	model = strings.TrimSpace(model)
 	for strings.HasPrefix(strings.ToLower(model), "custom/") {
 		model = model[len("custom/"):]
+	}
+	if IsPlaceholder(model) {
+		return ""
 	}
 	return "custom/" + model
 }

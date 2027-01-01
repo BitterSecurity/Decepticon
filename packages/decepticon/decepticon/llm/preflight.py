@@ -33,7 +33,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from decepticon_core.types.llm import AuthMethod, is_placeholder_value
+from decepticon_core.types.llm import AuthMethod, is_placeholder_value, qualify_custom_openai_model
 from decepticon_core.utils.logging import get_logger
 
 log = get_logger("llm.preflight")
@@ -173,7 +173,7 @@ def _custom_openai_missing_model(environ: Mapping[str, str] | None = None) -> bo
         and key
         and not is_placeholder_value(base)
         and not is_placeholder_value(key)
-        and (not model or is_placeholder_value(model))
+        and qualify_custom_openai_model(model) is None
     )
 
 
