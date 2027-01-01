@@ -1,0 +1,87 @@
+name: Disposable v3 OpenShell live QA
+
+on:
+  push:
+    branches: [qa/v3-openshell-live]
+    paths:
+      - '.github/workflows/v3-openshell-live-qa.yml'
+      - 'scripts/qualification/v3_openshell_live_qa.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v3-openshell-live-qa
+  cancel-in-progress: true
+
+jobs:
+  live-admission:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      DECEPTICON_VERSION: liveqa
+      DECEPTICON_STACK_NAME: liveqa
+      LITELLM_MASTER_KEY: liveqa-only
+      LITELLM_SALT_KEY: liveqa-only
+      POSTGRES_PASSWORD: liveqa-only
+      NEO4J_PASSWORD: liveqa-only
+      BHCE_POSTGRES_PASSWORD: liveqa-only
+      BHCE_NEO4J_PASSWORD: liveqa-only
+      BHCE_DEFAULT_ADMIN_PASSWORD: liveqa-only
+      BHCE_JWT_SIGNING_KEY: liveqa-only
+      QUANTUM_ASSISTANT_JOURNAL_KEY_HEX: 0000000000000000000000000000000000000000000000000000000000000000
+      QUANTUM_CRON_AUTH_KEY_HEX: 1111111111111111111111111111111111111111111111111111111111111111
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
+      - uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
+        with:
+          context: .
+          file: containers/openshell-gateway.Dockerfile
+          push: false
+          load: true
+          tags: ghcr.io/bittersecurity/decepticon-openshell-gateway:liveqa
+          cache-from: type=gha
+      - name: Prepare isolated gateway and certificates
+        shell: bash
+        run: |
+          set -euo pipefail
+          export OPENSHELL_DATA_DIR="$RUNNER_TEMP/openshell-liveqa"
+          install -d -m 0700 "$OPENSHELL_DATA_DIR"
+          sed "s#@DATA@#$OPENSHELL_DATA_DIR#g" \
+            clients/launcher/internal/openshell/gateway.docker.toml.tmpl \
+            > "$RUNNER_TEMP/openshell-liveqa.toml"
+          echo "OPENSHELL_DATA_DIR=$OPENSHELL_DATA_DIR" >> "$GITHUB_ENV"
+          echo "OPENSHELL_GATEWAY_TOML=$RUNNER_TEMP/openshell-liveqa.toml" >> "$GITHUB_ENV"
+          docker pull alpine:3.20
+          docker pull quay.io/ai-openshell/supervisor:0.1.15
+      - name: Start only the disposable gateway
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose -p v3openshelllive up -d --no-build openshell-gateway
+          for _ in $(seq 1 60); do
+            if curl --fail --silent --max-time 2 --noproxy '*' \
+              http://127.0.0.1:28081/readyz | grep -q 'healthy'; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker compose -p v3openshelllive logs --no-color openshell-gateway
+          exit 1
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - name: Create, execute, and delete an admitted sandbox
+        run: uv run --frozen --extra openshell python scripts/qualification/v3_openshell_live_qa.py
+      - name: Preserve bounded evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: openshell-liveqa-report
+          path: ${{ runner.temp }}/openshell-liveqa-report.json
+          if-no-files-found: ignore
+      - name: Clean up only this disposable project
+        if: always()
+        shell: bash
+        run: |
+          docker compose -p v3openshelllive down -v --remove-orphans || true
+          docker ps -a --filter label=com.docker.compose.project=v3openshelllive --format '{{.Names}}'
