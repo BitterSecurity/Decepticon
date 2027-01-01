@@ -11,13 +11,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [sandbox, quantum-agent]
+        image: [quantum-agent]
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
-          ref: a15e93679b4e7e4a019d63349237036bc3d92acb
+          ref: d4a6cf1fcb047ad6a8e14960b5f1cc3bd8db194d
       - name: Confirm exact main source
-        run: test "$(git rev-parse HEAD)" = a15e93679b4e7e4a019d63349237036bc3d92acb
+        run: test "$(git rev-parse HEAD)" = d4a6cf1fcb047ad6a8e14960b5f1cc3bd8db194d
       - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
@@ -29,5 +29,5 @@ jobs:
           context: .
           file: containers/${{ matrix.image }}.Dockerfile
           push: true
-          tags: ghcr.io/bittersecurity/decepticon-${{ matrix.image }}:qa-a15e936
+          tags: ghcr.io/bittersecurity/decepticon-${{ matrix.image }}:qa-d4a6cf1
           cache-from: type=gha
