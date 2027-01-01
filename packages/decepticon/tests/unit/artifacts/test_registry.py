@@ -556,3 +556,33 @@ def test_non_verifier_cannot_write_verification_seal_fields() -> None:
     reported_artifact = get_artifact(reported_registry, artifact.document_uuid)
     assert reported_artifact.draft.metadata["verified_evidence_hashes"] == {"proof.http": "forged"}
     assert reported_artifact.draft.metadata["report_status"] == "complete"
+
+
+def test_stale_thread_cannot_replace_another_registry(tmp_path: Path) -> None:
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    first = materialize(committed(initial()), backend)
+    stale = committed(initial())
+    before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+    with pytest.raises(MaterializationError, match="registry conflict"):
+        materialize(stale, FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+    assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
+    assert materialize(first, backend).materialized
+
+
+def test_stale_checkpoint_cannot_restore_older_view(tmp_path: Path) -> None:
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    old = initial()
+    current = materialize(committed(old), backend)
+    with pytest.raises(MaterializationError, match="registry conflict"):
+        materialize(old, backend)
+    assert materialize(current, backend).materialized
+
+
+def test_unreadable_registry_cannot_be_replaced(tmp_path: Path) -> None:
+    path = tmp_path / "plan/artifact-registry.json"
+    path.parent.mkdir()
+    path.write_bytes(b"{")
+    with pytest.raises(MaterializationError, match="registry"):
+        materialize(committed(initial()), FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+    assert path.read_bytes() == b"{"
+    assert not (path.parent / "artifacts").exists()

@@ -650,3 +650,24 @@ async fn uncommitted_draft_edit_does_not_change_the_published_view() {
         committed_markdown
     );
 }
+
+#[tokio::test]
+async fn stale_registry_is_rejected_before_any_writes() {
+    let root = tempfile::tempdir().unwrap();
+    let backend = filesystem_backend(root.path());
+    let mut cx = BackendCx::new(&workspace_state(), None, None);
+    let published = materialize(&committed_finding(), &backend, &mut cx)
+        .await
+        .unwrap();
+    let path = run_file(root.path(), REGISTRY_PATH);
+    let before = std::fs::read(&path).unwrap();
+    let mut stale = published.clone();
+    stale.artifacts.clear();
+    let error = materialize(&stale, &backend, &mut cx).await.unwrap_err();
+    assert!(error.detail.contains("registry conflict"));
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+    materialize(&published, &backend, &mut cx).await.unwrap();
+    std::fs::write(&path, b"{").unwrap();
+    assert!(materialize(&published, &backend, &mut cx).await.is_err());
+    assert_eq!(std::fs::read(path).unwrap(), b"{");
+}
