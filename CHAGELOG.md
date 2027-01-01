@@ -28,6 +28,7 @@ dated version section and add a comparison link.
 - fix\(privacy\): suppress cancellation error bodies and clarify pending activity on 2.2.x ([PR #2306](https://github.com/BitterSecurity/Decepticon/pull/2306)).
 - Merged keeping cancellation error bodies out of the terminal and clarifying that background activity may continue ([PR #2305](https://github.com/BitterSecurity/Decepticon/pull/2305)).
 - Merged withholding pending calls when a provider refuses a response or a stream ends before confirmation ([PR #2333](https://github.com/BitterSecurity/Decepticon/pull/2333)).
+- Changelog sync review for the dashboard backport and refusal guard ([PR #2338](https://github.com/BitterSecurity/Decepticon/pull/2338)).
 
 - fix\(config\): reject template endpoints and keys on 2.2.x ([PR #2298](https://github.com/BitterSecurity/Decepticon/pull/2298)).
 - fix\(launcher\): keep Auth Methods readable on dark terminals in 2.2.x ([PR #2296](https://github.com/BitterSecurity/Decepticon/pull/2296)).
