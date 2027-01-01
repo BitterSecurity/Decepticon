@@ -206,8 +206,8 @@ def test_generate_failure_restores_previous_catalog_and_outputs(tmp_path: Path) 
     write_json(root / "model-catalog/overlay.json", overlay)
 
     result = run_refresh(root, upstream)
-    assert result.returncode == 0, result.stderr
-    assert "keeping last known catalog" in result.stdout
+    assert result.returncode != 0
+    assert "Catalog verification failed" in result.stderr
     assert (root / "model-catalog/catalog.json").read_bytes() == catalog_before
     assert (root / "config/litellm.yaml").read_bytes() == yaml_before
 

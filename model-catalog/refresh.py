@@ -236,7 +236,6 @@ def main(
     repo = root or Path(__file__).resolve().parents[1]
     try:
         upstream = read_map(map_path) if map_path is not None else fetch_upstream_map()
-        stats = refresh(repo, upstream)
     except (
         RefreshError,
         OSError,
@@ -247,6 +246,13 @@ def main(
     ) as error:
         fallback(error.__class__.__name__)
         raise typer.Exit(0) from error
+    try:
+        stats = refresh(repo, upstream)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        # A local generation, verification or restore error must block the PR.
+        # Avoid leaking credentials or file paths from the original exception.
+        typer.echo(f"Catalog verification failed ({error.__class__.__name__})", err=True)
+        raise typer.Exit(1) from error
     print(
         "Refreshed catalog from LiteLLM: "
         f"{stats['matched']} matched, {stats['cost_updates']} cost fields, "

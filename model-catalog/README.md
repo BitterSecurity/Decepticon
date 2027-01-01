@@ -68,7 +68,8 @@ treated as proof that a `grok-sub/` route is accepted, and refresh never writes
 If LiteLLM is unreachable or the map is invalid, refresh keeps the last known
 `catalog.json` and generated outputs. After a successful catalog write it runs
 `generate.py`. If generation fails, it restores the previous catalog and
-generated files.
+generated files. Local generation, verification and restore failures exit nonzero
+so that a failed refresh cannot be recorded as a successful review.
 
 The same workflow still writes `upstream-review.json` and opens a review PR
 when the review report, catalog or generated outputs change. The report lists
