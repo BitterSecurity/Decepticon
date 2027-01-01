@@ -81,6 +81,26 @@ func TestStopFailurePreservesDatabaseAndWorkspace(t *testing.T) {
 	}
 }
 
+func TestRemovalDataNotices(t *testing.T) {
+	help := strings.Join(strings.Fields(removeCmd.Long), " ")
+	for _, disclosure := range []string{"database volumes", "defaults to keeping workspace files"} {
+		if !strings.Contains(help, disclosure) {
+			t.Errorf("removal help omits %q", disclosure)
+		}
+	}
+
+	src, err := os.ReadFile("remove.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	notices := strings.ToLower(string(src))
+	for _, claim := range []string{"uninstall decepticon completely", "remove everything", "keep my data", "delete everything"} {
+		if strings.Contains(notices, claim) {
+			t.Errorf("removal notice overstates the scope of the choice with %q", claim)
+		}
+	}
+}
+
 func TestRemoveConfirmFormsUseFormTheme(t *testing.T) {
 	src, err := os.ReadFile("remove.go")
 	if err != nil {
