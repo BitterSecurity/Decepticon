@@ -9,7 +9,7 @@ Subcommands:
 * ``enable``          give explicit consent for basic; prints the full
                       disclosure and persists the choice. ``research`` is
                       accepted as the old name for basic.
-* ``off``             persistently opt out (honored by every run)
+* ``off``             save an opt-out for this local profile
 * ``on``              alias for ``enable basic``
 """
 
@@ -159,7 +159,8 @@ def _enable(arg: str | None) -> int:
 def _off() -> int:
     set_persisted_mode(TelemetryMode.OFF)
     sys.stderr.write(
-        "Telemetry disabled (persistent opt-out written).\n"
+        "Telemetry disabled for this local profile.\n"
+        "If you reinstall with a fresh profile, review your sharing choice again.\n"
         f"{_OPT_OUT_SCOPE}\n"
         "Turning sharing off does not delete data already sent.\n"
         "Any existing install_id stays on this device. Keep it private.\n"

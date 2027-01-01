@@ -69,13 +69,18 @@ sensitive engagements, turn sharing off before starting.
 | `DECEPTICON_TELEMETRY_ENDPOINT=<url>` | gateway URL for usage telemetry. An unset or empty URL stops telemetry delivery. |
 | `decepticon-cli telemetry status` | show the resolved mode and endpoint, plus the installation ID when sharing is active |
 | `decepticon-cli telemetry preview` | show sample structural events without sending them |
-| `decepticon-cli telemetry off` | save an opt-out that overrides the environment |
+| `decepticon-cli telemetry off` | save an opt-out for this local profile that overrides the environment |
 | `decepticon-cli telemetry on` | clear the opt-out and save a `basic` preference, just like `enable basic` |
 
 An explicit `DECEPTICON_TELEMETRY` value takes precedence over the saved
 `basic` preference. If the launcher is waiting for your answer after an
 upgrade, `on` does not answer that prompt. Check `decepticon-cli telemetry status`
 locally to see whether sharing is active. Keep the output private.
+
+The Python CLI remembers your opt-out when you reuse the same profile.
+A fresh profile does not inherit your opt-out. If you reinstall with a
+fresh profile, review the sharing choice during setup. Other settings
+can still keep sharing off.
 
 ## What is collected
 
@@ -315,8 +320,10 @@ anonymization.
 - **Request deletion.** Ask the maintainers how to submit a private request.
   If you open a public issue, ask only for a contact method. Keep your
   `install_id` and the output of `decepticon-cli telemetry status` and
-  `decepticon-cli telemetry preview` private. If you already opted out,
-  leave sharing off and let the maintainers know if the ID is unavailable.
+  `decepticon-cli telemetry preview` private. Uninstalling does not request
+  deletion of earlier events. A fresh profile can have a different ID.
+  If the original ID is unavailable, tell the maintainers privately.
+  You can leave sharing off and ask for help without reinstalling.
   The gateway sets `$process_person_profile` to `false`. Deleting a person
   alone cannot remove events captured without a profile.
   [PostHog documents options for these events](https://posthog.com/docs/privacy/data-storage#deleting-events-without-a-person-profile).
