@@ -874,7 +874,7 @@ export function useAgent({
     abortRef.current?.abort();
     abortRef.current = null;
 
-    // Hard cancel on server — destroys run state
+    // A rollback request is not proof of server-side termination.
     const threadId = threadIdRef.current;
     const runId = runIdRef.current;
     if (threadId && runId) {
@@ -891,7 +891,12 @@ export function useAgent({
     setQueuedMessages([]);
     setActiveQuestion(null);
     resetStreamState();
-    addEvent({ type: "system", content: "Cancelled." });
+    addEvent({
+      type: "system",
+      content: threadId && runId
+        ? "Cancellation requested. Background activity may still be running."
+        : "Local stream stopped. No server cancellation was sent. Background activity may still be running.",
+    });
   }, [addEvent, resetStreamState]);
 
   // ── Clear ──────────────────────────────────────────────────────

@@ -818,6 +818,25 @@ describe("useAgent — engagement handoff lifecycle", () => {
     expect(result.current.runState).toBe("idle");
   });
 
+  it.each([true, false])("never treats a rollback request as termination (run ID received: %s)", async (identified) => {
+    const stream = createControllableStream();
+    (mockState.client!.runs.stream as Mock).mockReturnValueOnce(stream);
+    const { result } = renderHook(() => useAgent());
+    act(() => result.current.submit("fixture"));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+      if (identified) await stream.emit({ event: "metadata", data: { run_id: "fixture-run" } });
+    });
+    await act(async () => { result.current.cancel(); });
+    expect(mockState.client!.runs.cancel).toHaveBeenCalledTimes(identified ? 1 : 0);
+    const messages = result.current.events.map(event => event.content);
+    expect(messages).not.toContain("Cancelled.");
+    expect(messages).toContain(identified
+      ? "Cancellation requested. Background activity may still be running."
+      : "Local stream stopped. No server cancellation was sent. Background activity may still be running.");
+    stream.end();
+  });
+
   it("waits for server interruption and restores the paused mode and queue", async () => {
     const stream = createControllableStream();
     (mockState.client!.runs.stream as Mock).mockReturnValueOnce(stream);
