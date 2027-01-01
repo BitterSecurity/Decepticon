@@ -1,0 +1,29 @@
+name: Rust workspace boundaries
+
+on:
+  pull_request:
+    paths:
+      - '**/Cargo.toml'
+      - '**/Cargo.lock'
+      - 'crates/**'
+      - 'tests/qualification/test_workspace.py'
+      - '.github/workflows/workspace.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  workspace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUSTUP_TOOLCHAIN: '1.100'
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.100 --profile minimal --component rustfmt,clippy
+      - run: python3 tests/qualification/test_workspace.py -v
+      - run: cargo fmt --all --check
+      - run: cargo test --locked --workspace --all-targets
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
