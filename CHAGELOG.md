@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed excluding local agent, audit, environment and key files from client npm packages ([PR #2393](https://github.com/BitterSecurity/Decepticon/pull/2393)).
 - Changelog sync review for archive inventory validation ([PR #2392](https://github.com/BitterSecurity/Decepticon/pull/2392)).
 - Merged full Git path inventory checks for archive storage and verification ([PR #2391](https://github.com/BitterSecurity/Decepticon/pull/2391)).
 - Changelog sync review for saved history, archive validation and catalog refresh failures ([PR #2390](https://github.com/BitterSecurity/Decepticon/pull/2390)).

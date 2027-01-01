@@ -13,7 +13,14 @@
   },
   "files": [
     "dist",
-    "src"
+    "src",
+    "!**/.agents/**",
+    "!**/.audit/**",
+    "!**/.env",
+    "!**/.env.*",
+    "!**/.codex/**",
+    "!**/*.pem",
+    "!**/*.key"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
