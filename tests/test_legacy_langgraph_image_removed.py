@@ -20,6 +20,9 @@ def test_ci_does_not_build_or_smoke_the_python_langgraph_image() -> None:
     assert "image: [cli, langgraph," not in workflow
     assert "quantum-agent" in workflow
     assert "image: [cli, quantum-agent, litellm, sandbox]" in workflow
+    assert "matrix.image == 'quantum-agent'" in workflow
+    assert "ubuntu-24.04-arm" in workflow
+    assert "matrix.image != 'quantum-agent'" in workflow
 
 
 def test_make_health_inspects_the_launcher_compose_project() -> None:
