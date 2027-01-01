@@ -17,7 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed checking Git object IDs and bytes before storing or verifying document originals ([PR #2417](https://github.com/BitterSecurity/Decepticon/pull/2417)).
+- Changelog sync review for archive source verification ([PR #2418](https://github.com/BitterSecurity/Decepticon/pull/2418)).
+- Merged checking Git object IDs and bytes before storing or verifying document originals ([PR #2417](https://github.com/BitterSecurity/Decepticon/pull/2417)).
 - Changelog sync review for saved conversations and the offline migration path ([PR #2416](https://github.com/BitterSecurity/Decepticon/pull/2416)).
 - Merged moving the offline Python checkpoint converter to `migrations/python-checkpoint` with its own lockfile. The installed command and data formats are unchanged ([PR #2415](https://github.com/BitterSecurity/Decepticon/pull/2415)).
 - Merged consistent TUI history restoration and JSON export of optional message creation times. Malformed text blocks no longer replace the current selection ([PR #2414](https://github.com/BitterSecurity/Decepticon/pull/2414)).
