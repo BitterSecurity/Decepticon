@@ -78,7 +78,7 @@ function Resolve-Version {
 }
 
 # ── SHA-256 helpers ──────────────────────────────────────────────────
-function Get-Sha256 { param($Path) (Get-FileHash -Algorithm SHA256 -Path $Path).Hash.ToLower() }
+function Get-Sha256 { param($Path) (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash.ToLower() }
 
 function Assert-Sha256 {
     param($Path, $Expected, $Label)
@@ -137,15 +137,15 @@ function Main {
             exit 1
         }
         Write-Info 'Verifying configuration files against release manifest...'
-        foreach ($line in Get-Content $manifestPath) {
+        foreach ($line in Get-Content -LiteralPath $manifestPath) {
             $parts = $line -split '\s+', 2 | Where-Object { $_ }
             if ($parts.Count -ne 2) { continue }
             $target = Join-Path $installDir ($parts[1].Trim())
-            if (Test-Path $target) { Assert-Sha256 $target $parts[0].Trim() $parts[1].Trim() }
+            if (Test-Path -LiteralPath $target) { Assert-Sha256 $target $parts[0].Trim() $parts[1].Trim() }
         }
-        Remove-Item $manifestPath -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $manifestPath -ErrorAction SilentlyContinue
     }
-    Set-Content -Path (Join-Path $installDir '.version') -Value $version
+    Set-Content -LiteralPath (Join-Path $installDir '.version') -Value $version
     Write-Success 'Configuration files downloaded.'
 
     # ── Launcher binary ──────────────────────────────────────────────
@@ -159,19 +159,23 @@ function Main {
         exit 1
     }
     if ($env:DECEPTICON_SKIP_VERIFY -ne '1') {
-        $sumsPath = Join-Path $env:TEMP 'decepticon-checksums.txt'
+        $sumsPath = Join-Path $env:TEMP ('decepticon-checksums-' + [guid]::NewGuid().ToString('N') + '.txt')
+        $step = 'download launcher checksums'
         try {
             Invoke-WebRequest -Uri "$ReleaseBase/v$version/checksums.txt" -OutFile $sumsPath
+            $step = 'read launcher checksums'
             $expected = $null
-            foreach ($line in Get-Content $sumsPath) {
+            foreach ($line in Get-Content -LiteralPath $sumsPath) {
                 $p = $line -split '\s+', 2 | Where-Object { $_ }
                 if ($p.Count -eq 2 -and $p[1].Trim() -eq $binaryName) { $expected = $p[0].Trim() }
             }
-            Remove-Item $sumsPath -ErrorAction SilentlyContinue
+            $step = 'hash the downloaded launcher'
             Assert-Sha256 $binaryPath $expected $binaryName
         } catch {
-            Write-Err 'Failed to verify launcher binary; set DECEPTICON_SKIP_VERIFY=1 to opt out.'
+            Write-Err "Failed to $step. Installation stopped."
             exit 1
+        } finally {
+            Remove-Item -LiteralPath $sumsPath -ErrorAction SilentlyContinue
         }
     }
     Write-Success "Launcher installed to $binaryPath"
