@@ -12,7 +12,6 @@ import copy
 import json
 import math
 import os
-import sys
 import tempfile
 import urllib.error
 import urllib.request
@@ -20,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import typer
-from audit_upstream import direct_upstream_key
+from audit_upstream import InvalidMap, build_report, direct_upstream_key, finite_cost, parse_map
 from generate import Catalog, generate
 
 COST_FIELDS = (
@@ -83,14 +82,6 @@ def provider_priced(info: dict[str, Any]) -> bool:
     return isinstance(source, str) and "BerriAI/litellm" not in source
 
 
-def finite_cost(value: object) -> bool:
-    return (
-        isinstance(value, (int, float))
-        and not isinstance(value, bool)
-        and 0 <= value <= sys.float_info.max
-    )
-
-
 def same_number(left: object, right: object) -> bool:
     return (
         isinstance(left, (int, float))
@@ -148,9 +139,7 @@ def apply_upstream(
 
 
 def read_map(path: Path) -> dict[str, Any]:
-    payload = json.loads(path.read_text(encoding="utf-8"))
-    require(isinstance(payload, dict), "LiteLLM map is not an object")
-    return payload
+    return parse_map(path.read_bytes())
 
 
 def http_get(url: str) -> bytes:
@@ -164,9 +153,7 @@ def fetch_upstream_map() -> dict[str, Any]:
     require(isinstance(commits, list) and commits, "LiteLLM commit list is empty")
     commit = commits[0].get("sha")
     require(isinstance(commit, str) and len(commit) == 40, "LiteLLM commit is not a full SHA")
-    payload = json.loads(http_get(LITELLM_MAP.format(commit=commit)).decode("utf-8"))
-    require(isinstance(payload, dict), "LiteLLM map is not an object")
-    return payload
+    return parse_map(http_get(LITELLM_MAP.format(commit=commit)))
 
 
 def catalog_paths(root: Path) -> list[Path]:
@@ -214,6 +201,8 @@ def write_catalog(path: Path, catalog: dict[str, Any]) -> None:
 def refresh(root: Path, upstream: dict[str, Any]) -> dict[str, int]:
     catalog_path = root / "model-catalog/catalog.json"
     current = json.loads(catalog_path.read_text(encoding="utf-8"))
+    # Reject an unusable review before writing even a valid individual price.
+    build_report(current, upstream)
     updated, stats = apply_upstream(current, upstream)
     if updated == current:
         generate(root, check=True)
@@ -253,7 +242,10 @@ def main(
         raise typer.Exit(1 if require_map else 0) from error
     try:
         stats = refresh(repo, upstream)
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except InvalidMap as error:
+        fallback(error.__class__.__name__)
+        raise typer.Exit(1 if require_map else 0) from error
+    except (OSError, ValueError, KeyError, TypeError, OverflowError) as error:
         # A local generation, verification or restore error must block the PR.
         # Avoid leaking credentials or file paths from the original exception.
         typer.echo(f"Catalog verification failed ({error.__class__.__name__})", err=True)
