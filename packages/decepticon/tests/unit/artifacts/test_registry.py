@@ -825,3 +825,64 @@ def test_ambiguous_transfer_cannot_confirm_publication(
     assert not list(tmp_path.rglob("artifact-registry.json"))
     if fault != "wrong_upload":
         assert not list(tmp_path.rglob("*.json"))
+
+
+def test_registry_retry_requires_matching_preparation_and_prefix(tmp_path: Path) -> None:
+    class InterruptedRegistry(FilesystemBackend):
+        def upload_files(self, files):
+            path, data = files[0]
+            if path == "plan/artifact-registry.json":
+                super().upload_files([(path, data[:55])])
+                raise OSError("interrupted registry")
+            return super().upload_files(files)
+
+    first = committed(initial())
+    with pytest.raises(MaterializationError, match="interrupted registry"):
+        materialize(first, InterruptedRegistry(root_dir=tmp_path, virtual_mode=True))
+    registry = tmp_path / "plan/artifact-registry.json"
+    original = registry.read_bytes()
+    assert len(original) == 55
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    with pytest.raises(MaterializationError):
+        materialize(committed(initial()), backend)
+    assert registry.read_bytes() == original
+    registry.write_bytes(original[:-1] + b"!")
+    with pytest.raises(MaterializationError):
+        materialize(first, backend)
+    registry.write_bytes(original)
+    saved = materialize(first, backend)
+    assert registry.read_bytes() == saved.model_dump_json(indent=2).encode()
+    assert materialize(first, InterruptedRegistry(root_dir=tmp_path, virtual_mode=True)) == saved
+    registry.write_bytes(original)
+    with pytest.raises(MaterializationError):
+        materialize(first, backend)
+
+
+def test_retry_does_not_rewrite_unchanged_registry(tmp_path: Path) -> None:
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    checkpoint = committed(initial())
+    materialize(checkpoint, backend)
+    path = tmp_path / "plan/artifact-registry.json"
+    import os
+
+    marker = tmp_path / "plan/.artifact-registry.pending"
+    marker.write_text("v1:" + sha256(path.read_bytes()).hexdigest())
+    os.utime(path, ns=(1_000_000_000, 1_000_000_000))
+    materialize(checkpoint, backend)
+    assert path.stat().st_mtime_ns == 1_000_000_000
+    assert marker.read_bytes() == b"done"
+
+
+@pytest.mark.parametrize("limit", [0, 7])
+def test_truncation_after_registry_commit_is_not_an_interrupted_first_write(
+    tmp_path: Path, limit: int
+) -> None:
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    first = committed(initial())
+    materialize(first, backend)
+    snapshot = next(tmp_path.glob("plan/artifacts/*/*.json"))
+    damaged = snapshot.read_bytes()[:limit]
+    snapshot.write_bytes(damaged)
+    with pytest.raises(MaterializationError, match="Immutable snapshot differs"):
+        materialize(first, backend)
+    assert snapshot.read_bytes() == damaged
