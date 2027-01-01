@@ -126,8 +126,8 @@ export async function loadThreadByIndex(index: number): Promise<ThreadEntry | nu
 export class SessionScopeError extends Error {
   constructor(readonly threadId: string, message: string) { super(message); this.name = "SessionScopeError"; }
 }
-async function fetchEntry(threadId: string, signal?: AbortSignal): Promise<ThreadEntry> {
-  const thread = await getClient().threads.get(threadId, { signal });
+async function fetchEntry(threadId: string, signal?: AbortSignal, reader = getClient()): Promise<ThreadEntry> {
+  const thread = await reader.threads.get(threadId, { signal });
   if (!threadId.trim() || thread.thread_id !== threadId) {
     throw new SessionScopeError(threadId, "Session identity mismatch.");
   }
@@ -162,17 +162,41 @@ export async function validateThread(threadId: string, signal?: AbortSignal): Pr
   return saved;
 }
 
+const sessionChanged = "Session changed. Refresh the list and review it again.";
+
+// Only the individual thread response describes the resource being patched.
+// A checkpoint, list or concurrent request can have a different validator.
+async function reviewedEntry(threadId: string, config: ReturnType<typeof clientConfig>) {
+  const responseInfo: { tag: string | null } = { tag: null };
+  const reader = new Client({
+    ...config,
+    callerOptions: {
+      ...config.callerOptions,
+      fetch: async (...args: Parameters<typeof fetch>) => {
+        const response = await fetch(...args);
+        responseInfo.tag = response.headers.get("etag");
+        return response;
+      },
+    },
+  });
+  const saved = await fetchEntry(threadId, undefined, reader);
+  const { tag } = responseInfo;
+  if (tag !== null && !/^"[^"\s]*"$/.test(tag)) throw new SessionScopeError(threadId, sessionChanged);
+  return { saved, tag };
+}
+
 function checkSelection(selected: ThreadEntry, current: ThreadEntry): void {
   if (selected.threadId !== current.threadId || selected.lastUsed !== current.lastUsed ||
       selected.title !== current.title || selected.assistantId !== current.assistantId ||
       selected.engagementName !== current.engagementName || selected.workspacePath !== current.workspacePath) {
-    throw new SessionScopeError(current.threadId, "Session changed. Refresh the list and review it again.");
+    throw new SessionScopeError(current.threadId, sessionChanged);
   }
 }
 
 /** Explicit user-confirmed adoption; callers must show the target engagement first. */
 export async function claimLegacyThread(threadId: string, selected?: ThreadEntry): Promise<ThreadEntry> {
-  const saved = await fetchEntry(threadId);
+  const config = clientConfig();
+  const { saved, tag } = await reviewedEntry(threadId, config);
   if (selected) checkSelection(selected, saved);
   if (!saved.legacyMetadata) return validateThread(threadId);
   if (!["soundwave", "decepticon", "autobot"].includes(saved.assistantId)) throw new SessionScopeError(threadId, "Legacy session has no supported assistant; metadata must be repaired before adoption.");
@@ -180,16 +204,30 @@ export async function claimLegacyThread(threadId: string, selected?: ThreadEntry
     throw new SessionScopeError(threadId, "Legacy session belongs to a different workspace.");
   }
   const target = { ...saved, engagementName: process.env.DECEPTICON_ENGAGEMENT ?? "", workspacePath: runtimeWorkspace() };
-  const state = await getClient().threads.getState(threadId);
+  const state = await new Client(config).threads.getState(threadId);
   checkSavedState(target, state);
-  // A checkpoint read may overlap another client's edit. Recheck before
-  // merging metadata. The API does not support an atomic conditional patch.
-  checkSelection(saved, await fetchEntry(threadId));
-  await getClient().threads.update(threadId, { metadata: {
-    engagement_name: target.engagementName,
-    workspace_path: target.workspacePath,
-    assistantId: target.assistantId,
-  } });
+  const latest = await reviewedEntry(threadId, config);
+  checkSelection(saved, latest.saved);
+  if (tag !== latest.tag) throw new SessionScopeError(threadId, sessionChanged);
+  // Older servers return no ETag on either read. Never downgrade a guarded
+  // write or let the SDK retry a failed precondition.
+  const writer = new Client({
+    ...config,
+    defaultHeaders: { ...config.defaultHeaders, ...(tag ? { "If-Match": tag } : {}) },
+    callerOptions: { ...config.callerOptions, maxRetries: 0 },
+  });
+  try {
+    await writer.threads.update(threadId, { metadata: {
+      engagement_name: target.engagementName,
+      workspace_path: target.workspacePath,
+      assistantId: target.assistantId,
+    } });
+  } catch (error) {
+    if (error instanceof Error && "status" in error && error.status === 412) {
+      throw new SessionScopeError(threadId, sessionChanged);
+    }
+    throw error;
+  }
   return validateThread(threadId);
 }
 

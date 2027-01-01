@@ -442,3 +442,61 @@ it.each([
     await new Promise<void>(resolve => server.close(() => resolve()));
   }
 });
+
+it.each([
+  ["matching", '"v1"', '"v1"', 200],
+  ["conflict", '"v1"', '"v1"', 412],
+  ["different", '"v1"', '"v2"', 200],
+  ["lost", '"v1"', undefined, 200],
+  ["appeared", undefined, '"v1"', 200],
+  ["weak", 'W/"v1"', 'W/"v1"', 200],
+  ["wildcard", "*", "*", 200],
+  ["multiple", '"v1", "v2"', '"v1", "v2"', 200],
+] as const)("binds a legacy link to its reviewed version: %s", async (name, first, second, status) => {
+  const conditions: (string | undefined)[] = [];
+  let reads = 0;
+  let linked = false;
+  const server = createServer((request, response) => {
+    response.setHeader("Content-Type", "application/json");
+    if (request.method === "PATCH") {
+      conditions.push(request.headers["if-match"]);
+      if (status === 412) {
+        response.writeHead(412).end(JSON.stringify({ detail: "private title" }));
+        return;
+      }
+      linked = true;
+    } else if (request.url?.endsWith("/state")) {
+      response.setHeader("ETag", '"checkpoint"');
+      response.end(JSON.stringify({ values: {} }));
+      return;
+    } else {
+      const tag = reads++ === 0 ? first : second;
+      if (tag) response.setHeader("ETag", tag);
+    }
+    response.end(JSON.stringify({
+      thread_id: "legacy", updated_at: "2027-01-01",
+      metadata: { assistantId: "soundwave", engagement_name: linked ? "A" : undefined },
+    }));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new TypeError("Expected TCP port");
+  vi.resetModules();
+  vi.stubEnv("DECEPTICON_API_URL", `http://127.0.0.1:${address.port}`);
+  vi.stubEnv("DECEPTICON_ENGAGEMENT", "A");
+  try {
+    const { claimLegacyThread } = await import("./threadStore.js");
+    if (name === "matching") {
+      await expect(claimLegacyThread("legacy")).resolves.toMatchObject({ engagementName: "A" });
+    } else {
+      await expect(claimLegacyThread("legacy")).rejects.toThrow(/^Session changed\. Refresh the list and review it again\.$/);
+      expect(linked).toBe(false);
+    }
+    expect(conditions).toEqual(name === "matching" || name === "conflict" ? ['"v1"'] : []);
+  } finally {
+    vi.unstubAllEnvs();
+    server.closeAllConnections();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+});

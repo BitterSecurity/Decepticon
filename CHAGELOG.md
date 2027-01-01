@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed using the reviewed thread ETag when linking a legacy conversation on servers that provide it ([PR #2438](https://github.com/BitterSecurity/Decepticon/pull/2438)).
 - Changelog sync review for legacy conversation selection checks ([PR #2437](https://github.com/BitterSecurity/Decepticon/pull/2437)).
 - Merged rechecking legacy conversation metadata before linking it to a workspace ([PR #2436](https://github.com/BitterSecurity/Decepticon/pull/2436)).
 - Changelog sync review for SBOM inventory checks ([PR #2434](https://github.com/BitterSecurity/Decepticon/pull/2434)).
