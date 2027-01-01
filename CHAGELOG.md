@@ -17,7 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed: serialize Quantum image Cargo download caches and use Git CLI for the pinned OpenShell dependency in multi-platform release builds ([PR #2385](https://github.com/BitterSecurity/Decepticon/pull/2385)).
+- Proposed: build Quantum images on separate native amd64 and arm64 runners, lock Cargo download caches and use Git CLI for the pinned OpenShell dependency ([PR #2385](https://github.com/BitterSecurity/Decepticon/pull/2385)).
 - Changelog sync review for private telemetry files ([PR #2380](https://github.com/BitterSecurity/Decepticon/pull/2380)).
 - Merged private, exclusive file creation for telemetry exports, processed copies and quarantine. Use new filenames for retries ([PR #2379](https://github.com/BitterSecurity/Decepticon/pull/2379)).
 - Changelog sync review for the January 1 LiteLLM cost metadata ([PR #2378](https://github.com/BitterSecurity/Decepticon/pull/2378)).
