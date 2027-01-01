@@ -26,7 +26,7 @@ it.each(["scoped", "foreign", "unavailable"])("reads %s session diagnostics over
     if (request.url === "/threads/t/state") {
       response.end(JSON.stringify({ values: { engagement_name: "test", workspace_path: root, plan_revision: 7,
         workflow_snapshot: JSON.stringify({ id: "pentest", version: "1.0", sha256: hash, source: "private workflow content" }),
-        messages: [{ content: "secret transcript" }] }, checkpoint: { checkpoint_id: "checkpoint-1" }, next: ["tools"], tasks: [{ id: "task-1" }] })); return;
+        messages: [{ content: "secret transcript" }] }, checkpoint: { thread_id: "t", checkpoint_id: "checkpoint-1" }, next: ["tools"], tasks: [{ id: "task-1" }] })); return;
     }
     response.writeHead(404).end('{}');
   });

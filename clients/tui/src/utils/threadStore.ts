@@ -1,5 +1,5 @@
 import { runtimeWorkspace, acceptsRuntimeWorkspace } from "./runtimeWorkspace.js";
-import { Client } from "@langchain/langgraph-sdk";
+import { Client, type ThreadState } from "@langchain/langgraph-sdk";
 import { quantumClientConfig } from "./apiAuth.js";
 
 export interface ThreadEntry {
@@ -54,11 +54,24 @@ export async function listThreads(options: ThreadListOptions = {}): Promise<Thre
   if (scope === "current") metadata.engagement_name = process.env.DECEPTICON_ENGAGEMENT ?? "";
   if (options.assistantId) metadata.assistantId = options.assistantId;
   const result: ThreadEntry[] = [];
+  const seen = new Set<string>();
   let offset = options.offset ?? 0;
   const limit = options.limit ?? 100;
   for (;;) {
     const page = await getClient().threads.search({ metadata, sortBy: "updated_at", sortOrder: "desc", limit, offset });
-    result.push(...page.map(entry).filter((thread) => scope !== "legacy" || thread.legacyMetadata));
+    for (const row of page) {
+      const id = row.thread_id;
+      if (typeof id !== "string" || !id.trim() || seen.has(id)) {
+        throw new Error("Invalid or repeated session ID. Refresh the session list.");
+      }
+      seen.add(id);
+      const thread = entry(row);
+      if (scope === "current" && (thread.engagementName !== metadata.engagement_name ||
+          (thread.workspacePath && !acceptsRuntimeWorkspace(thread.workspacePath)))) {
+        throw new Error("Session list scope mismatch.");
+      }
+      if (scope !== "legacy" || thread.legacyMetadata) result.push(thread);
+    }
     if (options.limit !== undefined || page.length < limit) return result;
     offset += page.length;
   }
@@ -69,8 +82,25 @@ export async function loadThreadByIndex(index: number): Promise<ThreadEntry | nu
 export class SessionScopeError extends Error {
   constructor(readonly threadId: string, message: string) { super(message); this.name = "SessionScopeError"; }
 }
+async function fetchEntry(threadId: string, signal?: AbortSignal): Promise<ThreadEntry> {
+  const thread = await getClient().threads.get(threadId, { signal });
+  if (!threadId.trim() || thread.thread_id !== threadId) {
+    throw new SessionScopeError(threadId, "Session identity mismatch.");
+  }
+  return entry(thread);
+}
+
+function checkStateIdentity(threadId: string, state: ThreadState): void {
+  // Empty and older states may omit the references entirely.
+  for (const ref of [state.checkpoint, state.parent_checkpoint]) {
+    if (ref != null && ref.thread_id !== threadId) {
+      throw new SessionScopeError(threadId, "Session identity mismatch.");
+    }
+  }
+}
+
 export async function validateThread(threadId: string, signal?: AbortSignal): Promise<ThreadEntry> {
-  const saved = entry(await getClient().threads.get(threadId, { signal }));
+  const saved = await fetchEntry(threadId, signal);
   if (saved.legacyMetadata) throw new SessionScopeError(threadId, "Legacy session has no engagement metadata. Review and migrate its metadata before resuming.");
   if (saved.engagementName !== (process.env.DECEPTICON_ENGAGEMENT ?? "") ||
       (saved.workspacePath && !acceptsRuntimeWorkspace(saved.workspacePath))) {
@@ -82,10 +112,11 @@ export async function validateThread(threadId: string, signal?: AbortSignal): Pr
 
 /** Explicit user-confirmed adoption; callers must show the target engagement first. */
 export async function claimLegacyThread(threadId: string): Promise<ThreadEntry> {
-  const saved = entry(await getClient().threads.get(threadId));
+  const saved = await fetchEntry(threadId);
   if (!saved.legacyMetadata) return validateThread(threadId);
   if (!["soundwave", "decepticon", "autobot"].includes(saved.assistantId)) throw new SessionScopeError(threadId, "Legacy session has no supported assistant; metadata must be repaired before adoption.");
   const state = await getClient().threads.getState(threadId);
+  checkStateIdentity(threadId, state);
   const values = state.values;
   if (values && typeof values === "object") {
     if ("engagement_name" in values && values.engagement_name && values.engagement_name !== process.env.DECEPTICON_ENGAGEMENT) throw new SessionScopeError(threadId, "Legacy checkpoint belongs to a different engagement.");
@@ -100,6 +131,7 @@ export async function readThreadSnapshot(threadId: string): Promise<unknown> {
   const signal = AbortSignal.timeout(10_000);
   const saved = await validateThread(threadId, signal);
   const state = await getClient().threads.getState(threadId, undefined, { signal });
+  checkStateIdentity(threadId, state);
   const values = state.values;
   if (values && typeof values === "object") {
     if (("engagement_name" in values && values.engagement_name && values.engagement_name !== process.env.DECEPTICON_ENGAGEMENT) ||

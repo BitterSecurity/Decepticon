@@ -191,8 +191,13 @@ func FetchThreadState(ctx context.Context, client *http.Client, baseURL, threadI
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("thread state returned HTTP %d", resp.StatusCode)
 	}
+	type checkpointRef struct {
+		ThreadID string `json:"thread_id"`
+	}
 	var payload struct {
-		Values struct {
+		Checkpoint       *checkpointRef `json:"checkpoint"`
+		ParentCheckpoint *checkpointRef `json:"parent_checkpoint"`
+		Values           struct {
 			EngagementName string       `json:"engagement_name"`
 			Messages       []rawMessage `json:"messages"`
 			PlanRevision   int          `json:"plan_revision"`
@@ -208,6 +213,13 @@ func FetchThreadState(ctx context.Context, client *http.Client, baseURL, threadI
 	}
 	if err := json.Unmarshal(body, &payload); err != nil {
 		return nil, fmt.Errorf("thread state reply: %w", err)
+	}
+	// Empty and older states may omit references. Never attribute a
+	// conflicting checkpoint to the ID supplied by the caller.
+	if strings.TrimSpace(threadID) == "" ||
+		(payload.Checkpoint != nil && payload.Checkpoint.ThreadID != threadID) ||
+		(payload.ParentCheckpoint != nil && payload.ParentCheckpoint.ThreadID != threadID) {
+		return nil, fmt.Errorf("thread state identity mismatch")
 	}
 	state := &ThreadState{
 		ThreadID:        threadID,
