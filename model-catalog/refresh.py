@@ -236,6 +236,7 @@ def fallback(detail: str) -> None:
 def main(
     map_path: Path | None = typer.Option(None, "--map"),
     root: Path | None = typer.Option(None, "--root"),
+    require_map: bool = typer.Option(False, "--require-map"),
 ) -> None:
     repo = root or Path(__file__).resolve().parents[1]
     try:
@@ -249,7 +250,7 @@ def main(
         ValueError,
     ) as error:
         fallback(error.__class__.__name__)
-        raise typer.Exit(0) from error
+        raise typer.Exit(1 if require_map else 0) from error
     try:
         stats = refresh(repo, upstream)
     except (OSError, ValueError, KeyError, TypeError) as error:
