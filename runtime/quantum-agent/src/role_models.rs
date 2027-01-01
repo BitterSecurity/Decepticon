@@ -113,10 +113,15 @@ fn is_placeholder_model(value: &str, prefixes: &[&str]) -> bool {
         return true;
     }
     prefixes.iter().any(|prefix| {
-        value
-            .get(..prefix.len())
-            .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
-            && is_placeholder(&value[prefix.len()..])
+        let mut slug = value;
+        while !prefix.is_empty()
+            && slug
+                .get(..prefix.len())
+                .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
+        {
+            slug = &slug[prefix.len()..];
+        }
+        is_placeholder(slug)
     })
 }
 
@@ -486,13 +491,11 @@ impl RoleModelCatalog {
                 &[],
             ),
             "custom_openai_api" => {
-                // Real base and key are required; the model may be left
-                // empty for the default, but an explicit placeholder
-                // model blocks the provider like any local endpoint.
+                // A custom gateway has no shared default model id. Base,
+                // key, and an explicit model are all required.
                 category_state(env, &["CUSTOM_OPENAI_API_BASE"], &[]) == Field::Real
                     && env("CUSTOM_OPENAI_API_KEY").is_some_and(|v| real_key(&v, &[]))
-                    && category_state(env, &["CUSTOM_OPENAI_MODEL"], &["custom/"])
-                        != Field::Placeholder
+                    && category_state(env, &["CUSTOM_OPENAI_MODEL"], &["custom/"]) == Field::Real
             }
             "openai_compat_gateway_api" => {
                 compat_base_valid(env("OPENAI_COMPAT_GATEWAY_API_BASE"))
@@ -541,21 +544,18 @@ impl RoleModelCatalog {
                 "qwen2.5-coder-7b-instruct-q4_k_m",
                 &["llamacpp/"],
             )),
-            "custom_openai_api" => Some((
-                "custom/",
-                "CUSTOM_OPENAI_MODEL",
-                "gpt-4o-mini",
-                &["custom/"],
-            )),
+            "custom_openai_api" => Some(("custom/", "CUSTOM_OPENAI_MODEL", "", &["custom/"])),
             _ => None,
         };
         if let Some((prefix, key, default, aliases)) = dynamic {
-            // An empty model keeps the default; an explicit placeholder
-            // model resolves to nothing instead of entering the chain
-            // (method_configured already excludes such providers, this
-            // keeps model resolution safe on its own).
+            // An empty model keeps the default except for custom
+            // endpoints, which have no shared default id. An explicit
+            // placeholder model resolves to nothing instead of entering
+            // the chain (method_configured already excludes such
+            // providers, this keeps model resolution safe on its own).
             return match field_state(env(key), aliases) {
                 Field::Placeholder => None,
+                Field::Empty if default.is_empty() => None,
                 Field::Empty => Some(format!("{prefix}{default}")),
                 Field::Real => configured(env(key)).map(|model| {
                     // A value that already carries this provider prefix is
@@ -917,6 +917,10 @@ mod tests {
             assert!(!is_placeholder(value), "{value:?} should be real");
         }
         assert!(is_placeholder_model("lm_studio/none", &["lm_studio/"]));
+        assert!(is_placeholder_model(
+            "CUSTOM/custom/your-model",
+            &["custom/"]
+        ));
         assert!(is_placeholder_model_id("ollama_chat/null"));
         assert!(!is_placeholder_model_id("compat/shared/model"));
     }
@@ -1024,18 +1028,17 @@ mod tests {
             );
         }
 
-        // Empty model keeps the defaults; a real model alone configures.
-        let custom_default = fixture(&[
+        // An empty custom model is not a configured route.
+        let custom_empty_model = fixture(&[
             ("DECEPTICON_AUTH_PRIORITY", "custom_openai_api"),
             ("CUSTOM_OPENAI_API_BASE", "http://localhost:9000/v1"),
             ("CUSTOM_OPENAI_API_KEY", "123456789012345678901234"),
         ]);
-        assert_eq!(
+        assert!(
             RoleModelCatalog::builtin()
-                .resolve(&custom_default)
-                .unwrap()["decepticon"]
-                .primary,
-            "custom/gpt-4o-mini"
+                .resolve(&custom_empty_model)
+                .is_err(),
+            "empty CUSTOM_OPENAI_MODEL should not invent a default"
         );
         let custom_qualified = fixture(&[
             ("DECEPTICON_AUTH_PRIORITY", "custom_openai_api"),

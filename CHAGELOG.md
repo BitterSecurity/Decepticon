@@ -29,6 +29,7 @@ dated version section and add a comparison link.
 - Proposed withholding pending calls when a provider refuses a response or a stream ends before confirmation ([PR #2333](https://github.com/BitterSecurity/Decepticon/pull/2333)).
 
 - fix\(config\): reject template endpoints and keys on 2.2.x ([PR #2298](https://github.com/BitterSecurity/Decepticon/pull/2298)).
+- Proposed requiring an explicit custom OpenAI model and rejecting empty or template names after removing provider prefixes ([PR #2309](https://github.com/BitterSecurity/Decepticon/pull/2309)).
 - fix\(launcher\): keep Auth Methods readable on dark terminals in 2.2.x ([PR #2296](https://github.com/BitterSecurity/Decepticon/pull/2296)).
 - feat\(quantum\): port unattached fuzz\_record\_crash ToolRef ([PR #2275](https://github.com/BitterSecurity/Decepticon/pull/2275)).
 - fix\(cli\): stop reporting unconfirmed cancellation as complete on 2.2.x ([PR #2286](https://github.com/BitterSecurity/Decepticon/pull/2286)).

@@ -483,9 +483,18 @@ class TestCustomOpenAIChain:
         for tier in Tier:
             assert resolve_chain(tier, credentials) == []
 
-    def test_empty_model_keeps_the_default_route(self, monkeypatch):
+    def test_empty_model_does_not_invent_a_default_route(self, monkeypatch):
         monkeypatch.setenv("CUSTOM_OPENAI_API_BASE", "https://gateway.internal.corp/v1")
         monkeypatch.delenv("CUSTOM_OPENAI_MODEL", raising=False)
+        monkeypatch.setenv("CUSTOM_OPENAI_API_KEY", "gateway-key-without-vendor-prefix")
+        credentials = Credentials(methods=[AuthMethod.CUSTOM_OPENAI_API])
+
+        for tier in Tier:
+            assert resolve_chain(tier, credentials) == []
+
+    def test_explicit_legacy_model_id_is_still_respected(self, monkeypatch):
+        monkeypatch.setenv("CUSTOM_OPENAI_API_BASE", "https://gateway.internal.corp/v1")
+        monkeypatch.setenv("CUSTOM_OPENAI_MODEL", "gpt-4o-mini")
         monkeypatch.setenv("CUSTOM_OPENAI_API_KEY", "gateway-key-without-vendor-prefix")
         credentials = Credentials(methods=[AuthMethod.CUSTOM_OPENAI_API])
 

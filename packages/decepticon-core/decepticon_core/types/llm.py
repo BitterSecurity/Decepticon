@@ -743,7 +743,6 @@ _OLLAMA_DEFAULT_MODEL = "llama3.2"
 _OLLAMA_CLOUD_DEFAULT_MODEL = "llama3.2"
 _LMSTUDIO_DEFAULT_MODEL = "qwen2.5-coder-7b-instruct"
 _LLAMACPP_DEFAULT_MODEL = "qwen2.5-coder-7b-instruct-q4_k_m"
-_CUSTOM_OPENAI_DEFAULT_MODEL = "gpt-4o-mini"
 
 
 def _resolve_local_model(
@@ -757,8 +756,7 @@ def _resolve_local_model(
 ) -> str | None:
     """Resolve a runtime-defined local provider's model id, or None.
 
-    Semantics shared by Ollama, Ollama Cloud, LM Studio, llama.cpp, and
-    custom OpenAI-compatible endpoints:
+    Semantics shared by Ollama, Ollama Cloud, LM Studio, and llama.cpp:
 
     - Any explicitly-set base/model/key that is still a placeholder
       disqualifies the provider (stock-template leftovers must never
@@ -834,7 +832,7 @@ def _resolve_llamacpp_model() -> str | None:
     )
 
 
-def _qualify_custom_openai_model(model: str) -> str:
+def qualify_custom_openai_model(model: str) -> str | None:
     """Return one ``custom/`` LiteLLM id for a configured custom model.
 
     Operators may store either the upstream slug or an already-qualified
@@ -844,21 +842,28 @@ def _qualify_custom_openai_model(model: str) -> str:
     slug = model.strip()
     while slug.lower().startswith("custom/"):
         slug = slug[7:]
+    if is_placeholder_value(slug):
+        return None
     return f"custom/{slug}"
 
 
 def _resolve_custom_openai_model() -> str | None:
-    """LiteLLM id for a custom OpenAI-compatible endpoint."""
-    resolved = _resolve_local_model(
-        prefix="custom/",
-        base_env="CUSTOM_OPENAI_API_BASE",
-        model_env="CUSTOM_OPENAI_MODEL",
-        default_model=_CUSTOM_OPENAI_DEFAULT_MODEL,
-        placeholder_only_envs=("CUSTOM_OPENAI_API_KEY",),
-    )
-    if resolved is None:
+    """LiteLLM id for a custom OpenAI-compatible endpoint.
+
+    A custom gateway does not share one default model id. An empty
+    ``CUSTOM_OPENAI_MODEL`` therefore resolves to nothing instead of
+    inventing a vendor model the endpoint may not serve.
+    """
+    if _has_placeholder_env(
+        "CUSTOM_OPENAI_API_BASE",
+        "CUSTOM_OPENAI_MODEL",
+        "CUSTOM_OPENAI_API_KEY",
+    ):
         return None
-    return _qualify_custom_openai_model(resolved)
+    model = _real_env_value("CUSTOM_OPENAI_MODEL")
+    if not model:
+        return None
+    return qualify_custom_openai_model(model)
 
 
 def _clean_compat_gateway_model(value: str) -> str | None:
