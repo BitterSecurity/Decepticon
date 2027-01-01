@@ -218,6 +218,28 @@ def test_thinking_deltas_and_pings_do_not_leak_into_assistant_text() -> None:
     assert [c["text"] for c in chunks] == ["answer", ""]
 
 
+def test_refusal_terminates_as_content_filter_with_stop_details() -> None:
+    stop_details = {"type": "refusal", "category": "cyber", "explanation": "declined"}
+    chunks = list(
+        _to_chunks(
+            _sse(
+                {"type": "message_start", "message": {"usage": {"input_tokens": 9}}},
+                {
+                    "type": "message_delta",
+                    "delta": {"stop_reason": "refusal", "stop_details": stop_details},
+                    "usage": {"output_tokens": 0},
+                },
+                {"type": "message_stop"},
+            )
+        )
+    )
+
+    assert [c["text"] for c in chunks] == [""]
+    final = chunks[-1]
+    assert final["finish_reason"] == "content_filter"
+    assert final["provider_specific_fields"] == {"stop_details": stop_details}
+
+
 def test_truncated_stream_still_terminates() -> None:
     # Upstream cut before message_stop — the wrapper must still see is_finished
     # once, or LiteLLM's stream wrapper hangs waiting for the terminator.
@@ -242,3 +264,37 @@ def test_malformed_data_lines_are_skipped() -> None:
     # Nothing parsed, but the terminator is still produced.
     assert len(chunks) == 1
     assert chunks[0]["is_finished"] is True
+
+
+def test_refusal_discards_earlier_blocks_before_any_call_is_emitted() -> None:
+    chunks = list(
+        _to_chunks(
+            _sse(
+                {
+                    "type": "content_block_start",
+                    "index": 0,
+                    "content_block": {"type": "tool_use", "id": "fixture", "name": "mock"},
+                },
+                {"type": "content_block_stop", "index": 0},
+                {"type": "message_delta", "delta": {"stop_reason": "refusal"}},
+                {"type": "message_stop"},
+            )
+        )
+    )
+    assert chunks[-1]["finish_reason"] == "content_filter"
+    assert all(chunk["tool_use"] is None for chunk in chunks)
+
+
+def test_disconnect_before_message_stop_discards_pending_calls() -> None:
+    events = _sse(
+        {
+            "type": "content_block_start",
+            "index": 0,
+            "content_block": {"type": "tool_use", "id": "fixture", "name": "mock"},
+        },
+        {"type": "content_block_stop", "index": 0},
+        {"type": "message_delta", "delta": {"stop_reason": "tool_use"}},
+    )
+    chunks = list(_to_chunks(events))
+    assert all(chunk["tool_use"] is None for chunk in chunks)
+    assert chunks[-1]["finish_reason"] != "tool_calls"

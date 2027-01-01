@@ -455,6 +455,39 @@ class TestClaudeCompletionParsing:
         assert tool_calls[0]["function"]["name"] == ""
         assert captured["choices"][0]["finish_reason"] == "tool_calls"
 
+    @pytest.mark.parametrize(
+        "content", [[], [{"type": "tool_use", "id": "fixture", "name": "mock"}]]
+    )
+    def test_refusal_surfaces_as_content_filter_with_stop_details(
+        self, monkeypatch, content
+    ) -> None:
+        captured: dict[str, Any] = {}
+
+        class _DummyModelResponse:
+            def __init__(self, **kwargs: Any) -> None:
+                captured.update(kwargs)
+
+        monkeypatch.setattr(claude, "ModelResponse", _DummyModelResponse)
+        stop_details = {"type": "refusal", "category": "cyber", "explanation": "declined"}
+        resp = _FakeResp(
+            200,
+            payload={
+                "content": content,
+                "usage": {"input_tokens": 2, "output_tokens": 0},
+                "stop_reason": "refusal",
+                "stop_details": stop_details,
+            },
+        )
+        self._patch_send(monkeypatch, resp)
+        claude.claude_code_handler_instance.completion(
+            model="auth/claude-x", messages=[{"role": "user", "content": "hi"}]
+        )
+        choice = captured["choices"][0]
+        assert choice["message"]["content"] is None
+        assert choice["finish_reason"] == "content_filter"
+        assert "tool_calls" not in choice["message"]
+        assert choice["provider_specific_fields"] == {"stop_details": stop_details}
+
 
 # ── Codex input parsing: object-form tool_calls ─────────────────────────
 
