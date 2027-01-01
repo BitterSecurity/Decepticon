@@ -48,6 +48,7 @@ dated version section and add a comparison link.
 - fix\(llm\): give every offered provider working default models ([PR #2236](https://github.com/BitterSecurity/Decepticon/pull/2236)).
 - fix: v2.2.3 first-run hotfix \(placeholder models, proxy routes, langgraph freeze\) ([PR #2231](https://github.com/BitterSecurity/Decepticon/pull/2231)).
 - fix\(deps\): repair v2.2.x dependency audits ([PR #2232](https://github.com/BitterSecurity/Decepticon/pull/2232)).
+- Proposed using literal PowerShell paths for installer checksum verification and cleanup ([PR #2289](https://github.com/BitterSecurity/Decepticon/pull/2289)).
 - Merged keeping provider URLs, raw connection errors and model identifiers out of onboarding diagnostics while retaining HTTP status, model counts and configuration guidance ([PR #2257](https://github.com/BitterSecurity/Decepticon/pull/2257)).
 - Merged offering separate Urdu and Roman Urdu operator response preferences ([PR #2291](https://github.com/BitterSecurity/Decepticon/pull/2291)).
 - docs\(desktop\): establish web-first UI development and component research guide ([PR #2222](https://github.com/BitterSecurity/Decepticon/pull/2222)).
