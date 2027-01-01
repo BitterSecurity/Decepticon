@@ -43,6 +43,37 @@ Preserve the Git repository separately for commit history and licensing.
 Archive data is unencrypted at the application layer. Apply storage access,
 retention and backup controls appropriate for the source repository.
 
+## Optional source identity
+
+Two checkouts can share a Git commit. To distinguish an archive's intended
+origin, assign each source a stable, non-secret UUID in a separate trusted
+inventory. Keep the inventory and licensing records with the recovery plan.
+The tool never infers a repository URL, user name or checkout path.
+
+After backing up the database, the archive owner may apply
+`psql -X -v ON_ERROR_STOP=1 -f migrations/document-archive/002.sql` once
+after 001. The change adds a nullable column and needs a table lock.
+Existing snapshots retain an unknown source. Use the same lowercase,
+nonzero UUID on the first write and each subsequent check. For example,
+
+```sh
+document-archive store --source-id "$SOURCE_ID"
+document-archive verify --source-id "$SOURCE_ID"
+```
+
+The first write records the label in the same transaction as the originals.
+A labeled retry or verification fails if the column or label is missing or
+the label differs. A retry cannot assign an origin to an old snapshot.
+Keep independent archives if the same commit must be attributed to two
+origins. A labeled success prints `Source ID matched` after verifying the
+database acknowledgment. Without the option, the original commands still
+verify content only, including on a database with 001 alone.
+
+The label is visible in process arguments and potentially database logs.
+It records the writer's assertion. It cannot authenticate a repository,
+grant access, or establish redistribution rights. Maintain separate roles
+and databases for independent access boundaries.
+
 ## Local PostgreSQL 17 restore drill
 
 Run `bash tests/qualification/archive/check.sh` from a Git checkout as a
