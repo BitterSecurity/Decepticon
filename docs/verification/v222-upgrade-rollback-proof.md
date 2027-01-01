@@ -1,7 +1,7 @@
 # Published v2.2.2 forward upgrade qualification
 
 The installed qualification workflow builds the current source candidate and
-runs three disposable v2.2.2 installations with the published installer,
+runs five disposable v2.2.2 installations with the published installer,
 launcher, configuration and images. Each installation uses a separate Compose
 project, home, ports and a local model stub. The harness reports only bounded
 checks and image IDs. No target or user installation is used.
@@ -28,6 +28,25 @@ state. The harness verifies the trusted bytes, candidate startup, authenticated
 API response, conversation readback and same-volume candidate restart. A
 changed or relocated RoE fails before approval.
 
+The fourth installation completes the explicit checkpoint migration, then
+simulates an upgrade interrupted before the candidate API starts. It stops the
+candidate project's services, checks the original v2 source hashes, and uses
+the pre-upgrade archive to restore a separate v2.2.2 root and Compose project.
+The archive helper verifies its checksums before restore. The harness checks
+the restored source hashes, launcher binary, workspace files and operator
+settings, then starts the **published v2.2.2 launcher** and reads the exact
+original thread, checkpoint, messages and TUI metadata through its API. It
+stops and restarts that v2 stack and repeats the readback. This qualifies only
+the post-migration, pre-candidate-start interruption boundary; it does not
+inject a process kill during the migrator's database transaction.
+
+The fifth installation introduces a target database without a migration
+receipt in its disposable candidate project. `decepticon migrate` must refuse
+that existing target. The harness then verifies the unchanged original v2
+source and performs the same isolated snapshot restore and published v2.2.2
+launcher/API readback. This tests the existing-target fail-closed path, not a
+partial target write or a mid-transaction interruption.
+
 Run locally with the candidate images tagged for the chosen source and a
 source-built launcher:
 
@@ -48,6 +67,8 @@ The harness refuses a project collision and verifies cleanup of its project
 resources. The private disposable home and command logs remain under `/tmp`
 for inspection; CI uploads only `report.json`.
 
-A passing source run does **not** qualify v3 rollback, candidate release
-artifacts, an interrupted restore, or persisted Work graph pin compatibility.
-Those remain release gates under `RELEASE.md` and issues #1254 and #2044.
+A passing source run does **not** qualify v3-to-v2 conversion of new candidate
+state; that reverse conversion is outside this release's support contract.
+Candidate release artifacts, interruption during a migration write or restore,
+and persisted Work graph pin compatibility require separate evidence under
+`RELEASE.md` and issues #1254 and #2044.
