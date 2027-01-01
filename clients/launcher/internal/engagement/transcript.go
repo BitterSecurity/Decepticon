@@ -125,11 +125,14 @@ func isThreadIDShape(value string) bool {
 }
 
 // FindBusyThread returns the id of a thread with a run in progress, or ""
-// when every thread is idle.
+// only when the server returns an explicit empty list.
 func FindBusyThread(ctx context.Context, client *http.Client, baseURL string) (string, error) {
 	ids, err := searchThreadIDsQuery(ctx, client, baseURL, `{"status": "busy", "limit": 1}`)
 	if err != nil || len(ids) == 0 {
 		return "", err
+	}
+	if len(ids) != 1 || !isThreadIDShape(strings.ToLower(ids[0])) {
+		return "", fmt.Errorf("invalid busy thread search reply")
 	}
 	return ids[0], nil
 }
@@ -156,14 +159,19 @@ func searchThreadIDsQuery(ctx context.Context, client *http.Client, baseURL, que
 	var threads []struct {
 		ThreadID string `json:"thread_id"`
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&threads); err != nil {
-		return nil, fmt.Errorf("thread search reply: %w", err)
+	// Only a complete array can establish idleness. A streaming decoder
+	// accepts a valid prefix, and JSON null decodes into a nil slice.
+	const maxReply = 8 << 20
+	reply, err := io.ReadAll(io.LimitReader(resp.Body, maxReply+1))
+	if err != nil || len(reply) > maxReply || json.Unmarshal(reply, &threads) != nil || threads == nil {
+		return nil, fmt.Errorf("invalid or incomplete thread search reply")
 	}
 	ids := make([]string, 0, len(threads))
 	for _, t := range threads {
-		if t.ThreadID != "" {
-			ids = append(ids, t.ThreadID)
+		if strings.TrimSpace(t.ThreadID) == "" {
+			return nil, fmt.Errorf("thread search reply missing thread ID")
 		}
+		ids = append(ids, t.ThreadID)
 	}
 	return ids, nil
 }

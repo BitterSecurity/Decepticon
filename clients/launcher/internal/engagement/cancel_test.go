@@ -162,3 +162,22 @@ func TestCancelRunDoesNotEchoServerBody(t *testing.T) {
 		t.Fatal("cancel failure should report only the HTTP status")
 	}
 }
+
+func TestFindBusyThreadRequiresExplicitEmptyListForIdle(t *testing.T) {
+	for _, reply := range []string{
+		"null", "[{}]", "[null]", `[{"thread_id":""}]`, `[{"thread_id":"private-value"}]`,
+		"[] []", "[] trailing", "[]" + strings.Repeat(" ", 8<<20),
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.WriteString(w, reply)
+		}))
+		thread, err := FindBusyThread(context.Background(), server.Client(), server.URL)
+		server.Close()
+		if err == nil || thread != "" {
+			t.Errorf("invalid busy response of length %d accepted", len(reply))
+		}
+		if err != nil && strings.Contains(err.Error(), "private-value") {
+			t.Error("server data in error")
+		}
+	}
+}
