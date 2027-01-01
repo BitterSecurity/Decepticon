@@ -18,6 +18,12 @@ and follow-up questions in the original discussion until a maintainer replies.
 
 **If you are not vouched, any pull request you open will be automatically closed.** The PR and its discussion are preserved. Once vouched, open a new PR (preferred) or reopen the closed one. It cannot be held open or converted to a draft to bypass the check. Org members and collaborators with push access bypass this check. AI-assisted contributions are still welcome (see [Working with AI assistants](#working-with-ai-assistants)), but the vouch request itself must be written by you, the human.
 
+## Legacy OSS web dashboard
+
+General support has ended. Please use the terminal interface for OSS work.
+We no longer accept dashboard features, routine fixes or compatibility ports.
+Report vulnerabilities privately under the [security policy](SECURITY.md#legacy-oss-web-dashboard).
+
 ## Getting Started
 
 ### Prerequisites
