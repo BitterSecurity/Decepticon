@@ -59,6 +59,8 @@ _LANG_NAMES = {
     "ro": "Romanian",
     # South / Southeast Asian
     "hi": "Hindi",
+    "ur": "Urdu (Arabic script)",
+    "ur-latn": "Roman Urdu (Latin script)",
     "bn": "Bengali",
     "ta": "Tamil",
     "te": "Telugu",

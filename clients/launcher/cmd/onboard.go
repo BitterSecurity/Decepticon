@@ -910,6 +910,8 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 						huh.NewOption("fa     — Persian", "fa"),
 						huh.NewOption("he     — Hebrew", "he"),
 						huh.NewOption("hi     — Hindi", "hi"),
+						huh.NewOption("ur     — Urdu (Arabic script)", "ur"),
+						huh.NewOption("ur-Latn — Roman Urdu (Latin script)", "ur-Latn"),
 						huh.NewOption("th     — Thai", "th"),
 						huh.NewOption("vi     — Vietnamese", "vi"),
 						huh.NewOption("id     — Indonesian", "id"),
