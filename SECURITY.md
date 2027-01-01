@@ -2,14 +2,23 @@
 
 ## Supported Versions
 
-Security updates are provided for the current release line only. The latest
-release is **v1.4.4**, so the **v1.4.x** line is actively supported. Older
-lines no longer receive security fixes.
+Security updates are provided for the release line of the
+[latest final OSS release](https://github.com/BitterSecurity/Decepticon/releases/latest).
+Older release lines do not receive security fixes. Drafts, prereleases and
+`main` are not final releases; a fix on `main` does not update an installed
+version.
 
-| Version | Supported          |
-|---------|--------------------|
-| v1.4.x  | :white_check_mark: |
-| < v1.4  | :x:                |
+## Legacy OSS web dashboard
+
+General support for the optional OSS web dashboard ended on January 1, 2027.
+The dashboard bundled with 2.2.x receives essential security fixes only
+while that release line is covered by the policy above. Feature development,
+routine bug fixes and compatibility updates have ended. Please report
+security concerns privately using the channels below.
+
+The terminal is the supported OSS interface. Existing installations may
+still contain the optional dashboard. This notice does not remove installed
+components or delete stored data. Desktop and SaaS are outside its scope.
 
 ## Reporting a Vulnerability
 
