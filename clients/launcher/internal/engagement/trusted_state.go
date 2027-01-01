@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 )
 
 const maxRoeBytes = 1024 * 1024
@@ -86,25 +87,60 @@ func trustedRoePath(home, slug string) string {
 	return filepath.Join(TrustedStateRoot(home), slug, "roe.json")
 }
 
-func ensureTrustedApprovalsDir(home, slug string) error {
-	directory := filepath.Join(TrustedStateRoot(home), slug, "approvals")
-	// 2.2.x web runs as nextjs and must append operator decisions. The
-	// sandbox never mounts this directory, so world-writable approvals stay
-	// off the shared workspace bind.
-	if err := os.MkdirAll(directory, 0o777); err != nil {
+// Restrict both parents before granting the web UID access to the disposable
+// approvals leaf. The root is under the host-owned application home.
+func ensurePolicyParents(home, slug string) error {
+	if err := validateTrustedSlug(slug); err != nil {
 		return err
 	}
-	if err := os.Chmod(directory, 0o777); err != nil {
+	if err := os.MkdirAll(home, 0o700); err != nil {
 		return err
 	}
-	info, err := os.Lstat(directory)
+	root := TrustedStateRoot(home)
+	for _, path := range []string{root, filepath.Join(root, slug)} {
+		if err := setPolicyDirectoryMode(path, 0o700); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func setPolicyDirectoryMode(path string, mode os.FileMode) error {
+	if err := os.Mkdir(path, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
+		return err
+	}
+	info, err := os.Lstat(path)
 	if err != nil {
 		return err
 	}
-	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
-		return fmt.Errorf("trusted approvals path is not a real directory: %s", directory)
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("invalid trusted state directory: %s", path)
 	}
-	return nil
+	// Windows permissions are inherited ACLs. File.Chmod cannot set directory ACLs.
+	if runtime.GOOS == "windows" {
+		return nil
+	}
+	dir, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	opened, err := dir.Stat()
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(info, opened) {
+		return fmt.Errorf("trusted state directory changed: %s", path)
+	}
+	// Apply permissions only to the inspected directory, never to a replacement.
+	return dir.Chmod(mode)
+}
+
+func ensureTrustedApprovalsDir(home, slug string) error {
+	if err := ensurePolicyParents(home, slug); err != nil {
+		return err
+	}
+	return setPolicyDirectoryMode(filepath.Join(TrustedStateRoot(home), slug, "approvals"), 0o777)
 }
 
 func writeRegularFileAtomic(path string, raw []byte, mode os.FileMode) error {
@@ -147,7 +183,7 @@ func writeTrustedRoe(home, slug string, raw []byte, overwrite bool) error {
 	if len(raw) > maxRoeBytes {
 		return fmt.Errorf("RoE exceeds the 1 MiB limit")
 	}
-	if err := validateTrustedSlug(slug); err != nil {
+	if err := ensurePolicyParents(home, slug); err != nil {
 		return err
 	}
 	destination := trustedRoePath(home, slug)
