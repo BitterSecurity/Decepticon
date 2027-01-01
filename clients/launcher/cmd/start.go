@@ -426,7 +426,11 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		// Pass the stack-postgres DSN so the picker can reuse the asset
 		// inventory (best-effort — unavailable on a first run before the
 		// stack is up; the picker opens it and falls back to live discovery).
-		choice, err = engagement.Select(home, inventoryDSN(env))
+		language := strings.TrimSpace(os.Getenv("DECEPTICON_LANGUAGE"))
+		if language == "" {
+			language = env["DECEPTICON_LANGUAGE"]
+		}
+		choice, err = engagement.Select(home, inventoryDSN(env), language)
 	} else {
 		choice, err = engagement.ResolveExistingAt(home, existingEngagement, os.Getenv("DECEPTICON_DESKTOP_WORKSPACE"))
 	}

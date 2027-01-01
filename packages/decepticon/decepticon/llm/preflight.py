@@ -33,7 +33,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from decepticon_core.types.llm import AuthMethod, is_placeholder_value
+from decepticon_core.types.llm import AuthMethod, is_placeholder_value, qualify_custom_openai_model
 from decepticon_core.utils.logging import get_logger
 
 log = get_logger("llm.preflight")
@@ -155,6 +155,27 @@ _NO_PROVIDER_MESSAGE = (
     "credential in ~/.decepticon/.env. "
     "Placeholder values from the stock template do not count as configured."
 )
+_CUSTOM_OPENAI_MODEL_MESSAGE = (
+    "CUSTOM_OPENAI_MODEL is missing. Set it to a model id your custom "
+    "endpoint actually serves. A custom gateway is not assumed to provide "
+    "any default model. Run `decepticon onboard` to configure the custom "
+    "OpenAI endpoint, or set CUSTOM_OPENAI_MODEL in ~/.decepticon/.env."
+)
+
+
+def _custom_openai_missing_model(environ: Mapping[str, str] | None = None) -> bool:
+    env = os.environ if environ is None else environ
+    base = env.get("CUSTOM_OPENAI_API_BASE", "").strip()
+    key = env.get("CUSTOM_OPENAI_API_KEY", "").strip()
+    model = env.get("CUSTOM_OPENAI_MODEL", "").strip()
+    return bool(
+        base
+        and key
+        and not is_placeholder_value(base)
+        and not is_placeholder_value(key)
+        and qualify_custom_openai_model(model) is None
+    )
+
 
 # Factory binds this on import. preflight must not import factory:
 # factory already reaches agents.build, and middleware imports this module.
@@ -189,6 +210,12 @@ def require_callable_model_route(
     name = "" if model is None else model.strip()
     slug = name.split("/", 1)[1] if "/" in name else name
     if not name or is_placeholder_value(name) or is_placeholder_value(slug):
+        if (
+            require_provider
+            and not getattr(_resolved_inventory(), "any_active", False)
+            and _custom_openai_missing_model()
+        ):
+            raise ModelPreflightError(_CUSTOM_OPENAI_MODEL_MESSAGE)
         shown = name or "<empty>"
         raise ModelPreflightError(
             f"Model {shown!r} is missing or a placeholder, not a configured "
@@ -198,6 +225,8 @@ def require_callable_model_route(
     if not require_provider:
         return
     if not getattr(_resolved_inventory(), "any_active", False):
+        if _custom_openai_missing_model():
+            raise ModelPreflightError(_CUSTOM_OPENAI_MODEL_MESSAGE)
         raise ModelPreflightError(_NO_PROVIDER_MESSAGE)
 
 
@@ -242,6 +271,8 @@ def preflight_model_configuration(
     inventory = _resolved_inventory(inventory_fn)
     chain: list[AuthMethod] = list(getattr(inventory, "resolved_chain", ()) or ())
     if not chain:
+        if _custom_openai_missing_model(env):
+            raise ModelPreflightError(_CUSTOM_OPENAI_MODEL_MESSAGE)
         raise ModelPreflightError(_NO_PROVIDER_MESSAGE)
 
     if env.get(SKIP_ENV, "").strip().lower() in {"1", "true", "yes", "on"}:
