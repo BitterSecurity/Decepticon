@@ -10,14 +10,12 @@ import (
 
 var cancelCmd = &cobra.Command{
 	Use:   "cancel <engagement-name|thread-id>",
-	Short: "Cancel an engagement's active run",
-	Long: `Cancel the active run of a (possibly background) engagement. The services
-stay up — this stops the engagement's agent turn, not the stack; use
-'decepticon stop' for the whole stack and 'decepticon cancel' again later
-for a restarted run.
+	Short: "Request cancellation of an engagement's active run",
+	Long: `Request cancellation of the active run. Background activity may continue
+after the server accepts the request. The services stay up. Use 'decepticon stop'
+to shut down the whole stack.
 
-Read-only aside from the cancel itself. No active run is reported, not
-treated as an error.`,
+If there is no active run, the command reports that and exits successfully.`,
 	Example: `  decepticon cancel my-engagement
   decepticon cancel 01a16679-e6af-4d09-a238-57ae6af4e79c`,
 	Args: cobra.ExactArgs(1),
@@ -45,7 +43,7 @@ treated as an error.`,
 		if err := engagement.CancelRun(ctx, client, baseURL, threadID, run.RunID); err != nil {
 			return fmt.Errorf("cancel run %s: %w", run.RunID, err)
 		}
-		cmd.Printf("Cancelling engagement %s (thread %s, run %s, was %s).\n",
+		cmd.Printf("Cancellation requested for engagement %s (thread %s, run %s, was %s). Background activity may still be running.\n",
 			args[0], threadID, run.RunID, run.Status)
 		cmd.Println("Services are still up — 'decepticon attach' to inspect, 'decepticon stop' to shut down.")
 		return nil
