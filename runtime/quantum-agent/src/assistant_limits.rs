@@ -109,6 +109,15 @@ async fn apply_limit(
         .send()
         .await
         .map_err(|error| format!("{graph_id} patch: {error}"))?;
+    // Active default (system) assistants reject config writes: the platform only
+    // allows description updates and returns 409. The per-run recursion limit is
+    // still applied at invocation (see quantum_invocation), so treat a 409 as a
+    // permanent skip instead of retrying forever. Without this, the seed loop
+    // retried the rejected PATCH ~5x/second indefinitely and pinned the
+    // orchestrator (regression from #1914).
+    if response.status() == reqwest::StatusCode::CONFLICT {
+        return Ok(());
+    }
     if !response.status().is_success() {
         return Err(format!(
             "{graph_id} patch status {}",
