@@ -17,7 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed an offline Rust archive for committed Markdown originals with PostgreSQL restore and integrity checks ([PR #2353](https://github.com/BitterSecurity/Decepticon/pull/2353)).
+- Changelog sync review for the document archive ([PR #2359](https://github.com/BitterSecurity/Decepticon/pull/2359)).
+- Merged an offline Rust archive for committed Markdown originals with PostgreSQL restore and integrity checks ([PR #2353](https://github.com/BitterSecurity/Decepticon/pull/2353)).
 - Changelog sync review for the PostgreSQL restore drill ([PR #2351](https://github.com/BitterSecurity/Decepticon/pull/2351)).
 - Merged a local PostgreSQL restore drill for committed Markdown source bytes ([PR #2350](https://github.com/BitterSecurity/Decepticon/pull/2350)).
 - Changelog sync review for v3 startup and public dependency checks ([PR #2349](https://github.com/BitterSecurity/Decepticon/pull/2349)).
