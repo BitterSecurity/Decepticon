@@ -15,9 +15,10 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
-- Proposed keeping 2.2.x cancel delivery alive after the idle timeout and leaving cancel/timeout unconfirmed while leftover work continues ([PR #2335](https://github.com/BitterSecurity/Decepticon/pull/2335)).
+- Proposed documenting the end of general support for the legacy OSS web dashboard and the remaining security coverage for 2.2.x ([PR #2332](https://github.com/BitterSecurity/Decepticon/pull/2332)).
 
 - Proposed keeping cancellation error bodies out of the terminal and clarifying that background activity may continue ([PR #2306](https://github.com/BitterSecurity/Decepticon/pull/2306)).
+- Proposed keeping 2.2.x cancel delivery alive after the idle timeout and leaving cancel/timeout unconfirmed while leftover work continues ([PR #2335](https://github.com/BitterSecurity/Decepticon/pull/2335)).
 
 - Proposed distinguishing a rollback request from a local-only stop in the CLI ([#2286](https://github.com/BitterSecurity/Decepticon/pull/2286)).
 - Proposed preserving the previous Windows launcher and version on checksum failure, verifying literal paths and reporting the failed step ([#2290](https://github.com/BitterSecurity/Decepticon/pull/2290)).
