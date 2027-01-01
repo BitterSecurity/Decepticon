@@ -71,6 +71,8 @@
 
 ## 설치
 
+> 기존 OSS 웹 대시보드의 일반 지원이 종료되었습니다. OSS에서는 터미널 인터페이스를 지원합니다. [보안 업데이트 범위](SECURITY.md#legacy-oss-web-dashboard)
+
 **필수 조건** — [Docker](https://docs.docker.com/get-docker/)와 Compose v2가 필요합니다. 설치 전에 Docker를 실행하세요.
 
 **macOS, Linux 또는 WSL2**

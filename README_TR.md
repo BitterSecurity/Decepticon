@@ -71,6 +71,8 @@
 
 ## Kurulum
 
+> Eski OSS web paneli için genel destek sona erdi. OSS için desteklenen arayüz terminaldir. [Güvenlik güncellemeleri](SECURITY.md#legacy-oss-web-dashboard)
+
 **Gereksinim:** Compose v2 içeren [Docker](https://docs.docker.com/get-docker/) kurulumdan önce çalışıyor olmalıdır.
 
 **macOS, Linux veya WSL2**

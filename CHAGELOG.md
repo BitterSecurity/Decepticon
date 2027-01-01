@@ -17,11 +17,12 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed recovering truncated artifact snapshots and empty registry leftovers only when existing files belong to the retrying checkpoint, and rejecting recovery that would drop a prior committed document ([PR #2310](https://github.com/BitterSecurity/Decepticon/pull/2310)).
-- Proposed merging independent artifact registries so two threads sharing one workspace keep both committed documents listed, rejecting colliding view paths before writes and allowing rematerialize after an independent merge, while empty-registry recovery and lock failures stay fail-closed ([PR #2312](https://github.com/BitterSecurity/Decepticon/pull/2312)).
+- Proposed documenting the end of general support for the legacy OSS web dashboard and the remaining security coverage for 2.2.x ([PR #2331](https://github.com/BitterSecurity/Decepticon/pull/2331)).
 
 - fix\(installer\): verify literal paths and report checksum failure stages on 2.2.x ([PR #2290](https://github.com/BitterSecurity/Decepticon/pull/2290)).
+- Proposed recovering truncated artifact snapshots and empty registry leftovers only when existing files belong to the retrying checkpoint, and rejecting recovery that would drop a prior committed document ([PR #2310](https://github.com/BitterSecurity/Decepticon/pull/2310)).
 - fix\(runtime\): remove unused Python LangGraph image and fix launcher health ([PR #2303](https://github.com/BitterSecurity/Decepticon/pull/2303)).
+- Proposed merging independent artifact registries so two threads sharing one workspace keep both committed documents listed, rejecting colliding view paths before writes and allowing rematerialize after an independent merge, while empty-registry recovery and lock failures stay fail-closed ([PR #2312](https://github.com/BitterSecurity/Decepticon/pull/2312)).
 - fix\(quantum\): pin the standard roster to STANDARD\_GRAPH\_IDS ([PR #2307](https://github.com/BitterSecurity/Decepticon/pull/2307)).
 - feat\(quantum\): port unattached exploit\_search ToolRef ([PR #2299](https://github.com/BitterSecurity/Decepticon/pull/2299)).
 - fix\(privacy\): suppress cancellation error bodies and clarify pending activity on 2.2.x ([PR #2306](https://github.com/BitterSecurity/Decepticon/pull/2306)).
