@@ -107,3 +107,50 @@ async def test_run_a_confirm_does_not_observe_or_clear_run_b() -> None:
     assert confirmed_b is False
     assert token_b.done is False
     token_b.mark_done()
+
+
+@pytest.mark.parametrize("raw", ["NaN", "inf", "1e999"])
+def test_nonfinite_confirmation_duration_uses_default(monkeypatch, raw: str) -> None:
+    from decepticon.server import runtime_cancel as cancel
+
+    monkeypatch.setenv("DECEPTICON_CANCEL_CONFIRM_SECS", raw)
+    assert cancel.confirm_timeout_secs() == cancel._DEFAULT_CONFIRM_SECS
+
+
+@pytest.mark.asyncio
+async def test_equivalent_uuid_cannot_confirm_live_work(monkeypatch) -> None:
+    import sys
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from uuid import UUID
+
+    from decepticon.server import runtime_cancel as cancel
+
+    monkeypatch.setitem(
+        sys.modules, "langgraph_api.utils", SimpleNamespace(validate_uuid=lambda raw, _: UUID(raw))
+    )
+    stream = SimpleNamespace(subscribe=AsyncMock(return_value=nullcontext()))
+    runs = SimpleNamespace(Stream=stream, cancel=AsyncMock())
+    monkeypatch.setitem(
+        sys.modules, "langgraph_runtime.database", SimpleNamespace(connect=nullcontext)
+    )
+    monkeypatch.setitem(sys.modules, "langgraph_runtime.ops", SimpleNamespace(Runs=runs))
+
+    run = uuid4()
+    thread = uuid4()
+    request = SimpleNamespace(
+        path_params={"run_id": run.hex.upper(), "thread_id": thread.hex},
+        query_params={"wait": "true"},
+    )
+    monkeypatch.setattr(cancel, "_ORIGINAL_CANCEL_RUN", AsyncMock())
+    monkeypatch.setattr(cancel, "_drain_run_stream", AsyncMock())
+    monkeypatch.setenv("DECEPTICON_CANCEL_CONFIRM_SECS", "0.01")
+    token = cancel.LeftoverToken()
+    cancel.register_token(str(run), token)
+    try:
+        response = await cancel._cancel_run_fail_closed(request)
+        assert response.status_code == 202
+        stream.subscribe.assert_awaited_once_with(str(run), str(thread))
+    finally:
+        cancel.unregister_token(str(run), token)

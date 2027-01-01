@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import os
 import sys
 import threading
@@ -72,7 +73,7 @@ def confirm_timeout_secs() -> float:
     except ValueError:
         logger.warning("invalid DECEPTICON_CANCEL_CONFIRM_SECS %r; using default", raw)
         return _DEFAULT_CONFIRM_SECS
-    if value <= 0:
+    if not math.isfinite(value) or value <= 0:
         return _DEFAULT_CONFIRM_SECS
     return value
 
@@ -428,8 +429,8 @@ async def _cancel_run_fail_closed(request: Any) -> Response:
     run_id = request.path_params["run_id"]
     from langgraph_api.utils import validate_uuid
 
-    validate_uuid(thread_id, "Invalid thread ID: must be a UUID")
-    validate_uuid(run_id, "Invalid run ID: must be a UUID")
+    thread_id = str(validate_uuid(thread_id, "Invalid thread ID: must be a UUID"))
+    run_id = str(validate_uuid(run_id, "Invalid run ID: must be a UUID"))
     action_str = request.query_params.get("action", "interrupt")
     action = action_str if action_str in {"interrupt", "rollback"} else "interrupt"
 
