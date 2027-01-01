@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from decepticon.middleware.step_budget import StepBudgetMiddleware
+from decepticon.middleware.step_budget import StepBudgetMiddleware, effective_recursion_limit
 from decepticon_core.plugin_loader import SubAgentSpec, is_bundle_enabled
 
 _ROLE = "finding_reporter"
@@ -63,18 +63,19 @@ def create_finding_reporter(
         )
     if system_prompt is None:
         system_prompt = load_prompt(_ROLE)
+    step_budget = recursion_limit or 150
     return create_agent(
         llm,
         system_prompt=system_prompt,
         tools=tools,
         middleware=[
             *middleware,
-            StepBudgetMiddleware(total_steps=recursion_limit or 150),
+            StepBudgetMiddleware(total_steps=step_budget),
         ],
         name=_ROLE,
     ).with_config(
         {
-            "recursion_limit": recursion_limit,
+            "recursion_limit": effective_recursion_limit(step_budget),
             "callbacks": load_plugin_callbacks(role=_ROLE, backend=backend),
         }
     )

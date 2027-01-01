@@ -43,6 +43,34 @@ def test_reporter_uses_cvss_and_mitre_without_shell(monkeypatch):
     assert "bash" not in names
 
 
+def test_reporter_recursion_limit_sits_above_the_step_budget(monkeypatch):
+    captured = {}
+
+    def fake_create_agent(_llm, **kwargs):
+        captured.update(kwargs)
+
+        def with_config(config):
+            captured["config"] = config
+            return captured
+
+        return SimpleNamespace(with_config=with_config)
+
+    monkeypatch.setattr(langchain.agents, "create_agent", fake_create_agent)
+    finding_reporter.create_finding_reporter(
+        llm=object(),
+        fallback_models=[],
+        backend=object(),
+        sandbox=object(),
+        middleware=[],
+        system_prompt="report",
+        recursion_limit=150,
+    )
+    budget = captured["middleware"][-1]
+    assert budget._total == 150
+    assert captured["config"]["recursion_limit"] == 200
+    assert captured["config"]["recursion_limit"] > budget._total
+
+
 def test_only_decepticon_task_schema_requires_opplan_binding():
     subagents = [
         {
