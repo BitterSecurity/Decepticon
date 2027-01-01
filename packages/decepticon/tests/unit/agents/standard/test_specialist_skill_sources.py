@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from decepticon import _boot
 from decepticon.agents import middleware_slots
 from decepticon.agents.standard import (
     ad_operator,
@@ -112,12 +113,23 @@ def test_default_role_sources_resolve_to_shipped_skills(role, monkeypatch):
         ("postexploit", "/skills/standard/post-exploit/"),
     ],
 )
-def test_renamed_role_directory_keeps_plugin_sources(role, expected_standard_dir, monkeypatch):
+def test_renamed_role_directory_keeps_benchmark_and_plugin_sources(
+    role, expected_standard_dir, monkeypatch
+):
+    monkeypatch.setenv("BENCHMARK_MODE", "1")
     monkeypatch.setattr(
         middleware_slots, "load_plugin_skill_sources", lambda _role: ["/skills/vendor/"]
     )
     assert middleware_slots.skills_sources_for(role) == [
         expected_standard_dir,
         "/skills/shared/",
+        "/skills/benchmark/",
         "/skills/vendor/",
     ]
+
+
+@pytest.mark.parametrize("role", _DEFAULT_SOURCE_ROLES)
+def test_role_registry_baseline_matches_runtime_sources(role, monkeypatch):
+    monkeypatch.delenv("BENCHMARK_MODE", raising=False)
+    monkeypatch.setattr(middleware_slots, "load_plugin_skill_sources", lambda _role: [])
+    assert list(_boot._oss_skill_sources_for(role)) == middleware_slots.skills_sources_for(role)
