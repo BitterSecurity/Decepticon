@@ -17,11 +17,13 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed updating eight public cost estimates from the January 1 LiteLLM snapshot and flagging the Codestral deprecation date for review ([PR #2374](https://github.com/BitterSecurity/Decepticon/pull/2374)).
+- Proposed defining v3.0.0 as a new-install release while v2.2.2 conversation migration remains unqualified, with isolated-home guidance ([PR #2375](https://github.com/BitterSecurity/Decepticon/pull/2375)).
+
 - Proposed keeping database diagnostics containing private document data out of archive client output ([PR #2368](https://github.com/BitterSecurity/Decepticon/pull/2368)).
 - Changelog sync review for archive confirmation, telemetry tooling and completed run migration ([PR #2367](https://github.com/BitterSecurity/Decepticon/pull/2367)).
 - Merged a requirement for a matching post-commit receipt before reporting a verified document archive ([PR #2365](https://github.com/BitterSecurity/Decepticon/pull/2365)).
 - Changelog sync review for repository layout, contributor documentation, storage and launcher protections ([PR #2364](https://github.com/BitterSecurity/Decepticon/pull/2364)).
+- Proposed updating eight public cost estimates from the January 1 LiteLLM snapshot and flagging the Codestral deprecation date for review ([PR #2374](https://github.com/BitterSecurity/Decepticon/pull/2374)).
 - Legacy branch record only. The host authorization change in [PR #2320](https://github.com/BitterSecurity/Decepticon/pull/2320) merged into `release/2.2.x`. The v3 launcher change is recorded separately below.
 - Merged private launcher directory protections and terminal selection contrast tests ([PR #2362](https://github.com/BitterSecurity/Decepticon/pull/2362)).
 - Merged a repository cleanup that excludes local work files and groups development overlays, migration goals and verification settings ([PR #2360](https://github.com/BitterSecurity/Decepticon/pull/2360)).
@@ -320,6 +322,7 @@ dated version section and add a comparison link.
 - docs: update OpenCode Go onboard note after #1219 ([PR #1876](https://github.com/BitterSecurity/Decepticon/pull/1876)).
 - feat\(launcher\): support --client opencode in skill install ([PR #1878](https://github.com/BitterSecurity/Decepticon/pull/1878)).
 - test: make the two host-dependent suites hermetic ([PR #1924](https://github.com/BitterSecurity/Decepticon/pull/1924)).
+- Proposed a privacy warning for telemetry status and clarification of how an installation ID links batches ([PR #2369](https://github.com/BitterSecurity/Decepticon/pull/2369)).
 - Merged opt-out notice explaining local ID retention and the scope of stopping future telemetry ([PR #2177](https://github.com/BitterSecurity/Decepticon/pull/2177)).
 - fix\(privacy\): explain what the telemetry preview leaves out ([PR #1949](https://github.com/BitterSecurity/Decepticon/pull/1949)).
 - Merged privacy warning about identifying text and IDs in masked telemetry exports ([PR #2179](https://github.com/BitterSecurity/Decepticon/pull/2179)).

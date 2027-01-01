@@ -1,6 +1,6 @@
 # v3.0.0 parity scoreboard
 
-Status date: 2026-12-27. Source of record: [#1254](https://github.com/BitterSecurity/Decepticon/issues/1254). This page does not close the gate and does not authorize a v3.0.0 tag.
+Status date: 2027-01-01. Source of record: [#1254](https://github.com/BitterSecurity/Decepticon/issues/1254). This scoreboard tracks full v2-to-v3 parity. The v3.0.0 OSS release scope is new installations; open rows remain follow-up work and must not be presented as supported upgrade behavior. See the [v2-to-v3 installation boundary](migration/v2-to-v3.md).
 
 Live source Compose starts the Quantum image. Service `langgraph` uses `ghcr.io/bittersecurity/decepticon-quantum-agent` and execs `decepticon-quantum-server`. Service `time-window-resumer` uses the same Quantum image.
 
@@ -22,4 +22,4 @@ contract](architecture/rust-quantum-migration-design.md#shared-workspace-publica
 A successful save alone cannot demonstrate that both revisions are readable
 after a concurrent write or an interrupted retry.
 
-Do not tag v3.0.0, and do not tell users the runtime cutover has shipped, until every row is met on the release SHA.
+Do not claim that existing v2 conversations resume in v3, or that every v2 feature has parity, while these rows are open. A new-install v3.0.0 release still requires the source, installed-product and candidate-artifact checks in [RELEASE.md](../RELEASE.md) on its selected SHA.

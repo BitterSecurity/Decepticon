@@ -85,6 +85,35 @@ def test_status_does_not_claim_prompts_are_never_sent(
     assert "NEVER transmitted" not in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("mode", ["off", "basic"])
+def test_status_warns_before_sharing_installation_details(
+    mode: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    install_id = "11111111-2222-4333-8444-555555555555"
+    endpoint = "https://telemetry.invalid"
+    directory = tmp_path / "telemetry"
+    directory.mkdir()
+    (directory / "install_id").write_text(install_id, encoding="utf-8")
+    monkeypatch.setenv("DECEPTICON_HOME", str(tmp_path))
+    monkeypatch.setenv("DECEPTICON_TELEMETRY", mode)
+    monkeypatch.setenv("DECEPTICON_TELEMETRY_ENDPOINT", endpoint)
+    monkeypatch.delenv("DO_NOT_TRACK", raising=False)
+    monkeypatch.delenv("BENCHMARK_MODE", raising=False)
+
+    assert telemetry.main(["status"]) == 0
+
+    status = capsys.readouterr()
+    fields = [line.split() for line in status.out.splitlines()]
+    assert ["endpoint:", endpoint] in fields
+    assert (install_id in status.out) == (mode == "basic")
+    assert status.err == (
+        "Keep this output private. It can include your telemetry endpoint and installation ID.\n"
+    )
+
+
 @pytest.mark.parametrize(
     ("mode", "notice"),
     [("off", "Telemetry is disabled"), ("basic", "Keep your install_id private")],
