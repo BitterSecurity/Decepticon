@@ -53,8 +53,45 @@ def _snapshot(backend: BackendProtocol, path: str, content: bytes) -> None:
         raise MaterializationError(path, "Immutable snapshot differs")
 
 
+def _require_compatible_registry(registry: ArtifactRegistry, backend: BackendProtocol) -> None:
+    """A disk projection can veto a stale checkpoint, never supply new state."""
+    try:
+        responses = backend.download_files([REGISTRY_PATH])
+    except Exception as error:
+        raise MaterializationError(REGISTRY_PATH, "Cannot read existing registry") from error
+    if len(responses) != 1:
+        raise MaterializationError(REGISTRY_PATH, "Missing registry response")
+    response = responses[0]
+    if response.error == "file_not_found":
+        return
+    if response.error is not None or not response.content:
+        raise MaterializationError(REGISTRY_PATH, "Cannot read existing registry")
+    try:
+        previous = ArtifactRegistry.model_validate_json(response.content)
+    except ValueError:
+        raise MaterializationError(REGISTRY_PATH, "Invalid existing registry") from None
+    conflict = MaterializationError(REGISTRY_PATH, "Artifact registry conflict")
+    if previous.information_log_uuid != registry.information_log_uuid:
+        raise conflict
+    for key, receipt in previous.operations.items():
+        if registry.operations.get(key) != receipt:
+            raise conflict
+    for key, old in previous.artifacts.items():
+        new = registry.artifacts.get(key)
+        if (
+            new is None
+            or old.document_uuid != new.document_uuid
+            or old.number != new.number
+            or old.revisions != new.revisions[: old.revision]
+            or old.draft_version > new.draft_version
+            or (old.draft_version == new.draft_version and old.draft != new.draft)
+        ):
+            raise conflict
+
+
 def materialize(registry: ArtifactRegistry, backend: BackendProtocol) -> ArtifactRegistry:
     """Write snapshots, views, then publication envelope; never claim atomic CAS."""
+    _require_compatible_registry(registry, backend)
     for artifact in registry.artifacts.values():
         for revision in artifact.revisions:
             path = f"plan/artifacts/{artifact.document_uuid}/{revision.revision:06}.json"
