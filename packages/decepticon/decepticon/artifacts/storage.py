@@ -144,9 +144,7 @@ def _require_unproven_registry_recovery(
     covered = _checkpoint_publication_paths(registry)
     info_prefix = f"plan/artifacts/{registry.information_log_uuid}/"
     foreign = {
-        path
-        for path in existing
-        if path not in covered and not path.startswith(info_prefix)
+        path for path in existing if path not in covered and not path.startswith(info_prefix)
     }
     if foreign:
         raise MaterializationError(REGISTRY_PATH, "Cannot read existing registry")
