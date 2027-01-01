@@ -17,15 +17,17 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed protecting private launcher policy directories and testing terminal selection contrast ([PR #2362](https://github.com/BitterSecurity/Decepticon/pull/2362)).
-- Proposed separating local work files from public sources and grouping development overlays, migration goals and verification settings ([PR #2360](https://github.com/BitterSecurity/Decepticon/pull/2360)).
+- Changelog sync review for repository layout, contributor documentation, storage and launcher protections ([PR #2364](https://github.com/BitterSecurity/Decepticon/pull/2364)).
+- Legacy branch record only. The host authorization change in [PR #2320](https://github.com/BitterSecurity/Decepticon/pull/2320) merged into `release/2.2.x`. The v3 launcher change is recorded separately below.
+- Merged private launcher directory protections and terminal selection contrast tests ([PR #2362](https://github.com/BitterSecurity/Decepticon/pull/2362)).
+- Merged a repository cleanup that excludes local work files and groups development overlays, migration goals and verification settings ([PR #2360](https://github.com/BitterSecurity/Decepticon/pull/2360)).
 - Changelog sync review for the document archive ([PR #2359](https://github.com/BitterSecurity/Decepticon/pull/2359)).
 - Merged an offline Rust archive for committed Markdown originals with PostgreSQL restore and integrity checks ([PR #2353](https://github.com/BitterSecurity/Decepticon/pull/2353)).
 - Changelog sync review for the PostgreSQL restore drill ([PR #2351](https://github.com/BitterSecurity/Decepticon/pull/2351)).
 - Merged a local PostgreSQL restore drill for committed Markdown source bytes ([PR #2350](https://github.com/BitterSecurity/Decepticon/pull/2350)).
 - Changelog sync review for v3 startup and public dependency checks ([PR #2349](https://github.com/BitterSecurity/Decepticon/pull/2349)).
 - Merged fixing LiteLLM baseline startup and proxy-aware OAuth requests ([PR #2346](https://github.com/BitterSecurity/Decepticon/pull/2346)).
-- Proposed regression coverage for renamed document paths and a catalog formatting correction ([PR #2363](https://github.com/BitterSecurity/Decepticon/pull/2363)).
+- Merged regression coverage for renamed document paths and a catalog formatting correction ([PR #2363](https://github.com/BitterSecurity/Decepticon/pull/2363)).
 - Merged checks that reject missing file contents and mismatched paths before confirming an artifact transfer ([PR #2342](https://github.com/BitterSecurity/Decepticon/pull/2342)).
 - Merged recovery checks for interrupted registry writes and protection against rewriting unchanged registries or damaged committed snapshots ([PR #2343](https://github.com/BitterSecurity/Decepticon/pull/2343)).
 - Changelog sync review for registry recovery and transfer checks ([PR #2345](https://github.com/BitterSecurity/Decepticon/pull/2345)).
@@ -83,7 +85,7 @@ dated version section and add a comparison link.
 - Merged using literal PowerShell paths for installer checksum verification and cleanup ([PR #2289](https://github.com/BitterSecurity/Decepticon/pull/2289)).
 - Merged keeping provider URLs, raw connection errors and model identifiers out of onboarding diagnostics while retaining HTTP status, model counts and configuration guidance ([PR #2257](https://github.com/BitterSecurity/Decepticon/pull/2257)).
 - Merged offering separate Urdu and Roman Urdu operator response preferences ([PR #2291](https://github.com/BitterSecurity/Decepticon/pull/2291)).
-- Proposed reviewing automated updates to matched catalog prices and limits while preserving file permissions and local prices for unrepresentable values, and failing the job on local verification errors ([PR #2334](https://github.com/BitterSecurity/Decepticon/pull/2334)).
+- Merged review automation for updates to matched catalog prices and limits while preserving file permissions and local prices for unrepresentable values, and failing the job on local verification errors ([PR #2334](https://github.com/BitterSecurity/Decepticon/pull/2334)).
 - docs\(desktop\): establish web-first UI development and component research guide ([PR #2222](https://github.com/BitterSecurity/Decepticon/pull/2222)).
 - Changelog sync review: docs\(changelog\): sync trusted-state merge ([PR #2212](https://github.com/BitterSecurity/Decepticon/pull/2212)).
 - Merged warning when OAuth credentials cannot be saved without logging private file paths or raw operating system messages ([PR #2260](https://github.com/BitterSecurity/Decepticon/pull/2260)).
@@ -103,7 +105,7 @@ dated version section and add a comparison link.
 - Merged serving the OpenShell gateway over TLS with client-certificate authentication, handing the client bundle to the server only, and removing the `DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED` opt-in ([PR #2246](https://github.com/BitterSecurity/Decepticon/pull/2246); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).
 - Merged admission of Podman-backed OpenShell sandboxes from the qualified 0.1.15 gateway and driver build, measured on native rootless Podman ([PR #2248](https://github.com/BitterSecurity/Decepticon/pull/2248); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).
 - Merged guidance and regression tests for checking workspace backups against an independent copy and retrying interrupted restores ([PR #2251](https://github.com/BitterSecurity/Decepticon/pull/2251)).
-- Proposed requiring a pinned SHA-256 check before extracting the optional Ghidra archive ([PR #2276](https://github.com/BitterSecurity/Decepticon/pull/2276)).
+- Merged a mandatory pinned SHA-256 check before extracting the optional Ghidra archive ([PR #2276](https://github.com/BitterSecurity/Decepticon/pull/2276)).
 - Merged preserving existing offline Quantum checkpoint backups, rejecting ambiguous paths and invalid manifests, checking restored tables and rolling back partial restores on SQL errors ([PR #2259](https://github.com/BitterSecurity/Decepticon/pull/2259)).
 - Merged OpenShell 0.1.15 runtime: a Decepticon gateway image adds the Docker and Podman drivers that OpenShell no longer publishes, SDKs move to 0.1.15, and the exact-build Docker identity fallback moves from 0.1.12 to 0.1.15; Podman admission and installed upgrade remain to qualify ([PR #2208](https://github.com/BitterSecurity/Decepticon/pull/2208); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).
 - Merged `llm.error` telemetry events for failed model calls in the Python and Rust runtimes, carrying a model id and a coarse failure category but no error text ([PR #2247](https://github.com/BitterSecurity/Decepticon/pull/2247); [issue #2093](https://github.com/BitterSecurity/Decepticon/issues/2093)).
@@ -116,7 +118,7 @@ dated version section and add a comparison link.
 - Merged updating ws to 8.23.4 in the client and telemetry gateway locks to address two denial-of-service advisories ([PR #2235](https://github.com/BitterSecurity/Decepticon/pull/2235)).
 - Merged one-page README artwork in English, Korean and Turkish, with visible install commands and the detailed sections in labelled folds ([PR #2234](https://github.com/BitterSecurity/Decepticon/pull/2234)).
 - Merged a workflow that redraws the README star count and benchmark figures and publishes them to a separate `readme-stats` branch ([PR #2233](https://github.com/BitterSecurity/Decepticon/pull/2233)).
-- Proposed disclosure of the v2.2.2 and current CLI consent values in both onboarding guides ([PR #2357](https://github.com/BitterSecurity/Decepticon/pull/2357)).
+- Merged disclosure of the v2.2.2 and current CLI consent values in both onboarding guides ([PR #2357](https://github.com/BitterSecurity/Decepticon/pull/2357)).
 - Merged clarification of telemetry defaults for current CLI and Desktop installs, correction of the historical v2.2.2 disclosure, and alignment of the gateway runbook ([PR #2203](https://github.com/BitterSecurity/Decepticon/pull/2203)).
 - Merged macOS desktop packaging that uses `npm` from `PATH` and finds the app bundle under `CARGO_TARGET_DIR`, plus temp-path test setup that passes under a symlinked `TMPDIR` ([PR #2217](https://github.com/BitterSecurity/Decepticon/pull/2217); [issue #2137](https://github.com/BitterSecurity/Decepticon/issues/2137)).
 - Merged recording the launcher `version` command in the A1 system map, running its source inventory check in every CI changes job, and checking desktop question rendering at its new component boundary ([PR #2227](https://github.com/BitterSecurity/Decepticon/pull/2227); [PR #2224](https://github.com/BitterSecurity/Decepticon/pull/2224); [PR #2226](https://github.com/BitterSecurity/Decepticon/pull/2226)).
@@ -155,7 +157,7 @@ dated version section and add a comparison link.
 - Merged disclosing telemetry retention and deletion limits in the launcher and Python consent notices ([PR #2172](https://github.com/BitterSecurity/Decepticon/pull/2172)).
 - Changelog sync review for the merged Store Item import ([PR #2170](https://github.com/BitterSecurity/Decepticon/pull/2170)).
 - Merged bounded v2.2.2 Item-only store import preserving namespace, key, JSON value and both timestamps, with an atomic imported baseline and source receipt. A separate installation key binds the imported source digest to authenticated Store changes; the helper rejects same-credential SQL cause spoofing, and onboarding/start/migrate preserve and pass the key. Vectors, retry data, unsupported source shapes, whole-volume rollback and installed release qualification remain separate gates ([PR #2105](https://github.com/BitterSecurity/Decepticon/pull/2105); [issue #2034](https://github.com/BitterSecurity/Decepticon/issues/2034)).
-- Proposed clarification that the usage telemetry opt-out is separate from model requests and LangSmith tracing ([PR #2358](https://github.com/BitterSecurity/Decepticon/pull/2358)).
+- Merged clarification that the usage telemetry opt-out is separate from model requests and LangSmith tracing ([PR #2358](https://github.com/BitterSecurity/Decepticon/pull/2358)).
 - Merged clarifying when a saved telemetry preference takes effect in the Python CLI ([PR #2171](https://github.com/BitterSecurity/Decepticon/pull/2171)).
 - Changelog sync review for the merged #2127 LM Studio route ([PR #2168](https://github.com/BitterSecurity/Decepticon/pull/2168)).
 - Merged registration of onboarded LM Studio models in LiteLLM, with container-side model and proxy-route checks that respect session model overrides before engagement start, plus network-bind and token guidance ([PR #2127](https://github.com/BitterSecurity/Decepticon/pull/2127); [issue #1649](https://github.com/BitterSecurity/Decepticon/issues/1649); [issue #2093](https://github.com/BitterSecurity/Decepticon/issues/2093)).
@@ -223,7 +225,7 @@ dated version section and add a comparison link.
 - Merged Python checkpoint migration receipt and fail-closed checks for custom or edited assistants, versions, runs, crons, stores and unknown files; unsupported v2 data remains in its original store for a later complete upgrade ([PR #2041](https://github.com/BitterSecurity/Decepticon/pull/2041)).
 - Merged `decepticon migrate` command to copy and verify stopped Python checkpoints in a fresh Quantum Postgres database; refuses live or unsupported stores, preserves the original, and rechecks the migration receipt on later runs ([PR #2046](https://github.com/BitterSecurity/Decepticon/pull/2046)).
 
-- Proposed first-time contributor guidance on vouch approval and when to add the PR link ([PR #2355](https://github.com/BitterSecurity/Decepticon/pull/2355)).
+- Merged first-time contributor guidance on vouch approval and when to add the PR link ([PR #2355](https://github.com/BitterSecurity/Decepticon/pull/2355)).
 - Merged consolidation of the single root version history under `CHAGELOG.md`, preserving all entries and updating the generator, release guidance and references ([PR #2052](https://github.com/BitterSecurity/Decepticon/pull/2052)).
 
 - test\(release\): qualify legacy placeholder-only proxy route ([PR #2047](https://github.com/BitterSecurity/Decepticon/pull/2047)).
@@ -529,7 +531,7 @@ dated version section and add a comparison link.
 - fix\(release\): guard stable image promotion with reviewed incident holds ([PR #1586](https://github.com/BitterSecurity/Decepticon/pull/1586)).
 - chore\(changelog\): prepare one daily review batch and detect qualification drift ([PR #1587](https://github.com/BitterSecurity/Decepticon/pull/1587)).
 - feat\(blue\): add a local incident inbox and bookmarks ([PR #1581](https://github.com/BitterSecurity/Decepticon/pull/1581)).
-- Proposed public submission warnings and a private reporting link on the feature and vouch forms ([PR #2356](https://github.com/BitterSecurity/Decepticon/pull/2356)).
+- Merged public submission warnings and a private reporting link on the feature and vouch forms ([PR #2356](https://github.com/BitterSecurity/Decepticon/pull/2356)).
 - chore\(community\): collect sanitized bug reports and flag triage and vouch requirements ([PR #1584](https://github.com/BitterSecurity/Decepticon/pull/1584)).
 - docs\(prs\): refresh open disposition queue ([PR #1583](https://github.com/BitterSecurity/Decepticon/pull/1583)).
 - feat\(evidence\): export reviewed offline evidence packs ([PR #1579](https://github.com/BitterSecurity/Decepticon/pull/1579)).
@@ -637,7 +639,7 @@ dated version section and add a comparison link.
 
 - Merged Python JSON dependency security fix ([PR #1324](https://github.com/BitterSecurity/Decepticon/pull/1324)): replace the vulnerable transitive `orjson` package in the workspace lock and Python Docker image with Trail of Bits' `meteorjson` compatibility shim, require uv 0.13.14 for dependency exclusion, and fail image/CI builds if upstream `orjson` is installed. Source-only wheel installs outside the workspace still need a separate migration path until the Python runtime is retired.
 
-- Proposed working review links and an accurate quality checklist in new pull request descriptions ([PR #2354](https://github.com/BitterSecurity/Decepticon/pull/2354)).
+- Merged working review links and an accurate quality checklist in new pull request descriptions ([PR #2354](https://github.com/BitterSecurity/Decepticon/pull/2354)).
 - Merged PR template clarification ([PR #1317](https://github.com/BitterSecurity/Decepticon/pull/1317)): record a focused regression check for behavior that should stay the same on both the base and proposed revisions, and disclose any unverified baseline.
 
 - Merged self-hosted web workspace preview: document its read-only preview and the Rust desktop app status ([PR #1313](https://github.com/BitterSecurity/Decepticon/pull/1313)).
