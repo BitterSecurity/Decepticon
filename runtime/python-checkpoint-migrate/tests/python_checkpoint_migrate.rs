@@ -223,7 +223,7 @@ fn inspect_prints_hashes_and_no_pickle_values() {
 
 #[cfg(target_os = "linux")]
 #[test]
-fn v222_retry_uuid_count_is_refused_before_target_connection() {
+fn v222_orphan_retry_uuid_count_is_refused_before_target_connection() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("source");
     fs::create_dir(&source).unwrap();
@@ -232,7 +232,6 @@ fn v222_retry_uuid_count_is_refused_before_target_connection() {
         ".langgraph_checkpoint.1.pckl",
         ".langgraph_checkpoint.2.pckl",
         ".langgraph_checkpoint.3.pckl",
-        ".langgraph_ops.pckl",
         "store.pckl",
         "store.vectors.pckl",
     ] {
@@ -240,11 +239,16 @@ fn v222_retry_uuid_count_is_refused_before_target_connection() {
     }
     let retry = include_bytes!("fixtures/v222_retry_uuid_protocol2.pckl");
     fs::write(source.join(".langgraph_retry_counter.pckl"), retry).unwrap();
+    fs::write(
+        source.join(".langgraph_ops.pckl"),
+        include_bytes!("fixtures/v222_custom_disabled_cron_ops.pckl"),
+    )
+    .unwrap();
     let preflight = cli(&["preflight", source.to_str().unwrap()]);
     assert!(!preflight.status.success());
     assert!(
         String::from_utf8_lossy(&preflight.stderr)
-            .contains(".langgraph_retry_counter.pckl contains unmapped data"),
+            .contains("orphan retry counter needs a separate preservation mapping"),
         "{}",
         String::from_utf8_lossy(&preflight.stderr)
     );
@@ -256,7 +260,7 @@ fn v222_retry_uuid_count_is_refused_before_target_connection() {
     assert!(!output.status.success());
     assert!(
         String::from_utf8_lossy(&output.stderr)
-            .contains(".langgraph_retry_counter.pckl contains unmapped data"),
+            .contains("orphan retry counter needs a separate preservation mapping"),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
@@ -297,7 +301,7 @@ fn preflight_decodes_a_stopped_official_source_without_a_target() {
 }
 
 #[test]
-fn v222_nonempty_run_is_refused_after_supported_pickle_shapes() {
+fn v222_nonempty_run_with_incomplete_roster_is_refused_before_target_connection() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("source");
     let script = r#"
@@ -331,7 +335,7 @@ ops = {'runs': [run], 'threads': [], 'assistants': [],
     assert!(!output.status.success());
     assert!(
         String::from_utf8_lossy(&output.stderr)
-            .contains("ops runs is not an empty list; migration refused before target writes"),
+            .contains("ops assistants or versions differ from the v2.2.2 system seeds"),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
@@ -556,7 +560,7 @@ for name in ('.langgraph_checkpoint.1.pckl', '.langgraph_checkpoint.2.pckl',
     assert!(!refused.status.success());
     assert!(
         String::from_utf8_lossy(&refused.stderr)
-            .contains(".langgraph_retry_counter.pckl contains unmapped data")
+            .contains("retry counter key is not a UUID; migration refused")
     );
     assert_eq!(source_bytes(), retry_before);
     fs::write(
