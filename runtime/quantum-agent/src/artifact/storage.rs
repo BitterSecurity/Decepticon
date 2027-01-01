@@ -432,11 +432,31 @@ pub async fn materialize(
     Err(conflict())
 }
 
+// Reserve all Markdown destinations before writing even the first snapshot.
+fn validate_publication_paths(registry: &ArtifactRegistry) -> Result<(), MaterializationError> {
+    let mut paths = std::collections::HashSet::from([INFO_PATH]);
+    for artifact in registry.artifacts.values() {
+        let Some(revision) = artifact.revisions.last() else {
+            continue;
+        };
+        if artifact.draft.kind == ArtifactKind::InfoEntry {
+            continue;
+        }
+        for path in std::iter::once(&revision.relative_path).chain(&artifact.aliases) {
+            if !paths.insert(path.as_str()) {
+                return Err(MaterializationError::new(path, "Publication path conflict"));
+            }
+        }
+    }
+    Ok(())
+}
+
 async fn publish(
     registry: &ArtifactRegistry,
     backend: &BackendRef,
     cx: &mut BackendCx,
 ) -> Result<ArtifactRegistry, MaterializationError> {
+    validate_publication_paths(registry)?;
     for artifact in registry.artifacts.values() {
         for revision in &artifact.revisions {
             let path = format!(

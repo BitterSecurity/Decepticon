@@ -338,7 +338,20 @@ def materialize(registry: ArtifactRegistry, backend: BackendProtocol) -> Artifac
             handle.close()
 
 
+def _validate_publication_paths(registry: ArtifactRegistry) -> None:
+    """Reserve every Markdown destination before writing even the first snapshot."""
+    paths = {INFO_PATH}
+    for artifact in registry.artifacts.values():
+        if not artifact.revisions or artifact.draft.kind == ArtifactKind.INFO_ENTRY:
+            continue
+        for path in (artifact.revisions[-1].relative_path, *artifact.aliases):
+            if path in paths:
+                raise MaterializationError(path, "Publication path conflict")
+            paths.add(path)
+
+
 def _publish(registry: ArtifactRegistry, backend: BackendProtocol) -> ArtifactRegistry:
+    _validate_publication_paths(registry)
     for artifact in registry.artifacts.values():
         for revision in artifact.revisions:
             path = f"plan/artifacts/{artifact.document_uuid}/{revision.revision:06}.json"
