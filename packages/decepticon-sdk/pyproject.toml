@@ -60,5 +60,9 @@ Repository = "https://github.com/BitterSecurity/Decepticon"
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.hatch.build]
+# Keep local files out of both archives even outside the repository checkout.
+exclude = [".agents/", ".audit/", ".codex/", ".env", ".env.*", "*.pem", "*.key"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["decepticon_sdk"]

@@ -211,6 +211,10 @@ Repository = "https://github.com/BitterSecurity/Decepticon"
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.hatch.build]
+# Keep local files out of both archives even outside the repository checkout.
+exclude = [".agents/", ".audit/", ".codex/", ".env", ".env.*", "*.pem", "*.key"]
+
 [tool.hatch.build.targets.wheel]
 # Source under src/ — PEP 517 src-layout so editable installs don't
 # accidentally import from the workspace root during dev.
@@ -219,4 +223,8 @@ packages = ["decepticon", "decepticon_sandbox"]
 # included by default since they are VCS-tracked. Benchmark skills are
 # XBOW/CTF eval-harness conventions — kept in-repo for `make benchmark` but
 # excluded from the published wheel.
-exclude = ["decepticon/skills/benchmark/**"]
+# Target-specific excludes replace the shared list.
+exclude = [
+    "decepticon/skills/benchmark/**",
+    ".agents/", ".audit/", ".codex/", ".env", ".env.*", "*.pem", "*.key",
+]
