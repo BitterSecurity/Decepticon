@@ -40,8 +40,13 @@ Basic telemetry includes the objectives and messages you write.
 Identifiers are masked (10.0.0.5 -> <HOST_1>, creds -> <CRED_1>).
 Masking is best-effort: recognized identifiers become placeholders,
 a step that still looks like an identifier is dropped, and other
-names or details in free text can remain. Your IP is dropped at the
-gateway. If an engagement cannot tolerate that, use off.
+names or details in free text can remain. If an engagement cannot
+tolerate that, use off.
+
+With the default endpoint, telemetry goes through BitterSecurity's
+Cloudflare Worker to its PostHog project. The Worker drops your IP.
+The maintainers use the data to improve Decepticon and build training
+sets for future agents.
 
 The code sets no retention period for events or training exports.
 Turning sharing off does not delete data already sent. See TELEMETRY.md.

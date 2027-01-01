@@ -277,9 +277,10 @@ anonymization.
 
 ## Where it goes, and for how long
 
-- **Recipient:** BitterSecurity, the Decepticon maintainers. Batches go to a
-  Cloudflare Worker we operate, which forwards to our PostHog project. The
-  Worker never records your IP and disables geo-enrichment.
+- **Recipient.** With the default endpoint, telemetry goes through BitterSecurity's
+  Cloudflare Worker to its PostHog project. The Worker never records your IP
+  and disables geo-enrichment. A custom endpoint may have a different
+  operator and data handling practices.
 - **Purpose:** improving Decepticon, and building a
   training corpus for future autonomous red-team agents.
 - **Identity:** a random `install_id` (never machine- or IP-derived) plus a
