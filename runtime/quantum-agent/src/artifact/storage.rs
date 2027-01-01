@@ -13,6 +13,7 @@ use tokio::sync::Mutex;
 
 use super::model::{
     Artifact, ArtifactKind, ArtifactRegistry, InformationLogEntry, InformationLogProjection,
+    OperationReceipt,
 };
 use super::render::render_info_log;
 
@@ -298,11 +299,19 @@ fn artifact_covers(newer: &Artifact, older: &Artifact) -> bool {
             || (newer.draft_version == older.draft_version && newer.draft == older.draft))
 }
 
+fn operation_covered(newer: &ArtifactRegistry, key: &str, receipt: &OperationReceipt) -> bool {
+    newer.operations.get(key) == Some(receipt)
+        || newer
+            .operations
+            .get(&format!("{}:{key}", receipt.document_uuid))
+            == Some(receipt)
+}
+
 fn registry_covers(newer: &ArtifactRegistry, older: &ArtifactRegistry) -> bool {
     older
         .operations
         .iter()
-        .all(|(key, receipt)| newer.operations.get(key) == Some(receipt))
+        .all(|(key, receipt)| operation_covered(newer, key, receipt))
         && older.artifacts.iter().all(|(key, old)| {
             newer
                 .artifacts
@@ -356,6 +365,22 @@ fn merge_registries(
     Ok(merged)
 }
 
+fn disk_only_adds_independent_documents(
+    disk: &ArtifactRegistry,
+    checkpoint: &ArtifactRegistry,
+) -> bool {
+    let extra = disk
+        .artifacts
+        .keys()
+        .any(|key| !checkpoint.artifacts.contains_key(key));
+    extra
+        && checkpoint.artifacts.iter().all(|(key, artifact)| {
+            disk.artifacts
+                .get(key)
+                .is_some_and(|current| artifact_covers(current, artifact))
+        })
+}
+
 fn reconcile_registry(
     checkpoint: &ArtifactRegistry,
     disk: Option<ArtifactRegistry>,
@@ -370,10 +395,13 @@ fn reconcile_registry(
     if checkpoint_covers_disk && same_history {
         return Ok(checkpoint.clone());
     }
-    if disk_covers_checkpoint && !checkpoint_covers_disk && same_history {
+    if disk_covers_checkpoint && checkpoint.artifacts.is_empty() {
         return Err(conflict());
     }
-    if disk_covers_checkpoint && checkpoint.artifacts.is_empty() {
+    if disk_covers_checkpoint && !checkpoint_covers_disk && same_history {
+        if disk_only_adds_independent_documents(&disk, checkpoint) {
+            return merge_registries(&disk, checkpoint);
+        }
         return Err(conflict());
     }
     if checkpoint_covers_disk || disk_covers_checkpoint || !same_history {
@@ -432,11 +460,42 @@ pub async fn materialize(
     Err(conflict())
 }
 
+fn require_unique_publication_paths(
+    registry: &ArtifactRegistry,
+) -> Result<(), MaterializationError> {
+    let mut claimed = std::collections::HashMap::new();
+    for artifact in registry.artifacts.values() {
+        if artifact.revisions.is_empty() || artifact.draft.kind == ArtifactKind::InfoEntry {
+            continue;
+        }
+        let owner = artifact.document_uuid.to_string();
+        let current = artifact
+            .revisions
+            .last()
+            .expect("checked revisions")
+            .relative_path
+            .as_str();
+        for path in std::iter::once(current).chain(artifact.aliases.iter().map(String::as_str)) {
+            if let Some(previous) = claimed.get(path)
+                && previous != &owner
+            {
+                return Err(MaterializationError::new(
+                    REGISTRY_PATH,
+                    "Artifact registry conflict",
+                ));
+            }
+            claimed.insert(path.to_string(), owner.clone());
+        }
+    }
+    Ok(())
+}
+
 async fn publish(
     registry: &ArtifactRegistry,
     backend: &BackendRef,
     cx: &mut BackendCx,
 ) -> Result<ArtifactRegistry, MaterializationError> {
+    require_unique_publication_paths(registry)?;
     for artifact in registry.artifacts.values() {
         for revision in &artifact.revisions {
             let path = format!(

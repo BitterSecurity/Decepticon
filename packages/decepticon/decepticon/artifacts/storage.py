@@ -16,6 +16,7 @@ from .models import (
     ArtifactRegistry,
     InformationLogEntry,
     InformationLogProjection,
+    OperationReceipt,
 )
 from .render import INFO_PATH, render_info_log
 
@@ -187,9 +188,15 @@ def _artifact_covers(newer: Artifact, older: Artifact) -> bool:
     )
 
 
+def _operation_covered(newer: ArtifactRegistry, key: str, receipt: OperationReceipt) -> bool:
+    if newer.operations.get(key) == receipt:
+        return True
+    return newer.operations.get(f"{receipt.document_uuid}:{key}") == receipt
+
+
 def _registry_covers(newer: ArtifactRegistry, older: ArtifactRegistry) -> bool:
     for key, receipt in older.operations.items():
-        if newer.operations.get(key) != receipt:
+        if not _operation_covered(newer, key, receipt):
             return False
     for key, old in older.artifacts.items():
         current = newer.artifacts.get(key)
@@ -234,6 +241,16 @@ def _merge_registries(disk: ArtifactRegistry, checkpoint: ArtifactRegistry) -> A
         raise conflict from None
 
 
+def _disk_only_adds_independent_documents(
+    disk: ArtifactRegistry, checkpoint: ArtifactRegistry
+) -> bool:
+    extra = set(disk.artifacts) - set(checkpoint.artifacts)
+    return bool(extra) and all(
+        key in disk.artifacts and _artifact_covers(disk.artifacts[key], artifact)
+        for key, artifact in checkpoint.artifacts.items()
+    )
+
+
 def _reconcile_registry(
     checkpoint: ArtifactRegistry, disk: ArtifactRegistry | None
 ) -> ArtifactRegistry:
@@ -246,9 +263,11 @@ def _reconcile_registry(
     same_history = disk.information_log_uuid == checkpoint.information_log_uuid
     if checkpoint_covers_disk and same_history:
         return checkpoint
-    if disk_covers_checkpoint and not checkpoint_covers_disk and same_history:
-        raise conflict
     if disk_covers_checkpoint and not checkpoint.artifacts:
+        raise conflict
+    if disk_covers_checkpoint and not checkpoint_covers_disk and same_history:
+        if _disk_only_adds_independent_documents(disk, checkpoint):
+            return _merge_registries(disk, checkpoint)
         raise conflict
     if checkpoint_covers_disk or disk_covers_checkpoint or not same_history:
         return _merge_registries(disk, checkpoint)
@@ -338,7 +357,21 @@ def materialize(registry: ArtifactRegistry, backend: BackendProtocol) -> Artifac
             handle.close()
 
 
+def _require_unique_publication_paths(registry: ArtifactRegistry) -> None:
+    claimed: dict[str, str] = {}
+    for artifact in registry.artifacts.values():
+        if not artifact.revisions or artifact.draft.kind == ArtifactKind.INFO_ENTRY:
+            continue
+        owner = str(artifact.document_uuid)
+        for path in (artifact.revisions[-1].relative_path, *artifact.aliases):
+            previous = claimed.get(path)
+            if previous is not None and previous != owner:
+                raise MaterializationError(REGISTRY_PATH, "Artifact registry conflict")
+            claimed[path] = owner
+
+
 def _publish(registry: ArtifactRegistry, backend: BackendProtocol) -> ArtifactRegistry:
+    _require_unique_publication_paths(registry)
     for artifact in registry.artifacts.values():
         for revision in artifact.revisions:
             path = f"plan/artifacts/{artifact.document_uuid}/{revision.revision:06}.json"
