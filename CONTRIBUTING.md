@@ -102,12 +102,12 @@ Use the [Feature Request](https://github.com/BitterSecurity/Decepticon/issues/ne
    - `docs:` — documentation only
    - `chore:` — maintenance
    - `refactor:` — code restructuring
-5. Add a concise Proposed entry with the PR link under Unreleased in the single
-   root [CHAGELOG.md](CHAGELOG.md). The protected
-   `scripts/changelog/sync.py` review batch corrects merged status and fills
+5. **Open a PR** against `main` with a clear description of what and why.
+6. Use the PR URL to add a concise Proposed entry under Unreleased in the
+   root [CHAGELOG.md](CHAGELOG.md). Push the entry to the same branch.
+   The protected `scripts/changelog/sync.py` review batch corrects merged status and fills
    missing merged entries. Maintainers curate included entries into a dated
    section at release.
-6. **Open a PR** against `main` with a clear description of what and why.
 
 ## Code Conventions
 
