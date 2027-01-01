@@ -32,7 +32,6 @@ from typing import Any
 # slot factories don't pay per-call import cost. langchain + langgraph
 # packages are listed as runtime deps; only ``benchmark_skill_sources``
 # is decepticon-internal.
-from deepagents.middleware.patch_tool_calls import PatchToolCallsMiddleware
 from deepagents.middleware.subagents import SubAgentMiddleware
 from deepagents.middleware.summarization import create_summarization_middleware
 from langchain.agents.middleware import AgentMiddleware
@@ -63,6 +62,7 @@ from decepticon.middleware.prompt_injection_shield import PromptInjectionShieldM
 from decepticon.middleware.proxy_key_override import ProxyKeyOverrideMiddleware
 from decepticon.middleware.roe import build_default_sink
 from decepticon.middleware.subagent_transcript_state import SubagentTranscriptState
+from decepticon.middleware.tool_call_ids import ToolCallIdSanitizingMiddleware
 
 # Slot enum + per-role applicability mapping + safety-critical set
 # all live in the contract layer now (decepticon_core.contracts.slots).
@@ -451,7 +451,7 @@ def _make_prompt_caching(**_: Any):
 
 
 def _make_patch_tool_calls(**_: Any):
-    return PatchToolCallsMiddleware()
+    return ToolCallIdSanitizingMiddleware()
 
 
 def _make_event_log(*, role: str = "", **_: Any):
