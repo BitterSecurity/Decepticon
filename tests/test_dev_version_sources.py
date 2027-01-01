@@ -74,7 +74,6 @@ def test_runtime_fallbacks_and_docker_defaults_match_dev_base() -> None:
         "packages/decepticon-sdk/decepticon_sdk/__init__.py",
     ):
         assert f'__version__ = "{DEV}"' in _text(path), path
-    assert f"ARG VERSION={PY_DEV}" in _text("containers/langgraph.Dockerfile")
     assert f"ARG VERSION={DEV}" in _text("containers/cli.Dockerfile")
     assert f"ARG VERSION={DEV}" in _text("containers/quantum-agent.Dockerfile")
     assert f"VERSION: ${{VERSION:-{DEV}}}" in _text("docker-compose.yml")
@@ -82,7 +81,6 @@ def test_runtime_fallbacks_and_docker_defaults_match_dev_base() -> None:
         "packages/decepticon/decepticon/telemetry/config.py",
         "runtime/quantum-agent/src/telemetry/config.rs",
         "clients/tui/src/utils/version.ts",
-        "containers/langgraph.Dockerfile",
         "containers/cli.Dockerfile",
         "containers/quantum-agent.Dockerfile",
         "docker-compose.yml",

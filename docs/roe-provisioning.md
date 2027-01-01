@@ -46,31 +46,20 @@ does not approve a scope. Existing CLI import still uses `/roe/validate`.
 2. On the host, place the reviewed JSON at
    `${DECEPTICON_HOME:-$HOME/.decepticon}/workspace/itps/plan/roe-authorized.json`.
    Use the actual engagement directory instead of `itps`.
-3. In a second host terminal, run the command in the **running LangGraph
-   container**. For an installed launcher stack:
-
-   ```bash
-   cd "${DECEPTICON_HOME:-$HOME/.decepticon}"
-   docker compose exec -T -e DECEPTICON_SKIP_BOOT=1 langgraph \
-     python -m decepticon.provision_roe \
-     --workspace /workspace \
-     --file /workspace/plan/roe-authorized.json --confirm
-   ```
-
-   The launcher mounts the selected engagement at `/workspace`. With a raw
-   development Compose stack that mounts the entire workspace tree, use
-   `--workspace /workspace/itps --file /workspace/itps/plan/roe-authorized.json`.
-   Check the running container's mount before choosing the path; do not create a
-   second engagement to work around a path error. Use the same Compose project
-   options as your installation if you override its project name or files.
-
-   From a source checkout with dependencies installed, the equivalent is:
+3. In a second host terminal, import the reviewed file from a source
+   checkout with dependencies installed. Live source Compose runs
+   `decepticon-quantum-server` in the historical `langgraph` service; that
+   image has no Python interpreter, so do not `docker compose exec` the
+   importer into that container.
 
    ```bash
    DECEPTICON_SKIP_BOOT=1 uv run python -m decepticon.provision_roe \
-     --workspace /absolute/path/to/existing/itps \
+     --workspace /absolute/path/to/existing/engagement \
      --file /absolute/path/to/reviewed-roe.json --confirm
    ```
+
+   Point `--workspace` at the engagement directory the launcher created.
+   Do not create a second engagement to work around a path error.
 
 4. Select `/mode red` to execute under the installed scope, or `/mode plan`
    for optional discussion/documents. Soundwave cannot edit protected scope or

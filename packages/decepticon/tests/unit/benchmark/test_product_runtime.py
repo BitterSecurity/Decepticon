@@ -3140,7 +3140,8 @@ def test_product_driver_runs_real_safe_preflight_slice_then_retains_failure(
     assert not (isolated_home / "workspace").is_symlink()
     assert (isolated_home / ".env.example").is_file()
     assert (isolated_home / "config/litellm.yaml").is_file()
-    assert (isolated_home / "containers/langgraph.Dockerfile").is_file()
+    assert (isolated_home / "containers/quantum-agent.Dockerfile").is_file()
+    assert not (isolated_home / "containers/langgraph.Dockerfile").exists()
     assert not (isolated_home / "config").is_symlink()
     assert not (isolated_home / "containers").is_symlink()
     assert (isolated_home / "config").stat().st_mode & 0o777 == 0o500
