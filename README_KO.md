@@ -59,9 +59,9 @@
   <video src="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96" width="800" controls></video>
 </div>
 
-<p align="center">
-<a href="https://cdn.jsdelivr.net/gh/BitterSecurity/Decepticon@c1bb5990f5224f4063ed77367588e7a83b6f5330/web-demo.mp4"><img src="assets/readme/decepticon-demo-preview.webp" width="800" alt="영상 2 열기 (1:01)"></a>
-</p>
+<div align="center">
+  <video src="https://github.com/user-attachments/assets/7a9b233c-fd72-4633-a408-03953c345a15" width="800" controls></video>
+</div>
 
 <p align="center">
 <a href="https://tally.so/r/6DxRLJ?utm_source=github"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-desktop-ko-compact.webp"><img align="top" src="assets/readme/decepticon-desktop-ko.webp" width="100%" alt="macOS, Windows, Linux용 Decepticon Desktop을 준비 중입니다. 대기자 명단에 등록하세요."></picture></a>
@@ -143,6 +143,8 @@ pip install "decepticon[neo4j]"     # + 지식그래프 공격체인 도구
 </p>
 
 ## 왜 Decepticon인가?
+
+<img align="right" src="assets/readme/decepticon-mascot.png" width="104" alt="Decepticon 마스코트">
 
 AI 해킹 도구 데모에서 nmap을 실행하고 보고서를 출력하는 장면을 많이 보셨을 겁니다. Decepticon은 그다음 단계까지 진행합니다.
 

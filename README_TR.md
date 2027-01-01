@@ -59,9 +59,9 @@
   <video src="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96" width="800" controls></video>
 </div>
 
-<p align="center">
-<a href="https://cdn.jsdelivr.net/gh/BitterSecurity/Decepticon@c1bb5990f5224f4063ed77367588e7a83b6f5330/web-demo.mp4"><img src="assets/readme/decepticon-demo-preview.webp" width="800" alt="2. videoyu aç (1:01)"></a>
-</p>
+<div align="center">
+  <video src="https://github.com/user-attachments/assets/7a9b233c-fd72-4633-a408-03953c345a15" width="800" controls></video>
+</div>
 
 <p align="center">
 <a href="https://tally.so/r/6DxRLJ?utm_source=github"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-desktop-tr-compact.webp"><img align="top" src="assets/readme/decepticon-desktop-tr.webp" width="100%" alt="Decepticon Desktop yakında macOS, Windows ve Linux için geliyor. Bekleme listesine katılın."></picture></a>
@@ -143,6 +143,8 @@ pip install "decepticon[neo4j]"     # + bilgi grafiği saldırı zinciri araçla
 </p>
 
 ## Neden Decepticon?
+
+<img align="right" src="assets/readme/decepticon-mascot.png" width="104" alt="Decepticon maskotu">
 
 "Yapay zekâ + hackleme" alanı, nmap çalıştırıp rapor yazdıran demolar ile dolu. Bu, o değil.
 
