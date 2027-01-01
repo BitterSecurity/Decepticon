@@ -104,11 +104,14 @@ def test_custom_endpoint_with_stock_model_is_not_configured(monkeypatch) -> None
     assert dynamic.collect_requested_models(env) == set()
 
 
-def test_custom_endpoint_without_model_names_the_missing_setting(monkeypatch) -> None:
+@pytest.mark.parametrize("model", [None, "custom/", "CUSTOM/custom/", "custom/your-model"])
+def test_custom_endpoint_without_model_names_the_missing_setting(monkeypatch, model: str | None) -> None:
     env = {
         "CUSTOM_OPENAI_API_BASE": "https://gateway.internal.corp/v1",
         "CUSTOM_OPENAI_API_KEY": REAL_KEY,
     }
+    if model is not None:
+        env["CUSTOM_OPENAI_MODEL"] = model
     _set(monkeypatch, env)
     assert AuthMethod.CUSTOM_OPENAI_API not in _resolve_credentials().methods
     assert resolve_chain(Tier.HIGH, Credentials(methods=[AuthMethod.CUSTOM_OPENAI_API])) == []

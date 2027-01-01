@@ -42,6 +42,9 @@ it("rejects a custom endpoint that has a base URL and key but no model", () => {
     CUSTOM_OPENAI_API_KEY: "x".repeat(30),
     DECEPTICON_LITELLM_MODELS: "custom/my-model",
   };
+  for (const model of ["custom/", "CUSTOM/custom/", "custom/your-model"]) {
+    expect(isConfiguredModel("custom/my-model", { ...custom, CUSTOM_OPENAI_MODEL: model })).toBe(false);
+  }
   expect(isConfiguredModel("custom/my-model", custom)).toBe(false);
   expect(isConfiguredModel("custom/my-model", { ...custom, CUSTOM_OPENAI_MODEL: "" })).toBe(false);
   expect(isConfiguredModel("custom/my-model", { ...custom, CUSTOM_OPENAI_MODEL: "my-model" })).toBe(true);

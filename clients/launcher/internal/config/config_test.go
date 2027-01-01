@@ -373,6 +373,7 @@ func TestValidateAuth_Endpoints(t *testing.T) {
 		{"lm studio", map[string]string{"LMSTUDIO_API_BASE": "http://h:1234/v1", "LMSTUDIO_MODEL": "qwen"}, true},
 		{"lm studio stock model", map[string]string{"LMSTUDIO_API_BASE": "http://h:1234/v1", "LMSTUDIO_MODEL": "your-lmstudio-model-here"}, false},
 		{"custom base+key without model", map[string]string{"CUSTOM_OPENAI_API_BASE": "https://gateway.internal.corp/v1", "CUSTOM_OPENAI_API_KEY": key}, false},
+		{"custom prefix only", map[string]string{"CUSTOM_OPENAI_API_BASE": "https://gateway.internal.corp/v1", "CUSTOM_OPENAI_API_KEY": key, "CUSTOM_OPENAI_MODEL": "CUSTOM/custom/"}, false},
 		{"custom explicit legacy model", map[string]string{"CUSTOM_OPENAI_API_BASE": "https://gateway.internal.corp/v1", "CUSTOM_OPENAI_API_KEY": key, "CUSTOM_OPENAI_MODEL": "gpt-4o-mini"}, true},
 		{"llama.cpp", map[string]string{"LLAMACPP_API_BASE": "http://h:8080/v1"}, true},
 		{"ollama cloud", map[string]string{"OLLAMA_CLOUD_API_KEY": key}, true},
