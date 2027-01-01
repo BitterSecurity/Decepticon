@@ -185,3 +185,46 @@ exit /b 1
 		t.Fatalf("missing local image must skip the bind probe without pulling alpine, got %v", err)
 	}
 }
+
+func TestProbeCleanupOnlyRemovesItsOwnContainer(t *testing.T) {
+	if !bindProbeSupported(runtime.GOOS) {
+		t.Skip("no socket probe")
+	}
+	id := strings.Repeat("a", 64)
+	for _, tc := range []struct {
+		name, output, want string
+	}{
+		{"failed", "", ""},
+		{"malformed", "unrelated-container", ""},
+		{"created", id, "rm " + id},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			log := filepath.Join(dir, "removed")
+			t.Setenv("REMOVALS", log)
+			t.Setenv("CREATED", tc.output)
+			writeFakeDocker(t, dir, `#!/bin/sh
+case "$1" in
+  images) echo localimage ;;
+  create) [ -n "$CREATED" ] || exit 1
+          echo "fixture warning" >&2
+          echo "$CREATED" ;;
+  rm) echo "$*" >> "$REMOVALS" ;;
+  *) exit 1 ;;
+esac
+`, "")
+			t.Setenv("PATH", dir)
+			err := probeOpsSocketBind("/fixture/ops.sock")
+			if (err == nil) != (tc.want != "") {
+				t.Fatalf("unexpected probe result: %v", err)
+			}
+			raw, err := os.ReadFile(log)
+			if err != nil && !os.IsNotExist(err) {
+				t.Fatal(err)
+			}
+			if got := strings.TrimSpace(string(raw)); got != tc.want {
+				t.Fatalf("cleanup = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
