@@ -622,11 +622,11 @@ def test_non_verifier_cannot_write_verification_seal_fields() -> None:
 
 def test_stale_thread_cannot_replace_another_registry(tmp_path: Path) -> None:
     backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
-    first = materialize(committed(initial()), backend)
-    stale = committed(initial())
+    created = initial()
+    first = materialize(committed(created), backend)
     before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
     with pytest.raises(MaterializationError, match="registry conflict"):
-        materialize(stale, FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+        materialize(created, FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
     assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
     assert materialize(first, backend).materialized
 

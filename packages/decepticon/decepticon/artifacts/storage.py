@@ -1,14 +1,17 @@
 """Retryable filesystem projections; checkpoint remains the single-writer authority."""
 
 import json
+import fcntl
 from dataclasses import dataclass
 from hashlib import sha256
+from pathlib import Path
 from posixpath import dirname, relpath
 from typing import Final, override
 
 from deepagents.backends.protocol import BackendProtocol
 
 from .models import (
+    Artifact,
     ArtifactKind,
     ArtifactRegistry,
     InformationLogEntry,
@@ -150,8 +153,9 @@ def _require_unproven_registry_recovery(
         raise MaterializationError(REGISTRY_PATH, "Cannot read existing registry")
 
 
-def _require_compatible_registry(registry: ArtifactRegistry, backend: BackendProtocol) -> None:
-    """A disk projection can veto a stale checkpoint, never supply new state."""
+def _load_registry(
+    backend: BackendProtocol, checkpoint: ArtifactRegistry
+) -> ArtifactRegistry | None:
     try:
         responses = backend.download_files([REGISTRY_PATH])
     except Exception as error:
@@ -160,36 +164,139 @@ def _require_compatible_registry(registry: ArtifactRegistry, backend: BackendPro
         raise MaterializationError(REGISTRY_PATH, "Missing registry response")
     response = responses[0]
     if response.error == "file_not_found" or (response.error is None and not response.content):
-        _require_unproven_registry_recovery(registry, backend)
-        return
+        _require_unproven_registry_recovery(checkpoint, backend)
+        return None
     if response.error is not None or not response.content:
         raise MaterializationError(REGISTRY_PATH, "Cannot read existing registry")
     try:
         previous = ArtifactRegistry.model_validate_json(response.content)
     except ValueError:
         raise MaterializationError(REGISTRY_PATH, "Invalid existing registry") from None
+    return previous
+
+
+def _artifact_covers(newer: Artifact, older: Artifact) -> bool:
+    return (
+        newer.document_uuid == older.document_uuid
+        and newer.number == older.number
+        and older.revisions == newer.revisions[: older.revision]
+        and (
+            newer.draft_version > older.draft_version
+            or (newer.draft_version == older.draft_version and newer.draft == older.draft)
+        )
+    )
+
+
+def _registry_covers(newer: ArtifactRegistry, older: ArtifactRegistry) -> bool:
+    for key, receipt in older.operations.items():
+        if newer.operations.get(key) != receipt:
+            return False
+    for key, old in older.artifacts.items():
+        current = newer.artifacts.get(key)
+        if current is None or not _artifact_covers(current, old):
+            return False
+    return True
+
+
+def _merge_registries(disk: ArtifactRegistry, checkpoint: ArtifactRegistry) -> ArtifactRegistry:
     conflict = MaterializationError(REGISTRY_PATH, "Artifact registry conflict")
-    if previous.information_log_uuid != registry.information_log_uuid:
+    artifacts = dict(disk.artifacts)
+    for key, incoming in checkpoint.artifacts.items():
+        existing = artifacts.get(key)
+        if existing is None:
+            artifacts[key] = incoming
+        elif _artifact_covers(incoming, existing):
+            artifacts[key] = incoming
+        elif not _artifact_covers(existing, incoming):
+            raise conflict
+    operations = dict(checkpoint.operations)
+    for key, receipt in disk.operations.items():
+        prior = operations.get(key)
+        if prior is None or prior == receipt:
+            operations[key] = receipt
+        else:
+            operations[f"{receipt.document_uuid}:{key}"] = receipt
+    next_numbers = dict(disk.next_numbers)
+    for kind, value in checkpoint.next_numbers.items():
+        next_numbers[kind] = max(next_numbers.get(kind, 0), value)
+    return disk.model_copy(
+        update={
+            "artifacts": artifacts,
+            "operations": operations,
+            "next_numbers": next_numbers,
+            "materialized": False,
+        },
+        deep=True,
+    )
+
+
+def _reconcile_registry(
+    checkpoint: ArtifactRegistry, disk: ArtifactRegistry | None
+) -> ArtifactRegistry:
+    """Keep same-history stale checkpoints out; merge independent shared-workspace writers."""
+    if disk is None:
+        return checkpoint
+    conflict = MaterializationError(REGISTRY_PATH, "Artifact registry conflict")
+    checkpoint_covers_disk = _registry_covers(checkpoint, disk)
+    disk_covers_checkpoint = _registry_covers(disk, checkpoint)
+    same_history = disk.information_log_uuid == checkpoint.information_log_uuid
+    if checkpoint_covers_disk and same_history:
+        return checkpoint
+    if disk_covers_checkpoint and not checkpoint_covers_disk and same_history:
         raise conflict
-    for key, receipt in previous.operations.items():
-        if registry.operations.get(key) != receipt:
-            raise conflict
-    for key, old in previous.artifacts.items():
-        new = registry.artifacts.get(key)
-        if (
-            new is None
-            or old.document_uuid != new.document_uuid
-            or old.number != new.number
-            or old.revisions != new.revisions[: old.revision]
-            or old.draft_version > new.draft_version
-            or (old.draft_version == new.draft_version and old.draft != new.draft)
-        ):
-            raise conflict
+    if disk_covers_checkpoint and not checkpoint.artifacts:
+        raise conflict
+    if checkpoint_covers_disk or disk_covers_checkpoint or not same_history:
+        return _merge_registries(disk, checkpoint)
+    raise conflict
+
+
+def _local_workspace_root(backend: BackendProtocol) -> Path | None:
+    cwd = getattr(backend, "cwd", None)
+    if isinstance(cwd, str | Path):
+        return Path(cwd)
+    inner = getattr(backend, "_backend", None)
+    if inner is None:
+        return None
+    inner_root = _local_workspace_root(inner)
+    if inner_root is None:
+        return None
+    root = getattr(backend, "_root", None)
+    if not root or str(root) in {"/workspace", "/workspace/"}:
+        return inner_root
+    text = str(root)
+    prefix = "/workspace/"
+    if text.startswith(prefix):
+        return inner_root / text[len(prefix) :]
+    return inner_root
 
 
 def materialize(registry: ArtifactRegistry, backend: BackendProtocol) -> ArtifactRegistry:
     """Write snapshots, views, then publication envelope; never claim atomic CAS."""
-    _require_compatible_registry(registry, backend)
+    conflict = MaterializationError(REGISTRY_PATH, "Artifact registry conflict")
+    root = _local_workspace_root(backend)
+    handle = None
+    if root is not None:
+        lock_path = root / "plan" / ".artifact-registry.lock"
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        handle = lock_path.open("a+b")
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+    try:
+        for _ in range(8):
+            published = _publish(
+                _reconcile_registry(registry, _load_registry(backend, registry)), backend
+            )
+            after = _load_registry(backend, registry)
+            if after is not None and _registry_covers(after, published):
+                return after
+        raise conflict
+    finally:
+        if handle is not None:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+            handle.close()
+
+
+def _publish(registry: ArtifactRegistry, backend: BackendProtocol) -> ArtifactRegistry:
     for artifact in registry.artifacts.values():
         for revision in artifact.revisions:
             path = f"plan/artifacts/{artifact.document_uuid}/{revision.revision:06}.json"
