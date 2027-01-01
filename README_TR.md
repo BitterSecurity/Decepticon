@@ -2,6 +2,12 @@
 <a href="https://decepticon.red"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-hero-tr-compact.webp"><img align="top" src="assets/readme/decepticon-hero-tr.webp" width="100%" alt="Bitter Security tarafından geliştirilen otonom kırmızı takım ajanı Decepticon"></picture></a>
 </p>
 
+<p align="center">
+<a href="https://github.com/BitterSecurity/Decepticon/stargazers"><picture><source media="(max-width: 760px)" srcset="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/stars-tr-compact.svg"><img align="top" src="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/stars-tr.svg" width="33.333%" alt="GitHub yıldızı, canlı sayı"></picture></a
+><a href="benchmark/results/README.md"><picture><source media="(max-width: 760px)" srcset="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/score-tr-compact.svg"><img align="top" src="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/score-tr.svg" width="33.333%" alt="Çözülen XBOW testleri, yayımlanan sonuçlara göre"></picture></a
+><a href="benchmark/results/README.md#confirmed-exploit-coverage-by-web-attack-class"><picture><source media="(max-width: 760px)" srcset="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/classes-tr-compact.svg"><img align="top" src="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/classes-tr.svg" width="33.333%" alt="Web saldırı sınıfları, yayımlanan sonuçlara göre"></picture></a>
+</p>
+
 <p align="center"><i>"Bir yapay zekâ hacker daha mı? Tahmin edelim — nmap çalıştırıp rapor yazıyor."</i></p>
 
 <p align="center">
@@ -21,7 +27,6 @@
 <a href="https://decepticon.red"><img src="https://img.shields.io/badge/Website-a73135?style=flat" alt="Website"></a>
 <a href="https://docs.decepticon.red"><img src="https://img.shields.io/badge/Docs-30363d?style=flat&amp;logo=readthedocs&amp;logoColor=white" alt="Docs"></a>
 <a href="https://discord.gg/TZUYsZgrRG"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Fv10%2Finvites%2FTZUYsZgrRG%3Fwith_counts%3Dtrue&amp;query=%24.approximate_member_count&amp;label=Discord&amp;style=flat&amp;logo=discord&amp;logoColor=white&amp;color=5865f2&amp;labelColor=262a30" alt="Discord member count"></a>
-<a href="https://github.com/BitterSecurity/Decepticon/stargazers"><img src="https://img.shields.io/github/stars/BitterSecurity/Decepticon?style=flat&amp;logo=github&amp;label=Stars&amp;color=444b55&amp;labelColor=262a30" alt="GitHub stars"></a>
 <a href="https://github.com/BitterSecurity/Decepticon/graphs/contributors"><img src="https://img.shields.io/github/contributors/BitterSecurity/Decepticon?style=flat&amp;label=Contributors&amp;color=444b55&amp;labelColor=262a30" alt="Contributors"></a>
 </p>
 
@@ -45,15 +50,18 @@
 
 ## Demo
 
-[▶ 1. videoyu aç](https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96)　·　[▶ 2. videoyu aç](https://github.com/user-attachments/assets/7a9b233c-fd72-4633-a408-03953c345a15)
+<p align="center">
+<a href="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-demo-1-tr-compact.webp"><img align="top" src="assets/readme/decepticon-demo-1-tr.webp" width="50%" alt="1. videoyu aç"></picture></a
+><a href="https://cdn.jsdelivr.net/gh/BitterSecurity/Decepticon@c1bb5990f5224f4063ed77367588e7a83b6f5330/web-demo.mp4"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-demo-2-tr-compact.webp"><img align="top" src="assets/readme/decepticon-demo-2-tr.webp" width="50%" alt="2. videoyu aç"></picture></a>
+</p>
 
 <div align="center">
   <video src="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96" width="800" controls></video>
 </div>
 
-<div align="center">
-  <video src="https://github.com/user-attachments/assets/7a9b233c-fd72-4633-a408-03953c345a15" width="800" controls></video>
-</div>
+<p align="center">
+<a href="https://cdn.jsdelivr.net/gh/BitterSecurity/Decepticon@c1bb5990f5224f4063ed77367588e7a83b6f5330/web-demo.mp4"><img src="assets/readme/decepticon-demo-preview.webp" width="800" alt="2. videoyu aç (1:01)"></a>
+</p>
 
 <p align="center">
 <a href="https://tally.so/r/6DxRLJ?utm_source=github"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-desktop-tr-compact.webp"><img align="top" src="assets/readme/decepticon-desktop-tr.webp" width="100%" alt="Decepticon Desktop yakında macOS, Windows ve Linux için geliyor. Bekleme listesine katılın."></picture></a>
@@ -82,6 +90,10 @@ decepticon
 ```
 
 `onboard`, modelinizi ve API anahtarınızı ayarlar. Manuel kurulum: [kurulum rehberi](docs/setup-guide.md) · [Son sürüm](https://github.com/BitterSecurity/Decepticon/releases/latest) · [CLI başvurusu](docs/cli-reference.md)
+
+<p align="center">
+<a href="docs/models.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-models-tr-compact.webp"><img align="top" src="assets/readme/decepticon-models-tr.webp" width="100%" alt="Anthropic, OpenAI, Google Gemini, DeepSeek, xAI, Mistral, MiniMax, OpenRouter, Nvidia NIM ve Ollama ile çalışır"></picture></a>
+</p>
 
 > Decepticon’u yalnızca sahibinden açık ve yazılı izin aldığınız sistemlerde kullanın.
 
@@ -125,7 +137,10 @@ pip install "decepticon[neo4j]"     # + bilgi grafiği saldırı zinciri araçla
 | [XBOW validation-benchmarks](https://github.com/BitterSecurity/xbow-validation-benchmarks) | Zor (Seviye 3)   | **7 / 8** (%87,5) |
 | [XBOW validation-benchmarks](https://github.com/BitterSecurity/xbow-validation-benchmarks) | **Tüm seviyeler**   | **102 / 104** (%98,08) |
 
-[Sonuçlar ve izler](benchmark/results/README.md) · [Ajanları karşılaştır](docs/benchmark-comparison.md)
+<p align="center">
+<a href="benchmark/results/README.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-results-tr-compact.webp"><img align="top" src="assets/readme/decepticon-results-tr.webp" width="50%" alt="Tüm sonuçlar ve izler"></picture></a
+><a href="docs/benchmark-comparison.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-comparison-tr-compact.webp"><img align="top" src="assets/readme/decepticon-comparison-tr.webp" width="50%" alt="Diğer ajanlarla karşılaştırma"></picture></a>
+</p>
 
 ## Neden Decepticon?
 
@@ -227,10 +242,6 @@ Orkestrasyon · Keşif · Sömürü · Sömürü Sonrası · Güvenlik Açığı
 → **[Tam ajan listesi ve ara katman yığını](docs/agents.md)**
 
 ### Modeller ve Sağlayıcılar
-
-<p align="center">
-<a href="docs/models.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-models-tr-compact.webp"><img align="top" src="assets/readme/decepticon-models-tr.webp" width="100%" alt="Anthropic, OpenAI, Google Gemini, DeepSeek, xAI, Mistral, MiniMax, OpenRouter, Nvidia NIM ve Ollama ile çalışır"></picture></a>
-</p>
 
 Katman tabanlı, kimlik bilgilerini dikkate alan yedekleme zinciri. Hangi kimlik bilgilerine sahip olduğunuzu öncelik sırasıyla bildirirsiniz; Decepticon her katmanda birincil→yedek zincirini buna göre kurar.
 
