@@ -75,6 +75,21 @@ psql -X -v ON_ERROR_STOP=1 -c 'REVOKE INSERT ON document_archive.originals FROM 
 reject archive writer store
 [[ $(psql -XAtc 'SELECT count(*) FROM document_archive.snapshots') == 1 ]]
 psql -X -v ON_ERROR_STOP=1 -c 'GRANT INSERT ON document_archive.originals TO archive_writer'
+# A database diagnostic can include a document or private metadata.
+psql -X -v ON_ERROR_STOP=1 <<'SQL'
+CREATE FUNCTION reject_original() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'private-diagnostic %', NEW.body;
+END $$;
+CREATE TRIGGER reject_original BEFORE INSERT ON document_archive.originals
+    FOR EACH ROW EXECUTE FUNCTION reject_original();
+SQL
+reject archive writer store
+if grep -q 'private-diagnostic' "$tmp/failure"; then
+    echo 'Database diagnostic exposed by archive client' >&2
+    exit 1
+fi
+psql -X -v ON_ERROR_STOP=1 -c 'DROP FUNCTION reject_original() CASCADE'
 archive writer store
 archive reader verify
 [[ $(psql -XAtc 'SELECT count(*) FROM document_archive.snapshots') == 2 ]]

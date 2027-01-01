@@ -19,6 +19,9 @@ on PATH. Choose an approved database for these potentially sensitive originals.
 Set PGDATABASE explicitly and use normal libpq authentication. Keep secrets
 out of command arguments and connection logs. Use a restricted database owner
 for the one-time `psql -X -v ON_ERROR_STOP=1 -f migrations/document-archive/001.sql`.
+The archive client suppresses psql diagnostics because they can contain private
+row values. Check the exit status and the verification receipt. Restrict access
+to PostgreSQL logs separately, since server diagnostics may still include data.
 
 Grant the backup writer USAGE on document_archive and SELECT and INSERT on
 its tables. Grant the verifier USAGE and SELECT only. Both need CONNECT and
