@@ -1,5 +1,7 @@
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
+from threading import Barrier
 from types import SimpleNamespace
 from typing import cast
 from uuid import uuid4
@@ -399,6 +401,18 @@ def test_tool_checkpoint_keeps_identity_after_backend_failure(tmp_path: Path) ->
     assert list_artifacts(published)[0].document_uuid == list_artifacts(registry)[0].document_uuid
 
 
+def test_partial_snapshot_retry_recovers_after_interrupted_write(tmp_path: Path) -> None:
+    registry = committed(initial())
+    artifact = list_artifacts(registry)[0]
+    snapshot = tmp_path / f"plan/artifacts/{artifact.document_uuid}/000001.json"
+    snapshot.parent.mkdir(parents=True)
+    snapshot.write_bytes(b'{\n  "sc')
+    published = materialize(registry, FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+    assert published.materialized
+    expected = artifact.revisions[0].model_dump_json(indent=2).encode()
+    assert snapshot.read_bytes() == expected
+
+
 def test_snapshot_collision_rejected_when_existing_bytes_differ(tmp_path: Path) -> None:
     # Given a previously materialized immutable snapshot changed externally.
     registry = committed(initial())
@@ -448,3 +462,85 @@ def test_renaming_back_preserves_current_view_when_alias_matches(tmp_path: Path)
     # Then the live view is Markdown rather than a redirect to itself.
     assert (tmp_path / artifact.current_path).read_text().startswith("---\n")
     assert artifact.current_path not in list_artifacts(registry)[0].aliases
+
+
+def _committed_finding(title: str, slug: str, key: str) -> ArtifactRegistry:
+    created = create(
+        ArtifactRegistry(),
+        draft().model_copy(update={"title": title, "slug": slug}),
+        f"create-{key}",
+    )
+    return committed(created)
+
+
+def _listed_ids(workspace: Path) -> set[str]:
+    registry = ArtifactRegistry.model_validate_json(
+        (workspace / "plan/artifact-registry.json").read_bytes()
+    )
+    return {str(artifact.document_uuid) for artifact in registry.artifacts.values()}
+
+
+def test_empty_registry_cannot_hide_a_prior_committed_document(tmp_path: Path) -> None:
+    first = _committed_finding("스레드 A 문서", "thread-a-finding", "a")
+    second = _committed_finding("스레드 B 문서", "thread-b-finding", "b")
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    materialize(first, backend)
+    registry_path = tmp_path / "plan/artifact-registry.json"
+    registry_path.write_bytes(b"")
+    with pytest.raises(MaterializationError, match="registry"):
+        materialize(second, backend)
+    restored = materialize(first, backend)
+    assert {str(artifact.document_uuid) for artifact in list_artifacts(restored)} == {
+        str(list_artifacts(first)[0].document_uuid)
+    }
+
+
+def test_unreadable_registry_cannot_be_replaced(tmp_path: Path) -> None:
+    path = tmp_path / "plan/artifact-registry.json"
+    path.parent.mkdir()
+    path.write_bytes(b"{")
+    with pytest.raises(MaterializationError, match="registry"):
+        materialize(committed(initial()), FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+    assert path.read_bytes() == b"{"
+    assert not (path.parent / "artifacts").exists()
+
+
+def test_stale_checkpoint_cannot_restore_older_view(tmp_path: Path) -> None:
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    old = initial()
+    current = materialize(committed(old), backend)
+    with pytest.raises(MaterializationError, match="registry conflict"):
+        materialize(old, backend)
+    assert materialize(current, backend).materialized
+
+
+def test_second_thread_document_stays_listed_in_shared_workspace(tmp_path: Path) -> None:
+    first = _committed_finding("스레드 A 문서", "thread-a-finding", "a")
+    second = _committed_finding("스레드 B 문서", "thread-b-finding", "b")
+    materialize(first, FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+    materialize(second, FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+    expected = {
+        str(list_artifacts(first)[0].document_uuid),
+        str(list_artifacts(second)[0].document_uuid),
+    }
+    assert _listed_ids(tmp_path) == expected
+
+
+def test_concurrent_first_save_lists_both_thread_documents(tmp_path: Path) -> None:
+    first = _committed_finding("스레드 A 문서", "thread-a-finding", "a")
+    second = _committed_finding("스레드 B 문서", "thread-b-finding", "b")
+    expected = {
+        str(list_artifacts(first)[0].document_uuid),
+        str(list_artifacts(second)[0].document_uuid),
+    }
+    barrier = Barrier(2)
+
+    def publish(registry: ArtifactRegistry) -> None:
+        barrier.wait()
+        materialize(registry, FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(publish, first), pool.submit(publish, second)]
+        for future in futures:
+            future.result()
+    assert _listed_ids(tmp_path) == expected
