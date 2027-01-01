@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import tomllib
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -17,8 +18,36 @@ def inventory(root: Path) -> tuple[set[Path], set[Path]]:
     }
 
 
+def check_lock(lock: Path, members: set[tuple[str, str]]) -> None:
+    """Check local package identities without resolving or fetching dependencies."""
+    if lock.is_symlink() or not lock.is_file():
+        raise ValueError(f"Missing or linked lockfile: {lock}")
+    try:
+        data = tomllib.loads(lock.read_text(encoding="utf-8"))
+    except (UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+        raise ValueError(f"Invalid Cargo lockfile: {lock}") from exc
+    packages = data.get("package")
+    if not isinstance(packages, list):
+        raise ValueError(f"Missing lockfile package list: {lock}")
+    local = set()
+    for package in packages:
+        if not isinstance(package, dict) or not all(
+            isinstance(package.get(key), str) and package[key] for key in ("name", "version")
+        ):
+            raise ValueError(f"Invalid lockfile package: {lock}")
+        if "source" in package:
+            continue
+        identity = (package["name"], package["version"])
+        if identity in local:
+            raise ValueError(f"Duplicate local lockfile package: {lock}")
+        local.add(identity)
+    # Path dependencies can be local without being members of this workspace.
+    if missing := members - local:
+        raise ValueError(f"Missing lockfile workspace members in {lock}: {sorted(missing)}")
+
+
 def check_layout(root: Path, manifests: set[Path], locks: set[Path]) -> None:
-    roots = set()
+    roots: dict[Path, set[tuple[str, str]]] = {}
     product = {m for m in manifests if m.is_relative_to(root / "crates")}
     for manifest in sorted(manifests):
         if manifest.is_symlink() or not manifest.is_file():
@@ -40,12 +69,9 @@ def check_layout(root: Path, manifests: set[Path], locks: set[Path]) -> None:
             )
         )
         owner = Path(data["workspace_root"])
-        roots.add(owner)
-        members = {
-            Path(p["manifest_path"])
-            for p in data["packages"]
-            if p["id"] in data["workspace_members"]
-        }
+        packages = [p for p in data["packages"] if p["id"] in data["workspace_members"]]
+        roots.setdefault(owner, set()).update((p["name"], p["version"]) for p in packages)
+        members = {Path(p["manifest_path"]) for p in packages}
         if not members <= manifests:
             raise ValueError(f"Untracked member: {members - manifests}")
         if owner == root and members != product:
@@ -59,9 +85,8 @@ def check_layout(root: Path, manifests: set[Path], locks: set[Path]) -> None:
     expected = {owner / "Cargo.lock" for owner in roots}
     if root not in roots or expected != locks:
         raise ValueError(f"Workspace lockfile mismatch: {expected ^ locks}")
-    for lock in locks:
-        if lock.is_symlink() or not lock.is_file():
-            raise ValueError(f"Missing or linked lockfile: {lock}")
+    for owner, identities in roots.items():
+        check_lock(owner / "Cargo.lock", identities)
 
 
 class WorkspaceLayout(unittest.TestCase):
@@ -94,6 +119,42 @@ class WorkspaceLayout(unittest.TestCase):
         ):
             with self.assertRaisesRegex(ValueError, "lockfile mismatch"):
                 check_layout(root, manifests, broken)
+
+    def test_invalid_member_locks(self):
+        root, manifests, locks = self.fixture()
+        member = '[[package]]\nname = "sample"\nversion = "0.1.0"\n'
+        for lock in sorted(locks):
+            original = lock.read_bytes()
+            for invalid in (
+                "",
+                "[[package]",
+                "version = 4\n",
+                "version = 4\npackage = [1]\n",
+                "version = 4\n" + member.replace("sample", "other"),
+                "version = 4\n" + member.replace("0.1.0", "0.2.0"),
+                "version = 4\n" + member + 'source = "registry+https://example.invalid"\n',
+                "version = 4\n" + member * 2,
+            ):
+                with self.subTest(lock=lock, invalid=invalid):
+                    lock.write_text(invalid)
+                    with self.assertRaisesRegex(ValueError, "lockfile"):
+                        check_layout(root, manifests, locks)
+                    self.assertEqual(lock.read_text(), invalid)
+            lock.write_bytes(original)
+        check_layout(root, manifests, locks)
+
+    def test_nonmember_path_dependency(self):
+        root, manifests, locks = self.fixture()
+        dependency = root / "tests/example/Cargo.toml"
+        dependency.write_text(dependency.read_text().replace("sample", "helper"))
+        product = root / "crates/example/Cargo.toml"
+        with product.open("a") as manifest:
+            manifest.write('[dependencies]\nhelper = { path = "../../tests/example" }\n')
+        for directory in (root, dependency.parent):
+            subprocess.run(
+                ["cargo", "generate-lockfile", "--offline", "-q"], cwd=directory, check=True
+            )
+        check_layout(root, manifests, locks)
 
     def test_detached_product(self):
         root, manifests, locks = self.fixture()
