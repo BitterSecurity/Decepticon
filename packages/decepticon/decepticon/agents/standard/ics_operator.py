@@ -63,7 +63,11 @@ _STANDARD_TOOLS: dict[str, Any] = {
 
 _ROLE = "ics_operator"
 _RECURSION_LIMIT = 250
-_SKILL_SOURCES: list[str] = ["/skills/standard/ics/", "/skills/shared/"]
+_SKILL_SOURCES: list[str] = [
+    "/skills/standard/ics/",
+    "/skills/standard/exploit/ics-ot/",
+    "/skills/shared/",
+]
 
 
 def create_ics_operator_agent(

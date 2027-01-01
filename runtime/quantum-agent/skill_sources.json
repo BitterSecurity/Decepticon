@@ -63,6 +63,7 @@
     ],
     "ics_operator": [
       "/skills/standard/ics/",
+      "/skills/standard/exploit/ics-ot/",
       "/skills/shared/"
     ],
     "forensicator": [
@@ -71,6 +72,7 @@
     ],
     "supply_chain_operator": [
       "/skills/standard/supply-chain/",
+      "/skills/standard/exploit/supplychain/",
       "/skills/shared/"
     ],
     "vulnresearch": [

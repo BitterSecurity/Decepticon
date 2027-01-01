@@ -62,7 +62,11 @@ _STANDARD_TOOLS: dict[str, Any] = {
 
 _ROLE = "supply_chain_operator"
 _RECURSION_LIMIT = 250
-_SKILL_SOURCES: list[str] = ["/skills/standard/supply-chain/", "/skills/shared/"]
+_SKILL_SOURCES: list[str] = [
+    "/skills/standard/supply-chain/",
+    "/skills/standard/exploit/supplychain/",
+    "/skills/shared/",
+]
 
 
 def create_supply_chain_operator_agent(
