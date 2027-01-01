@@ -79,6 +79,10 @@ cat > "$tmp/partial/git" <<'STUB'
 #!/bin/sh
 if [ "$1" = ls-tree ]; then
     oid=$("$REAL_GIT" rev-parse HEAD:SKILL.md) || exit 1
+    if [ "${DROP_RECORD:-}" = yes ]; then
+        printf '100644 blob %s\tSKILL.md\000' "$oid"
+        exit 0
+    fi
     printf '100644 blob %s\tSKILL.md\000100644 blob %s\tcopy/SKILL.m' "$oid" "$oid"
 else
     exec "$REAL_GIT" "$@"
@@ -90,6 +94,11 @@ if PATH="$tmp/partial:$PATH" archive writer store >"$tmp/failure" 2>&1; then
     exit 1
 fi
 grep -q 'invalid tree entry' "$tmp/failure"
+if DROP_RECORD=yes PATH="$tmp/partial:$PATH" archive writer store >"$tmp/failure" 2>&1; then
+    echo "Accepted a complete record with the rest of the inventory missing" >&2
+    exit 1
+fi
+grep -q 'source inventory mismatch' "$tmp/failure"
 [[ $(psql -XAtc 'SELECT count(*) FROM document_archive.snapshots') == 1 ]]
 psql -X -v ON_ERROR_STOP=1 -c 'REVOKE INSERT ON document_archive.originals FROM archive_writer'
 reject archive writer store
