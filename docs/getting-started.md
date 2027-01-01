@@ -35,6 +35,11 @@ bash /tmp/decepticon-install.sh
 This installs the `decepticon` CLI to your system. The shortcut
 `curl -fsSL https://decepticon.red/install | bash` skips that review.
 
+For a v3.0.0 installation alongside existing v2.2.2 data, use a separate
+`DECEPTICON_HOME` and stack name. The v3.0.0 release does not qualify migration
+of saved v2 conversations. Follow the [v2-to-v3 installation boundary](migration/v2-to-v3.md)
+before running the new launcher against an existing home.
+
 ### Windows (PowerShell, native)
 
 Download and inspect the installer before running it:

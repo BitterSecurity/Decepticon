@@ -17,6 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed defining v3.0.0 as a new-install release while v2.2.2 conversation migration remains unqualified, with isolated-home guidance ([PR #2375](https://github.com/BitterSecurity/Decepticon/pull/2375)).
+
 - Proposed keeping database diagnostics containing private document data out of archive client output ([PR #2368](https://github.com/BitterSecurity/Decepticon/pull/2368)).
 - Changelog sync review for archive confirmation, telemetry tooling and completed run migration ([PR #2367](https://github.com/BitterSecurity/Decepticon/pull/2367)).
 - Merged a requirement for a matching post-commit receipt before reporting a verified document archive ([PR #2365](https://github.com/BitterSecurity/Decepticon/pull/2365)).
