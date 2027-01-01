@@ -27,12 +27,21 @@ Complete installation, authentication, and configuration reference.
 | Requirement | Minimum | Recommended |
 |-------------|---------|-------------|
 | OS | Linux (x86_64, arm64), macOS (arm64, x86_64), WSL2 on Windows | Ubuntu 22.04+ / Kali 2024+ / macOS 14+ / WSL2 with Ubuntu or Kali |
-| Container runtime | Docker Engine 24+ with Compose v2 **OR** Podman 4.4+ with `podman compose` **OR** nerdctl with compose plugin | Docker Desktop / Colima / Podman Desktop |
+| Container runtime | Docker Engine 24+ with Compose v2 **OR** Podman 4.4+ with `podman compose` **OR** nerdctl with compose plugin | Docker Desktop / Podman Desktop |
 | RAM | 8 GB | 16 GB |
 | Disk | 10 GB free | 20 GB free |
 | Network | Outbound HTTPS | Low-latency connection |
 
 Docker is the only hard dependency. Everything else runs in containers.
+
+**Colima on macOS.** With Colima 0.10.3 and a virtiofs home share,
+[v2.2.2 can fail to start](https://github.com/BitterSecurity/Decepticon/issues/2138)
+when Compose mounts `$DECEPTICON_HOME/run/ops.sock`. The host can report
+`opscontrol_socket: ok` even when the Linux VM cannot use the Unix socket
+through the share. If the mount fails with `operation not supported`, check
+the active Docker context and Colima mount type before changing workspace
+permissions. A regular file at that path cannot carry socket traffic.
+Keep the control socket private. Do not expose it over TCP.
 
 ### Supported environments
 
