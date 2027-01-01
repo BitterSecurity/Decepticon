@@ -200,6 +200,28 @@ fn inspect_refuses_a_missing_checkpoint_shard() {
 }
 
 #[test]
+fn inspect_requires_a_known_shard_even_for_a_partial_store() {
+    let root = tempfile::tempdir().unwrap();
+    let store = root.path().join(".langgraph_api");
+    fs::create_dir(&store).unwrap();
+    fs::write(store.join(".langgraph_ops.pckl"), b"ops").unwrap();
+    for suffix in ["backup", "", "0", "01", "4", "2.old", "1", "2", "3"] {
+        let path = store.join(format!(".langgraph_checkpoint.{suffix}.pckl"));
+        fs::write(&path, b"checkpoint").unwrap();
+        for dir in [root.path(), store.as_path()] {
+            let output = cli(&["inspect", dir.to_str().unwrap()]);
+            if matches!(suffix, "1" | "2" | "3") {
+                assert!(output.status.success());
+            } else {
+                assert!(!output.status.success(), "accepted shard {suffix}");
+                assert!(output.stdout.is_empty());
+            }
+        }
+        fs::remove_file(path).unwrap();
+    }
+}
+
+#[test]
 fn inspect_prints_hashes_and_no_pickle_values() {
     let dir = tempfile::tempdir().expect("tempdir");
     fs::write(
