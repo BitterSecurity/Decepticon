@@ -490,6 +490,26 @@ def _listed_ids(workspace: Path) -> set[str]:
     return {str(artifact.document_uuid) for artifact in registry.artifacts.values()}
 
 
+def _assert_published_paths_match_revisions(workspace: Path) -> ArtifactRegistry:
+    registry = ArtifactRegistry.model_validate_json(
+        (workspace / "plan/artifact-registry.json").read_bytes()
+    )
+    claimed: dict[str, str] = {}
+    for artifact in registry.artifacts.values():
+        if not artifact.revisions or artifact.draft.kind == ArtifactKind.INFO_ENTRY:
+            continue
+        revision = artifact.revisions[-1]
+        published = (workspace / revision.relative_path).read_bytes()
+        assert published == revision.markdown.encode()
+        owner = str(artifact.document_uuid)
+        assert claimed.setdefault(revision.relative_path, owner) == owner
+        for alias in artifact.aliases:
+            redirect = (workspace / alias).read_text()
+            assert redirect.startswith("Moved to [")
+            assert claimed.setdefault(alias, owner) == owner
+    return registry
+
+
 def test_empty_registry_cannot_hide_a_prior_committed_document(tmp_path: Path) -> None:
     first = _committed_finding("스레드 A 문서", "thread-a-finding", "a")
     second = _committed_finding("스레드 B 문서", "thread-b-finding", "b")
@@ -534,6 +554,52 @@ def test_second_thread_document_stays_listed_in_shared_workspace(tmp_path: Path)
         str(list_artifacts(second)[0].document_uuid),
     }
     assert _listed_ids(tmp_path) == expected
+    published = _assert_published_paths_match_revisions(tmp_path)
+    reopened = _assert_published_paths_match_revisions(tmp_path)
+    assert {str(artifact.document_uuid) for artifact in published.artifacts.values()} == expected
+    assert {str(artifact.document_uuid) for artifact in reopened.artifacts.values()} == expected
+
+
+def test_same_slug_shared_workspace_keeps_each_published_path(tmp_path: Path) -> None:
+    first = _committed_finding("스레드 A 문서", "cross-tenant-document-read", "a")
+    second = create(
+        ArtifactRegistry(),
+        draft().model_copy(
+            update={
+                "title": "스레드 B 문서",
+                "slug": "cross-tenant-document-read",
+                "body": "# Second body",
+            }
+        ),
+        "create-b",
+    )
+    second = committed(second)
+    first_artifact = list_artifacts(first)[0]
+    second_artifact = list_artifacts(second)[0]
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    materialize(first, backend)
+    first_path = tmp_path / first_artifact.revisions[-1].relative_path
+    first_bytes = first_path.read_bytes()
+    try:
+        materialize(second, backend)
+    except MaterializationError:
+        assert first_path.read_bytes() == first_bytes
+        assert first_bytes == first_artifact.revisions[-1].markdown.encode()
+        assert _listed_ids(tmp_path) == {str(first_artifact.document_uuid)}
+        second_snapshot = (
+            tmp_path / f"plan/artifacts/{second_artifact.document_uuid}/000001.json"
+        )
+        assert not second_snapshot.exists()
+    else:
+        assert _listed_ids(tmp_path) == {
+            str(first_artifact.document_uuid),
+            str(second_artifact.document_uuid),
+        }
+    _assert_published_paths_match_revisions(tmp_path)
+    reopened = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    materialize(first, reopened)
+    _assert_published_paths_match_revisions(tmp_path)
+    assert first_path.read_bytes() == first_artifact.revisions[-1].markdown.encode()
 
 
 def test_concurrent_first_save_lists_both_thread_documents(tmp_path: Path) -> None:
@@ -554,3 +620,8 @@ def test_concurrent_first_save_lists_both_thread_documents(tmp_path: Path) -> No
         for future in futures:
             future.result()
     assert _listed_ids(tmp_path) == expected
+    _assert_published_paths_match_revisions(tmp_path)
+    reopened = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    materialize(first, reopened)
+    materialize(second, reopened)
+    _assert_published_paths_match_revisions(tmp_path)
