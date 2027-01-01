@@ -18,6 +18,7 @@ dated version section and add a comparison link.
 ## [Unreleased]
 
 - Proposed recovering truncated artifact snapshots and empty registry leftovers only when existing files belong to the retrying checkpoint, and rejecting recovery that would drop a prior committed document ([PR #2310](https://github.com/BitterSecurity/Decepticon/pull/2310)).
+- Proposed merging independent artifact registries so two threads sharing one workspace keep both committed documents listed ([PR #2312](https://github.com/BitterSecurity/Decepticon/pull/2312)).
 - fix\(privacy\): suppress cancellation error bodies and clarify pending activity on 2.2.x ([PR #2306](https://github.com/BitterSecurity/Decepticon/pull/2306)).
 - Merged keeping cancellation error bodies out of the terminal and clarifying that background activity may continue ([PR #2305](https://github.com/BitterSecurity/Decepticon/pull/2305)).
 
