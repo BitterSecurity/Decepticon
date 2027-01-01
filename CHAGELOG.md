@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed checking saved session IDs and scope before returning history in the TUI and CLI ([PR #2387](https://github.com/BitterSecurity/Decepticon/pull/2387)).
 - Changelog sync review for workspace boundaries, removal disclosures and local opt-out scope ([PR #2386](https://github.com/BitterSecurity/Decepticon/pull/2386)).
 - Merged Cargo workspace boundary checks and separate source, database and receipt modules in the offline archive ([PR #2384](https://github.com/BitterSecurity/Decepticon/pull/2384)).
 - Proposed separating archive manifest checks from PostgreSQL and rejecting unterminated Git output ([PR #2388](https://github.com/BitterSecurity/Decepticon/pull/2388)).
