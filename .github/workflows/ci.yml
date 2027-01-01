@@ -98,7 +98,7 @@ jobs:
               - '.github/workflows/ci.yml'
             rust:
               - 'runtime/quantum-agent/**'
-              - 'runtime/python-checkpoint-migrate/**'
+              - 'migrations/python-checkpoint/**'
               - 'containers/quantum-agent.Dockerfile'
               - '.github/workflows/ci.yml'
             scanner:
@@ -241,7 +241,7 @@ jobs:
             quantum-agent:
               - 'containers/quantum-agent.Dockerfile'
               - 'runtime/quantum-agent/**'
-              - 'runtime/python-checkpoint-migrate/**'
+              - 'migrations/python-checkpoint/**'
               - 'packages/decepticon/decepticon/skills/**'
               - '.github/workflows/ci.yml'
             rea:
@@ -278,13 +278,13 @@ jobs:
       - name: Lint all targets
         run: cargo +1.100 clippy --locked --all-targets -- -D warnings
       - name: Check migration helper formatting
-        run: cargo +1.100 fmt --manifest-path ../python-checkpoint-migrate/Cargo.toml --all --check
+        run: cargo +1.100 fmt --manifest-path ../../migrations/python-checkpoint/Cargo.toml --all --check
       - name: Check migration helper
-        run: cargo +1.100 check --locked --all-targets --manifest-path ../python-checkpoint-migrate/Cargo.toml
+        run: cargo +1.100 check --locked --all-targets --manifest-path ../../migrations/python-checkpoint/Cargo.toml
       - name: Test migration helper
-        run: cargo +1.100 test --locked --all-targets --manifest-path ../python-checkpoint-migrate/Cargo.toml
+        run: cargo +1.100 test --locked --all-targets --manifest-path ../../migrations/python-checkpoint/Cargo.toml
       - name: Lint migration helper
-        run: cargo +1.100 clippy --locked --all-targets --manifest-path ../python-checkpoint-migrate/Cargo.toml -- -D warnings
+        run: cargo +1.100 clippy --locked --all-targets --manifest-path ../../migrations/python-checkpoint/Cargo.toml -- -D warnings
 
   sandbox-scanner:
     name: Sandbox scanner (fmt + check + test + clippy)

@@ -2,7 +2,7 @@
 resolver = "3"
 members = ["crates/document-archive"]
 # These builds ship their own lockfiles and build contexts.
-exclude = ["benchmark", "runtime", "sandbox", "tests"]
+exclude = ["benchmark", "migrations/python-checkpoint", "runtime", "sandbox", "tests"]
 
 [workspace.package]
 edition = "2024"
