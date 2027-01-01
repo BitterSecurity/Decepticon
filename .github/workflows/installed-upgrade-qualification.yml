@@ -59,6 +59,7 @@ jobs:
               --file "containers/${name}.Dockerfile" \
               --tag "$ref" \
               --cache-from "type=gha,scope=decepticon-${name}-amd64" \
+              --cache-from type=gha \
               --cache-to "type=gha,scope=decepticon-${name}-amd64,mode=max,ignore-error=true" \
               .
             docker image inspect --format '{{.Id}}' "$ref"
