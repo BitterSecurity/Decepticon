@@ -88,23 +88,25 @@ def test_status_warns_before_sharing_installation_details(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     install_id = "11111111-2222-4333-8444-555555555555"
+    endpoint = "https://telemetry.invalid"
     directory = tmp_path / "telemetry"
     directory.mkdir()
     (directory / "install_id").write_text(install_id, encoding="utf-8")
     monkeypatch.setenv("DECEPTICON_HOME", str(tmp_path))
     monkeypatch.setenv("DECEPTICON_TELEMETRY", mode)
-    monkeypatch.setenv("DECEPTICON_TELEMETRY_ENDPOINT", "https://telemetry.invalid")
+    monkeypatch.setenv("DECEPTICON_TELEMETRY_ENDPOINT", endpoint)
     monkeypatch.delenv("DO_NOT_TRACK", raising=False)
     monkeypatch.delenv("BENCHMARK_MODE", raising=False)
 
     assert telemetry.main(["status"]) == 0
 
     status = capsys.readouterr()
-    assert "https://telemetry.invalid" in status.out
+    fields = [line.split() for line in status.out.splitlines()]
+    assert ["endpoint:", endpoint] in fields
     assert (install_id in status.out) == (mode == "basic")
-    assert "Keep this output private" in status.err
-    assert install_id not in status.err
-    assert "https://telemetry.invalid" not in status.err
+    assert status.err == (
+        "Keep this output private. It can include your telemetry endpoint and installation ID.\n"
+    )
 
 
 @pytest.mark.parametrize(
