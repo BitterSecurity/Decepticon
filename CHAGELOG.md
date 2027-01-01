@@ -30,7 +30,7 @@ dated version section and add a comparison link.
 - Proposed migrating completed v2.2.2 runs and their retry claim counts into v3, with preflight rejection for active or unrecognized run state ([PR #2361](https://github.com/BitterSecurity/Decepticon/pull/2361)).
 - Merged fixing LiteLLM baseline startup and proxy-aware OAuth requests ([PR #2346](https://github.com/BitterSecurity/Decepticon/pull/2346)).
 - Merged regression coverage for renamed document paths and a catalog formatting correction ([PR #2363](https://github.com/BitterSecurity/Decepticon/pull/2363)).
-- Proposed installed v2.2.2 upgrade checks for explicit legacy scope approval, candidate API readback and restart, and restored v2 data after interrupted or refused migration ([PR #2348](https://github.com/BitterSecurity/Decepticon/pull/2348)).
+- Proposed installed v2.2.2 upgrade checks for legacy scope approval, candidate API readback and restart, and original v2 recovery after interrupted or refused migration and restore ([PR #2348](https://github.com/BitterSecurity/Decepticon/pull/2348)).
 - Merged checks that reject missing file contents and mismatched paths before confirming an artifact transfer ([PR #2342](https://github.com/BitterSecurity/Decepticon/pull/2342)).
 - Merged recovery checks for interrupted registry writes and protection against rewriting unchanged registries or damaged committed snapshots ([PR #2343](https://github.com/BitterSecurity/Decepticon/pull/2343)).
 - Changelog sync review for registry recovery and transfer checks ([PR #2345](https://github.com/BitterSecurity/Decepticon/pull/2345)).

@@ -237,6 +237,39 @@ class ForwardRollbackTests(unittest.TestCase):
 
 
 class LegacyDecisionTests(unittest.TestCase):
+    def test_restore_failure_wrapper_only_blocks_disposable_second_volume(self):
+        import subprocess
+        from tempfile import TemporaryDirectory
+
+        from scripts.qualification.v222_upgrade_rollback import write_restore_failure_docker
+
+        with TemporaryDirectory() as root:
+            root = Path(root)
+            fake_docker = root / "real-docker"
+            fake_docker.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\"\n")
+            fake_docker.chmod(0o700)
+            wrapper = root / "docker"
+            blocked = "dcrollback0123456789abcdefi_postgres_data"
+            write_restore_failure_docker(wrapper, str(fake_docker), blocked)
+            allowed = subprocess.run(
+                [str(wrapper), "volume", "create", "dcrollback0123456789abcdefi_langgraph_data"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(allowed.returncode, 0)
+            self.assertIn("langgraph_data", allowed.stdout)
+            denied = subprocess.run(
+                [str(wrapper), "volume", "create", blocked],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(denied.returncode, 42)
+            self.assertEqual(denied.stdout, "")
+            with self.assertRaises(ValueError):
+                write_restore_failure_docker(wrapper, str(fake_docker), "user_volume")
+
     def test_main_run_catalog_without_optional_shapes_is_accepted(self):
         import json
         from unittest.mock import patch
