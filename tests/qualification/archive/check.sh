@@ -3,7 +3,8 @@
 set -euo pipefail
 umask 077
 export GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1
-cd "$(git rev-parse --show-toplevel)"
+root=$(git rev-parse --show-toplevel)
+cd "$root"
 [[ $(postgres --version) == *" 17."* ]]
 tmp=$(mktemp -d /tmp/document-restore.XXXXXXXX)
 started=false
@@ -12,6 +13,8 @@ cleanup() {
     rm -rf -- "$tmp"
 }
 trap cleanup EXIT
+cargo build --offline --locked --target-dir "$tmp/target" -p document-archive
+cp "$tmp/target/debug/document-archive" "$tmp/"
 rustc --edition 2024 -D warnings tests/qualification/archive/snapshot.rs -o "$tmp/snapshot"
 "$tmp/snapshot" "$(git rev-parse HEAD)" > "$tmp/reference"
 cd "$tmp"
@@ -55,3 +58,4 @@ status=0
 compare_documents restored || status=$?
 [[ $status == 1 ]] || { echo "Expected missing row detection, got $status" >&2; exit 1; }
 echo 'Original and restored bytes matched. Corruption and missing row detected.'
+(source "$root/tests/qualification/archive/persistence.sh")
