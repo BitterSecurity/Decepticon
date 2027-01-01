@@ -17,7 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed documenting the end of general support for the legacy OSS web dashboard and the remaining security coverage for 2.2.x ([PR #2331](https://github.com/BitterSecurity/Decepticon/pull/2331)).
+- Merged the policy ending general support for the legacy OSS web dashboard and defining remaining 2.2.x security coverage ([PR #2331](https://github.com/BitterSecurity/Decepticon/pull/2331)).
+- Changelog sync review for the legacy OSS web dashboard policy ([PR #2336](https://github.com/BitterSecurity/Decepticon/pull/2336)).
 
 - fix\(installer\): verify literal paths and report checksum failure stages on 2.2.x ([PR #2290](https://github.com/BitterSecurity/Decepticon/pull/2290)).
 - fix\(runtime\): remove unused Python LangGraph image and fix launcher health ([PR #2303](https://github.com/BitterSecurity/Decepticon/pull/2303)).
