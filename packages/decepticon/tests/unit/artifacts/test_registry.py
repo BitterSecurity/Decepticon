@@ -449,6 +449,44 @@ def test_empty_registry_retry_recovers_after_interrupted_write(tmp_path: Path) -
     assert path.read_bytes()
 
 
+def _independent_finding(title: str, slug: str, key: str) -> ArtifactRegistry:
+    created = create(
+        ArtifactRegistry(),
+        draft().model_copy(update={"title": title, "slug": slug}),
+        f"create-{key}",
+    )
+    return committed(created)
+
+
+def test_empty_registry_cannot_hide_a_prior_committed_document(tmp_path: Path) -> None:
+    first = _independent_finding("스레드 A 문서", "thread-a-finding", "a")
+    second = _independent_finding("스레드 B 문서", "thread-b-finding", "b")
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    materialize(first, backend)
+    registry_path = tmp_path / "plan/artifact-registry.json"
+    registry_path.write_bytes(b"")
+    with pytest.raises(MaterializationError, match="registry"):
+        materialize(second, backend)
+    restored = materialize(first, backend)
+    assert {artifact.document_uuid for artifact in list_artifacts(restored)} == {
+        list_artifacts(first)[0].document_uuid
+    }
+    snapshots = list((tmp_path / "plan/artifacts").glob("*/*.json"))
+    assert len(snapshots) == 1
+
+
+def test_missing_registry_cannot_hide_a_prior_committed_document(tmp_path: Path) -> None:
+    first = _independent_finding("스레드 A 문서", "thread-a-finding", "a")
+    second = _independent_finding("스레드 B 문서", "thread-b-finding", "b")
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    materialize(first, backend)
+    (tmp_path / "plan/artifact-registry.json").unlink()
+    with pytest.raises(MaterializationError, match="registry"):
+        materialize(second, backend)
+    restored = materialize(first, backend)
+    assert list_artifacts(restored)[0].document_uuid == list_artifacts(first)[0].document_uuid
+
+
 def test_snapshot_collision_rejected_when_existing_bytes_differ(tmp_path: Path) -> None:
     # Given a previously materialized immutable snapshot changed externally.
     registry = committed(initial())
