@@ -16,11 +16,27 @@ ledger = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(ledger)
 
 
+class LedgerPlatformTest(unittest.TestCase):
+    def test_unsupported_host_refuses_before_opening_files(self) -> None:
+        path = pathlib.Path("/fixture")
+        with mock.patch.object(sys, "platform", "darwin"), mock.patch.object(os, "open") as opened:
+            for operation, args in (
+                (ledger.archive, (path, path)),
+                (ledger.verify, (path,)),
+                (ledger.export, (path, path)),
+            ):
+                with self.subTest(operation=operation.__name__):
+                    with self.assertRaisesRegex(ledger.LedgerError, "require Linux"):
+                        operation(*args)
+            opened.assert_not_called()
+
+
+@unittest.skipUnless(sys.platform == "linux", "requires Linux O_PATH, procfs and renameat2")
 class OpaqueLedgerTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory(prefix="v222-ledger-test-")
         self.addCleanup(self.tmp.cleanup)
-        self.root = pathlib.Path(self.tmp.name)
+        self.root = pathlib.Path(self.tmp.name).resolve()
         self.source = self.root / "source"
         self.source.mkdir()
         for index, name in enumerate(ledger.FILES):

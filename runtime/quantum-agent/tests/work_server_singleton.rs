@@ -1,3 +1,4 @@
+use decepticon_quantum_runtime::work_store::WorkStore;
 use std::{
     io::{BufRead, BufReader, Read, Write},
     path::Path,
@@ -6,13 +7,17 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[cfg(any(target_os = "linux", windows))]
 use chrono::{Duration as ChronoDuration, Utc};
+#[cfg(any(target_os = "linux", windows))]
 use decepticon_quantum_runtime::work_store::{
     BoundSandboxAuthorization, ClaimDecision, ClaimOperation, ExecutionIntent, PinnedSandboxImage,
     ProcessInstanceId, QuantumRunId, QuantumRunState, RunGraphPin, RunRequestId, SandboxBinding,
-    Sha256Digest, WorkStore,
+    Sha256Digest,
 };
+#[cfg(any(target_os = "linux", windows))]
 use sqlx::{SqlitePool, sqlite::SqliteConnectOptions};
+#[cfg(any(target_os = "linux", windows))]
 use uuid::Uuid;
 
 const SECRET: [u8; 32] = [0x57; 32];
@@ -79,6 +84,7 @@ fn wait_exit(child: &mut Child) -> std::process::ExitStatus {
     }
 }
 
+#[cfg(any(target_os = "linux", windows))]
 async fn seed_claimed_quantum_run(home: &Path) -> QuantumRunId {
     let store = WorkStore::open(home).await.unwrap();
     let work = store
