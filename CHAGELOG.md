@@ -15,11 +15,14 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed documenting the end of general support for the legacy OSS web dashboard and the remaining security coverage for 2.2.x ([PR #2332](https://github.com/BitterSecurity/Decepticon/pull/2332)).
+
 - Proposed using the detected container runtime so Podman-only hosts can start on 2.2.x ([PR #2318](https://github.com/BitterSecurity/Decepticon/pull/2318)).
 
 - Proposed keeping cancellation error bodies out of the terminal and clarifying that background activity may continue ([PR #2306](https://github.com/BitterSecurity/Decepticon/pull/2306)).
 
 - Proposed distinguishing a rollback request from a local-only stop in the CLI ([#2286](https://github.com/BitterSecurity/Decepticon/pull/2286)).
+- Proposed preserving the previous Windows launcher and version on checksum failure, verifying literal paths and reporting the failed step ([#2290](https://github.com/BitterSecurity/Decepticon/pull/2290)).
 - Proposed keeping checked and unchecked onboarding options readable on light and dark terminals ([#2296](https://github.com/BitterSecurity/Decepticon/pull/2296)).
 
 - Proposed v2.2.3 Makefile repair ([#2240](https://github.com/BitterSecurity/Decepticon/pull/2240)). The credential lookups added in #2236 made every `make` command start thousands of shells on GNU Make 4.4 or newer. Look the files up without nested shells.
