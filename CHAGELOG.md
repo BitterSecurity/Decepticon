@@ -17,6 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review for the v3 new-install release boundary and recent merged entries ([PR #2376](https://github.com/BitterSecurity/Decepticon/pull/2376)).
+
 - Merged defining v3.0.0 as a new-install release while v2.2.2 conversation migration remains unqualified, with isolated-home guidance ([PR #2375](https://github.com/BitterSecurity/Decepticon/pull/2375)).
 
 - Merged keeping database diagnostics containing private document data out of archive client output ([PR #2368](https://github.com/BitterSecurity/Decepticon/pull/2368)).
