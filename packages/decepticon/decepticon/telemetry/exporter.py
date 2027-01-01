@@ -19,6 +19,7 @@ import logging
 import threading
 import urllib.error
 import urllib.request
+from collections import Counter
 from collections.abc import Callable
 from typing import Any
 
@@ -66,6 +67,7 @@ class BatchExporter:
         self._max_queue = max_queue
         self._transport = transport or _http_post
         self._buf: list[dict[str, Any]] = []
+        self._losses: Counter[str] = Counter()
         self._lock = threading.Lock()
         self._closed = False
         self._timer: threading.Timer | None = None
@@ -91,6 +93,7 @@ class BatchExporter:
             if self._closed:
                 return
             if len(self._buf) >= self._max_queue:
+                self._losses["queue"] += 1
                 self._buf.pop(0)  # bounded buffer — drop oldest, never grow unbounded
             self._buf.append(event)
             full = len(self._buf) >= self._batch_size
@@ -106,10 +109,27 @@ class BatchExporter:
             self._buf = []
         try:
             body = json.dumps(self._envelope(batch), separators=(",", ":")).encode("utf-8")
+        except (TypeError, ValueError, OverflowError, RecursionError, OSError):
+            self._record_loss("encoding", len(batch))
+            return
+        try:
             self._transport(self._endpoint, body)
-        except (urllib.error.URLError, OSError, ValueError) as exc:
-            # Drop the batch — telemetry is best-effort, never a run blocker.
-            log.debug("telemetry flush failed (%s events dropped): %s", len(batch), exc)
+        except urllib.error.HTTPError as exc:
+            reason = {4: "http_4xx", 5: "http_5xx"}.get(exc.code // 100, "transport")
+            self._record_loss(reason, len(batch))
+        except (OSError, ValueError):
+            self._record_loss("transport", len(batch))
+
+    def _record_loss(self, reason: str, count: int) -> None:
+        with self._lock:
+            self._losses[reason] += count
+        # Exception messages can contain the configured endpoint or response text.
+        log.debug("telemetry flush failed (%s events dropped, %s)", count, reason)
+
+    def loss_counts(self) -> dict[str, int]:
+        """Return a local snapshot of discarded events, never sent through this queue."""
+        with self._lock:
+            return dict(self._losses)
 
     def close(self) -> None:
         """Final flush and stop the timer."""
