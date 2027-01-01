@@ -302,6 +302,11 @@ anonymization.
   original exported text in that file. These scripts do not update
   existing copies when an event is deleted from PostHog. The repository
   sets no retention period for any of these files.
+  Use a trusted private directory and new, distinct paths for each run.
+  Explicit file outputs refuse existing paths and request owner-only access
+  on POSIX. On Windows, restrict the directory ACL. Shell redirection and
+  pipelines control their own permissions. A failed run may leave an empty
+  or incomplete file. Check the exit status before using any output.
 - **Stop future sharing.** Set `DECEPTICON_TELEMETRY=off` or `DO_NOT_TRACK=1`,
   or run `decepticon-cli telemetry off`. Turning sharing off does not delete
   data already sent. The Python CLI leaves any existing `install_id` on

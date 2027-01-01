@@ -34,7 +34,10 @@ import json
 import os
 import sys
 import urllib.request
+from contextlib import ExitStack
 from typing import Any
+
+from private_output import create_private_output
 
 # Rows per page. HogQL caps a single query well below the corpus size, so the
 # export pages rather than trusting one request.
@@ -222,13 +225,21 @@ def main(argv: list[str] | None = None) -> int:
     rows = _query(host, project, api_key, args.since_hours)
     trajectories = group_trajectories(rows)
 
-    fh = sys.stdout if args.out == "-" else open(args.out, "w", encoding="utf-8")  # noqa: SIM115
-    try:
+    with ExitStack() as outputs:
+        try:
+            fh = (
+                sys.stdout
+                if args.out == "-"
+                else outputs.enter_context(create_private_output(args.out))
+            )
+        except OSError:
+            print(
+                "error: cannot create export. Use a new file in a private directory.",
+                file=sys.stderr,
+            )
+            return 2
         for traj in trajectories:
             fh.write(json.dumps(traj, ensure_ascii=False) + "\n")
-    finally:
-        if fh is not sys.stdout:
-            fh.close()
     total_steps = sum(t["n_steps"] for t in trajectories)
     print(
         f"exported {len(trajectories)} trajectories / {total_steps} steps"

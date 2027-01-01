@@ -50,7 +50,10 @@ import re
 import sys
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import ExitStack
 from typing import Any
+
+from private_output import create_private_output
 
 # Fields carrying free text. Everything else in a step is a slug or an int.
 TEXT_FIELDS = ("text", "args_text", "observation")
@@ -654,12 +657,26 @@ def main(argv: list[str] | None = None) -> int:
     if args.limit is not None:
         trajectories = trajectories[: args.limit]
 
-    out = sys.stdout if args.out == "-" else open(args.out, "w", encoding="utf-8")  # noqa: SIM115
-    quarantine = open(args.quarantine, "w", encoding="utf-8") if args.quarantine else None  # noqa: SIM115
-
     kept = dropped = 0
     reasons: dict[str, int] = {}
-    try:
+    with ExitStack() as outputs:
+        try:
+            out = (
+                sys.stdout
+                if args.out == "-"
+                else outputs.enter_context(create_private_output(args.out))
+            )
+            quarantine = (
+                outputs.enter_context(create_private_output(args.quarantine))
+                if args.quarantine
+                else None
+            )
+        except OSError:
+            print(
+                "error: cannot create output. Use new files in a private directory.",
+                file=sys.stderr,
+            )
+            return 2
         with ThreadPoolExecutor(max_workers=args.workers) as pool:
             futures = {pool.submit(redact_trajectory, traj, cfg): traj for traj in trajectories}
             for done, fut in enumerate(as_completed(futures), 1):
@@ -686,10 +703,6 @@ def main(argv: list[str] | None = None) -> int:
                         file=sys.stderr,
                         flush=True,
                     )
-    finally:
-        for fh in (out, quarantine):
-            if fh and fh is not sys.stdout:
-                fh.close()
 
     total = kept + dropped
     rate = (100 * dropped / total) if total else 0
