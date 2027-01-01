@@ -7,7 +7,7 @@ handlers also do ``from oauth_token_store import ...`` by bare name, so the
 ``config/`` directory is placed on ``sys.path``.
 
 Covered fixes:
-  * B9  — codex refresh error must not leak raw token fields
+  * B9  — host-owned credentials stay read-only on expiry and rejection
   * B10 — copilot streaming must emit tool_calls + preserve finish_reason
   * B11 — grok streaming must emit tool_calls + preserve finish_reason
   * B13 — gemini must map ``finishReason`` instead of hardcoding ``"stop"``
@@ -120,40 +120,63 @@ _TOOL_CALL = {
 }
 
 
-# ── B9: codex refresh must not leak raw token data ──────────────────────
+@pytest.mark.parametrize("provider", ["claude", "codex"])
+@pytest.mark.parametrize("force", [False, True])
+def test_host_only_refresh(provider, force, tmp_path, monkeypatch):
+    module = claude if provider == "claude" else codex
+    path = tmp_path / "fixture.json"
+    secret = "PRIVATE-REFRESH-FIXTURE"
 
+    def forbidden(*args, **kwargs):
+        pytest.fail("proxy attempted to rotate or write host credentials")
 
-class TestCodexRefreshNoSecretLeak:
-    def test_missing_fields_message_lists_names_not_values(self, monkeypatch) -> None:
-        # Response is missing access_token / id_token but carries a secret
-        # refresh_token. The error must name the missing fields only.
-        secret = "SECRET-REFRESH-VALUE-do-not-leak"
+    monkeypatch.setattr(module, "oauth_refresh_request", forbidden, raising=False)
+    monkeypatch.setattr(module, "write_json_atomic", forbidden, raising=False)
+    monkeypatch.delenv("ANTHROPIC_OAUTH_TOKEN", raising=False)
+    if module is claude:
+        monkeypatch.setattr(module, "CREDENTIALS_PATH", path)
+        loader = module._load_credentials_from_disk
+        key = "_credentials_cache"
+        data = {
+            "claudeAiOauth": {
+                "accessToken": "sk-ant-oat01-" + "x" * 96,
+                "refreshToken": secret,
+                "expiresAt": 4102444800 if force else 1,
+            }
+        }
+        read = module.get_access_token
+    else:
+        monkeypatch.setenv("CODEX_AUTH_PATH", str(path))
+        loader = module._load_codex_auth
+        key = "_auth_cache"
+        data = {"tokens": {"access_token": "old", "refresh_token": secret, "id_token": "test"}}
         monkeypatch.setattr(
-            codex,
-            "oauth_refresh_request",
-            lambda *a, **k: {"refresh_token": secret, "scope": "openid"},
+            module, "is_jwt_expired", lambda token, **kw: token == "old" and not force
         )
-        with pytest.raises(codex.litellm.AuthenticationError) as exc:
-            codex._refresh_tokens({"tokens": {"refresh_token": "old-refresh"}})
-        message = exc.value.message
-        assert "access_token" in message
-        assert "id_token" in message
-        assert secret not in message
-        assert "refresh_token" not in message
+        read = module.get_codex_access_token
+    path.write_text(json.dumps(data))
+    before = path.read_bytes()
+    monkeypatch.setattr(module, key, module.FileBackedCache(path, loader))
+    with pytest.raises(module.litellm.AuthenticationError) as exc:
+        read(force_refresh=force)
+    assert "host" in exc.value.message
+    assert secret not in exc.value.message
+    assert path.read_bytes() == before
 
-    def test_partial_response_names_only_the_absent_field(self, monkeypatch) -> None:
-        # access_token present, id_token missing → only id_token reported.
-        monkeypatch.setattr(
-            codex,
-            "oauth_refresh_request",
-            lambda *a, **k: {"access_token": "AT", "refresh_token": "SECRET"},
-        )
-        with pytest.raises(codex.litellm.AuthenticationError) as exc:
-            codex._refresh_tokens({"tokens": {"refresh_token": "old"}})
-        message = exc.value.message
-        assert "id_token" in message
-        assert "access_token" not in message
-        assert "SECRET" not in message
+    # A host rename wins both in a live reader and after a cold start.
+    replacement = tmp_path / "new.json"
+    expected = "sk-ant-oat01-" + "y" * 96 if module is claude else "new"
+    if module is claude:
+        data["claudeAiOauth"].update(accessToken=expected, expiresAt=4102444800)
+    else:
+        data["tokens"]["access_token"] = expected
+    replacement.write_text(json.dumps(data))
+    replacement.replace(path)
+    for cold in (False, True):
+        if cold:
+            monkeypatch.setattr(module, key, module.FileBackedCache(path, loader))
+        result = read()
+        assert (result if module is claude else result[0]) == expected
 
 
 # ── B10 / B11: streaming must preserve tool calls + finish_reason ───────
@@ -352,104 +375,6 @@ class _FakeResp:
         if isinstance(self._payload, Exception):
             raise self._payload
         return self._payload
-
-
-class TestClaudeRefreshHardening:
-    def test_preserves_host_credential_document(self, tmp_path, monkeypatch) -> None:
-        path = tmp_path / "credentials.json"
-        original = {"accessToken": "sk-ant-oat01-original", "refreshToken": "original"}
-        document = {
-            "claudeAiOauth": {**original, "subscriptionType": "test"},
-            "other": {"keep": True},
-        }
-        path.write_text(json.dumps(document))
-        monkeypatch.setattr(claude, "CREDENTIALS_PATH", path)
-        monkeypatch.setattr(claude._credentials_cache, "replace", lambda *_: None)
-        monkeypatch.setattr(
-            claude,
-            "oauth_refresh_request",
-            lambda *_a, **_kw: {"access_token": "sk-ant-oat01-updated", "refresh_token": "updated"},
-        )
-
-        refreshed = claude._refresh_token(original)
-        assert refreshed["expiresAt"] > 10**12
-        reread = json.loads(path.read_text())
-        assert reread == {
-            "claudeAiOauth": {"subscriptionType": "test", **refreshed},
-            "other": {"keep": True},
-        }
-        assert claude._load_credentials_from_disk(path)["refreshToken"] == "updated"
-
-    @pytest.mark.parametrize("removed", [False, True])
-    def test_changed_visible_login_is_not_overwritten(self, tmp_path, monkeypatch, removed) -> None:
-        path = tmp_path / "credentials.json"
-        original = {"accessToken": "sk-ant-oat01-original", "refreshToken": "original"}
-        replacement = {"accessToken": "sk-ant-oat01-relogin", "refreshToken": "relogin"}
-        path.write_text(json.dumps({"claudeAiOauth": original}))
-        monkeypatch.setattr(claude, "CREDENTIALS_PATH", path)
-        monkeypatch.setattr(
-            claude,
-            "_credentials_cache",
-            claude.FileBackedCache(path, claude._load_credentials_from_disk),
-        )
-        assert claude._credentials_cache.get() == original
-
-        def refresh(*_args, **_kwargs):
-            if removed:
-                path.unlink()
-            else:
-                updated = tmp_path / "new-login.json"
-                updated.write_text(json.dumps({"claudeAiOauth": replacement}))
-                updated.replace(path)
-            return {"access_token": "sk-ant-oat01-stale", "refresh_token": "stale"}
-
-        monkeypatch.setattr(claude, "oauth_refresh_request", refresh)
-        if removed:
-            with pytest.raises(claude.litellm.AuthenticationError, match="changed during refresh"):
-                claude._refresh_token(original)
-            assert not path.exists()
-        else:
-            assert claude._refresh_token(original) == replacement
-            assert claude._credentials_cache.get() == replacement
-            assert json.loads(path.read_text()) == {"claudeAiOauth": replacement}
-
-    def test_missing_access_token_raises_clean_auth_error(self, tmp_path, monkeypatch) -> None:
-        monkeypatch.setattr(claude, "CREDENTIALS_PATH", tmp_path / "absent.json")
-        # A refresh response without access_token must not blow up with a
-        # raw KeyError, and must never echo the token payload back.
-        secret = "sk-ant-oat01-LEAKED-REFRESH"
-        monkeypatch.setattr(
-            claude,
-            "oauth_refresh_request",
-            lambda *a, **k: {"refresh_token": secret, "expires_in": 3600},
-        )
-        with pytest.raises(claude.litellm.AuthenticationError) as exc:
-            claude._refresh_token({"refreshToken": "old"})
-        message = exc.value.message
-        assert "access_token" in message
-        assert secret not in message
-
-    def test_null_expires_in_and_scope_do_not_crash(self, tmp_path, monkeypatch) -> None:
-        monkeypatch.setattr(claude, "CREDENTIALS_PATH", tmp_path / "absent.json")
-        # expires_in / scope arriving as null must not raise TypeError /
-        # AttributeError; defaults apply.
-        monkeypatch.setattr(
-            claude,
-            "oauth_refresh_request",
-            lambda *a, **k: {
-                "access_token": "sk-ant-oat01-new",
-                "expires_in": None,
-                "scope": None,
-            },
-        )
-        monkeypatch.setattr(claude, "write_json_atomic", lambda *a, **k: True)
-        monkeypatch.setattr(claude._credentials_cache, "replace", lambda *a, **k: None)
-        new = claude._refresh_token({"refreshToken": "old"})
-        assert new["accessToken"] == "sk-ant-oat01-new"
-        assert new["scopes"] == []
-        assert isinstance(new["expiresAt"], int)
-        # refreshToken falls back to the prior value when absent from response.
-        assert new["refreshToken"] == "old"
 
 
 # ── Claude completion: brittle provider-response parsing ─────────────────

@@ -350,15 +350,13 @@ startup so you can confirm what got picked up.
 ## Subscription OAuth Providers
 
 Use monthly subscriptions instead of per-token API billing. These LiteLLM
-handlers authenticate via OAuth/session tokens. ChatGPT reads the mounted
-Codex CLI credentials (`~/.codex/auth.json`). Re-logging in on the host does
-not guarantee that a running container sees an atomically replaced file.
-A replacement by the proxy may also fail on an individual file mount, so
-a refreshed token held in memory is not proof of persistence after restart.
-When the Claude credentials file is writable, refresh preserves its nested
-credential format and unrelated settings. A replacement or removal visible
-during refresh is not overwritten with the refresh result. This does not
-establish coordination with concurrent host writes or change bind mounts.
+handlers authenticate via OAuth/session tokens. Only the host Claude Code
+and Codex CLIs renew their credentials. The proxy reads the selected file
+without refreshing, rewriting or copying it. On expiration or rejection,
+renew with the corresponding CLI on the host. Restart the proxy after
+renewal because a single-file bind can still refer to the old file after
+an atomic rename. If the selected path changed, recreate the service with
+the new mount. Do not give the proxy write access to the host account.
 
 | Subscription | AuthMethod | Models | Handler |
 |---|---|---|---|
