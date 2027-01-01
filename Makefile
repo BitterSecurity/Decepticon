@@ -371,6 +371,7 @@ telemetry-install:
 	npm ci --prefix telemetry-gateway --no-audit --no-fund
 
 telemetry-check: telemetry-install
+	python3 -W error::ResourceWarning telemetry-gateway/test_private_outputs.py
 	npm audit --prefix telemetry-gateway --audit-level=high
 	npm run typecheck --prefix telemetry-gateway
 	npm run test --prefix telemetry-gateway -- --maxWorkers=2
