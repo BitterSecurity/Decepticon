@@ -16,5 +16,15 @@ SELECT 'archive-ok:' || revision || ':' || document_count AS receipt
 FROM document_archive.snapshots
 WHERE revision = :'revision' AND EXISTS (SELECT FROM pg_temp.verified WHERE ok)
 \gset
+\if :{?source_id}
+SELECT source_id::text AS checked_source
+FROM document_archive.snapshots
+WHERE revision = :'revision' AND source_id = :'source_id'::uuid
+\gset
+\endif
 COMMIT;
+\if :{?source_id}
+SELECT :'receipt' || ':' || :'checked_source';
+\else
 SELECT :'receipt';
+\endif

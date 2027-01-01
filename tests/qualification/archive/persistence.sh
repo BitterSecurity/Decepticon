@@ -15,7 +15,7 @@ GRANT SELECT ON ALL TABLES IN SCHEMA document_archive TO archive_writer, archive
 GRANT INSERT ON ALL TABLES IN SCHEMA document_archive TO archive_writer;
 SQL
 archive() {
-    PGOPTIONS="-c role=archive_$1" "$tmp/document-archive" "$2"
+    PGOPTIONS="-c role=archive_$1" "$tmp/document-archive" "${@:2}"
 }
 reject() {
     if "$@" >"$tmp/failure" 2>&1; then
@@ -35,6 +35,15 @@ createdb restored_originals
 pg_restore -e -d restored_originals "$tmp/originals.dump"
 export PGDATABASE=restored_originals
 archive reader verify
+source_a=dfa54301-a98b-4152-85f8-2e730a92aa5b
+source_b=7e074580-72d8-422d-8717-d1867728218a
+# A source check cannot silently fall back to a content-only check.
+reject archive reader verify --source-id "$source_a"
+psql -X -v ON_ERROR_STOP=1 -f "$root/migrations/document-archive/002.sql"
+archive reader verify
+reject archive reader verify --source-id "$source_a"
+reject archive writer store --source-id "$source_a"
+[[ $(psql -XAtc 'SELECT count(*) FROM document_archive.snapshots WHERE source_id IS NULL') == 1 ]]
 psql -X -v ON_ERROR_STOP=1 -c "DELETE FROM document_archive.originals WHERE path = (SELECT min_path.path FROM document_archive.originals min_path LIMIT 1)"
 reject archive reader verify
 reject archive writer store
@@ -119,7 +128,19 @@ if grep -q 'private-diagnostic' "$tmp/failure"; then
     exit 1
 fi
 psql -X -v ON_ERROR_STOP=1 -c 'DROP FUNCTION reject_original() CASCADE'
-archive writer store
+archive writer store --source-id "$source_a"
+archive writer store --source-id "$source_a"
+archive reader verify --source-id "$source_a"
+reject archive reader verify --source-id "$source_b"
+reject archive writer store --source-id "$source_b"
+if grep -Fq "$source_b" "$tmp/failure"; then exit 1; fi
+archive reader verify --source-id "$source_a"
+pg_dump -Fc -n document_archive -f "$tmp/labeled.dump"
+createdb restored_labeled
+pg_restore -e -d restored_labeled "$tmp/labeled.dump"
+PGDATABASE=restored_labeled archive reader verify --source-id "$source_a"
+reject env PGDATABASE=restored_labeled PGOPTIONS="-c role=archive_reader" \
+    "$tmp/document-archive" verify --source-id "$source_b"
 archive reader verify
 [[ $(psql -XAtc 'SELECT count(*) FROM document_archive.snapshots') == 2 ]]
 psql -X -v ON_ERROR_STOP=1 -c "UPDATE document_archive.originals SET body = 'altered' WHERE path = 'SKILL.md'"

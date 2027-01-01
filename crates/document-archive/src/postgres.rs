@@ -1,5 +1,5 @@
 //! Stage the snapshot and require a post-commit response.
-use crate::{manifest, receipt, source};
+use crate::{manifest, provenance::SourceId, receipt, source};
 use std::io::{self, Write};
 use std::process::{Command, Stdio};
 
@@ -32,8 +32,12 @@ fn snapshot(out: &mut impl Write, revision: &str, store: bool) -> io::Result<usi
     Ok(documents.len())
 }
 
-pub(super) fn run(revision: &str, store: bool) -> io::Result<usize> {
-    let mut child = Command::new("psql")
+pub(super) fn run(revision: &str, store: bool, source_id: Option<&SourceId>) -> io::Result<usize> {
+    let mut command = Command::new("psql");
+    if let Some(id) = source_id {
+        command.args(["-v", &format!("source_id={}", id.as_str())]);
+    }
+    let mut child = command
         .args([
             "-X",
             "-qAt",
@@ -55,6 +59,12 @@ pub(super) fn run(revision: &str, store: bool) -> io::Result<usize> {
     );
     let output = child.wait_with_output()?;
     let count = result?;
-    receipt::verify(output.status.success(), &output.stdout, revision, count)?;
+    receipt::verify(
+        output.status.success(),
+        &output.stdout,
+        revision,
+        count,
+        source_id.map(SourceId::as_str),
+    )?;
     Ok(count)
 }
