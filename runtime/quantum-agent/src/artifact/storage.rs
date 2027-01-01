@@ -350,6 +350,9 @@ fn merge_registries(
         merged.next_numbers.insert(*kind, current.max(*value));
     }
     merged.materialized = false;
+    merged
+        .validate()
+        .map_err(|_| MaterializationError::new(REGISTRY_PATH, "Artifact registry conflict"))?;
     Ok(merged)
 }
 
@@ -386,6 +389,25 @@ fn host_lock_path(cx: &BackendCx) -> Option<PathBuf> {
         .then(|| root.join("plan").join(".artifact-registry.lock"))
 }
 
+pub(super) fn acquire_host_lock(path: &Path) -> Result<std::fs::File, MaterializationError> {
+    let unavailable = |error: std::io::Error| {
+        MaterializationError::new(
+            REGISTRY_PATH,
+            format!("Workspace lock unavailable: {error}"),
+        )
+    };
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(unavailable)?;
+    }
+    let file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .map_err(unavailable)?;
+    file.lock().map_err(unavailable)?;
+    Ok(file)
+}
+
 /// Write snapshots, views, then the publication envelope. Never claim atomic CAS.
 pub async fn materialize(
     registry: &ArtifactRegistry,
@@ -393,20 +415,10 @@ pub async fn materialize(
     cx: &mut BackendCx,
 ) -> Result<ArtifactRegistry, MaterializationError> {
     let _guard = PUBLICATION_LOCK.lock().await;
-    let lock_file = host_lock_path(cx).and_then(|path| {
-        path.parent().map(Path::to_path_buf).and_then(|parent| {
-            std::fs::create_dir_all(parent).ok()?;
-            OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(&path)
-                .ok()
-        })
-    });
-    if let Some(file) = lock_file.as_ref() {
-        file.lock()
-            .map_err(|error| MaterializationError::new(REGISTRY_PATH, error.to_string()))?;
-    }
+    let _lock_file = match host_lock_path(cx) {
+        Some(path) => Some(acquire_host_lock(&path)?),
+        None => None,
+    };
     let conflict = || MaterializationError::new(REGISTRY_PATH, "Artifact registry conflict");
     for _ in 0..8 {
         let target = reconcile_registry(registry, load_registry(registry, backend, cx).await?)?;

@@ -825,3 +825,12 @@ async fn concurrent_first_save_lists_both_thread_documents() {
     right.await.unwrap().unwrap();
     assert_eq!(listed_ids(root.path()), expected);
 }
+
+#[test]
+fn host_lock_open_failure_fails_closed() {
+    let root = tempfile::tempdir().unwrap();
+    let lock = root.path().join("plan").join(".artifact-registry.lock");
+    std::fs::create_dir_all(&lock).unwrap();
+    let error = super::storage::acquire_host_lock(&lock).unwrap_err();
+    assert!(error.detail.contains("Workspace lock unavailable"));
+}

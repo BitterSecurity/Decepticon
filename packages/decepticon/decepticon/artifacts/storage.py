@@ -1,7 +1,6 @@
 """Retryable filesystem projections; checkpoint remains the single-writer authority."""
 
 import json
-import fcntl
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
@@ -9,6 +8,7 @@ from posixpath import dirname, relpath
 from typing import Final, override
 
 from deepagents.backends.protocol import BackendProtocol
+from pydantic import ValidationError
 
 from .models import (
     Artifact,
@@ -219,7 +219,7 @@ def _merge_registries(disk: ArtifactRegistry, checkpoint: ArtifactRegistry) -> A
     next_numbers = dict(disk.next_numbers)
     for kind, value in checkpoint.next_numbers.items():
         next_numbers[kind] = max(next_numbers.get(kind, 0), value)
-    return disk.model_copy(
+    merged = disk.model_copy(
         update={
             "artifacts": artifacts,
             "operations": operations,
@@ -228,6 +228,10 @@ def _merge_registries(disk: ArtifactRegistry, checkpoint: ArtifactRegistry) -> A
         },
         deep=True,
     )
+    try:
+        return ArtifactRegistry.model_validate(merged.model_dump())
+    except ValidationError:
+        raise conflict from None
 
 
 def _reconcile_registry(
@@ -249,6 +253,38 @@ def _reconcile_registry(
     if checkpoint_covers_disk or disk_covers_checkpoint or not same_history:
         return _merge_registries(disk, checkpoint)
     raise conflict
+
+
+def _lock_exclusive(handle) -> None:
+    try:
+        import fcntl
+    except ImportError:
+        fcntl = None
+    if fcntl is not None:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        return
+    try:
+        import msvcrt
+    except ImportError as error:
+        raise MaterializationError(REGISTRY_PATH, "Workspace lock unavailable") from error
+    handle.seek(0)
+    msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+
+
+def _unlock(handle) -> None:
+    try:
+        import fcntl
+    except ImportError:
+        fcntl = None
+    if fcntl is not None:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+        return
+    try:
+        import msvcrt
+    except ImportError:
+        return
+    handle.seek(0)
+    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
 
 
 def _local_workspace_root(backend: BackendProtocol) -> Path | None:
@@ -277,10 +313,16 @@ def materialize(registry: ArtifactRegistry, backend: BackendProtocol) -> Artifac
     root = _local_workspace_root(backend)
     handle = None
     if root is not None:
+        if _lock_exclusive is None:
+            raise MaterializationError(REGISTRY_PATH, "Workspace lock unavailable")
         lock_path = root / "plan" / ".artifact-registry.lock"
         lock_path.parent.mkdir(parents=True, exist_ok=True)
         handle = lock_path.open("a+b")
-        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            _lock_exclusive(handle)
+        except OSError as error:
+            handle.close()
+            raise MaterializationError(REGISTRY_PATH, "Workspace lock unavailable") from error
     try:
         for _ in range(8):
             published = _publish(
@@ -292,7 +334,7 @@ def materialize(registry: ArtifactRegistry, backend: BackendProtocol) -> Artifac
         raise conflict
     finally:
         if handle is not None:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+            _unlock(handle)
             handle.close()
 
 
