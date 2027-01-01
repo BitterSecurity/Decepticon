@@ -33,6 +33,7 @@ dated version section and add a comparison link.
 - Merged checking that migration verification leaves an empty database untouched and documenting why a restored copy can fail the identity check ([PR #2261](https://github.com/BitterSecurity/Decepticon/pull/2261)).
 - Merged retrying an unconfirmed TUI cancellation on the same run with Ctrl+C ([PR #2263](https://github.com/BitterSecurity/Decepticon/pull/2263), [issue #2242](https://github.com/BitterSecurity/Decepticon/issues/2242)).
 - Merged distinguishing TUI cancellation acknowledgement from verified termination of background activity ([PR #2285](https://github.com/BitterSecurity/Decepticon/pull/2285)).
+- Proposed leaving Claude and Codex credential renewal to host CLIs and rejecting proxy rotation ([PR #2295](https://github.com/BitterSecurity/Decepticon/pull/2295)).
 - fix\(dev\): stop make starting thousands of shells ([PR #2240](https://github.com/BitterSecurity/Decepticon/pull/2240)).
 - fix\(launcher\): start on native Windows and replace the retired Cerebras default ([PR #2237](https://github.com/BitterSecurity/Decepticon/pull/2237)).
 - fix\(llm\): give every offered provider working default models ([PR #2236](https://github.com/BitterSecurity/Decepticon/pull/2236)).
