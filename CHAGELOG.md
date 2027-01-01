@@ -17,7 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed separating archive row encoding from database execution and rejecting incomplete COPY input before commit ([PR #2423](https://github.com/BitterSecurity/Decepticon/pull/2423)).
+- Changelog sync review for archive input checks ([PR #2424](https://github.com/BitterSecurity/Decepticon/pull/2424)).
+- Merged separating archive row encoding from database execution and rejecting incomplete COPY input before commit ([PR #2423](https://github.com/BitterSecurity/Decepticon/pull/2423)).
 - Changelog sync review for archive transaction checks ([PR #2422](https://github.com/BitterSecurity/Decepticon/pull/2422)).
 - Merged checking deferred database changes before confirming an archive, rolling back any mismatched snapshot ([PR #2421](https://github.com/BitterSecurity/Decepticon/pull/2421)).
 - Changelog sync review for saved session scope ([PR #2420](https://github.com/BitterSecurity/Decepticon/pull/2420)).
