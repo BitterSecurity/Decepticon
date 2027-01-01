@@ -17,14 +17,15 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review for package privacy and dependency integrity ([PR #2397](https://github.com/BitterSecurity/Decepticon/pull/2397)).
 - Changelog sync review for the Quantum release build correction ([PR #2395](https://github.com/BitterSecurity/Decepticon/pull/2395)).
 - Merged native amd64 and arm64 Quantum release image builds with locked Cargo download caches and Git CLI fetches ([PR #2385](https://github.com/BitterSecurity/Decepticon/pull/2385)).
 - Changelog sync review for archive inventory validation ([PR #2392](https://github.com/BitterSecurity/Decepticon/pull/2392)).
 - Merged full Git path inventory checks for archive storage and verification ([PR #2391](https://github.com/BitterSecurity/Decepticon/pull/2391)).
-- Proposed excluding local state, environment files and private keys from Python source archives and wheels ([PR #2394](https://github.com/BitterSecurity/Decepticon/pull/2394)).
-- Proposed excluding local agent, audit, environment and key files from client npm packages ([PR #2393](https://github.com/BitterSecurity/Decepticon/pull/2393)).
+- Merged exclusions for local state, environment files and private keys in Python source archives and wheels ([PR #2394](https://github.com/BitterSecurity/Decepticon/pull/2394)).
+- Merged exclusions for local agent, audit, environment and key files in client npm packages ([PR #2393](https://github.com/BitterSecurity/Decepticon/pull/2393)).
 - Changelog sync review for saved history, archive validation and catalog refresh failures ([PR #2390](https://github.com/BitterSecurity/Decepticon/pull/2390)).
-- Proposed restoring missing registry URLs and integrity checks for the existing client dependency lock ([PR #2396](https://github.com/BitterSecurity/Decepticon/pull/2396)).
+- Merged restored registry URLs and integrity checks for locked client dependencies ([PR #2396](https://github.com/BitterSecurity/Decepticon/pull/2396)).
 - Merged TUI session scope checks and TUI and CLI transcript identity checks ([PR #2387](https://github.com/BitterSecurity/Decepticon/pull/2387)).
 - Changelog sync review for workspace boundaries, removal disclosures and local opt-out scope ([PR #2386](https://github.com/BitterSecurity/Decepticon/pull/2386)).
 - Merged Cargo workspace boundary checks and separate source, database and receipt modules in the offline archive ([PR #2384](https://github.com/BitterSecurity/Decepticon/pull/2384)).
