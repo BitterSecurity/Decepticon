@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed documenting the end of general support for the legacy OSS web dashboard and the remaining security coverage for 2.2.x ([PR #2332](https://github.com/BitterSecurity/Decepticon/pull/2332)).
+
 - Proposed accepting unambiguous quoted OPPLAN objective positions such as `"0"` in `commit_opplan` so a first DAG submission can resolve `blocked_by`, `any_of`, `parent_id`, and fact `producer_id` instead of remaining at revision 0 ([PR #2325](https://github.com/BitterSecurity/Decepticon/pull/2325)).
 
 - Proposed keeping cancellation error bodies out of the terminal and clarifying that background activity may continue ([PR #2306](https://github.com/BitterSecurity/Decepticon/pull/2306)).
