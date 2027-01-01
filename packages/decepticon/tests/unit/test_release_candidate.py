@@ -133,7 +133,18 @@ class ReleaseCandidateTests(unittest.TestCase):
         self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
         return result
 
-    def stage(self, version: str = "2.2.3") -> None:
+    def prepare_assets(self, version: str) -> None:
+        jobs = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())["jobs"]
+        for job in ("docker", "docker-heavy-merge"):
+            matrix = jobs[job]["strategy"]["matrix"]
+            images = (
+                matrix["image"]
+                if "image" in matrix
+                else [row["image"] for row in matrix["include"]]
+            )
+            for image in images:
+                name = f"bittersecurity-{image}_{version.replace('.', '_')}.cyclonedx.json"
+                (self.draft / name).write_text(image)
         self.env["GITHUB_REF_NAME"] = f"v{version}"
         pep440_version = version.replace("-rc.", "rc")
         for project in PROJECTS:
@@ -150,6 +161,9 @@ class ReleaseCandidateTests(unittest.TestCase):
                     }
                 )
             (self.cwd / f"{project}.json").write_text(json.dumps({"urls": records}))
+
+    def stage(self, version: str = "2.2.3") -> None:
+        self.prepare_assets(version)
         self.run_shell(str(SCRIPT), "stage")
         self.assertEqual(self.mutations(), [])
         approval = hashlib.sha256((self.draft / "release-candidate.txt").read_bytes()).hexdigest()
@@ -162,6 +176,15 @@ class ReleaseCandidateTests(unittest.TestCase):
             if history.exists()
             else []
         )
+
+    def test_missing_sbom_blocks_candidate_even_with_another_version_present(self) -> None:
+        self.prepare_assets("3.0.0")
+        missing = self.draft / "bittersecurity-decepticon-skillogy_3_0_0.cyclonedx.json"
+        missing.rename(self.draft / missing.name.replace("3_0_0", "3_0_0-rc_1"))
+        result = self.run_shell(str(SCRIPT), "stage", success=False)
+        self.assertIn(missing.name, result.stderr)
+        self.assertFalse((self.draft / "release-candidate.txt").exists())
+        self.assertEqual(self.mutations(), [])
 
     def test_candidate_image_names_match_build_and_stable_inventories(self) -> None:
         self.stage("2.2.3-rc.1")

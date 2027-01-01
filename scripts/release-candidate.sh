@@ -77,6 +77,11 @@ record_live_assets() {
   for name in "${assets[@]}"; do
     asset_digest "$name" >/dev/null
   done
+  # Anchore joins owner and image with a dash and replaces the tag separator
+  # and dots with underscores. A different version cannot cover a missing SBOM.
+  for name in "${images[@]}"; do
+    asset_digest "bittersecurity-${name}_${version//./_}.cyclonedx.json" >/dev/null
+  done
   # The image manifest and candidate record are generated from this inventory.
   jq -er '
     [.assets[] | select(.name != "image-digests.txt" and .name != "release-candidate.txt")]
