@@ -140,3 +140,6 @@ docs/superpowers/
 # Desktop source and packaging are maintained separately.
 /clients/desktop/
 /scripts/desktop/
+
+# Product Cargo workspace
+/target/
