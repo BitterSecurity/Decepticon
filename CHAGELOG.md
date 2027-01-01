@@ -17,7 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed requiring a matching post-commit receipt before reporting a verified document archive ([PR #2365](https://github.com/BitterSecurity/Decepticon/pull/2365)).
+- Changelog sync review for archive confirmation, telemetry tooling and completed run migration ([PR #2367](https://github.com/BitterSecurity/Decepticon/pull/2367)).
+- Merged a requirement for a matching post-commit receipt before reporting a verified document archive ([PR #2365](https://github.com/BitterSecurity/Decepticon/pull/2365)).
 - Changelog sync review for repository layout, contributor documentation, storage and launcher protections ([PR #2364](https://github.com/BitterSecurity/Decepticon/pull/2364)).
 - Legacy branch record only. The host authorization change in [PR #2320](https://github.com/BitterSecurity/Decepticon/pull/2320) merged into `release/2.2.x`. The v3 launcher change is recorded separately below.
 - Merged private launcher directory protections and terminal selection contrast tests ([PR #2362](https://github.com/BitterSecurity/Decepticon/pull/2362)).
@@ -25,10 +26,10 @@ dated version section and add a comparison link.
 - Changelog sync review for the document archive ([PR #2359](https://github.com/BitterSecurity/Decepticon/pull/2359)).
 - Merged an offline Rust archive for committed Markdown originals with PostgreSQL restore and integrity checks ([PR #2353](https://github.com/BitterSecurity/Decepticon/pull/2353)).
 - Changelog sync review for the PostgreSQL restore drill ([PR #2351](https://github.com/BitterSecurity/Decepticon/pull/2351)).
-- Proposed updating the telemetry gateway development toolchain to TypeScript 7, Vitest 5.1 and current Cloudflare tooling ([PR #2366](https://github.com/BitterSecurity/Decepticon/pull/2366)).
+- Merged telemetry gateway development updates for TypeScript 7, Vitest 5.1 and current Cloudflare tooling ([PR #2366](https://github.com/BitterSecurity/Decepticon/pull/2366)).
 - Merged a local PostgreSQL restore drill for committed Markdown source bytes ([PR #2350](https://github.com/BitterSecurity/Decepticon/pull/2350)).
 - Changelog sync review for v3 startup and public dependency checks ([PR #2349](https://github.com/BitterSecurity/Decepticon/pull/2349)).
-- Proposed migrating completed v2.2.2 runs and their retry claim counts into v3, with preflight rejection for active or unrecognized run state ([PR #2361](https://github.com/BitterSecurity/Decepticon/pull/2361)).
+- Merged migration of completed v2.2.2 runs and their retry claim counts into v3, with preflight rejection for active or unrecognized run state ([PR #2361](https://github.com/BitterSecurity/Decepticon/pull/2361)).
 - Merged fixing LiteLLM baseline startup and proxy-aware OAuth requests ([PR #2346](https://github.com/BitterSecurity/Decepticon/pull/2346)).
 - Merged regression coverage for renamed document paths and a catalog formatting correction ([PR #2363](https://github.com/BitterSecurity/Decepticon/pull/2363)).
 - Merged checks that reject missing file contents and mismatched paths before confirming an artifact transfer ([PR #2342](https://github.com/BitterSecurity/Decepticon/pull/2342)).
