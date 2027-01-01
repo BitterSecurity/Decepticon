@@ -75,6 +75,7 @@ dated version section and add a comparison link.
 - Merged counting Python telemetry export failures locally without logging private exception messages ([PR #2280](https://github.com/BitterSecurity/Decepticon/pull/2280)).
 - Merged removing the host daemon socket and Docker clients from the CLI service ([PR #2292](https://github.com/BitterSecurity/Decepticon/pull/2292)).
 - Merged rejecting conflicting or discarded scope exclusions before either saved copy can change ([PR #2287](https://github.com/BitterSecurity/Decepticon/pull/2287)).
+- Proposed preserving independent Python registry entries across local writers and rejecting view collisions before publication ([PR #2340](https://github.com/BitterSecurity/Decepticon/pull/2340)).
 - Merged rejecting stale registry replacements before altering published files ([PR #2297](https://github.com/BitterSecurity/Decepticon/pull/2297)).
 - Merged serving the OpenShell gateway over TLS with client-certificate authentication, handing the client bundle to the server only, and removing the `DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED` opt-in ([PR #2246](https://github.com/BitterSecurity/Decepticon/pull/2246); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).
 - Merged admission of Podman-backed OpenShell sandboxes from the qualified 0.1.15 gateway and driver build, measured on native rootless Podman ([PR #2248](https://github.com/BitterSecurity/Decepticon/pull/2248); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).
