@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed updating the TUI test dependency @testing-library/react to 16.3.3 to avoid nested act calls during event dispatch. No runtime change or migration is required ([PR #2400](https://github.com/BitterSecurity/Decepticon/pull/2400)).
 - Changelog sync review for offline archive source checks ([PR #2399](https://github.com/BitterSecurity/Decepticon/pull/2399)).
 - Merged optional source UUID checks for offline document snapshots and restored archives ([PR #2398](https://github.com/BitterSecurity/Decepticon/pull/2398)).
 - Changelog sync review for package privacy and dependency integrity ([PR #2397](https://github.com/BitterSecurity/Decepticon/pull/2397)).
