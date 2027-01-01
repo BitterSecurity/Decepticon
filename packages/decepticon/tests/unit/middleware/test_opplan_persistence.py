@@ -17,6 +17,7 @@ from decepticon.tools.opplan import (
     OPPLAN_FILE_SCHEMA_VERSION,
     OPPLAN_TOOL_NAMES,
     OPPLAN_VIRTUAL_PATH,
+    _assign_objective_ids,
     _build_opplan_payload,
     _format_opplan_for_agent,
     _persist_opplan_to_backend,
@@ -334,6 +335,167 @@ def test_commit_opplan_accepts_forward_dependencies_and_rejects_stale_replans(
         backend=backend,
     )
     assert stale.update["messages"][0].status == "error"
+
+
+def _quoted_first_submission() -> dict[str, Any]:
+    """Replay payload for the v2.2.2 field report: quoted new-node positions."""
+    return {
+        "objectives": [
+            {k: v for k, v in _obj_dict("root").items() if k != "id"},
+            {k: v for k, v in _obj_dict("child", parent_id="0").items() if k != "id"},
+            {
+                k: v
+                for k, v in _obj_dict("later", blocked_by=["0"], any_of=[["0", "1"]]).items()
+                if k != "id"
+            },
+        ],
+        "facts": [{"id": "FACT-001", "producer_id": "1", "summary": "Observed service"}],
+        "expected_revision": 0,
+        "engagement_name": "demo",
+    }
+
+
+def test_commit_opplan_accepts_quoted_new_objective_position(tmp_path: Path) -> None:
+    backend = _backend(tmp_path)
+    rows = [
+        {k: v for k, v in _obj_dict("second", blocked_by=["1"]).items() if k != "id"},
+        {k: v for k, v in _obj_dict("first").items() if k != "id"},
+    ]
+    result = _call(
+        "commit_opplan",
+        {"objectives": rows, "expected_revision": 0, "engagement_name": "demo"},
+        state={"workspace_path": "/workspace"},
+        backend=backend,
+    )
+    assert result.update.get("plan_revision") == 1, result.update["messages"][0].content
+    assert result.update["objectives"][0]["blocked_by"] == [result.update["objectives"][1]["id"]]
+    assert json.loads(_opplan_path(tmp_path).read_text())["revision"] == 1
+
+
+def test_commit_opplan_replays_quoted_first_submission(tmp_path: Path) -> None:
+    backend = _backend(tmp_path)
+    payload = _quoted_first_submission()
+    first = _call(
+        "commit_opplan",
+        payload,
+        state={"workspace_path": "/workspace"},
+        backend=backend,
+    )
+    assert first.update.get("plan_revision") == 1, first.update["messages"][0].content
+    rows = first.update["objectives"]
+    assert rows[1]["parent_id"] == rows[0]["id"]
+    assert rows[2]["blocked_by"] == [rows[0]["id"]]
+    assert rows[2]["any_of"] == [[rows[0]["id"], rows[1]["id"]]]
+    assert first.update["plan_facts"][0]["producer_id"] == rows[1]["id"]
+    replay_root = tmp_path / "replay"
+    replay_root.mkdir()
+    replay_backend = _backend(replay_root)
+    replay = _call(
+        "commit_opplan",
+        payload,
+        state={"workspace_path": "/workspace"},
+        backend=replay_backend,
+    )
+    assert replay.update.get("plan_revision") == 1, replay.update["messages"][0].content
+    replay_rows = replay.update["objectives"]
+    assert replay_rows[1]["parent_id"] == replay_rows[0]["id"]
+    assert replay_rows[2]["blocked_by"] == [replay_rows[0]["id"]]
+    assert replay.update["plan_facts"][0]["producer_id"] == replay_rows[1]["id"]
+
+
+def test_commit_opplan_keeps_uuid_references_after_quoted_commit(tmp_path: Path) -> None:
+    backend = _backend(tmp_path)
+    first = _call(
+        "commit_opplan",
+        _quoted_first_submission(),
+        state={"workspace_path": "/workspace"},
+        backend=backend,
+    )
+    assert first.update.get("plan_revision") == 1, first.update["messages"][0].content
+    rows = first.update["objectives"]
+    uuid_rows = [
+        {
+            **row,
+            "blocked_by": list(row.get("blocked_by", [])),
+            "any_of": [list(group) for group in row.get("any_of", [])],
+        }
+        for row in rows
+    ]
+    second = _call(
+        "commit_opplan",
+        {
+            "objectives": uuid_rows,
+            "facts": first.update["plan_facts"],
+            "expected_revision": 1,
+            "engagement_name": "demo",
+        },
+        state={**first.update, "workspace_path": "/workspace"},
+        backend=backend,
+    )
+    assert second.update.get("plan_revision") == 2, second.update["messages"][0].content
+    assert second.update["objectives"][1]["parent_id"] == rows[0]["id"]
+    assert second.update["objectives"][2]["blocked_by"] == [rows[0]["id"]]
+    assert second.update["plan_facts"][0]["producer_id"] == rows[1]["id"]
+    UUID(second.update["objectives"][0]["id"])
+
+
+def test_quoted_position_preserves_existing_numeric_id_and_rejects_ambiguous_form() -> None:
+    resolved, _, _ = _assign_objective_ids([{"id": "1"}, {"blocked_by": ["1"]}], [], {"1"})
+    assert resolved[1]["blocked_by"] == ["1"]
+
+    with pytest.raises(ValueError, match="Invalid objective position '01'"):
+        _assign_objective_ids([{"blocked_by": ["01"]}], [], set())
+    with pytest.raises(ValueError, match="Objective position 1 is outside"):
+        _assign_objective_ids([{"blocked_by": ["1"]}], [], set())
+    with pytest.raises(ValueError, match="Invalid objective position '-1'"):
+        _assign_objective_ids([{"blocked_by": ["-1"]}], [], set())
+    with pytest.raises(ValueError, match="Invalid objective position ' 0'"):
+        _assign_objective_ids([{"blocked_by": [" 0"]}], [], set())
+    with pytest.raises(ValueError, match="Objective position 2 is outside"):
+        _assign_objective_ids([{"title": "only"}, {"blocked_by": ["2"]}], [], set())
+
+
+def test_commit_opplan_rejects_ambiguous_and_out_of_range_quoted_positions(
+    tmp_path: Path,
+) -> None:
+    backend = _backend(tmp_path)
+    state = {"workspace_path": "/workspace"}
+    padded = _call(
+        "commit_opplan",
+        {
+            "objectives": [
+                {k: v for k, v in _obj_dict("root").items() if k != "id"},
+                {k: v for k, v in _obj_dict("child", blocked_by=["01"]).items() if k != "id"},
+            ],
+            "expected_revision": 0,
+            "engagement_name": "demo",
+        },
+        state=state,
+        backend=backend,
+    )
+    assert padded.update["messages"][0].status == "error"
+    assert "Invalid objective position '01'" in padded.update["messages"][0].content
+    assert padded.update.get("plan_revision") is None
+
+    out_of_range = _call(
+        "commit_opplan",
+        {
+            "objectives": [
+                {k: v for k, v in _obj_dict("root").items() if k != "id"},
+                {k: v for k, v in _obj_dict("child", blocked_by=["2"]).items() if k != "id"},
+            ],
+            "expected_revision": 0,
+            "engagement_name": "demo",
+        },
+        state=state,
+        backend=backend,
+    )
+    assert out_of_range.update["messages"][0].status == "error"
+    assert (
+        "Objective position 2 is outside this DAG submission"
+        in out_of_range.update["messages"][0].content
+    )
+    assert not _opplan_path(tmp_path).exists()
 
 
 def test_commit_opplan_rejects_client_issued_id_and_invalid_attack_mapping(tmp_path: Path) -> None:

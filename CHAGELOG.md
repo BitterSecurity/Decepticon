@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed accepting unambiguous quoted OPPLAN objective positions such as `"0"` in `commit_opplan` so a first DAG submission can resolve `blocked_by`, `any_of`, `parent_id`, and fact `producer_id` instead of remaining at revision 0.
+
 - Proposed keeping cancellation error bodies out of the terminal and clarifying that background activity may continue ([PR #2306](https://github.com/BitterSecurity/Decepticon/pull/2306)).
 
 - Proposed distinguishing a rollback request from a local-only stop in the CLI ([#2286](https://github.com/BitterSecurity/Decepticon/pull/2286)).
