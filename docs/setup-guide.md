@@ -833,6 +833,9 @@ decepticon remove           # Uninstall Decepticon. Workspace files may remain.
 decepticon --version        # Show installed version
 ```
 
+See [local data after uninstall](cli-reference.md#local-data-after-uninstall)
+for what the workspace choice covers and which private copies can remain.
+
 ### Service Management
 
 ```bash

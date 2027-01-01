@@ -23,9 +23,20 @@
 | `decepticon --version` | Show installed version |
 | `decepticon version` | Show installed version (same output as `--version`) |
 
+### Local data after uninstall
+
 The interactive prompt defaults to keeping the workspace. If you keep
 an existing workspace, its files remain in `~/decepticon-workspace-backup`
-after removal. Keep this directory private. Uninstalling cannot retract
+after removal. Keep this directory private. It can contain exported
+conversations with the full text and evidence you shared, even though
+removal deletes the database volumes.
+
+With either choice, separate backups and copies of exports saved outside
+the installation can remain on the device. The same applies to drafts and
+prompt history if you stored them outside the installation. Treat these
+copies as private, especially on a shared device.
+
+Uninstalling cannot retract
 telemetry already sent. See [retention and deletion requests](../TELEMETRY.md#where-it-goes-and-for-how-long).
 
 ### Scope and workflow selection

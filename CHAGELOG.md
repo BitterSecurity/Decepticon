@@ -18,6 +18,8 @@ dated version section and add a comparison link.
 ## [Unreleased]
 
 - Proposed: build Quantum images on separate native amd64 and arm64 runners, lock Cargo download caches and use Git CLI for the pinned OpenShell dependency ([PR #2385](https://github.com/BitterSecurity/Decepticon/pull/2385)).
+- Changelog sync review for workspace boundaries, removal disclosures and local opt-out scope ([PR #2386](https://github.com/BitterSecurity/Decepticon/pull/2386)).
+- Merged Cargo workspace boundary checks and separate source, database and receipt modules in the offline archive ([PR #2384](https://github.com/BitterSecurity/Decepticon/pull/2384)).
 - Changelog sync review for private telemetry files ([PR #2380](https://github.com/BitterSecurity/Decepticon/pull/2380)).
 - Merged private, exclusive file creation for telemetry exports, processed copies and quarantine. Use new filenames for retries ([PR #2379](https://github.com/BitterSecurity/Decepticon/pull/2379)).
 - Changelog sync review for the January 1 LiteLLM cost metadata ([PR #2378](https://github.com/BitterSecurity/Decepticon/pull/2378)).
@@ -258,6 +260,7 @@ dated version section and add a comparison link.
 - fix\(telemetry\): mask uppercase and bracket URLs before the fail-closed scan ([PR #2022](https://github.com/BitterSecurity/Decepticon/pull/2022)).
 - docs: match remaining free-file guides to live main 0fc3de26 ([PR #2024](https://github.com/BitterSecurity/Decepticon/pull/2024)).
 - fix\(desktop\): match habitat, Geist, and toolbar chrome ([PR #2019](https://github.com/BitterSecurity/Decepticon/pull/2019)).
+- Merged clearer uninstall notices distinguishing workspace files from database volumes ([PR #2381](https://github.com/BitterSecurity/Decepticon/pull/2381)).
 - fix\(launcher\): pin remove confirm forms to FormTheme ([PR #2021](https://github.com/BitterSecurity/Decepticon/pull/2021)).
 - Merged clarification of deletion requests for telemetry events captured without a PostHog profile ([PR #2175](https://github.com/BitterSecurity/Decepticon/pull/2175)).
 - docs\(telemetry\): publish retention from live code ([PR #2020](https://github.com/BitterSecurity/Decepticon/pull/2020)).
@@ -329,6 +332,7 @@ dated version section and add a comparison link.
 - feat\(launcher\): support --client opencode in skill install ([PR #1878](https://github.com/BitterSecurity/Decepticon/pull/1878)).
 - test: make the two host-dependent suites hermetic ([PR #1924](https://github.com/BitterSecurity/Decepticon/pull/1924)).
 - Merged a privacy warning for telemetry status and clarification of how an installation ID links batches ([PR #2369](https://github.com/BitterSecurity/Decepticon/pull/2369)).
+- Merged a profile-specific telemetry opt-out notice and guidance for deletion requests after reinstall ([PR #2383](https://github.com/BitterSecurity/Decepticon/pull/2383)).
 - Merged opt-out notice explaining local ID retention and the scope of stopping future telemetry ([PR #2177](https://github.com/BitterSecurity/Decepticon/pull/2177)).
 - fix\(privacy\): explain what the telemetry preview leaves out ([PR #1949](https://github.com/BitterSecurity/Decepticon/pull/1949)).
 - Merged privacy warning about identifying text and IDs in masked telemetry exports ([PR #2179](https://github.com/BitterSecurity/Decepticon/pull/2179)).
@@ -417,6 +421,7 @@ dated version section and add a comparison link.
 - Merged disclosure of the text and identifiers that training and quarantine files can retain ([PR #2180](https://github.com/BitterSecurity/Decepticon/pull/2180)).
 - Merged links to private telemetry deletion guidance in the issue chooser and public issue forms ([PR #2373](https://github.com/BitterSecurity/Decepticon/pull/2373)).
 - docs: keep telemetry deletion identifiers out of public issues ([PR #1859](https://github.com/BitterSecurity/Decepticon/pull/1859)).
+- Merged guidance on private exports, backups, and drafts that can outlive an installation ([PR #2382](https://github.com/BitterSecurity/Decepticon/pull/2382)).
 - Merged documentation of which private workspace files may remain after uninstall ([PR #2176](https://github.com/BitterSecurity/Decepticon/pull/2176)).
 - docs: describe the actual scope of a Compose volume reset ([PR #1858](https://github.com/BitterSecurity/Decepticon/pull/1858)).
 - feat\(desktop\): add macOS app packaging script ([PR #1855](https://github.com/BitterSecurity/Decepticon/pull/1855)).

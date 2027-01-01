@@ -159,8 +159,30 @@ def test_opt_out_explains_what_remains_private(
     receipt = capsys.readouterr()
     assert receipt.out == ""
     assert install_id not in receipt.err
+    assert "this local profile" in receipt.err
+    assert "fresh profile" in receipt.err
     assert "Turning sharing off does not delete data already sent." in receipt.err
     assert "existing install_id" in receipt.err
     assert "private" in receipt.err
     assert "TELEMETRY.md" in receipt.err
     assert "model provider and optional LangSmith tracing have separate settings" in receipt.err
+
+
+def test_opt_out_stays_with_the_original_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    original = tmp_path / "original"
+    monkeypatch.setenv("DECEPTICON_HOME", str(original))
+    monkeypatch.setenv("DECEPTICON_TELEMETRY", "off")
+    assert telemetry.main(["off"]) == 0
+    assert "Telemetry disabled" in capsys.readouterr().err
+
+    for profile, opted_out in [(original, True), (tmp_path / "fresh", False), (original, True)]:
+        monkeypatch.setenv("DECEPTICON_HOME", str(profile))
+        assert telemetry.main(["status"]) == 0
+        status = _normalize(capsys.readouterr().out)
+        assert f"opted_out: {opted_out}" in status
+        assert "enabled: False" in status
+
+    doc = _normalize(TELEMETRY_MD.read_text(encoding="utf-8"))
+    assert "A fresh profile does not inherit your opt-out." in doc

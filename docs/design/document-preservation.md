@@ -73,3 +73,10 @@ Check package ownership, lockfile resolution, release paths and CI filters
 before moving any manifest. Put historical conversions under migrations/ and
 keep them separate from server startup. Leave databases owned by third-party
 software on their own migration schedules and roles.
+
+Run `python3 tests/qualification/test_workspace.py -v` from a checkout with
+Rust 1.100 active. It asks Cargo about each tracked manifest without fetching
+dependencies. It checks membership and one tracked lockfile per workspace
+root. Stage new manifests and lockfiles before checking. Metadata alone does
+not verify dependency resolution. Run the locked tests for each changed
+workspace separately.

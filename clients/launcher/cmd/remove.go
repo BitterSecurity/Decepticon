@@ -25,15 +25,19 @@ var (
 var removeCmd = &cobra.Command{
 	Use:     "remove",
 	Aliases: []string{"uninstall"},
-	Short:   "Uninstall Decepticon completely",
-	Long: `Uninstall Decepticon completely: stop services, remove Docker
+	Short:   "Uninstall Decepticon",
+	Long: `Uninstall Decepticon: stop services, remove Docker
 images and containers, and delete the installation directory
 (~/.decepticon) including configuration and engagement workspaces.
+
+The interactive prompt defaults to keeping workspace files in a backup.
+Removal deletes database volumes even if you keep those files.
+Separate backups and exported conversations can remain on this device.
 
 With --preserve-workspace the engagement workspace data is backed up
 before the installation directory is removed. With --yes all
 confirmation prompts are skipped (useful for scripted teardown).`,
-	Example: `  decepticon remove                        Remove everything after confirmation
+	Example: `  decepticon remove                        Choose whether to keep workspace files
   decepticon remove --preserve-workspace   Back up workspace data before removing
   decepticon remove --yes                  Remove without confirmation prompts`,
 	RunE: runRemove,
@@ -52,7 +56,7 @@ func runRemove(cmd *cobra.Command, args []string) error {
 			huh.NewGroup(
 				huh.NewConfirm().
 					Title("Remove Decepticon?").
-					Description("This will stop all services, remove Docker images, and delete configuration.").
+					Description("This will stop all services, remove Docker images, and delete configuration and database volumes.").
 					Affirmative("Yes, remove").
 					Negative("Cancel").
 					Value(&confirm),
@@ -70,10 +74,10 @@ func runRemove(cmd *cobra.Command, args []string) error {
 	if !removeYes && !removePreserveWorkspace {
 		preserveWorkspace = true
 		form := huh.NewForm(huh.NewGroup(huh.NewConfirm().
-			Title("Preserve workspace data?").
-			Description(filepath.Join(home, "workspace")).
-			Affirmative("Yes, keep my data").
-			Negative("No, delete everything").
+			Title("Keep a copy of workspace files?").
+			Description(filepath.Join(home, "workspace") + "\nThe copy excludes database volumes. Keep it private.").
+			Affirmative("Yes, keep files").
+			Negative("No, skip backup").
 			Value(&preserveWorkspace))).WithTheme(ui.FormTheme())
 		if err := form.Run(); err != nil {
 			return fmt.Errorf("workspace preservation selection cancelled: %w", err)
