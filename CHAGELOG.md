@@ -329,6 +329,7 @@ dated version section and add a comparison link.
 - feat\(launcher\): support --client opencode in skill install ([PR #1878](https://github.com/BitterSecurity/Decepticon/pull/1878)).
 - test: make the two host-dependent suites hermetic ([PR #1924](https://github.com/BitterSecurity/Decepticon/pull/1924)).
 - Merged a privacy warning for telemetry status and clarification of how an installation ID links batches ([PR #2369](https://github.com/BitterSecurity/Decepticon/pull/2369)).
+- Proposed a profile-specific telemetry opt-out notice and guidance for deletion requests after reinstall ([PR #2383](https://github.com/BitterSecurity/Decepticon/pull/2383)).
 - Merged opt-out notice explaining local ID retention and the scope of stopping future telemetry ([PR #2177](https://github.com/BitterSecurity/Decepticon/pull/2177)).
 - fix\(privacy\): explain what the telemetry preview leaves out ([PR #1949](https://github.com/BitterSecurity/Decepticon/pull/1949)).
 - Merged privacy warning about identifying text and IDs in masked telemetry exports ([PR #2179](https://github.com/BitterSecurity/Decepticon/pull/2179)).
