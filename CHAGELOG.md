@@ -17,7 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed rechecking legacy conversation metadata before linking it to a workspace ([PR #2436](https://github.com/BitterSecurity/Decepticon/pull/2436)).
+- Changelog sync review for legacy conversation selection checks ([PR #2437](https://github.com/BitterSecurity/Decepticon/pull/2437)).
+- Merged rechecking legacy conversation metadata before linking it to a workspace ([PR #2436](https://github.com/BitterSecurity/Decepticon/pull/2436)).
 - Changelog sync review for SBOM inventory checks ([PR #2434](https://github.com/BitterSecurity/Decepticon/pull/2434)).
 - Merged requiring a verified CycloneDX SBOM asset for each image and candidate version ([PR #2433](https://github.com/BitterSecurity/Decepticon/pull/2433)).
 - Changelog sync review for TUI patch updates ([PR #2432](https://github.com/BitterSecurity/Decepticon/pull/2432)).
