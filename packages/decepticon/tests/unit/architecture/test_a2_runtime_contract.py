@@ -14,7 +14,7 @@ from pathlib import Path
 def _repo_root() -> Path:
     here = Path(__file__).resolve()
     for parent in here.parents:
-        if (parent / "GOAL.md").is_file() and (parent / "docs").is_dir():
+        if (parent / "docs/architecture/GOAL.md").is_file():
             return parent
     raise RuntimeError("repository root not found")
 
@@ -58,7 +58,7 @@ def test_contract_exists_and_is_linked_from_existing_maps() -> None:
     text = _contract_text()
     assert "A2 runtime contract" in text
     for relative in (
-        "GOAL.md",
+        "docs/architecture/GOAL.md",
         "docs/architecture/rust-quantum-migration-design.md",
         "docs/architecture/system-map.md",
         "docs/architecture/rust-migration-roadmap.md",

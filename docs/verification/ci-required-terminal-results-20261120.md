@@ -25,7 +25,7 @@ full application tests/builds and hosted CI success are separate and are not
 claimed by this scoped correction. No application server, target, provider or
 production deployment is needed to verify result aggregation.
 
-The service-harness contract and project-local verification skill describe the
+The [verification contract](../../config/verification/service-harness.toml) describes the
 required gates. Qualification by the pinned runner is still blocked: inspect
 and verify exit2 before running any gate with `Submodules need an explicit
 verification contract: benchmark/MHBench`. These existing benchmark gitlinks

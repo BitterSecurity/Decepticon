@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed separating local work files from public sources and grouping development overlays, migration goals and verification settings ([PR #2360](https://github.com/BitterSecurity/Decepticon/pull/2360)).
 - Changelog sync review for the document archive ([PR #2359](https://github.com/BitterSecurity/Decepticon/pull/2359)).
 - Merged an offline Rust archive for committed Markdown originals with PostgreSQL restore and integrity checks ([PR #2353](https://github.com/BitterSecurity/Decepticon/pull/2353)).
 - Changelog sync review for the PostgreSQL restore drill ([PR #2351](https://github.com/BitterSecurity/Decepticon/pull/2351)).

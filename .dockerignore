@@ -35,6 +35,12 @@
 
 # ── Agent tooling state ─────────────────────────────────────
 .codex
+**/.agents
+**/.audit
+docs/superpowers
+benchmark/results/XBEN-*-24/????????_??????
+GOAL.md
+service-harness.toml
 .entire
 CLAUDE.md
 **/.omc

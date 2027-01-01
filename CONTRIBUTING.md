@@ -178,3 +178,18 @@ If you discover a security vulnerability, please follow our [Security Policy](SE
 ## License
 
 By contributing, you agree that your contributions will be licensed under the [Apache License 2.0](LICENSE).
+
+### Local workspace files
+
+Keep personal agent instructions under `.agents/`, audit output under `.audit/`
+and private task notes in a local `GOAL.md`. These files stay outside Git and
+the Docker build context. Never put credentials in a tracked example.
+The [migration goal](docs/architecture/GOAL.md) is a public architecture record.
+For a harness that discovers its configuration at the root, copy
+[the shared contract](config/verification/service-harness.toml) to an untracked
+`service-harness.toml` there. Run its checks from the repository root.
+
+Development overlays live in `config/compose/`. Existing Make targets supply
+the base file first so that relative paths keep their original meaning.
+The root `langgraph.json` preserves legacy Python checkout discovery and its
+relative package and environment paths.

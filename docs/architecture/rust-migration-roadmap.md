@@ -3,7 +3,7 @@
 > **Superseded for planning.** The phased plan in "Recommended Next Phases"
 > below is an earlier proposal and is superseded by the consolidated design in
 > [rust-quantum-migration-design.md](rust-quantum-migration-design.md) and the
-> goal in [GOAL.md](../../GOAL.md). This page is retained for its accurate
+> goal in [GOAL.md](GOAL.md). This page is retained for its accurate
 > snapshot of the current state of the Rust port; follow the consolidated design
 > for the target architecture, stages, data migration, and switch gate.
 > Current versus target owners, entry points, and data that must be

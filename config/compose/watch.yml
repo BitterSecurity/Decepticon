@@ -1,11 +1,11 @@
-# docker-compose.watch.yml: rebuild overrides for development
+# config/compose/watch.yml: rebuild overrides for development
 #
 # Requires Docker Compose 2.22+ (introduces the `develop.watch` key).
 # Kept separate from docker-compose.yml so OSS users on older Compose
 # versions don't hit "Additional property develop is not allowed".
 #
 # Usage:
-#   docker compose -f docker-compose.yml -f docker-compose.watch.yml watch
+#   docker compose -f docker-compose.yml -f config/compose/watch.yml watch
 #   # or via make:
 #   make dev
 #

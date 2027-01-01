@@ -153,15 +153,15 @@ def test_quantum_image_cmd_starts_the_production_server():
 
 
 def test_dev_override_still_renders_with_the_quantum_default():
-    rendered = _rendered_compose(COMPOSE, REPO_ROOT / "docker-compose.dev.yml")
+    rendered = _rendered_compose(COMPOSE, REPO_ROOT / "config/compose/dev.yml")
     _assert_quantum_langgraph(rendered)
 
 
 def test_dev_and_watch_overlays_rebuild_quantum_not_python_langgraph():
     rendered = _rendered_compose(
         COMPOSE,
-        REPO_ROOT / "docker-compose.dev.yml",
-        REPO_ROOT / "docker-compose.watch.yml",
+        REPO_ROOT / "config/compose/dev.yml",
+        REPO_ROOT / "config/compose/watch.yml",
     )
     langgraph = _assert_quantum_langgraph(rendered)
     rules = _watch_rules(langgraph)

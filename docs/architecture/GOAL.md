@@ -4,18 +4,18 @@ Status: in progress — top-level product implementation goal.
 
 The architecture, stages, data migration, switch gate, and desktop product that
 carry out this goal are specified in the consolidated design:
-[Rust + Quantum Agent migration — consolidated design](docs/architecture/rust-quantum-migration-design.md).
+[Rust + Quantum Agent migration — consolidated design](rust-quantum-migration-design.md).
 The Stage 0 / A1 entry-point and ownership inventory is
-[docs/architecture/system-map.md](docs/architecture/system-map.md).
+[docs/architecture/system-map.md](system-map.md).
 The A2 LangGraph-compatible runtime contract is
-[docs/architecture/runtime-contract.md](docs/architecture/runtime-contract.md).
+[docs/architecture/runtime-contract.md](runtime-contract.md).
 The first A2 `/dc/v1` resource contract is
-[docs/architecture/dc-v1-contract.md](docs/architecture/dc-v1-contract.md).
+[docs/architecture/dc-v1-contract.md](dc-v1-contract.md).
 The first A2 `/dc/v1` server stage, including remaining prepare, start,
 message, cancel, and live stream operations, is
-[docs/architecture/dc-v1-server.md](docs/architecture/dc-v1-server.md).
+[docs/architecture/dc-v1-server.md](dc-v1-server.md).
 Desktop Work execution-record event parity with the TUI is
-[docs/architecture/desktop-event-parity.md](docs/architecture/desktop-event-parity.md).
+[docs/architecture/desktop-event-parity.md](desktop-event-parity.md).
 
 ## Goal and termination conditions
 
@@ -121,7 +121,7 @@ following inventory.
 | Data | Config, conversation/work history, attachments, artifacts, checkpoints, backups | A per-version preservation/read/resume support table and restore checks pass. |
 | Operational config | External services, containers, network, credential passing, error boundaries | Required dependencies match the docs and artifacts, and failures are surfaced clearly. |
 
-The repository's [extension contract](docs/design/extension-contract.md)
+The repository's [extension contract](../design/extension-contract.md)
 separates ownership of the capability core, knowledge, workflows, execution
 state, and client adapters. The migration design records the current and target
 owner for each boundary, one row at a time. Authorization, scope, approval,

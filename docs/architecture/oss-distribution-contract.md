@@ -1,7 +1,7 @@
 # OSS distribution and client boundary
 
 Status: proposed distribution contract for the Rust and Quantum Agent switch.
-The runtime completion gates remain in [GOAL.md](../../GOAL.md) and
+The runtime completion gates remain in [GOAL.md](GOAL.md) and
 [the migration design](rust-quantum-migration-design.md).
 
 ## User contract

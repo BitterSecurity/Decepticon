@@ -1,6 +1,6 @@
 # Python and Quantum default Compose resource record
 
-This record compares OS resource use of the last Python default Compose product with the current Rust and Quantum default Compose product. The numbers are a disclosed record. They are not a switch gate and not a completion gate. [GOAL.md](../GOAL.md) judges the switch by feature parity on CLI, TUI, MCP, and the remaining product flows.
+This record compares OS resource use of the last Python default Compose product with the current Rust and Quantum default Compose product. The numbers are a disclosed record. They are not a switch gate and not a completion gate. [GOAL.md](../docs/architecture/GOAL.md) judges the switch by feature parity on CLI, TUI, MCP, and the remaining product flows.
 
 ## Measured revisions
 

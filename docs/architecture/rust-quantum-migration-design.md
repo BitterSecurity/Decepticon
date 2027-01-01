@@ -2,7 +2,7 @@
 
 Status: authoritative design for the backend migration and the desktop
 product. This document is the source of truth for the migration; the goal and
-completion bar live in [GOAL.md](../../GOAL.md). Where the older
+completion bar live in [GOAL.md](GOAL.md). Where the older
 [phased inventory](rust-migration-roadmap.md) disagrees with this document,
 this document wins. The inventory is kept for its accurate snapshot of what is
 already ported.
