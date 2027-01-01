@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed tolerance for id-less tool calls on 2.2.x ([PR #2316](https://github.com/BitterSecurity/Decepticon/pull/2316), [issue #1321](https://github.com/BitterSecurity/Decepticon/issues/1321)): the `patch-tool-calls` slot synthesizes a `call_...` id when a streamed tool call arrives without one, before `ToolMessage` construction. Existing ids and dangling-call patching stay unchanged.
+
 - Proposed keeping cancellation error bodies out of the terminal and clarifying that background activity may continue ([PR #2306](https://github.com/BitterSecurity/Decepticon/pull/2306)).
 
 - Proposed distinguishing a rollback request from a local-only stop in the CLI ([#2286](https://github.com/BitterSecurity/Decepticon/pull/2286)).
