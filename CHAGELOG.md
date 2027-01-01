@@ -17,7 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed private, exclusive file creation for telemetry exports, processed copies and quarantine. Use new filenames for retries ([PR #2379](https://github.com/BitterSecurity/Decepticon/pull/2379)).
+- Changelog sync review for private telemetry files ([PR #2380](https://github.com/BitterSecurity/Decepticon/pull/2380)).
+- Merged private, exclusive file creation for telemetry exports, processed copies and quarantine. Use new filenames for retries ([PR #2379](https://github.com/BitterSecurity/Decepticon/pull/2379)).
 - Changelog sync review for the January 1 LiteLLM cost metadata ([PR #2378](https://github.com/BitterSecurity/Decepticon/pull/2378)).
 - Changelog sync review for the v3 new-install release boundary and recent merged entries ([PR #2376](https://github.com/BitterSecurity/Decepticon/pull/2376)).
 
