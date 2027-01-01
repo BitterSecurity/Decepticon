@@ -17,7 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed embedding the trimmed web demo and restoring the original magnifying-glass mascot across all three READMEs while retaining the mobile video links ([PR #2284](https://github.com/BitterSecurity/Decepticon/pull/2284)).
+- fix\(cli\): stop reporting unconfirmed cancellation as complete on 2.2.x ([PR #2286](https://github.com/BitterSecurity/Decepticon/pull/2286)).
+- Merged embedding the trimmed web demo and restoring the original magnifying-glass mascot across all three READMEs while retaining the mobile video links ([PR #2284](https://github.com/BitterSecurity/Decepticon/pull/2284)).
 
 - Merged refreshing all three READMEs with live statistics, localized demo and benchmark links, and a trimmed web demo ([PR #2282](https://github.com/BitterSecurity/Decepticon/pull/2282)).
 
@@ -30,7 +31,7 @@ dated version section and add a comparison link.
 - Changelog sync review for merged maintenance and release records ([PR #2262](https://github.com/BitterSecurity/Decepticon/pull/2262)).
 - Merged checking that migration verification leaves an empty database untouched and documenting why a restored copy can fail the identity check ([PR #2261](https://github.com/BitterSecurity/Decepticon/pull/2261)).
 - Merged retrying an unconfirmed TUI cancellation on the same run with Ctrl+C ([PR #2263](https://github.com/BitterSecurity/Decepticon/pull/2263), [issue #2242](https://github.com/BitterSecurity/Decepticon/issues/2242)).
-- Proposed distinguishing TUI cancellation acknowledgement from verified termination of background activity ([PR #2285](https://github.com/BitterSecurity/Decepticon/pull/2285)).
+- Merged distinguishing TUI cancellation acknowledgement from verified termination of background activity ([PR #2285](https://github.com/BitterSecurity/Decepticon/pull/2285)).
 - fix\(dev\): stop make starting thousands of shells ([PR #2240](https://github.com/BitterSecurity/Decepticon/pull/2240)).
 - fix\(launcher\): start on native Windows and replace the retired Cerebras default ([PR #2237](https://github.com/BitterSecurity/Decepticon/pull/2237)).
 - fix\(llm\): give every offered provider working default models ([PR #2236](https://github.com/BitterSecurity/Decepticon/pull/2236)).
@@ -46,7 +47,7 @@ dated version section and add a comparison link.
 - Merged documenting the macOS Colima socket mount limitation and the scope of the host diagnostic ([PR #2279](https://github.com/BitterSecurity/Decepticon/pull/2279)).
 - Merged comparing release image names across build matrices, candidate records and the stable channel, and correcting the OpenShell gateway inventory in the release checklist ([PR #2254](https://github.com/BitterSecurity/Decepticon/pull/2254)).
 - Merged counting Python telemetry export failures locally without logging private exception messages ([PR #2280](https://github.com/BitterSecurity/Decepticon/pull/2280)).
-- Proposed rejecting conflicting or discarded scope exclusions before either saved copy can change ([PR #2287](https://github.com/BitterSecurity/Decepticon/pull/2287)).
+- Merged rejecting conflicting or discarded scope exclusions before either saved copy can change ([PR #2287](https://github.com/BitterSecurity/Decepticon/pull/2287)).
 - Merged serving the OpenShell gateway over TLS with client-certificate authentication, handing the client bundle to the server only, and removing the `DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED` opt-in ([PR #2246](https://github.com/BitterSecurity/Decepticon/pull/2246); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).
 - Merged admission of Podman-backed OpenShell sandboxes from the qualified 0.1.15 gateway and driver build, measured on native rootless Podman ([PR #2248](https://github.com/BitterSecurity/Decepticon/pull/2248); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).
 - Merged guidance and regression tests for checking workspace backups against an independent copy and retrying interrupted restores ([PR #2251](https://github.com/BitterSecurity/Decepticon/pull/2251)).
