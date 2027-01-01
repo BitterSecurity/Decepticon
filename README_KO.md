@@ -2,6 +2,12 @@
 <a href="https://decepticon.red"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-hero-ko-compact.webp"><img align="top" src="assets/readme/decepticon-hero-ko.webp" width="100%" alt="Bitter Security의 자율 레드팀 에이전트 Decepticon"></picture></a>
 </p>
 
+<p align="center">
+<a href="https://github.com/BitterSecurity/Decepticon/stargazers"><picture><source media="(max-width: 760px)" srcset="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/stars-ko-compact.svg"><img align="top" src="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/stars-ko.svg" width="33.333%" alt="GitHub 스타, 실시간 집계"></picture></a
+><a href="benchmark/results/README.md"><picture><source media="(max-width: 760px)" srcset="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/score-ko-compact.svg"><img align="top" src="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/score-ko.svg" width="33.333%" alt="XBOW 챌린지 해결 수, 공개 결과 기준"></picture></a
+><a href="benchmark/results/README.md#confirmed-exploit-coverage-by-web-attack-class"><picture><source media="(max-width: 760px)" srcset="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/classes-ko-compact.svg"><img align="top" src="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/classes-ko.svg" width="33.333%" alt="검증된 웹 공격 유형 수, 공개 결과 기준"></picture></a>
+</p>
+
 <p align="center"><i>"또 AI 해킹 툴이야? nmap 돌리고 리포트 쓰는 거 아니야?"</i></p>
 
 <p align="center">
@@ -21,7 +27,6 @@
 <a href="https://decepticon.red"><img src="https://img.shields.io/badge/Website-a73135?style=flat" alt="Website"></a>
 <a href="https://docs.decepticon.red"><img src="https://img.shields.io/badge/Docs-30363d?style=flat&amp;logo=readthedocs&amp;logoColor=white" alt="Docs"></a>
 <a href="https://discord.gg/TZUYsZgrRG"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Fv10%2Finvites%2FTZUYsZgrRG%3Fwith_counts%3Dtrue&amp;query=%24.approximate_member_count&amp;label=Discord&amp;style=flat&amp;logo=discord&amp;logoColor=white&amp;color=5865f2&amp;labelColor=262a30" alt="Discord member count"></a>
-<a href="https://github.com/BitterSecurity/Decepticon/stargazers"><img src="https://img.shields.io/github/stars/BitterSecurity/Decepticon?style=flat&amp;logo=github&amp;label=Stars&amp;color=444b55&amp;labelColor=262a30" alt="GitHub stars"></a>
 <a href="https://github.com/BitterSecurity/Decepticon/graphs/contributors"><img src="https://img.shields.io/github/contributors/BitterSecurity/Decepticon?style=flat&amp;label=Contributors&amp;color=444b55&amp;labelColor=262a30" alt="Contributors"></a>
 </p>
 
@@ -45,15 +50,18 @@
 
 ## Demo
 
-[▶ 영상 1 열기](https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96)　·　[▶ 영상 2 열기](https://github.com/user-attachments/assets/7a9b233c-fd72-4633-a408-03953c345a15)
+<p align="center">
+<a href="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-demo-1-ko-compact.webp"><img align="top" src="assets/readme/decepticon-demo-1-ko.webp" width="50%" alt="영상 1 열기"></picture></a
+><a href="https://cdn.jsdelivr.net/gh/BitterSecurity/Decepticon@c1bb5990f5224f4063ed77367588e7a83b6f5330/web-demo.mp4"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-demo-2-ko-compact.webp"><img align="top" src="assets/readme/decepticon-demo-2-ko.webp" width="50%" alt="영상 2 열기"></picture></a>
+</p>
 
 <div align="center">
   <video src="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96" width="800" controls></video>
 </div>
 
-<div align="center">
-  <video src="https://github.com/user-attachments/assets/7a9b233c-fd72-4633-a408-03953c345a15" width="800" controls></video>
-</div>
+<p align="center">
+<a href="https://cdn.jsdelivr.net/gh/BitterSecurity/Decepticon@c1bb5990f5224f4063ed77367588e7a83b6f5330/web-demo.mp4"><img src="assets/readme/decepticon-demo-preview.webp" width="800" alt="영상 2 열기 (1:01)"></a>
+</p>
 
 <p align="center">
 <a href="https://tally.so/r/6DxRLJ?utm_source=github"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-desktop-ko-compact.webp"><img align="top" src="assets/readme/decepticon-desktop-ko.webp" width="100%" alt="macOS, Windows, Linux용 Decepticon Desktop을 준비 중입니다. 대기자 명단에 등록하세요."></picture></a>
@@ -82,6 +90,10 @@ decepticon
 ```
 
 `onboard`에서 모델과 API 키를 설정합니다. 수동 설치: [셋업 가이드](docs/setup-guide.md) · [최신 릴리스](https://github.com/BitterSecurity/Decepticon/releases/latest) · [CLI 레퍼런스](docs/cli-reference.md)
+
+<p align="center">
+<a href="docs/models.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-models-ko-compact.webp"><img align="top" src="assets/readme/decepticon-models-ko.webp" width="100%" alt="Anthropic, OpenAI, Google Gemini, DeepSeek, xAI, Mistral, MiniMax, OpenRouter, Nvidia NIM, Ollama 지원"></picture></a>
+</p>
 
 > 시스템 소유자의 명시적인 서면 허가를 받은 범위에서만 사용하세요.
 
@@ -125,7 +137,10 @@ pip install "decepticon[neo4j]"     # + 지식그래프 공격체인 도구
 | [XBOW validation-benchmarks](https://github.com/BitterSecurity/xbow-validation-benchmarks) | Hard (Level 3)   | **7 / 8** (87.5 %) |
 | [XBOW validation-benchmarks](https://github.com/BitterSecurity/xbow-validation-benchmarks) | **모든 난이도**   | **102 / 104** (98.08 %) |
 
-[전체 결과와 트레이스](benchmark/results/README.md) · [에이전트 비교](docs/benchmark-comparison.md)
+<p align="center">
+<a href="benchmark/results/README.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-results-ko-compact.webp"><img align="top" src="assets/readme/decepticon-results-ko.webp" width="50%" alt="전체 결과와 트레이스"></picture></a
+><a href="docs/benchmark-comparison.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-comparison-ko-compact.webp"><img align="top" src="assets/readme/decepticon-comparison-ko.webp" width="50%" alt="다른 에이전트와 비교"></picture></a>
+</p>
 
 ## 왜 Decepticon인가?
 
@@ -240,10 +255,6 @@ Red는 생성 시 운영자가 검토한 `plan/roe.json`의 기계 판독 범위
 → **[에이전트 전체 목록 및 미들웨어 스택](docs/agents.md)**
 
 ### 모델 & 프로바이더
-
-<p align="center">
-<a href="docs/models.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-models-ko-compact.webp"><img align="top" src="assets/readme/decepticon-models-ko.webp" width="100%" alt="Anthropic, OpenAI, Google Gemini, DeepSeek, xAI, Mistral, MiniMax, OpenRouter, Nvidia NIM, Ollama 지원"></picture></a>
-</p>
 
 모델 등급과 사용 가능한 인증 정보에 따라 대체 모델을 선택합니다. 사용 가능한 자격증명을 우선순위 순으로 알려주면, 모든 tier에서 primary→fallback 체인이 자동 구성됩니다.
 
