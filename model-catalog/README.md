@@ -10,8 +10,11 @@ price overrides remain explicit. See the dated verification document for the
 sources and measured scope. New metadata fields require local generator review.
 
 Run `uv run model-catalog/generate.py`, then
-`uv run model-catalog/generate.py --check` and
-`uv run model-catalog/test_catalog.py`. Commit the source and generated outputs.
+`uv run model-catalog/generate.py --check`,
+`uv run model-catalog/test_catalog.py` and
+`uv run model-catalog/test_refresh.py`. To refresh matched costs from a local
+LiteLLM map, run `uv run model-catalog/refresh.py --map <map>`. Commit the
+source and generated outputs.
 The CI drift check rejects edits made only to generated files. No provider network
 calls occur during generation or tests. Public metadata retains the existing
 baseline, and is not a fresh claim about provider availability or current prices.
@@ -50,17 +53,32 @@ Merging a catalog update does not publish a package or deploy a proxy. An update
 requires normal PR review and each product's established release process.
 
 LiteLLM's proxy fetches its latest cost map at startup, but these explicit OSS
-routes and metadata are a reviewed snapshot. The daily/manual Shared model catalog
-workflow fetches an immutable upstream map revision and opens a review PR when
-a directly matched route or candidate inventory changes, or when a matched
-model's upstream deprecation date enters a 30-day review window or becomes due.
-The report lists upcoming and past-due dates even when the upstream map has not
-changed. These dates are review signals:
-check each provider's current lifecycle documentation before changing a route.
-The upstream review report is not a runtime input. Reseller routes are not matched to a
-different provider's price, and neither new routes nor billing overrides are
-automatically admitted. Review provider docs, lifecycle, proxy compatibility,
-generated routes and exact-head CI before merging a proposed update.
+routes and metadata stay a reviewed snapshot. `generate.py` never fetches.
+The daily/manual Shared model catalog workflow fetches an immutable upstream
+map revision, then runs `uv run model-catalog/refresh.py --map <map>`.
+Refresh updates cost and token-limit fields on existing public records only
+when the LiteLLM key is a direct provider match and the record already stores
+that field. It leaves `mode`, capability flags, routing
+params, picker labels, overlay admission and local `pricing_*` notes unchanged.
+A record with a non-LiteLLM `pricing_source` keeps its cost fields. Reseller
+keys are not copied onto a different provider. An `xai/` cost-map entry is not
+treated as proof that a `grok-sub/` route is accepted, and refresh never writes
+`grok-sub/` records.
+
+If LiteLLM is unreachable or the map is invalid, refresh keeps the last known
+`catalog.json` and generated outputs. After a successful catalog write it runs
+`generate.py`. If generation fails, it restores the previous catalog and
+generated files.
+
+The same workflow still writes `upstream-review.json` and opens a review PR
+when the review report, catalog or generated outputs change. The report lists
+upcoming and past-due deprecation dates even when the upstream map has not
+changed. These dates are review signals: check each provider's current
+lifecycle documentation before changing a route. New routes and new providers
+are not automatically admitted. Review provider docs, lifecycle, proxy
+compatibility, generated routes and exact-head CI before merging a proposed
+update.
+
 Historical public records can remain in `catalog.json` for source review while
 the product overlay excludes a retired route from proxy and terminal outputs.
 

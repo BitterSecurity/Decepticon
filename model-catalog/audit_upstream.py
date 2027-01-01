@@ -29,6 +29,20 @@ DIRECT_PREFIXES = {
 }
 
 
+def direct_upstream_key(identity: str, upstream: dict) -> str | None:
+    """Return the LiteLLM map key only when the provider matches the catalog id."""
+    provider, bare = identity.split("/", 1)
+    return next(
+        (
+            name
+            for name in (identity, bare)
+            if isinstance(upstream.get(name), dict)
+            and upstream[name].get("litellm_provider") == provider
+        ),
+        None,
+    )
+
+
 def build_report(catalog: dict, upstream: dict, *, as_of: date | None = None) -> dict:
     as_of = as_of or datetime.now(timezone.utc).date()
     records = {}
@@ -37,16 +51,7 @@ def build_report(catalog: dict, upstream: dict, *, as_of: date | None = None) ->
     mapped_keys = set()
     for model in catalog["models"]:
         identity = model["id"]
-        provider, bare = identity.split("/", 1)
-        key = next(
-            (
-                name
-                for name in (identity, bare)
-                if isinstance(upstream.get(name), dict)
-                and upstream[name].get("litellm_provider") == provider
-            ),
-            None,
-        )
+        key = direct_upstream_key(identity, upstream)
         if key is None:
             continue
         mapped_keys.add(key)
