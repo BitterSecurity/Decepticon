@@ -86,6 +86,13 @@ logger = logging.getLogger(__name__)
 # Skills sources — role-specific
 # ─────────────────────────────────────────────────────────────────────
 
+# Roles whose shipped skill tree is not named after the role. Keep this
+# map limited to those mismatches so other roles keep ``{role}/``.
+SKILL_DIR_BY_ROLE: dict[str, str] = {
+    "postexploit": "post-exploit",
+    "cloud_hunter": "cloud",
+}
+
 
 def skills_sources_for(role: str) -> list[str]:
     """Default SkillsMiddleware ``sources`` list for an OSS role.
@@ -105,8 +112,13 @@ def skills_sources_for(role: str) -> list[str]:
     The fallback exists purely so the OSS 10 standard factories don't
     have to repeat ``[f"/skills/standard/{_ROLE}/", "/skills/shared/"]``
     each.
+
+    ``postexploit`` and ``cloud_hunter`` load ``post-exploit/`` and
+    ``cloud/`` via ``SKILL_DIR_BY_ROLE``; every other role still uses
+    ``/skills/standard/{role}/``.
     """
-    base = [f"/skills/standard/{role}/", "/skills/shared/", *benchmark_skill_sources()]
+    skill_dir = SKILL_DIR_BY_ROLE.get(role, role)
+    base = [f"/skills/standard/{skill_dir}/", "/skills/shared/", *benchmark_skill_sources()]
     return [*base, *load_plugin_skill_sources(role)]
 
 
@@ -542,6 +554,7 @@ __all__ = [
     # Framework-side helpers and factories (stay in framework because
     # they depend on langchain / langgraph / deepagents).
     "DEFAULT_SLOT_FACTORIES",
+    "SKILL_DIR_BY_ROLE",
     "SlotFactory",
     "skills_sources_for",
 ]

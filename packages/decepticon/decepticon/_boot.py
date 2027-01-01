@@ -42,9 +42,14 @@ def _oss_skill_sources_for(role: str) -> tuple[str, ...]:
     — plugin-contributed paths layer on top at agent-build time. We
     duplicate the baseline here so ``RoleRegistry`` carries the
     audit-time view that matches what the runtime actually loads
-    (closes spec §8 gap #2).
+    (closes spec §8 gap #2). The role-to-directory map is imported
+    from that module so ``postexploit`` and ``cloud_hunter`` resolve
+    to the shipped ``post-exploit/`` and ``cloud/`` trees.
     """
-    return (f"/skills/standard/{role}/", "/skills/shared/")
+    from decepticon.agents.middleware_slots import SKILL_DIR_BY_ROLE
+
+    skill_dir = SKILL_DIR_BY_ROLE.get(role, role)
+    return (f"/skills/standard/{skill_dir}/", "/skills/shared/")
 
 
 def _register_oss_roles() -> None:

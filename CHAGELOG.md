@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed v2.2.3 compatible patch for [#2273](https://github.com/BitterSecurity/Decepticon/issues/2273): map `postexploit` and `cloud_hunter` to the shipped `post-exploit/` and `cloud/` skill directories so those roles can load the skills their prompts already name. Plugin and benchmark skill sources stay appended. Other roles keep their existing directories. No release or deployment.
+
 - Proposed keeping cancellation error bodies out of the terminal and clarifying that background activity may continue ([PR #2306](https://github.com/BitterSecurity/Decepticon/pull/2306)).
 
 - Proposed distinguishing a rollback request from a local-only stop in the CLI ([#2286](https://github.com/BitterSecurity/Decepticon/pull/2286)).
