@@ -91,7 +91,7 @@ inside the running `langgraph` container.
 Desktop preview is a separate path:
 
 ```text
-Tauri clients/desktop
+Tauri desktop (private repository)
   -> work_server (Rust)
   -> SQLite $DECEPTICON_HOME/state/engagements/index.sqlite
   -> optional Quantum intake when a model route and OpenShell runtime
@@ -152,7 +152,7 @@ runtime alive.
 | `decepticon mcp` / `mcp serve` | Go launcher exec into `langgraph` | Thin MCP client of the Rust backend | External coding agents | required |
 | Python MCP `decepticon.mcp_server` | Python in the agent-server container | Conditional A3 port | `decepticon mcp serve` | required |
 | Headless `python -m decepticon.cli` | Python | Conditional A3 port | CI, Compose resumer, operators | required |
-| Desktop Tauri `clients/desktop` | Tauri + `work-api.ts` | Thin desktop on the shared Engagement contract | Windows/macOS app | required for the desktop product |
+| Desktop Tauri (private repository) | Tauri + `work-api.ts` | Thin desktop on the shared Engagement contract | Windows/macOS app | required for the desktop product |
 | Desktop `work_server` | Rust `runtime/quantum-agent` binary | Same process family; Work tables move to Postgres at A4 | Tauri host, local attach | preview today; required for desktop |
 | `decepticon-quantum-local` | Rust read-only local CLI | Client of the Quantum server | Local diagnostics | preview |
 | `clients/shared/streaming` | TypeScript streaming helpers | Same client helpers | Ink TUI | required |

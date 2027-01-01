@@ -87,7 +87,7 @@ function Resolve-Version {
 }
 
 # ── SHA-256 helpers ──────────────────────────────────────────────────
-function Get-Sha256 { param($Path) (Get-FileHash -Algorithm SHA256 -Path $Path).Hash.ToLower() }
+function Get-Sha256 { param($Path) (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash.ToLower() }
 
 function Test-SkipVerify { $env:DECEPTICON_SKIP_VERIFY -eq '1' }
 
@@ -161,7 +161,7 @@ function Assert-AssetSignature {
         } catch {
             $ok = $false
         }
-        Remove-Item $bundle -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $bundle -ErrorAction SilentlyContinue
         if (-not $ok) {
             if ($usedContainer -and (Test-SkipVerify)) { Write-SkipVerify; return }
             Write-Err "Sigstore verification failed for $Name. Refusing to continue."
@@ -170,7 +170,7 @@ function Assert-AssetSignature {
         Write-Info "Verified Sigstore bundle for $Name."
         return
     }
-    Remove-Item $bundle -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $bundle -ErrorAction SilentlyContinue
     if (Test-VersionAtLeast $Version '2.3.0') {
         Write-Err "v$Version must publish $Name.bundle. Refusing an unsigned release."
         if (Test-SkipVerify) { Write-SkipVerify; return }
@@ -227,7 +227,7 @@ function Install-LauncherBinary {
             Invoke-WebRequest -Uri "$ReleaseBase/v$Version/checksums.txt" -OutFile $sumsPath
             Assert-AssetSignature 'checksums.txt' $sumsPath $Version
             $expected = $null
-            foreach ($line in Get-Content $sumsPath) {
+            foreach ($line in Get-Content -LiteralPath $sumsPath) {
                 $p = $line -split '\s+', 2 | Where-Object { $_ }
                 if ($p.Count -eq 2 -and $p[1].Trim() -eq $binaryName) { $expected = $p[0].Trim() }
             }
@@ -320,13 +320,13 @@ function Main {
             exit 1
         }
         Write-Info 'Verifying configuration files against release manifest...'
-        foreach ($line in Get-Content $manifestPath) {
+        foreach ($line in Get-Content -LiteralPath $manifestPath) {
             $parts = $line -split '\s+', 2 | Where-Object { $_ }
             if ($parts.Count -ne 2) { continue }
             $target = Join-Path $installDir ($parts[1].Trim())
-            if (Test-Path $target) { Assert-Sha256 $target $parts[0].Trim() $parts[1].Trim() }
+            if (Test-Path -LiteralPath $target) { Assert-Sha256 $target $parts[0].Trim() $parts[1].Trim() }
         }
-        Remove-Item $manifestPath -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $manifestPath -ErrorAction SilentlyContinue
     }
     Write-Success 'Configuration files downloaded.'
 

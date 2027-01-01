@@ -295,7 +295,7 @@ Red는 생성 시 운영자가 검토한 `plan/roe.json`의 기계 판독 범위
 
 1. **Decepticon을 Rust로 이식.** 진행 중입니다. 설치 가능한 릴리스는 여전히 Python CLI와 Compose 스택입니다. 현재 `main`의 Compose는 Quantum 이미지를 사용합니다.
 2. **에이전트 런타임을 Quantum Agent로 이전.** Rust 이식과 같은 컷오버입니다. 두 번째 재작성이 아닙니다. [v3.0.0 동등성 게이트](https://github.com/BitterSecurity/Decepticon/issues/1254)로 추적합니다. 배포된 `v2.2.2`는 Python LangGraph를 사용합니다. 전환 완료 여부는 [검증 현황](docs/v3-parity.md)에서 확인할 수 있습니다.
-3. **데스크톱 앱 출시.** `clients/desktop`의 Tauri 워크 셸은 Rust `work_server`에 붙습니다. 인스톨러에 없습니다. 현재 OSS 런타임은 그 셸에서 intake 턴에 응답하거나 실행을 승인하지 않습니다.
+3. **데스크톱 앱 출시.** 데스크톱 앱은 비공개로 개발하며 설치 파일만 공개할 예정입니다. Rust 작업 서비스는 오픈소스로 유지합니다.
 4. **모바일 앱 출시.** 공개 트리에서 시작되지 않았습니다. `clients/mobile`도, 모바일 저장소도 없습니다.
 5. **Decepticon과 AutoBot 통합.** 비인간, AI 네이티브 보안 시스템입니다. 메커니즘은 일회성 보고서가 아니라 지속적인 공방 상호작용입니다. [AutoBot](https://github.com/BitterSecurity/AutoBot)은 별도의 프리릴리스 프로젝트입니다. Quantum의 `autobot` 등록은 조건부이며 실제 모델을 사용한 검증이 남아 있습니다 ([#1301](https://github.com/BitterSecurity/Decepticon/issues/1301)).
 

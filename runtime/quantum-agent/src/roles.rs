@@ -266,15 +266,12 @@ mod tests {
     use std::collections::BTreeSet;
 
     #[test]
-    fn standard_roster_covers_python_top_level_graph_ids() {
-        let source: serde_json::Value =
-            serde_json::from_str(include_str!("../../../langgraph.json")).unwrap();
-        let expected: BTreeSet<_> = source["graphs"]
-            .as_object()
-            .unwrap()
-            .keys()
-            .map(String::as_str)
+    fn standard_roster_covers_quantum_standard_graph_ids() {
+        let expected: BTreeSet<_> = crate::runtime_bundles::STANDARD_GRAPH_IDS
+            .iter()
+            .copied()
             .collect();
+        assert_eq!(expected.len(), 21);
         let roster = builtin_roster();
         let mut actual: BTreeSet<_> = for_parent(&roster.specs, "decepticon", &["standard"])
             .into_iter()
