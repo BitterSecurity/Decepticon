@@ -17,11 +17,12 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed fixing LiteLLM baseline startup and proxy-aware OAuth requests ([PR #2346](https://github.com/BitterSecurity/Decepticon/pull/2346)).
+- Changelog sync review for v3 startup and public dependency checks ([PR #2349](https://github.com/BitterSecurity/Decepticon/pull/2349)).
+- Merged fixing LiteLLM baseline startup and proxy-aware OAuth requests ([PR #2346](https://github.com/BitterSecurity/Decepticon/pull/2346)).
 - Merged checks that reject missing file contents and mismatched paths before confirming an artifact transfer ([PR #2342](https://github.com/BitterSecurity/Decepticon/pull/2342)).
 - Merged recovery checks for interrupted registry writes and protection against rewriting unchanged registries or damaged committed snapshots ([PR #2343](https://github.com/BitterSecurity/Decepticon/pull/2343)).
 - Changelog sync review for registry recovery and transfer checks ([PR #2345](https://github.com/BitterSecurity/Decepticon/pull/2345)).
-- Proposed checking public dependency manifests for desktop references ([PR #2347](https://github.com/BitterSecurity/Decepticon/pull/2347)).
+- Merged checking public dependency manifests for desktop references ([PR #2347](https://github.com/BitterSecurity/Decepticon/pull/2347)).
 - fix\(storage\): recover truncated snapshots and merge shared 2.2.x registries ([PR #2317](https://github.com/BitterSecurity/Decepticon/pull/2317)).
 - fix\(llm\): surface Claude OAuth refusals as content\_filter on 2.2.x ([PR #2327](https://github.com/BitterSecurity/Decepticon/pull/2327)).
 - docs: end general support for the legacy OSS web dashboard on 2.2.x ([PR #2332](https://github.com/BitterSecurity/Decepticon/pull/2332)).
