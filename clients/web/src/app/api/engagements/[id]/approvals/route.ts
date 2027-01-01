@@ -1,6 +1,7 @@
 import { requireAuth, AuthError } from "@/lib/auth-bridge";
 import { prisma } from "@/lib/prisma";
 import { isValidEngagementSlug } from "@/lib/engagement-slug";
+import { trustedApprovalsDir } from "@/lib/trusted-state";
 import { NextRequest, NextResponse } from "next/server";
 import * as fs from "fs/promises";
 import * as path from "path";
@@ -31,8 +32,9 @@ interface ApprovalRequest {
 const ACTIONS = new Set(["allow", "deny", "redirect"]);
 
 function workspaceFor(name: string) {
+  const trusted = trustedApprovalsDir(name);
   const WORKSPACE = process.env.WORKSPACE_PATH ?? path.join(process.env.HOME ?? "", ".decepticon", "workspace");
-  const dir = path.join(WORKSPACE, name, "approvals");
+  const dir = trusted ?? path.join(WORKSPACE, name, "approvals");
   return {
     dir,
     requests: path.join(dir, "requests.jsonl"),

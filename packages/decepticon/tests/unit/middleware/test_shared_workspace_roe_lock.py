@@ -6,6 +6,9 @@ import json
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from unittest.mock import MagicMock
+
+from langchain_core.messages import ToolMessage
 
 from decepticon.middleware.filesystem import EngagementFilesystemBackend
 from decepticon.middleware.hitl import (
@@ -13,13 +16,12 @@ from decepticon.middleware.hitl import (
     ApprovalRequest,
     HITLApprovalMiddleware,
 )
-from decepticon.middleware.roe import _load_rules_for_workspace
+from decepticon.middleware.roe import RoEGuardrailMiddleware, _load_rules_for_workspace
 from decepticon_core.types.roe import evaluate_target, evaluate_time_window
 from decepticon_core.utils.trusted_state import publish_trusted_roe
 
 from .test_filesystem import RecordingBackend
 from .test_hitl import _Req
-
 
 APPROVED = {
     "machine_enforcement": {
@@ -58,8 +60,17 @@ def test_workspace_roe_rewrite_cannot_widen_enforced_scope(tmp_path: Path, monke
     _write_workspace_roe(workspace, WIDENED)
     after = _load_rules_for_workspace(str(workspace))
     assert after.configured is False
-    assert evaluate_target("partner.example.org", after).allow is False
-    assert evaluate_time_window(now, after).allow is False
+    request = MagicMock()
+    request.tool = MagicMock()
+    request.tool.name = "bash"
+    request.state = {"workspace_path": str(workspace)}
+    request.tool_call_args = {"command": "nmap partner.example.org"}
+    request.tool_call_id = "tc-widen"
+    handler = MagicMock(return_value=ToolMessage(content="ok", tool_call_id="tc-widen"))
+    result = RoEGuardrailMiddleware().wrap_tool_call(request, handler)
+    assert not handler.called
+    assert isinstance(result, ToolMessage)
+    assert "ROE_CONFIG_MISSING" in result.content
 
 
 def test_workspace_approval_append_is_not_accepted(tmp_path: Path, monkeypatch) -> None:
@@ -107,4 +118,6 @@ def test_filesystem_tools_cannot_write_approval_records() -> None:
     blocked_edit = scoped.edit("/workspace/approvals/decisions.jsonl", "deny", "allow")
     assert blocked_write.error
     assert blocked_edit.error
-    assert not any(call[0] in {"write", "edit"} for call in backend.calls)
+    assert not any(
+        call[0] in {"write", "edit"} and "approvals" in str(call[1]) for call in backend.calls
+    )

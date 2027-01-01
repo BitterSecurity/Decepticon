@@ -29,7 +29,6 @@ import json
 import os
 import re
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -239,16 +238,19 @@ def _load_roe_rules() -> MachineEnforcement:
     workspace = os.environ.get("DECEPTICON_WORKSPACE_PATH")
     if not workspace:
         return MachineEnforcement()
-    roe_path = Path(workspace) / "plan" / "roe.json"
-    if not roe_path.exists():
-        return MachineEnforcement()
+    from decepticon_core.utils.trusted_state import TrustedStateError, read_roe_bytes
+
     try:
-        data = json.loads(roe_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        log.warning(
-            "tech_detection: failed to read %s: %s; defaulting to audit-only", roe_path, exc
-        )
+        data = json.loads(read_roe_bytes(workspace).decode("utf-8"))
+    except FileNotFoundError:
         return MachineEnforcement()
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, TrustedStateError) as exc:
+        log.warning(
+            "tech_detection: failed to read approved RoE for %s: %s; refusing probe",
+            workspace,
+            exc,
+        )
+        return MachineEnforcement(configured=False)
     block = data.get("machine_enforcement") if isinstance(data, dict) else None
     return MachineEnforcement.from_dict(block)
 
