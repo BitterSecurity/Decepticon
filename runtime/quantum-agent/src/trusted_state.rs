@@ -62,6 +62,20 @@ fn directory_from_values(
     if !root.trim().is_empty() && !Path::new(root.trim()).is_absolute() {
         return Err("Trusted state root must be absolute".into());
     }
+    if !bound.is_empty() {
+        if !valid_label(bound) {
+            return Err("Invalid DECEPTICON_RUNTIME_ENGAGEMENT for trusted state".into());
+        }
+        if root.trim().is_empty() && explicit.trim().is_empty() {
+            return Err("Launcher-bound engagement requires host-owned trusted state".into());
+        }
+        if let Ok(relative) = workspace.strip_prefix("/workspace")
+            && !relative.as_os_str().is_empty()
+            && relative != Path::new(bound)
+        {
+            return Err("Workspace does not match the launcher engagement".into());
+        }
+    }
     if !explicit.trim().is_empty() {
         if !Path::new(explicit.trim()).is_absolute() {
             return Err("Trusted state directory must be absolute".into());
@@ -71,11 +85,8 @@ fn directory_from_values(
     if root.trim().is_empty() {
         return Ok(None);
     }
-    let key = if !bound.trim().is_empty() {
-        if !valid_label(bound.trim()) {
-            return Err("Invalid DECEPTICON_RUNTIME_ENGAGEMENT for trusted state".into());
-        }
-        bound.trim().to_owned()
+    let key = if !bound.is_empty() {
+        bound.to_owned()
     } else {
         let name = workspace.to_string_lossy().replace('\\', "/");
         let name = name.trim_end_matches('/');
@@ -236,6 +247,28 @@ mod tests {
         );
         assert!(directory_from_values(Path::new("/workspace"), "", root, "").is_err());
         assert!(directory_from_values(Path::new("/workspace"), "", root, "../other").is_err());
+    }
+
+    #[test]
+    fn launcher_binding_cannot_use_workspace_only_authority() {
+        let workspace = Path::new("/workspace");
+        assert!(directory_from_values(workspace, "", "", "eng-a").is_err());
+        assert!(
+            roe_bytes_with_values(workspace, "", "", "eng-a", &|_| {
+                panic!("workspace-only approval must not be read")
+            })
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn bound_engagement_rejects_other_workspace_labels() {
+        let root = tempfile::tempdir().unwrap();
+        let root = root.path().to_str().unwrap();
+        let workspace = Path::new("/workspace/eng-b");
+        assert!(directory_from_values(workspace, "", root, "eng-a").is_err());
+        assert!(directory_from_values(workspace, root, "", "eng-a").is_err());
+        assert!(directory_from_values(workspace, "", root, "eng-b").is_ok());
     }
 
     #[test]

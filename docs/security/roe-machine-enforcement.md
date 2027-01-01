@@ -108,8 +108,10 @@ one-time transition; the operator must run an interactive start first.
 Host-only library deployments outside Compose must configure
 ``DECEPTICON_TRUSTED_STATE_ROOT`` (or the per-engagement
 ``DECEPTICON_TRUSTED_STATE_DIR``) to enable the same binding.
-An explicitly empty or relative trusted-state path is rejected; only an
-unset setting selects legacy workspace-only reads. RoE reads require a
+An explicitly empty or relative trusted-state path is rejected. A launcher-bound
+process requires host-owned state and rejects a conflicting workspace label.
+Only unbound processes with both location settings absent retain legacy
+workspace-only reads. RoE reads require a
 regular file and reject symlinks and FIFOs before reading. The launcher,
 Python trusted-state reader, and TUI limit RoE input to 1 MiB;
 oversized files are refused rather than loaded into memory.
