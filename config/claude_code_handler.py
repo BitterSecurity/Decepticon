@@ -688,7 +688,8 @@ class ClaudeCodeCustomHandler(CustomLLM):
             message["content"] = response_text
         else:
             message["content"] = None
-        if tool_calls:
+        stop_reason = data.get("stop_reason", "end_turn")
+        if tool_calls and stop_reason == "tool_use":
             message["tool_calls"] = tool_calls
 
         usage_data = data.get("usage") or {}
@@ -703,7 +704,6 @@ class ClaudeCodeCustomHandler(CustomLLM):
         prompt_tokens = input_tokens + cache_creation_tokens + cache_read_tokens
 
         # Map finish_reason: tool_use → tool_calls (OpenAI convention)
-        stop_reason = data.get("stop_reason", "end_turn")
         if stop_reason == "tool_use":
             finish_reason = "tool_calls"
         else:
@@ -1028,7 +1028,8 @@ class _AnthropicSseAccumulator:
         # index → in-flight tool_use block (Anthropic streams its arguments as
         # `input_json_delta` fragments that only parse once concatenated).
         self._tool_blocks: dict[int, dict[str, Any]] = {}
-        self._tool_count = 0
+        # A completed block can still belong to a refused or interrupted response.
+        self._pending_calls: list[dict[str, Any]] = []
         self._stop_reason = ""
         self._stop_details: dict[str, Any] | None = None
         self._finished = False
@@ -1051,7 +1052,7 @@ class _AnthropicSseAccumulator:
     def close(self) -> list[dict[str, Any]]:
         if self._finished:
             return []
-        return [self._final_chunk()]
+        return self._finish(complete=False)
 
     # ── internals ────────────────────────────────────────────────────
     def _dispatch(self, event: dict[str, Any]) -> list[dict[str, Any]]:
@@ -1089,8 +1090,7 @@ class _AnthropicSseAccumulator:
             return []
 
         if kind == "message_stop":
-            self._finished = True
-            return [self._final_chunk()]
+            return self._finish(complete=True)
 
         # ping / error / unknown event types carry no chunk.
         return []
@@ -1135,12 +1135,12 @@ class _AnthropicSseAccumulator:
                 "id": block["id"],
                 "type": "function",
                 "function": {"name": block["name"], "arguments": arguments},
-                "index": self._tool_count,
+                "index": len(self._pending_calls),
             },
             "usage": None,
         }
-        self._tool_count += 1
-        return [chunk]
+        self._pending_calls.append(chunk)
+        return []
 
     def _absorb_usage(self, usage: Any) -> None:
         if not isinstance(usage, dict):
@@ -1160,9 +1160,11 @@ class _AnthropicSseAccumulator:
             self._usage["prompt_tokens"] + self._usage["completion_tokens"]
         )
 
-    def _final_chunk(self) -> dict[str, Any]:
+    def _finish(self, *, complete: bool) -> list[dict[str, Any]]:
         self._finished = True
-        if self._tool_count:
+        calls = self._pending_calls if complete and self._stop_reason == "tool_use" else []
+        self._pending_calls = []
+        if calls:
             finish_reason = "tool_calls"
         else:
             finish_reason = _map_stop_reason(self._stop_reason) if self._stop_reason else "stop"
@@ -1176,7 +1178,7 @@ class _AnthropicSseAccumulator:
         }
         if self._stop_details is not None:
             chunk["provider_specific_fields"] = {"stop_details": self._stop_details}
-        return chunk
+        return [*calls, chunk]
 
 
 def _anthropic_sse_to_chunks(lines: Iterable[str]) -> Iterator[dict[str, Any]]:

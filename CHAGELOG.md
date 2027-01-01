@@ -23,6 +23,7 @@ dated version section and add a comparison link.
 - feat\(quantum\): port unattached exploit\_search ToolRef ([PR #2299](https://github.com/BitterSecurity/Decepticon/pull/2299)).
 - fix\(privacy\): suppress cancellation error bodies and clarify pending activity on 2.2.x ([PR #2306](https://github.com/BitterSecurity/Decepticon/pull/2306)).
 - Merged keeping cancellation error bodies out of the terminal and clarifying that background activity may continue ([PR #2305](https://github.com/BitterSecurity/Decepticon/pull/2305)).
+- Proposed withholding pending calls when a provider refuses a response or a stream ends before confirmation ([PR #2333](https://github.com/BitterSecurity/Decepticon/pull/2333)).
 
 - fix\(config\): reject template endpoints and keys on 2.2.x ([PR #2298](https://github.com/BitterSecurity/Decepticon/pull/2298)).
 - fix\(launcher\): keep Auth Methods readable on dark terminals in 2.2.x ([PR #2296](https://github.com/BitterSecurity/Decepticon/pull/2296)).
