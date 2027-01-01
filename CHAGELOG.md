@@ -17,10 +17,11 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed updating the TUI test dependency @testing-library/react to 16.3.3 to avoid nested act calls during event dispatch. No runtime change or migration is required ([PR #2400](https://github.com/BitterSecurity/Decepticon/pull/2400)).
+- Changelog sync review for archive consistency and TUI tests ([PR #2402](https://github.com/BitterSecurity/Decepticon/pull/2402)).
+- Merged the TUI test dependency update to @testing-library/react 16.3.3 to avoid nested act calls during event dispatch. No runtime change or migration is required ([PR #2400](https://github.com/BitterSecurity/Decepticon/pull/2400)).
 - Changelog sync review for offline archive source checks ([PR #2399](https://github.com/BitterSecurity/Decepticon/pull/2399)).
 - Merged optional source UUID checks for offline document snapshots and restored archives ([PR #2398](https://github.com/BitterSecurity/Decepticon/pull/2398)).
-- Proposed checking document bytes, count and optional source in one database snapshot to prevent false verification during concurrent updates ([PR #2401](https://github.com/BitterSecurity/Decepticon/pull/2401)).
+- Merged a single-snapshot check of document bytes, count and optional source to prevent false verification during concurrent updates ([PR #2401](https://github.com/BitterSecurity/Decepticon/pull/2401)).
 - Changelog sync review for package privacy and dependency integrity ([PR #2397](https://github.com/BitterSecurity/Decepticon/pull/2397)).
 - Changelog sync review for the Quantum release build correction ([PR #2395](https://github.com/BitterSecurity/Decepticon/pull/2395)).
 - Merged native amd64 and arm64 Quantum release image builds with locked Cargo download caches and Git CLI fetches ([PR #2385](https://github.com/BitterSecurity/Decepticon/pull/2385)).
