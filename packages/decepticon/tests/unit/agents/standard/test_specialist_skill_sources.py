@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from decepticon.agents import middleware_slots
 from decepticon.agents.standard import (
     ad_operator,
     contract_auditor,
@@ -79,3 +80,44 @@ def test_specialist_role_named_skill_dir_does_not_exist(module):
 def test_specialist_skill_sources_all_resolve_on_disk(module):
     for source in module._SKILL_SOURCES:
         assert _resolve(source).is_dir()
+
+
+# Standard roles that pass no explicit ``skill_sources`` and rely on
+# ``skills_sources_for(role)``.
+_DEFAULT_SOURCE_ROLES = [
+    "analyst",
+    "cloud_hunter",
+    "decepticon",
+    "exploit",
+    "postexploit",
+    "recon",
+    "reverser",
+    "soundwave",
+]
+
+
+@pytest.mark.parametrize("role", _DEFAULT_SOURCE_ROLES)
+def test_default_role_sources_resolve_to_shipped_skills(role, monkeypatch):
+    monkeypatch.setattr(middleware_slots, "load_plugin_skill_sources", lambda _role: [])
+    for source in middleware_slots.skills_sources_for(role):
+        resolved = _resolve(source)
+        assert resolved.is_dir(), f"{role}: {source} does not exist"
+        assert any(resolved.rglob("SKILL.md")), f"{role}: {source} ships no skill"
+
+
+@pytest.mark.parametrize(
+    ("role", "expected_standard_dir"),
+    [
+        ("cloud_hunter", "/skills/standard/cloud/"),
+        ("postexploit", "/skills/standard/post-exploit/"),
+    ],
+)
+def test_renamed_role_directory_keeps_plugin_sources(role, expected_standard_dir, monkeypatch):
+    monkeypatch.setattr(
+        middleware_slots, "load_plugin_skill_sources", lambda _role: ["/skills/vendor/"]
+    )
+    assert middleware_slots.skills_sources_for(role) == [
+        expected_standard_dir,
+        "/skills/shared/",
+        "/skills/vendor/",
+    ]
