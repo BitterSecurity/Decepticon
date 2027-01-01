@@ -7,12 +7,18 @@ COPY runtime/quantum-agent/ runtime/quantum-agent/
 COPY runtime/python-checkpoint-migrate/ runtime/python-checkpoint-migrate/
 ENV CARGO_BUILD_JOBS=2
 ENV CARGO_TARGET_DIR=/app/runtime/quantum-agent/target
+# Git CLI can fetch the pinned OpenShell commit even when Cargo's libgit2
+# transport reports that the reachable revision is missing on fresh builders.
+ENV CARGO_NET_GIT_FETCH_WITH_CLI=true
 
-# Registry and Git downloads are cached. Compiled targets stay inside this
+# Registry and Git downloads are cached. Lock the shared download caches because
+# the multi-platform release build runs amd64 and arm64 at the same time; Cargo
+# can otherwise observe an incomplete Git clone of openshell-sdk.
+# Compiled targets stay inside this
 # source-specific build layer: a shared target cache can reuse a binary built
 # from another worktree when its copied files have older mtimes.
-RUN --mount=type=cache,target=/usr/local/cargo/registry,id=quantum-agent-cargo-registry \
-    --mount=type=cache,target=/usr/local/cargo/git,id=quantum-agent-cargo-git \
+RUN --mount=type=cache,target=/usr/local/cargo/registry,id=quantum-agent-cargo-registry,sharing=locked \
+    --mount=type=cache,target=/usr/local/cargo/git,id=quantum-agent-cargo-git,sharing=locked \
     cargo build --locked --release \
       --manifest-path runtime/quantum-agent/Cargo.toml \
       --bin server --bin time_window_resume --bin decepticon-mcp \
