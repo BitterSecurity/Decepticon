@@ -6,6 +6,9 @@ identifier-masked objectives, reasoning, commands, and observations. You can
 turn it off during setup or anytime afterward. Sensitive context can remain
 even after identifier masking.
 
+The opt-out applies to Decepticon usage telemetry. Requests to your model
+provider and optional LangSmith tracing have separate settings.
+
 ## TL;DR
 
 - **Basic preselected in interactive CLI launcher setup (opt-out).** Accepting the default writes
@@ -32,7 +35,7 @@ even after identifier masking.
   `off` until you can answer. Setting `DECEPTICON_TELEMETRY=basic` again
   before that answer does not count as consent. The next start without a
   terminal sets `off` again.
-- **Nothing is sent** without a `DECEPTICON_TELEMETRY_ENDPOINT` (shipped in the launcher's
+- **No usage telemetry is sent** without a `DECEPTICON_TELEMETRY_ENDPOINT` (shipped in the launcher's
   `.env` template; backfilled into existing installs on update).
 - **Preview structural events:** `decepticon-cli telemetry preview` shows
   a local sample even when sharing is off. It sends nothing. The sample
@@ -63,7 +66,7 @@ sensitive engagements, turn sharing off before starting.
 | `DECEPTICON_TELEMETRY=off\|basic` | CLI launcher template defaults to `basic`; fresh Desktop bootstrap and repository template default to `off`. Legacy `research` resolves to `basic` in current source. |
 | `DO_NOT_TRACK=1` | standard kill switch — forces `off` |
 | `BENCHMARK_MODE=1` | forces `off` — benchmark prompts are harness-generated, not user activity |
-| `DECEPTICON_TELEMETRY_ENDPOINT=<url>` | gateway URL; unset ⇒ nothing is sent |
+| `DECEPTICON_TELEMETRY_ENDPOINT=<url>` | gateway URL for usage telemetry. An unset or empty URL stops telemetry delivery. |
 | `decepticon-cli telemetry status` | show resolved mode / endpoint / anonymous id |
 | `decepticon-cli telemetry preview` | show sample structural events without sending them |
 | `decepticon-cli telemetry off` | save an opt-out that overrides the environment |
@@ -76,9 +79,9 @@ locally to see whether sharing is active. Keep the output private.
 
 ## What is collected
 
-Two consent modes map to the data that leaves the machine:
+Decepticon has two usage telemetry modes.
 
-- **`off`:** nothing is sent.
+- **`off`:** Decepticon sends no usage telemetry.
 
 - **`basic`:** structural ground truth plus the reasoning corpus.
 
