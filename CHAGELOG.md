@@ -77,6 +77,7 @@ dated version section and add a comparison link.
 - Merged comparing release image names across build matrices, candidate records and the stable channel, and correcting the OpenShell gateway inventory in the release checklist ([PR #2254](https://github.com/BitterSecurity/Decepticon/pull/2254)).
 - Merged counting Python telemetry export failures locally without logging private exception messages ([PR #2280](https://github.com/BitterSecurity/Decepticon/pull/2280)).
 - Merged removing the host daemon socket and Docker clients from the CLI service ([PR #2292](https://github.com/BitterSecurity/Decepticon/pull/2292)).
+- Proposed documenting shared workspace publication and recovery checks for migration ([PR #2341](https://github.com/BitterSecurity/Decepticon/pull/2341)).
 - Merged rejecting conflicting or discarded scope exclusions before either saved copy can change ([PR #2287](https://github.com/BitterSecurity/Decepticon/pull/2287)).
 - Proposed preserving independent Python registry entries across local writers and rejecting view collisions before publication ([PR #2340](https://github.com/BitterSecurity/Decepticon/pull/2340)).
 - Merged rejecting stale registry replacements before altering published files ([PR #2297](https://github.com/BitterSecurity/Decepticon/pull/2297)).
