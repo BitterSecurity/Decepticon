@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed keeping 2.2.x cancel delivery alive after the idle timeout and leaving cancel/timeout unconfirmed while leftover work continues ([PR #2335](https://github.com/BitterSecurity/Decepticon/pull/2335)).
+
 - Proposed keeping cancellation error bodies out of the terminal and clarifying that background activity may continue ([PR #2306](https://github.com/BitterSecurity/Decepticon/pull/2306)).
 
 - Proposed distinguishing a rollback request from a local-only stop in the CLI ([#2286](https://github.com/BitterSecurity/Decepticon/pull/2286)).
