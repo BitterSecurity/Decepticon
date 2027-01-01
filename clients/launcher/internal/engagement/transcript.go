@@ -197,22 +197,23 @@ func FetchThreadState(ctx context.Context, client *http.Client, baseURL, threadI
 	var payload struct {
 		Checkpoint       *checkpointRef `json:"checkpoint"`
 		ParentCheckpoint *checkpointRef `json:"parent_checkpoint"`
-		Values           struct {
-			EngagementName string       `json:"engagement_name"`
-			Messages       []rawMessage `json:"messages"`
-			PlanRevision   int          `json:"plan_revision"`
+		Values           *struct {
+			EngagementName string        `json:"engagement_name"`
+			Messages       []*rawMessage `json:"messages"`
+			PlanRevision   int           `json:"plan_revision"`
 			// WorkflowSnapshot is persisted as a JSON string in some graphs
 			// and as an object in others — capture it raw and only check
 			// presence (measured live: it is a string).
 			WorkflowSnapshot json.RawMessage `json:"workflow_snapshot"`
 		} `json:"values"`
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
+	const maxState = 32 << 20
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxState+1))
 	if err != nil {
 		return nil, err
 	}
-	if err := json.Unmarshal(body, &payload); err != nil {
-		return nil, fmt.Errorf("thread state reply: %w", err)
+	if len(body) > maxState || json.Unmarshal(body, &payload) != nil || payload.Values == nil {
+		return nil, fmt.Errorf("invalid or incomplete thread state reply")
 	}
 	// Empty and older states may omit references. Never attribute a
 	// conflicting checkpoint to the ID supplied by the caller.
@@ -228,6 +229,12 @@ func FetchThreadState(ctx context.Context, client *http.Client, baseURL, threadI
 		HasWorkflowPlan: len(payload.Values.WorkflowSnapshot) > 0 && string(payload.Values.WorkflowSnapshot) != "null",
 	}
 	for _, m := range payload.Values.Messages {
+		if m == nil {
+			return nil, fmt.Errorf("invalid saved message")
+		}
+		if m.AdditionalKwargs.Internal {
+			continue
+		}
 		state.Messages = append(state.Messages, TranscriptMessage{Role: m.Type, Content: m.renderedText()})
 	}
 	return state, nil
@@ -236,8 +243,11 @@ func FetchThreadState(ctx context.Context, client *http.Client, baseURL, threadI
 // rawMessage tolerates both content shapes the graph persists — a plain
 // string and the provider-style part list.
 type rawMessage struct {
-	Type    string          `json:"type"`
-	Content json.RawMessage `json:"content"`
+	Type             string          `json:"type"`
+	Content          json.RawMessage `json:"content"`
+	AdditionalKwargs struct {
+		Internal bool `json:"decepticon_internal"`
+	} `json:"additional_kwargs"`
 }
 
 func (m rawMessage) renderedText() string {
