@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed distinguishing incomplete CLI history searches from confirmed missing records and rejecting contradictory empty pages ([PR #2427](https://github.com/BitterSecurity/Decepticon/pull/2427)).
 - Changelog sync review for saved session pagination ([PR #2426](https://github.com/BitterSecurity/Decepticon/pull/2426)).
 - Merged rejecting incomplete session lists when page data disagrees with server pagination headers ([PR #2425](https://github.com/BitterSecurity/Decepticon/pull/2425)).
 - Changelog sync review for archive input checks ([PR #2424](https://github.com/BitterSecurity/Decepticon/pull/2424)).
