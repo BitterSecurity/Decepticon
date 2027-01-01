@@ -25,6 +25,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
+mod calendar;
 mod target_schema;
 
 // Published Decepticon v2.2.2 image sha256:dfebfd8b01cab108abd66ce83b0ba30c4fbc43d3334b53c3504021f6640811cb,
@@ -2732,8 +2733,11 @@ fn seed_timestamp(value: Option<&PickleValue>, name: &str) -> io::Result<String>
             "malformed ops system assistant {name}"
         )));
     };
-    quantum_agent_api::crons::parse_iso(text)
-        .ok_or_else(|| decode_error(format!("malformed ops system assistant {name}")))?;
+    quantum_agent_api::crons::parse_iso(text).ok_or_else(|| {
+        decode_error(format!(
+            "malformed ops system assistant {name}: expected RFC 3339 with Z or a whole-minute offset"
+        ))
+    })?;
     Ok(text.clone())
 }
 
@@ -3502,29 +3506,18 @@ fn apply_build(inst: PickleValue, state: PickleValue) -> Result<PickleValue, Str
 }
 
 fn datetime_from_reduce(args: &[PickleValue]) -> Result<PickleValue, String> {
-    let payload = match args.first() {
-        Some(PickleValue::Bytes(bytes)) if bytes.len() == 10 => bytes,
-        _ => return Err("datetime payload is not 10 bytes".into()),
-    };
-    let mut parts = vec![PickleValue::Bytes(payload.clone())];
-    if let Some(tz) = args.get(1) {
-        parts.push(tz.clone());
-    }
-    datetime_iso(&PickleValue::Tuple(parts))
+    datetime_parts(args)
         .map(PickleValue::String)
         .ok_or_else(|| "datetime did not decode".into())
 }
 
 fn date_from_reduce(args: &[PickleValue]) -> Result<PickleValue, String> {
-    let payload = match args.first() {
-        Some(PickleValue::Bytes(bytes)) if bytes.len() == 4 => bytes,
-        _ => return Err("date payload is not 4 bytes".into()),
+    let [PickleValue::Bytes(bytes)] = args else {
+        return Err("invalid date arguments".into());
     };
-    let year = u16::from_be_bytes([payload[0], payload[1]]);
-    Ok(PickleValue::String(format!(
-        "{year:04}-{:02}-{:02}",
-        payload[2], payload[3]
-    )))
+    calendar::date(bytes)
+        .map(PickleValue::String)
+        .ok_or_else(|| "date did not decode".into())
 }
 
 fn load_pickle(path: &Path) -> io::Result<PickleValue> {
@@ -3649,57 +3642,41 @@ fn datetime_iso(value: &PickleValue) -> Option<String> {
     let PickleValue::Tuple(parts) = value else {
         return None;
     };
-    let PickleValue::Bytes(payload) = parts.first()? else {
-        return None;
-    };
-    if payload.len() != 10 || !(1..=4).contains(&parts.len()) {
-        return None;
-    }
-    let year = u16::from_be_bytes([payload[0], payload[1]]);
-    if !(1..=9999).contains(&year) {
+    // Do not widen the heuristic for untagged tuples to include the fold bit.
+    if let Some(PickleValue::Bytes(bytes)) = parts.first()
+        && bytes.get(2)? & 0x80 != 0
+    {
         return None;
     }
-    let month = payload[2];
-    let day = payload[3];
-    let hour = payload[4];
-    let minute = payload[5];
-    let second = payload[6];
-    let micros = u32::from(payload[7]) << 16 | u32::from(payload[8]) << 8 | u32::from(payload[9]);
-    if month == 0 || month > 12 || day == 0 || day > 31 || hour > 23 || minute > 59 || second > 59 {
-        return None;
-    }
-    let mut out = format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}");
-    if micros != 0 {
-        out.push_str(&format!(".{micros:06}"));
-    }
-    if parts.len() == 1 {
-        return Some(out);
-    }
-    let offset = timezone_offset(&parts[1])?;
-    out.push_str(&offset_text(offset));
-    Some(out)
+    datetime_parts(parts)
 }
 
-fn timezone_offset(value: &PickleValue) -> Option<i64> {
-    let PickleValue::Tuple(parts) = value else {
+fn datetime_parts(parts: &[PickleValue]) -> Option<String> {
+    let (PickleValue::Bytes(bytes), rest) = parts.split_first()? else {
         return None;
     };
-    let delta = parts.first()?;
-    let PickleValue::Tuple(fields) = delta else {
+    let mut text = calendar::datetime(bytes)?;
+    if rest.is_empty() {
+        return Some(text);
+    }
+    let [PickleValue::Tuple(zone)] = rest else {
         return None;
     };
-    if fields.len() != 3 {
+    let (PickleValue::Tuple(delta), name) = zone.split_first()? else {
+        return None;
+    };
+    if !matches!(name, [] | [PickleValue::String(_)]) {
         return None;
     }
-    let days = pickle_i64(&fields[0])?;
-    let seconds = pickle_i64(&fields[1])?;
-    Some(days * 86_400 + seconds)
-}
-
-fn offset_text(seconds: i64) -> String {
-    let sign = if seconds < 0 { '-' } else { '+' };
-    let abs = seconds.unsigned_abs();
-    format!("{sign}{:02}:{:02}", abs / 3600, (abs % 3600) / 60)
+    let [days, seconds, micros] = delta.as_slice() else {
+        return None;
+    };
+    text.push_str(&calendar::offset(
+        pickle_i64(days)?,
+        pickle_i64(seconds)?,
+        pickle_i64(micros)?,
+    )?);
+    Some(text)
 }
 
 fn uuid_text(value: &PickleValue) -> Option<String> {
@@ -4837,6 +4814,61 @@ mod tests {
     use super::{WorkDir, copy_store};
     use sha2::{Digest, Sha256};
     use std::collections::{BTreeMap, BTreeSet};
+
+    #[test]
+    fn python_datetime_with_fold_and_subsecond_offset_matches_isoformat() {
+        // CPython protocol 4, fold=1 and timezone(timedelta(microseconds=-1)).
+        let data =
+            b"\x80\x04\x95\x60\0\0\0\0\0\0\0\x8c\x08datetime\x94\x8c\x08datetime\x94\x93\x94\
+                     C\n\x07\xd0\x82\x1d\x17;;\x0fB?\x94h\0\x8c\x08timezone\x94\x93\x94h\0\
+                     \x8c\ttimedelta\x94\x93\x94J\xff\xff\xff\xffJ\x7fQ\x01\0J?B\x0f\0\
+                     \x87\x94R\x94\x85\x94R\x94\x86\x94R\x94.";
+        let decoded = unpickle(data).unwrap();
+        assert_eq!(
+            decoded,
+            PickleValue::String("2000-02-29T23:59:59.999999-00:00:00.000001".into())
+        );
+        // The catalog requires RFC 3339. Rounding the offset would change the instant.
+        let error = super::seed_timestamp(Some(&decoded), "created_at").unwrap_err();
+        assert!(error.to_string().contains("whole-minute offset"));
+    }
+
+    #[test]
+    fn fold_is_only_recognized_in_a_tagged_datetime() {
+        let bytes = PickleValue::Bytes(vec![7, 208, 130, 29, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(
+            super::datetime_iso(&PickleValue::Tuple(vec![bytes.clone()])),
+            None
+        );
+        let zone = PickleValue::Tuple(vec![
+            PickleValue::Tuple(vec![
+                PickleValue::I64(0),
+                PickleValue::I64(32400),
+                PickleValue::I64(0),
+            ]),
+            PickleValue::String("KST".into()),
+        ]);
+        assert_eq!(
+            super::datetime_from_reduce(&[bytes, zone]).unwrap(),
+            PickleValue::String("2000-02-29T00:00:00+09:00".into())
+        );
+    }
+
+    #[test]
+    fn corrupt_python_calendar_values_are_not_migrated_as_strings() {
+        let bad_date = b"\x80\x03cdatetime\ndate\nC\x04\x07l\x02\x1d\x85R.";
+        let bad_time = b"\x80\x03cdatetime\ndatetime\nC\n\x07\xd0\x02\x1d\x17;;\x0fB@\x85R.";
+        assert!(
+            unpickle(bad_date)
+                .unwrap_err()
+                .contains("date did not decode")
+        );
+        assert!(
+            unpickle(bad_time)
+                .unwrap_err()
+                .contains("datetime did not decode")
+        );
+    }
 
     fn run_fixture(status: &str) -> (PickleValue, uuid::Uuid, uuid::Uuid) {
         let run_id = uuid::Uuid::parse_str("11111111-1111-4111-8111-111111111111").unwrap();
