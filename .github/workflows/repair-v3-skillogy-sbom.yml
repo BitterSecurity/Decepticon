@@ -1,0 +1,41 @@
+name: Repair v3.0.0 Skillogy SBOM asset
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the original candidate SBOM
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: sbom-decepticon-skillogy
+          run-id: 53173931902
+          github-token: ${{ github.token }}
+          path: sbom
+
+      - name: Verify provenance and attach the missing asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected_commit=d2623425816afd98e1b57d1af7d80e6bf6562627
+          expected_sha=120b2837f6ca81ff5e9e399e21e92dc1d2c1a770c4a9de130ca9ad0ed50e17b6
+          expected_name=bittersecurity-decepticon-skillogy_3_0_0.cyclonedx.json
+          test "$(gh api repos/BitterSecurity/Decepticon/actions/runs/53173931902 --jq .head_sha)" = "$expected_commit"
+          tag_object="$(gh api repos/BitterSecurity/Decepticon/git/ref/tags/v3.0.0 --jq .object.sha)"
+          test "$(gh api "repos/BitterSecurity/Decepticon/git/tags/$tag_object" --jq .object.sha)" = "$expected_commit"
+          test "$(gh api repos/BitterSecurity/Decepticon/releases/tags/v3.0.0 --jq .draft)" = false
+          test "$(gh api repos/BitterSecurity/Decepticon/releases/tags/v3.0.0 --jq "[.assets[] | select(.name == \"$expected_name\")] | length")" = 0
+          test -f sbom/sbom-decepticon-skillogy.cdx.json
+          jq -e '.bomFormat == "CycloneDX" and .metadata.component.name == "ghcr.io/bittersecurity/decepticon-skillogy" and .metadata.component.version == "3.0.0"' sbom/sbom-decepticon-skillogy.cdx.json
+          echo "$expected_sha  sbom/sbom-decepticon-skillogy.cdx.json" | sha256sum --check
+          mv sbom/sbom-decepticon-skillogy.cdx.json "sbom/$expected_name"
+          gh release upload v3.0.0 "sbom/$expected_name" --repo BitterSecurity/Decepticon
+          test "$(gh api repos/BitterSecurity/Decepticon/releases/tags/v3.0.0 --jq "[.assets[] | select(.name == \"$expected_name\")] | length")" = 1
