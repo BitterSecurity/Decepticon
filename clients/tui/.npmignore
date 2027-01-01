@@ -1,0 +1,7 @@
+**/.audit/
+**/.agents/
+**/.env
+**/.env.*
+**/.codex/
+**/*.pem
+**/*.key

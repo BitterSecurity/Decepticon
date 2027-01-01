@@ -22,6 +22,7 @@ dated version section and add a comparison link.
 - Changelog sync review for archive inventory validation ([PR #2392](https://github.com/BitterSecurity/Decepticon/pull/2392)).
 - Merged full Git path inventory checks for archive storage and verification ([PR #2391](https://github.com/BitterSecurity/Decepticon/pull/2391)).
 - Proposed excluding local state, environment files and private keys from Python source archives and wheels ([PR #2394](https://github.com/BitterSecurity/Decepticon/pull/2394)).
+- Proposed excluding local agent, audit, environment and key files from client npm packages ([PR #2393](https://github.com/BitterSecurity/Decepticon/pull/2393)).
 - Changelog sync review for saved history, archive validation and catalog refresh failures ([PR #2390](https://github.com/BitterSecurity/Decepticon/pull/2390)).
 - Merged TUI session scope checks and TUI and CLI transcript identity checks ([PR #2387](https://github.com/BitterSecurity/Decepticon/pull/2387)).
 - Changelog sync review for workspace boundaries, removal disclosures and local opt-out scope ([PR #2386](https://github.com/BitterSecurity/Decepticon/pull/2386)).
