@@ -15,11 +15,12 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
-- Proposed surfacing Claude Code OAuth refusals as a content filter on 2.2.x ([PR #2327](https://github.com/BitterSecurity/Decepticon/pull/2327)), backported from #1822. Anthropic `stop_reason: refusal` previously became `finish_reason: stop` with empty content, so the CLI reported that the cause was unknown. Map refusal to `content_filter` and keep `stop_details` so the CLI can say the provider reported a content filter. No automatic retry, provider switch, or safeguard bypass. Discard pending calls on refusal or incomplete streams.
+- Proposed documenting the end of general support for the legacy OSS web dashboard and the remaining security coverage for 2.2.x ([PR #2332](https://github.com/BitterSecurity/Decepticon/pull/2332)).
 
 - Proposed keeping cancellation error bodies out of the terminal and clarifying that background activity may continue ([PR #2306](https://github.com/BitterSecurity/Decepticon/pull/2306)).
 
 - Proposed distinguishing a rollback request from a local-only stop in the CLI ([#2286](https://github.com/BitterSecurity/Decepticon/pull/2286)).
+- Proposed surfacing Claude Code OAuth refusals as a content filter on 2.2.x ([PR #2327](https://github.com/BitterSecurity/Decepticon/pull/2327)), backported from #1822. Anthropic `stop_reason: refusal` previously became `finish_reason: stop` with empty content, so the CLI reported that the cause was unknown. Map refusal to `content_filter` and keep `stop_details` so the CLI can say the provider reported a content filter. No automatic retry, provider switch, or safeguard bypass. Discard pending calls on refusal or incomplete streams.
 - Proposed preserving the previous Windows launcher and version on checksum failure, verifying literal paths and reporting the failed step ([#2290](https://github.com/BitterSecurity/Decepticon/pull/2290)).
 - Proposed keeping checked and unchecked onboarding options readable on light and dark terminals ([#2296](https://github.com/BitterSecurity/Decepticon/pull/2296)).
 
