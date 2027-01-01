@@ -24,6 +24,13 @@ describe("conversation export", () => {
     expect(saved.threadId).toBe("thread-1");
     expect((await stat(filename)).mode & 0o777).toBe(0o600);
   });
+  it("keeps source time distinct from display order in JSON", async () => {
+    const filename = await target("restored.json");
+    const events = ["2027-01-01T00:00:00.123456+09:00", null, "2026-01-01T00:00:00Z"]
+      .map((messageCreatedAt, i) => ({ ...snapshot.events[0]!, id: String(i), messageCreatedAt }));
+    await exportSession(`json ${filename}`, { ...snapshot, events });
+    expect(JSON.parse(await readFile(filename, "utf8")).events).toEqual(events);
+  });
   it("leaves an existing export untouched", async () => {
     const filename = await target("conversation.md");
     await exportSession(`markdown ${filename}`, snapshot);

@@ -16,6 +16,7 @@ import { runtimeWorkspace } from "../utils/runtimeWorkspace.js";
  */
 
 import { useState, useCallback, useRef, useEffect } from "react";
+import { z } from "zod";
 import { Client } from "@langchain/langgraph-sdk";
 import { threadMetadata, touchThread, loadThreadByIndex, validateThread, checkSavedState, listThreads } from "../utils/threadStore.js";
 import type { ActiveQuestion, AgentEvent, AskUserOption } from "../types.js";
@@ -80,6 +81,7 @@ function buildConfigurable(purpose: RolePurpose, workspacePath: string): Record<
 }
 
 interface LangChainMessage {
+  created_at?: unknown;
   type: string; // "human", "ai", "tool"
   additional_kwargs?: Record<string, unknown>;
   id?: string;
@@ -180,6 +182,35 @@ const INITIAL_ASSISTANT_ID =
   process.env.DECEPTICON_ASSISTANT_ID || "decepticon";
 const SESSION_RESTORE_ERROR_PREFIX = "Session restore failed: ";
 let _nextEventId = 0;
+
+const messageDate = z.iso.datetime({ offset: true });
+
+/** Build the whole transcript before replacing the current selection. */
+function savedEvents(messages: readonly LangChainMessage[]): AgentEvent[] {
+  // REPL sorts by display time. Equal keys preserve server order even with
+  // missing, repeated or out-of-order creation times.
+  const timestamp = Date.now();
+  return messages.flatMap((message): AgentEvent[] => {
+    if (message.additional_kwargs?.decepticon_internal === true ||
+        (message.type !== "human" && message.type !== "ai")) return [];
+    if (Array.isArray(message.content) && message.content.some(block =>
+      typeof block !== "string" && (!block || typeof block !== "object" ||
+        Array.isArray(block) || (block.text !== undefined && typeof block.text !== "string")))) {
+      throw new Error("Invalid saved message block.");
+    }
+    const text = extractText(message.content);
+    const content = message.type === "human" ? text : stripResultTags(text);
+    if (!content) return [];
+    const created = messageDate.safeParse(message.created_at ?? message.additional_kwargs?.created_at);
+    return [{
+      id: `evt-${++_nextEventId}`,
+      timestamp,
+      messageCreatedAt: created.success ? created.data : null,
+      type: message.type === "human" ? "user" : "ai_message",
+      content,
+    }];
+  });
+}
 
 /** Bound metadata and server acknowledgments, including SDK retries. */
 async function runControlRequest<T>(
@@ -359,11 +390,7 @@ export function useAgent({
         checkSavedState(saved, state);
         const messages = (state.values as { messages?: LangChainMessage[] })?.messages ?? [];
         lastCountRef.current = messages.length;
-        eventsRef.current = messages.flatMap((message): AgentEvent[] => {
-          if (message.additional_kwargs?.decepticon_internal === true || (message.type !== "human" && message.type !== "ai")) return [];
-          const content = stripResultTags(extractText(message.content));
-          return content ? [{ id: `evt-${++_nextEventId}`, timestamp: Date.now(), type: message.type === "human" ? "user" : "ai_message", content }] : [];
-        });
+        eventsRef.current = savedEvents(messages);
         setEvents(eventsRef.current);
         activeQuestionRef.current = restoredQuestion(state);
         setActiveQuestion(activeQuestionRef.current);
@@ -1162,11 +1189,7 @@ export function useAgent({
         const messages = (state.values as { messages?: LangChainMessage[] })?.messages ?? [];
         previousCount = messages.length;
         previousQuestion = restoredQuestion(state);
-        previousEvents = messages.flatMap((message): AgentEvent[] => {
-          if (message.additional_kwargs?.decepticon_internal === true || (message.type !== "human" && message.type !== "ai")) return [];
-          const content = stripResultTags(extractText(message.content));
-          return content ? [{ id: `evt-${++_nextEventId}`, timestamp: Date.now(), type: message.type === "human" ? "user" : "ai_message", content }] : [];
-        });
+        previousEvents = savedEvents(messages);
       }
       retryTargetRef.current = null;
       threadIdRef.current = saved?.threadId ?? previous?.threadId ?? null;
@@ -1549,12 +1572,16 @@ export function useAgent({
           await assertSavedAssistantAvailable(saved.assistantId, apiUrl);
           const state = await client.threads.getState(value);
           checkSavedState(saved, state);
-          eventsRef.current = [];
-          setEvents([]);
+          const msgs = (state.values as { messages?: LangChainMessage[] })?.messages ?? [];
+          const restored = savedEvents(msgs);
+          const question = restoredQuestion(state);
+          eventsRef.current = restored;
+          setEvents([...restored]);
+          lastCountRef.current = msgs.length;
           runIdRef.current = null;
           setRuntimeStatus(null);
           setBudgetUsage(null);
-          activeQuestionRef.current = restoredQuestion(state);
+          activeQuestionRef.current = question;
           setActiveQuestion(activeQuestionRef.current);
           setRunState(activeQuestionRef.current ? "paused" : "idle");
           threadIdRef.current = value;
@@ -1565,20 +1592,6 @@ export function useAgent({
           setAssistantOverride(saved.assistantId);
           clearBlueRestoreBlock();
           await touchThread(value).catch((error: unknown) => addSystemEvent(`Session timestamp could not be saved: ${error instanceof Error ? error.message : String(error)}`));
-          const msgs = (state.values as { messages?: LangChainMessage[] })?.messages ?? [];
-          lastCountRef.current = msgs.length;
-
-          for (const msg of msgs) {
-            if (msg.additional_kwargs?.decepticon_internal === true) continue;
-            if (msg.type === "human") {
-              const text = extractText(msg.content);
-              if (text) addEvent({ type: "user", content: text });
-            } else if (msg.type === "ai") {
-              const text = stripResultTags(extractText(msg.content));
-              if (text) addEvent({ type: "ai_message", content: text });
-            }
-          }
-
           addEvent({ type: "system", content: "Session restored. Send a message to continue." });
         }).catch((error: unknown) => {
           addEvent({ type: "system", content: `Could not restore this session: ${error instanceof Error ? error.message : String(error)}` });

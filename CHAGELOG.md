@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed consistent TUI history restoration and JSON export of optional message creation times. Malformed text blocks no longer replace the current selection ([PR #2414](https://github.com/BitterSecurity/Decepticon/pull/2414)).
 - Changelog sync review for saved history privacy ([PR #2413](https://github.com/BitterSecurity/Decepticon/pull/2413)).
 - Merged CLI protection for saved conversations. Name lookups skip unreadable, empty or inconsistent run replies. Explicit thread IDs still work for records without runs ([PR #2412](https://github.com/BitterSecurity/Decepticon/pull/2412)).
 - Merged saved-history checks before TUI display or adoption. TUI selection and CLI logs hide internal messages, and malformed state replies are rejected ([PR #2411](https://github.com/BitterSecurity/Decepticon/pull/2411)).
