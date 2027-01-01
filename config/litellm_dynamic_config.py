@@ -515,10 +515,10 @@ def _endpoint_models_from_env(source: Mapping[str, str]) -> set[str]:
         return (source.get(name) or "").strip()
 
     routes = list(_ENDPOINT_ROUTES)
-    # A custom endpoint is only selected with both a URL and a real key.
+    # A custom endpoint is only selected with a URL, a real key, and a model.
     if read("CUSTOM_OPENAI_API_BASE") and _configured_credential(read("CUSTOM_OPENAI_API_KEY")):
         routes.append(
-            ("custom/", "CUSTOM_OPENAI_API_BASE", "CUSTOM_OPENAI_MODEL", (), "gpt-4o-mini")
+            ("custom/", "CUSTOM_OPENAI_API_BASE", "CUSTOM_OPENAI_MODEL", (), "")
         )
     models: set[str] = set()
     for prefix, base_env, model_env, extra_envs, default_model in routes:
@@ -531,7 +531,10 @@ def _endpoint_models_from_env(source: Mapping[str, str]) -> set[str]:
             continue
         if _is_template_placeholder(base) or _is_template_placeholder(model):
             continue
-        model = model or default_model
+        if not model:
+            if not default_model:
+                continue
+            model = default_model
         models.add(model if model.lower().startswith(prefix) else f"{prefix}{model}")
     return models
 

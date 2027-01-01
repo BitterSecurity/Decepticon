@@ -780,7 +780,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 				Validate(nonEmpty),
 			huh.NewInput().
 				Title("CUSTOM_OPENAI_MODEL").
-				Placeholder("gpt-4o-mini").
+				Placeholder("your-custom-model-here").
 				Value(&customOpenAIModel).
 				Validate(nonEmpty),
 		).Title("2 / 5  ·  Custom OpenAI Endpoint").

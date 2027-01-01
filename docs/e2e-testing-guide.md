@@ -80,6 +80,7 @@ Manual testing procedures for verifying the LLM gateway features.
    DECEPTICON_MODEL=custom/qwen3-coder
    CUSTOM_OPENAI_API_BASE=https://gateway.example.test/v1
    CUSTOM_OPENAI_API_KEY=...
+   CUSTOM_OPENAI_MODEL=qwen3-coder
    ```
 2. Or configure Ollama (always `ollama_chat/`, never `ollama/` —
    the legacy `ollama/` provider hits `/api/generate` and does not

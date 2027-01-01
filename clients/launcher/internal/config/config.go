@@ -335,6 +335,10 @@ func ValidateAPIKeys(env map[string]string) error {
 			invalidReasons[name] = "also needs " + companion
 			continue
 		}
+		if name == "CUSTOM_OPENAI_API_KEY" && IsPlaceholder(env["CUSTOM_OPENAI_MODEL"]) {
+			invalidReasons[name] = "also needs CUSTOM_OPENAI_MODEL"
+			continue
+		}
 		validNames = append(validNames, name)
 	}
 

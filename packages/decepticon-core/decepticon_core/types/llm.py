@@ -654,7 +654,6 @@ _OLLAMA_DEFAULT_MODEL = "llama3.2"
 _OLLAMA_CLOUD_DEFAULT_MODEL = "llama3.2"
 _LMSTUDIO_DEFAULT_MODEL = "qwen2.5-coder-7b-instruct"
 _LLAMACPP_DEFAULT_MODEL = "qwen2.5-coder-7b-instruct-q4_k_m"
-_CUSTOM_OPENAI_DEFAULT_MODEL = "gpt-4o-mini"
 
 
 def is_template_placeholder(value: str) -> bool:
@@ -787,7 +786,9 @@ def _resolve_custom_openai_model() -> str | None:
     ``litellm_dynamic_config`` which sets ``api_base`` from
     ``CUSTOM_OPENAI_API_BASE`` and ``api_key`` from
     ``CUSTOM_OPENAI_API_KEY``. The actual model name comes from
-    ``CUSTOM_OPENAI_MODEL``.
+    ``CUSTOM_OPENAI_MODEL``. A custom gateway does not share one default
+    model id, so an empty ``CUSTOM_OPENAI_MODEL`` resolves to nothing
+    instead of inventing a vendor model the endpoint may not serve.
     """
     base = os.getenv("CUSTOM_OPENAI_API_BASE", "").strip()
     model = os.getenv("CUSTOM_OPENAI_MODEL", "").strip()
@@ -796,7 +797,7 @@ def _resolve_custom_openai_model() -> str | None:
     if is_template_placeholder(base) or is_template_placeholder(model):
         return None
     if not model:
-        model = _CUSTOM_OPENAI_DEFAULT_MODEL
+        return None
     return _qualify_model("custom/", model)
 
 

@@ -340,7 +340,7 @@ startup:
 | `DECEPTICON_MODEL=<provider/model>` | Registers a global override (e.g. `groq/llama-3.3-70b-versatile`). |
 | `DECEPTICON_MODEL_<ROLE>=<provider/model>` | Per-role override (e.g. `DECEPTICON_MODEL_RECON=ollama_chat/llama3.2`). |
 | `DECEPTICON_LITELLM_MODELS=<a,b,c>` | Bulk register multiple ids without editing YAML. |
-| `CUSTOM_OPENAI_API_BASE` + `CUSTOM_OPENAI_API_KEY` | OpenAI-compatible gateway. Use `custom/<model>` in the override env. |
+| `CUSTOM_OPENAI_API_BASE` + `CUSTOM_OPENAI_API_KEY` + `CUSTOM_OPENAI_MODEL` | OpenAI-compatible gateway. The model id is required; an empty value is not replaced with a vendor default. Use `custom/<model>` in the override env. |
 
 The proxy logs `[decepticon] registered N dynamic model route(s)` at
 startup so you can confirm what got picked up.

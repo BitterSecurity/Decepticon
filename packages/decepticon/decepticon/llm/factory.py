@@ -523,10 +523,9 @@ def _llamacpp_local_configured() -> bool:
 
 def _custom_openai_configured() -> bool:
     """Return True when the user has wired up a custom OpenAI-compatible
-    endpoint. Both ``CUSTOM_OPENAI_API_BASE`` (URL) and
-    ``CUSTOM_OPENAI_API_KEY`` (real, non-placeholder) are required —
-    a base URL alone won't authenticate, and a key without a URL has
-    nowhere to point.
+    endpoint. ``CUSTOM_OPENAI_API_BASE``, a real ``CUSTOM_OPENAI_API_KEY``,
+    and an explicit ``CUSTOM_OPENAI_MODEL`` are required. An empty model
+    does not fall back to a vendor id the gateway may not serve.
     """
     base = os.getenv("CUSTOM_OPENAI_API_BASE", "").strip()
     key = os.getenv("CUSTOM_OPENAI_API_KEY", "")
@@ -1685,6 +1684,19 @@ def _rejected_credential_details() -> list[str]:
             details.append(f"{env} {problem}; {_method_detail(method, configured=False)}")
     if AuthMethod.GITHUB_MODELS_API in _parse_auth_priority()[0]:
         details.append(_method_detail(AuthMethod.GITHUB_MODELS_API, configured=False))
+    custom_base = os.getenv("CUSTOM_OPENAI_API_BASE", "").strip()
+    custom_key = os.getenv("CUSTOM_OPENAI_API_KEY", "")
+    custom_model = os.getenv("CUSTOM_OPENAI_MODEL", "").strip()
+    if (
+        custom_base
+        and not is_template_placeholder(custom_base)
+        and _is_real_key(custom_key)
+        and (not custom_model or is_template_placeholder(custom_model))
+    ):
+        details.append(
+            "CUSTOM_OPENAI_MODEL is missing. Set it to a model id your custom "
+            "endpoint actually serves"
+        )
     return details
 
 

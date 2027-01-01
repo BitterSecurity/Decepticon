@@ -146,7 +146,11 @@ def test_custom_endpoint_with_explicit_legacy_model_stays_configured(monkeypatch
         ),
         (
             AuthMethod.CUSTOM_OPENAI_API,
-            {"CUSTOM_OPENAI_API_BASE": "http://h/v1", "CUSTOM_OPENAI_API_KEY": REAL_KEY},
+            {
+                "CUSTOM_OPENAI_API_BASE": "http://h/v1",
+                "CUSTOM_OPENAI_API_KEY": REAL_KEY,
+                "CUSTOM_OPENAI_MODEL": "my-model",
+            },
         ),
         (
             AuthMethod.CUSTOM_OPENAI_API,
