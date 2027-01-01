@@ -9,7 +9,7 @@
     ],
     "prompts": [
       {"path":"src/agent/prompt.rs","sha256":"2cfb9229760de9144922134e920841e05a56ee6925101bfb29f31e2a9fd9ec66"},
-      {"path":"src/agent/prompt/policy.rs","sha256":"cb393a2db7a8431d3ccad8cec3f5966c75f691369e1f203c204ae7aeea7ad40e"},
+      {"path":"src/agent/prompt/policy.rs","sha256":"14e4e610e44fa9e25e2b5698ae8981cc18338c42746846c77de29bf8ede98fd8"},
       {"path":"assets/prompts/analyst_mindset.md","sha256":"5d3fe170cf79ef7a0eb00f293f4a47a82f2cd682b1cebcb562b26cd29288c16c"},
       {"path":"assets/prompts/bash.md","sha256":"20cf0b6c6843f91800014cdd988980395bc619415bb9ce269955a50e410aa252"},
       {"path":"assets/prompts/claude4_persona.json","sha256":"bbadeeec6c970452dcde5098dd98ff661d6118879fca83e551e3d64cb8f13097"},
@@ -18,7 +18,7 @@
       {"path":"assets/prompts/finding_protocol_pointer.md","sha256":"4f3c0fcc8fb1497804e4e59df183d1f7e503574e53f7ff78cd52f91f86fdbd91"},
       {"path":"assets/prompts/language.md","sha256":"756f0e112764e4acd8fb9733580bf5d5baa757e12eed6b10be08f8aa09b3ebba"},
       {"path":"assets/prompts/language_aliases.json","sha256":"6c45ba03d8854aeb68fa1b4b6c748c4444ce9f0cb8799ff4dd6ab20a93d179d4"},
-      {"path":"assets/prompts/language_names.json","sha256":"bacfa56b12149ddb0b7b0cab8695783e82dc2bf1ed2a331ca40d6825da0b008e"},
+      {"path":"assets/prompts/language_names.json","sha256":"219e685b0f782b067c7f615c3088839a8273d0a765093fe6539121a84f233364"},
       {"path":"assets/prompts/output_discipline.md","sha256":"61d78e56b893533b9d872dfce287c9fa6bf0bbd16b8dfcb49e585bd999a9ab1a"},
       {"path":"assets/prompts/verification_gate.md","sha256":"71ac3b28a0f40f5eddeb1fec9feb13492d60591c4bc109c391db231f76413d40"},
       {"path":"assets/prompts/wenyan_policy.md","sha256":"9ef0912c9f4e027ac3baa42e2e0df13b077ec99f8ab054b5147ad658783e5410"},
