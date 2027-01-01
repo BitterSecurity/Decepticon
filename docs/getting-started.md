@@ -71,7 +71,7 @@ The interactive setup wizard guides you through:
 4. **Model Profile** — `eco` (balanced), `max` (performance), `test` (development)
 5. **LangSmith** — Optional tracing for LLM observability
 
-The wizard also asks about [basic telemetry](../TELEMETRY.md), separately from LangSmith. Fresh installs preselect sharing. Basic telemetry can include your own objectives, commands, and observations after masking. Select **No** to decline sharing.
+The CLI asks about [usage telemetry](../TELEMETRY.md#version-specific-defaults) separately from LangSmith tracing. Fresh setups preselect sharing. In v2.2.2, accepting **Yes, share** saves `DECEPTICON_TELEMETRY=research`. In the current source, accepting **Basic** saves `DECEPTICON_TELEMETRY=basic`. Both can share your objectives, commands, and observations, which may contain sensitive details even after masking. Choose **No, keep it off** to save `off` in either version.
 
 For detailed provider setup including OAuth configuration, see [Setup Guide](setup-guide.md).
 
