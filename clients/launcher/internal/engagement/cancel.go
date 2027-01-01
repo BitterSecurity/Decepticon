@@ -61,8 +61,8 @@ func FindActiveRun(ctx context.Context, client *http.Client, baseURL, threadID s
 	return nil, nil
 }
 
-// CancelRun cancels a specific run. The API answers 204 on success; any
-// other status is an error carrying the body for diagnosis.
+// CancelRun requests cancellation. Acceptance does not prove termination.
+// Keep untrusted server responses out of terminal output and logs.
 func CancelRun(ctx context.Context, client *http.Client, baseURL, threadID, runID string) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
 		fmt.Sprintf("%s/threads/%s/runs/%s/cancel", strings.TrimRight(baseURL, "/"), threadID, runID), nil)
@@ -80,6 +80,5 @@ func CancelRun(ctx context.Context, client *http.Client, baseURL, threadID, runI
 	case http.StatusAccepted, http.StatusOK, http.StatusNoContent:
 		return nil
 	}
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-	return fmt.Errorf("run cancel returned HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	return fmt.Errorf("run cancel returned HTTP %d", resp.StatusCode)
 }
