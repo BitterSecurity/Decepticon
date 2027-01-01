@@ -17,7 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed rejecting incomplete session lists when page data disagrees with server pagination headers ([PR #2425](https://github.com/BitterSecurity/Decepticon/pull/2425)).
+- Changelog sync review for saved session pagination ([PR #2426](https://github.com/BitterSecurity/Decepticon/pull/2426)).
+- Merged rejecting incomplete session lists when page data disagrees with server pagination headers ([PR #2425](https://github.com/BitterSecurity/Decepticon/pull/2425)).
 - Changelog sync review for archive input checks ([PR #2424](https://github.com/BitterSecurity/Decepticon/pull/2424)).
 - Merged separating archive row encoding from database execution and rejecting incomplete COPY input before commit ([PR #2423](https://github.com/BitterSecurity/Decepticon/pull/2423)).
 - Changelog sync review for archive transaction checks ([PR #2422](https://github.com/BitterSecurity/Decepticon/pull/2422)).
