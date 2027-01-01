@@ -134,6 +134,7 @@ dated version section and add a comparison link.
 
 - Merged adding direct demo links for mobile clients that hide embedded video players in all three READMEs ([PR #2278](https://github.com/BitterSecurity/Decepticon/pull/2278)).
 - Merged grouping both videos under one Demo heading in all three READMEs ([PR #2267](https://github.com/BitterSecurity/Decepticon/pull/2267)).
+- Proposed requiring host-owned RoE and HITL state for launcher-bound Rust sessions and rejecting missing authority or mismatched workspace labels. Time-window parity and historical Work recovery remain separate gates ([PR #2140](https://github.com/BitterSecurity/Decepticon/pull/2140); [issues #2115](https://github.com/BitterSecurity/Decepticon/issues/2115), [#2044](https://github.com/BitterSecurity/Decepticon/issues/2044)).
 - Changelog sync review for platform checks, setup and telemetry ([PR #2283](https://github.com/BitterSecurity/Decepticon/pull/2283)).
 - Merged protection against treating incomplete or invalid thread search results as an idle workspace ([PR #2339](https://github.com/BitterSecurity/Decepticon/pull/2339)).
 - Changelog sync review for cancellation and validation fixes ([PR #2288](https://github.com/BitterSecurity/Decepticon/pull/2288)).

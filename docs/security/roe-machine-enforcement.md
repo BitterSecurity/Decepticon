@@ -108,8 +108,10 @@ one-time transition; the operator must run an interactive start first.
 Host-only library deployments outside Compose must configure
 ``DECEPTICON_TRUSTED_STATE_ROOT`` (or the per-engagement
 ``DECEPTICON_TRUSTED_STATE_DIR``) to enable the same binding.
-An explicitly empty or relative trusted-state path is rejected; only an
-unset setting selects legacy workspace-only reads. RoE reads require a
+An explicitly empty or relative trusted-state path is rejected. A launcher-bound
+process requires host-owned state and rejects a conflicting workspace label.
+Only unbound processes with both location settings absent retain legacy
+workspace-only reads. RoE reads require a
 regular file and reject symlinks and FIFOs before reading. The launcher,
 Python trusted-state reader, and TUI limit RoE input to 1 MiB;
 oversized files are refused rather than loaded into memory.
@@ -123,6 +125,22 @@ applies to every connection any process in the sandbox opens, including
 redirects, subresources and traffic started by tools the agent runs. Admission
 verifies that the effective policy matches the compiled RoE and is rechecked
 before every execution; a changed RoE revokes the binding.
+
+When `DECEPTICON_TRUSTED_STATE_ROOT` or `DECEPTICON_TRUSTED_STATE_DIR` is set,
+the Rust runtime reads a host-owned `roe.json` and requires the workspace's
+`plan/roe.json` to contain identical bytes. OpenShell admission repeats that
+comparison on every admitted operation, including after the first binding.
+Configured trusted paths must be absolute; a present but empty path is refused
+instead of falling back to workspace authorization files.
+The trusted root must be mounted only into the runtime,
+never into an agent-writable sandbox. The default Compose stack mounts this
+root read-only and mounts only the selected approvals directory read-write
+([#2200](https://github.com/BitterSecurity/Decepticon/pull/2200)). For a runtime
+mounted at `/workspace`, the launcher sets `DECEPTICON_RUNTIME_ENGAGEMENT` to
+select the engagement under that root; an unbound `/workspace` is refused.
+The Rust time-window middleware still reads workspace RoE; changing that
+WorkV1 graph source requires the paused-checkpoint compatibility proof in
+[#2044](https://github.com/BitterSecurity/Decepticon/issues/2044).
 
 ## Execution time windows
 

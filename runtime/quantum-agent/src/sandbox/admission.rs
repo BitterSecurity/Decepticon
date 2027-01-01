@@ -18,6 +18,7 @@ use super::provision::BINDING_LABEL;
 use super::reconcile::ENGAGEMENT_LABEL;
 use super::roe::{WorkspacePolicy, sandbox_binding_digest, sandbox_name};
 use super::transport::{AdmissionReader, OpenShellAdmission, OpenShellTransport};
+use crate::trusted_state;
 
 const RPC_TIMEOUT: Duration = Duration::from_secs(30);
 const ADMISSION_TTL: Duration = Duration::from_secs(3600);
@@ -513,8 +514,22 @@ fn checked_expiry() -> Result<f64, String> {
 }
 
 pub(crate) fn check_approval_hash(path: &Path, expected: &str) -> Result<(), String> {
-    let approved =
-        std::fs::read(path).map_err(|_| "OpenShell approved RoE is unavailable".to_string())?;
+    if path.file_name().and_then(|part| part.to_str()) != Some("roe.json")
+        || path
+            .parent()
+            .and_then(Path::file_name)
+            .and_then(|part| part.to_str())
+            != Some("plan")
+    {
+        return Err("OpenShell approved RoE path is invalid".into());
+    }
+    let workspace = path
+        .parent()
+        .and_then(Path::parent)
+        .ok_or("OpenShell approved RoE path is invalid")?;
+    let approved = trusted_state::roe_bytes(workspace).map_err(|_| {
+        "OpenShell approved RoE is unavailable or differs from trusted state".to_string()
+    })?;
     if format!("{:x}", Sha256::digest(approved)) != expected {
         return Err("OpenShell approved RoE changed".into());
     }
@@ -681,7 +696,8 @@ mod tests {
     #[test]
     fn approved_roe_hash_is_checked_against_current_bytes() {
         let workspace = tempfile::tempdir().expect("workspace");
-        let path = workspace.path().join("roe.json");
+        std::fs::create_dir(workspace.path().join("plan")).unwrap();
+        let path = workspace.path().join("plan/roe.json");
         std::fs::write(&path, b"approved").expect("approved RoE");
         let hash = format!("{:x}", Sha256::digest(b"approved"));
         check_approval_hash(&path, &hash).expect("original approval");

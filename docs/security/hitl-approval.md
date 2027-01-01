@@ -132,6 +132,17 @@ The middleware does not hardcode any event-log format; it talks to an
   for matching `approval_decision` records keyed by `request_id`. This is
   the transport the default factory resolves per workspace.
 
+For the Rust runtime, a configured `DECEPTICON_TRUSTED_STATE_ROOT` or
+`DECEPTICON_TRUSTED_STATE_DIR` redirects approval requests and decisions to
+that engagement's host-owned `approvals/` directory. An invalid binding or
+unwritable trusted directory refuses a gated call, including an audit-only
+call. A launcher-bound process rejects missing trusted state and conflicting
+workspace labels. Only unbound processes with both settings absent retain
+the legacy workspace queue. The
+trusted directory must not be mounted into an agent-writable sandbox. The
+launcher provisions it and Compose mounts the approvals directory read-write
+under a read-only trusted root ([#2200](https://github.com/BitterSecurity/Decepticon/pull/2200)).
+
 ## See also
 
 - [Security Controls](./security-controls.md) — the runtime-guard
