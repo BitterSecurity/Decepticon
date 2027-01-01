@@ -889,7 +889,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 				Negative("No, keep it off").
 				Value(&telemetryConsent),
 		).Title("5 / 5  ·  Usage telemetry"),
-	).WithTheme(huh.ThemeFunc(ui.DecepticonTheme))
+	).WithTheme(ui.FormTheme())
 
 	if err := form.Run(); err != nil {
 		return fmt.Errorf("setup cancelled: %w", err)

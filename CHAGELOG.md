@@ -17,6 +17,7 @@ Keep proposed and unmerged changes out of released sections.
 
 - Proposed distinguishing a rollback request from a local-only stop in the CLI ([#2286](https://github.com/BitterSecurity/Decepticon/pull/2286)).
 - Proposed verifying literal paths and reporting checksum failure stages on Windows ([#2290](https://github.com/BitterSecurity/Decepticon/pull/2290)).
+- Proposed keeping checked and unchecked onboarding options readable on light and dark terminals ([#2296](https://github.com/BitterSecurity/Decepticon/pull/2296)).
 
 - Proposed v2.2.3 Makefile repair ([#2240](https://github.com/BitterSecurity/Decepticon/pull/2240)). The credential lookups added in #2236 made every `make` command start thousands of shells on GNU Make 4.4 or newer. Look the files up without nested shells.
 
