@@ -124,9 +124,23 @@ func isThreadIDShape(value string) bool {
 	return true
 }
 
+// FindBusyThread returns the id of a thread with a run in progress, or ""
+// when every thread is idle.
+func FindBusyThread(ctx context.Context, client *http.Client, baseURL string) (string, error) {
+	ids, err := searchThreadIDsQuery(ctx, client, baseURL, `{"status": "busy", "limit": 1}`)
+	if err != nil || len(ids) == 0 {
+		return "", err
+	}
+	return ids[0], nil
+}
+
 func searchThreadIDs(ctx context.Context, client *http.Client, baseURL string) ([]string, error) {
+	return searchThreadIDsQuery(ctx, client, baseURL, `{"limit": 100}`)
+}
+
+func searchThreadIDsQuery(ctx context.Context, client *http.Client, baseURL, query string) ([]string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(baseURL, "/")+"/threads/search",
-		strings.NewReader(`{"limit": 100}`))
+		strings.NewReader(query))
 	if err != nil {
 		return nil, err
 	}

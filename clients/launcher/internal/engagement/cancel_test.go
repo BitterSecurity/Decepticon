@@ -3,6 +3,7 @@ package engagement
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -118,6 +119,35 @@ func TestResolveThreadIDTrustsRunInputOverStateName(t *testing.T) {
 	// The overwritten state name must NOT resolve.
 	if _, err := ResolveThreadID(context.Background(), server.Client(), server.URL, "release-verify-1059"); err == nil {
 		t.Fatal("the state-overwritten name must not resolve to this thread")
+	}
+}
+
+func TestFindBusyThreadReturnsTheBusyIDOrEmpty(t *testing.T) {
+	busy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/threads/search" || r.Method != http.MethodPost {
+			http.NotFound(w, r)
+			return
+		}
+		body, _ := io.ReadAll(r.Body)
+		if !strings.Contains(string(body), `"busy"`) {
+			http.Error(w, "expected a busy-status search", http.StatusBadRequest)
+			return
+		}
+		_, _ = w.Write([]byte(`[{"thread_id":"01a16679-e6af-4d09-a238-57ae6af4e79c"}]`))
+	}))
+	t.Cleanup(busy.Close)
+	thread, err := FindBusyThread(context.Background(), busy.Client(), busy.URL)
+	if err != nil || thread != "01a16679-e6af-4d09-a238-57ae6af4e79c" {
+		t.Fatalf("busy thread = %q, %v", thread, err)
+	}
+
+	idle := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`[]`))
+	}))
+	t.Cleanup(idle.Close)
+	thread, err = FindBusyThread(context.Background(), idle.Client(), idle.URL)
+	if err != nil || thread != "" {
+		t.Fatalf("idle search = %q, %v", thread, err)
 	}
 }
 
