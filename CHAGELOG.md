@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed documenting the end of general support for the legacy OSS web dashboard and the remaining security coverage for 2.2.x ([PR #2332](https://github.com/BitterSecurity/Decepticon/pull/2332)).
+
 - Proposed v2.2.3 compatible patch for [#2273](https://github.com/BitterSecurity/Decepticon/issues/2273) ([PR #2324](https://github.com/BitterSecurity/Decepticon/pull/2324)): map `postexploit` and `cloud_hunter` to the shipped `post-exploit/` and `cloud/` skill directories so those roles can load the skills their prompts already name. Plugin and benchmark skill sources stay appended. Other roles keep their existing directories. No release or deployment.
 
 - Proposed keeping cancellation error bodies out of the terminal and clarifying that background activity may continue ([PR #2306](https://github.com/BitterSecurity/Decepticon/pull/2306)).
