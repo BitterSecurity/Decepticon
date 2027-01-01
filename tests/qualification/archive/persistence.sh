@@ -141,6 +141,27 @@ pg_restore -e -d restored_labeled "$tmp/labeled.dump"
 PGDATABASE=restored_labeled archive reader verify --source-id "$source_a"
 reject env PGDATABASE=restored_labeled PGOPTIONS="-c role=archive_reader" \
     "$tmp/document-archive" verify --source-id "$source_b"
+# A separate owner transaction replaces A with different bytes labeled B.
+# Neither committed state contains the original bytes labeled B.
+cat > "$tmp/replace.sql" <<SQL
+BEGIN;
+UPDATE document_archive.originals SET body = 'changed' WHERE path = 'SKILL.md';
+UPDATE document_archive.snapshots SET source_id = '$source_b' WHERE source_id = '$source_a';
+COMMIT;
+SQL
+mkdir "$tmp/interleave"
+REAL_PSQL=$(command -v psql)
+export REAL_PSQL
+export REPLACE_SQL="$tmp/replace.sql"
+cat > "$tmp/interleave/psql" <<'STUB'
+#!/bin/sh
+awk '/^SELECT .archive-ok:/ { print "\\! env -u PGOPTIONS \"$REAL_PSQL\" -Xq -v ON_ERROR_STOP=1 -f \"$REPLACE_SQL\"" } {print}' |
+    "$REAL_PSQL" "$@"
+STUB
+chmod +x "$tmp/interleave/psql"
+PGDATABASE=restored_labeled PATH="$tmp/interleave:$PATH" reject archive reader verify --source-id "$source_b"
+[[ $(psql -XAt -d restored_labeled -c "SELECT count(*) FROM document_archive.snapshots WHERE source_id = '$source_b'") == 1 ]]
+PGDATABASE=restored_labeled reject archive reader verify --source-id "$source_b"
 archive reader verify
 [[ $(psql -XAtc 'SELECT count(*) FROM document_archive.snapshots') == 2 ]]
 psql -X -v ON_ERROR_STOP=1 -c "UPDATE document_archive.originals SET body = 'altered' WHERE path = 'SKILL.md'"
