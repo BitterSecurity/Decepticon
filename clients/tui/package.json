@@ -23,8 +23,8 @@
     "ink": "^6.0.0",
     "marked": "^15.0.12",
     "marked-terminal": "^7.3.0",
-    "react": "^19.0.0",
-    "string-width": "^8.2.0",
+    "react": "^19.2.9",
+    "string-width": "^8.2.2",
     "zod": "^4.4.3"
   },
   "devDependencies": {
@@ -33,7 +33,7 @@
     "@types/react": "^19.0.0",
     "ink-testing-library": "^4.0.0",
     "jsdom": "^29.1.1",
-    "react-dom": "^19.2.4",
+    "react-dom": "^19.2.9",
     "typescript": "^5.7.0",
     "vitest": "^5.0.5"
   }
