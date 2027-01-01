@@ -25,6 +25,7 @@ dated version section and add a comparison link.
 - Merged adding direct demo links for mobile clients that hide embedded video players in all three READMEs ([PR #2278](https://github.com/BitterSecurity/Decepticon/pull/2278)).
 - Merged grouping both videos under one Demo heading in all three READMEs ([PR #2267](https://github.com/BitterSecurity/Decepticon/pull/2267)).
 - Changelog sync review for platform checks, setup and telemetry ([PR #2283](https://github.com/BitterSecurity/Decepticon/pull/2283)).
+- Changelog sync review for cancellation and validation fixes ([PR #2288](https://github.com/BitterSecurity/Decepticon/pull/2288)).
 - Changelog sync review for backup, cancellation and README changes ([PR #2266](https://github.com/BitterSecurity/Decepticon/pull/2266)).
 - Merged replacing the duplicate CLI player with the earlier SaaS web demo and restoring localized guide artwork in all three READMEs ([PR #2265](https://github.com/BitterSecurity/Decepticon/pull/2265)).
 - Merged aligning the English, Korean and Turkish README demos, installation steps, benchmark visuals and documentation links ([PR #2264](https://github.com/BitterSecurity/Decepticon/pull/2264)).
