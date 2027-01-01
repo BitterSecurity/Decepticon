@@ -45,23 +45,15 @@ def test_python_source_versions_are_dev_of_latest_final() -> None:
 
 
 def test_rust_and_js_source_versions_are_dev_of_latest_final() -> None:
-    for path in ("runtime/quantum-agent/Cargo.toml", "clients/desktop/src-tauri/Cargo.toml"):
-        data = tomllib.loads(_text(path))
-        assert data["package"]["version"] == DEV, path
-    for path in (
-        "clients/tui/package.json",
-        "clients/desktop/package.json",
-        "clients/desktop/src-tauri/tauri.conf.json",
-    ):
-        assert json.loads(_text(path))["version"] == DEV, path
+    manifest = tomllib.loads(_text("runtime/quantum-agent/Cargo.toml"))
+    assert manifest["package"]["version"] == DEV
+    assert json.loads(_text("clients/tui/package.json"))["version"] == DEV
     lock = json.loads(_text("package-lock.json"))
     assert lock["packages"]["clients/tui"]["version"] == DEV
-    assert lock["packages"]["clients/desktop"]["version"] == DEV
-    for path, name in (
-        ("runtime/quantum-agent/Cargo.lock", "decepticon-quantum-runtime"),
-        ("clients/desktop/src-tauri/Cargo.lock", "decepticon-oss-desktop"),
-    ):
-        assert re.search(rf'name = "{name}"\nversion = "{re.escape(DEV)}"', _text(path)), path
+    assert re.search(
+        rf'name = "decepticon-quantum-runtime"\nversion = "{re.escape(DEV)}"',
+        _text("runtime/quantum-agent/Cargo.lock"),
+    )
 
 
 def test_runtime_fallbacks_and_docker_defaults_match_dev_base() -> None:

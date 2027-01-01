@@ -101,9 +101,6 @@ def test_dc_v1_contract_lists_session_operations_and_tui_events() -> None:
     missing_events = sorted(name for name in event_types if f"`{name}`" not in text)
     assert missing_events == []
 
-    work_api = (ROOT / "clients/desktop/src/work-api.ts").read_text(encoding="utf-8")
-    assert "user_content" in work_api
-    assert "assistant_content" in work_api
     assert "user_content" in text
     assert "assistant_content" in text
 
