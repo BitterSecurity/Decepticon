@@ -2,6 +2,12 @@
 
 Thank you for your interest in contributing to Decepticon! Whether you're a security researcher, AI engineer, or documentation enthusiast, we welcome your contributions.
 
+## Legacy OSS web dashboard
+
+General support has ended. Please use the terminal interface for OSS work.
+We no longer accept dashboard features, routine fixes or compatibility ports.
+Report vulnerabilities privately under the [security policy](SECURITY.md#legacy-oss-web-dashboard).
+
 ## Getting Started
 
 ### Prerequisites
@@ -83,7 +89,7 @@ packages/            Python core, framework, and SDK packages
 clients/launcher/    Go launcher (installed decepticon command)
 clients/cli/         Ink.js terminal UI (TypeScript)
 clients/shared/      Shared TypeScript streaming support
-clients/web/         Optional Next.js dashboard
+clients/web/         Legacy Next.js dashboard (security fixes only)
 benchmark/           Benchmark harnesses and adapters
 containers/          Dockerfiles
 config/              Runtime configuration

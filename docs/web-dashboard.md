@@ -1,6 +1,8 @@
 # Web Dashboard
 
-The web dashboard is an open-source (Apache 2.0) browser-based control plane for managing engagements. It runs alongside the terminal CLI — use whichever interface fits your workflow.
+> **Archived for existing 2.2.x installations.** General support ended on January 1, 2027. Use the terminal for new work. [Security coverage](../SECURITY.md#legacy-oss-web-dashboard)
+
+The web dashboard is an open-source (Apache 2.0) browser-based control plane for managing engagements. It was distributed alongside the terminal CLI.
 
 **Stack**: Next.js 16 · React 19 · PostgreSQL (Prisma) · Neo4j · React Flow · Tailwind CSS v4
 
