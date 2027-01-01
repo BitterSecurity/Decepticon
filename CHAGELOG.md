@@ -524,6 +524,7 @@ dated version section and add a comparison link.
 - fix\(release\): guard stable image promotion with reviewed incident holds ([PR #1586](https://github.com/BitterSecurity/Decepticon/pull/1586)).
 - chore\(changelog\): prepare one daily review batch and detect qualification drift ([PR #1587](https://github.com/BitterSecurity/Decepticon/pull/1587)).
 - feat\(blue\): add a local incident inbox and bookmarks ([PR #1581](https://github.com/BitterSecurity/Decepticon/pull/1581)).
+- Proposed public submission warnings and a private reporting link on the feature and vouch forms ([PR #2356](https://github.com/BitterSecurity/Decepticon/pull/2356)).
 - chore\(community\): collect sanitized bug reports and flag triage and vouch requirements ([PR #1584](https://github.com/BitterSecurity/Decepticon/pull/1584)).
 - docs\(prs\): refresh open disposition queue ([PR #1583](https://github.com/BitterSecurity/Decepticon/pull/1583)).
 - feat\(evidence\): export reviewed offline evidence packs ([PR #1579](https://github.com/BitterSecurity/Decepticon/pull/1579)).
