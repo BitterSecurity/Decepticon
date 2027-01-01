@@ -871,3 +871,18 @@ def test_retry_does_not_rewrite_unchanged_registry(tmp_path: Path) -> None:
     materialize(checkpoint, backend)
     assert path.stat().st_mtime_ns == 1_000_000_000
     assert marker.read_bytes() == b"done"
+
+
+@pytest.mark.parametrize("limit", [0, 7])
+def test_truncation_after_registry_commit_is_not_an_interrupted_first_write(
+    tmp_path: Path, limit: int
+) -> None:
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    first = committed(initial())
+    materialize(first, backend)
+    snapshot = next(tmp_path.glob("plan/artifacts/*/*.json"))
+    damaged = snapshot.read_bytes()[:limit]
+    snapshot.write_bytes(damaged)
+    with pytest.raises(MaterializationError, match="Immutable snapshot differs"):
+        materialize(first, backend)
+    assert snapshot.read_bytes() == damaged

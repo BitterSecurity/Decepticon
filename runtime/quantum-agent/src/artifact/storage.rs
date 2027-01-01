@@ -92,6 +92,7 @@ async fn upload(
 }
 
 async fn snapshot(
+    confirmed: bool,
     backend: &BackendRef,
     cx: &mut BackendCx,
     relative: &str,
@@ -118,7 +119,10 @@ async fn snapshot(
                 .ok_or_else(|| MaterializationError::new(relative, "Missing snapshot bytes"))?;
             if existing == content.as_slice() {
                 Ok(())
-            } else if content.starts_with(existing) && snapshot_prefix_matches(existing, &content) {
+            } else if !confirmed
+                && content.starts_with(existing)
+                && snapshot_prefix_matches(existing, &content)
+            {
                 // Recover a truncated leftover only when it is a prefix of this revision.
                 upload(backend, cx, relative, content).await
             } else {
@@ -188,6 +192,16 @@ fn checkpoint_publication_paths(registry: &ArtifactRegistry) -> Vec<String> {
         artifact.draft.kind == ArtifactKind::InfoEntry && !artifact.revisions.is_empty()
     }) {
         paths.push(INFO_PATH.to_string());
+    }
+    for entry in registry
+        .information_log_history
+        .iter()
+        .chain(registry.information_log.iter())
+    {
+        paths.push(format!(
+            "plan/artifacts/{}/{:06}.json",
+            entry.document_uuid, entry.revision
+        ));
     }
     paths
 }
@@ -516,7 +530,7 @@ pub async fn materialize(
     for _ in 0..8 {
         let disk = load_registry(registry, backend, cx).await?;
         let target = reconcile_registry(registry, disk.clone())?;
-        let published = publish(&target, backend, cx).await?;
+        let published = publish(&target, backend, cx, disk.as_ref()).await?;
         let changed = disk.as_ref() != Some(&published);
         if changed {
             commit_registry(backend, cx, dump_indent2(&published)?).await?;
@@ -570,7 +584,12 @@ async fn publish(
     registry: &ArtifactRegistry,
     backend: &BackendRef,
     cx: &mut BackendCx,
+    disk: Option<&ArtifactRegistry>,
 ) -> Result<ArtifactRegistry, MaterializationError> {
+    let confirmed: std::collections::HashSet<_> = disk
+        .into_iter()
+        .flat_map(checkpoint_publication_paths)
+        .collect();
     require_unique_publication_paths(registry)?;
     for artifact in registry.artifacts.values() {
         for revision in &artifact.revisions {
@@ -578,7 +597,14 @@ async fn publish(
                 "plan/artifacts/{}/{:06}.json",
                 artifact.document_uuid, revision.revision
             );
-            snapshot(backend, cx, &path, dump_indent2(revision)?).await?;
+            snapshot(
+                confirmed.contains(&path),
+                backend,
+                cx,
+                &path,
+                dump_indent2(revision)?,
+            )
+            .await?;
         }
         if !artifact.revisions.is_empty() && artifact.draft.kind != ArtifactKind::InfoEntry {
             let revision = artifact.revisions.last().expect("checked revisions");
@@ -640,7 +666,14 @@ async fn publish(
             "plan/artifacts/{}/{:06}.json",
             projection.document_uuid, projection.revision
         );
-        snapshot(backend, cx, &path, dump_indent2(projection)?).await?;
+        snapshot(
+            confirmed.contains(&path),
+            backend,
+            cx,
+            &path,
+            dump_indent2(projection)?,
+        )
+        .await?;
         upload(
             backend,
             cx,

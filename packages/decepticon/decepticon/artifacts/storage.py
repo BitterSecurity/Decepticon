@@ -45,7 +45,7 @@ def _upload(backend: BackendProtocol, path: str, content: bytes) -> None:
         raise MaterializationError(path, str(responses))
 
 
-def _snapshot(backend: BackendProtocol, path: str, content: bytes) -> None:
+def _snapshot(backend: BackendProtocol, path: str, content: bytes, *, confirmed: bool) -> None:
     try:
         responses = backend.download_files([path])
     except Exception as error:
@@ -63,7 +63,11 @@ def _snapshot(backend: BackendProtocol, path: str, content: bytes) -> None:
         existing = response.content or b""
         # A truncated leftover is recoverable only when it is a prefix of this
         # revision. Parsed leftovers must also keep the same document identity.
-        if content.startswith(existing) and _snapshot_prefix_matches(existing, content):
+        if (
+            not confirmed
+            and content.startswith(existing)
+            and _snapshot_prefix_matches(existing, content)
+        ):
             _upload(backend, path, content)
         else:
             raise MaterializationError(path, "Immutable snapshot differs")
@@ -115,6 +119,9 @@ def _checkpoint_publication_paths(registry: ArtifactRegistry) -> set[str]:
         for artifact in registry.artifacts.values()
     ):
         paths.add(INFO_PATH)
+    for entry in (*registry.information_log_history, registry.information_log):
+        if entry is not None:
+            paths.add(f"plan/artifacts/{entry.document_uuid}/{entry.revision:06}.json")
     return paths
 
 
@@ -378,7 +385,7 @@ def materialize(registry: ArtifactRegistry, backend: BackendProtocol) -> Artifac
     try:
         for _ in range(8):
             disk = _load_registry(backend, registry)
-            published = _publish(_reconcile_registry(registry, disk), backend)
+            published = _publish(_reconcile_registry(registry, disk), backend, disk)
             changed = published != disk
             if changed:
                 _commit_registry(backend, published.model_dump_json(indent=2).encode())
@@ -410,13 +417,16 @@ def _require_unique_publication_paths(registry: ArtifactRegistry) -> None:
             claimed[path] = owner
 
 
-def _publish(registry: ArtifactRegistry, backend: BackendProtocol) -> ArtifactRegistry:
+def _publish(
+    registry: ArtifactRegistry, backend: BackendProtocol, disk: ArtifactRegistry | None
+) -> ArtifactRegistry:
+    confirmed = _checkpoint_publication_paths(disk) if disk is not None else set()
     _require_unique_publication_paths(registry)
     for artifact in registry.artifacts.values():
         for revision in artifact.revisions:
             path = f"plan/artifacts/{artifact.document_uuid}/{revision.revision:06}.json"
             content = revision.model_dump_json(indent=2).encode()
-            _snapshot(backend, path, content)
+            _snapshot(backend, path, content, confirmed=path in confirmed)
         if artifact.revisions and artifact.draft.kind != ArtifactKind.INFO_ENTRY:
             revision = artifact.revisions[-1]
             _upload(backend, revision.relative_path, revision.markdown.encode())
@@ -444,7 +454,12 @@ def _publish(registry: ArtifactRegistry, backend: BackendProtocol) -> ArtifactRe
             entries=entries,
         )
         path = f"plan/artifacts/{projection.document_uuid}/{projection.revision:06}.json"
-        _snapshot(backend, path, projection.model_dump_json(indent=2).encode())
+        _snapshot(
+            backend,
+            path,
+            projection.model_dump_json(indent=2).encode(),
+            confirmed=path in confirmed,
+        )
         _upload(backend, INFO_PATH, markdown.encode())
     history = registry.information_log_history
     if registry.information_log is not None and all(

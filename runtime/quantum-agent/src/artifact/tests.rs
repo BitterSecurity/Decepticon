@@ -961,3 +961,23 @@ async fn registry_retry_requires_matching_preparation_and_prefix() {
     std::fs::write(&path, &bytes[..55]).unwrap();
     assert!(materialize(&first, &backend, &mut cx).await.is_err());
 }
+
+#[tokio::test]
+async fn truncation_after_registry_commit_is_not_an_interrupted_first_write() {
+    let root = tempfile::tempdir().unwrap();
+    let backend = filesystem_backend(root.path());
+    let mut cx = BackendCx::new(&workspace_state(), None, None);
+    let first = committed_finding();
+    materialize(&first, &backend, &mut cx).await.unwrap();
+    let path = run_file(
+        root.path(),
+        &format!("plan/artifacts/{}/000001.json", finding_uuid()),
+    );
+    let bytes = std::fs::read(&path).unwrap();
+    for n in [7, 0] {
+        std::fs::write(&path, &bytes[..n]).unwrap();
+        let error = materialize(&first, &backend, &mut cx).await.unwrap_err();
+        assert!(error.detail.contains("Immutable snapshot differs"));
+        assert_eq!(std::fs::read(&path).unwrap(), &bytes[..n]);
+    }
+}
