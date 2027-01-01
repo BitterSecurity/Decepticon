@@ -530,10 +530,10 @@ impl Backend for EngagementBackend {
                 };
             let responses = backend.download_files(cx, &real_paths).await;
             if responses.len() != real_paths.len()
-                || responses
-                    .iter()
-                    .zip(&real_paths)
-                    .any(|(response, real)| response.path != *real)
+                || responses.iter().zip(&real_paths).any(|(response, real)| {
+                    response.path != *real
+                        || (response.error.is_none() && response.content.is_none())
+                })
             {
                 return paths
                     .iter()
@@ -670,6 +670,7 @@ mod tests {
 
     #[derive(Clone, Copy)]
     enum DownloadReply {
+        MissingBytes,
         WrongPath,
         Missing,
         Extra,
@@ -778,6 +779,7 @@ mod tests {
                         ..Default::default()
                     }),
                     DownloadReply::Reordered => responses.reverse(),
+                    DownloadReply::MissingBytes => responses[0].content = None,
                     DownloadReply::ErrorWithRealPath => {
                         responses[0].error =
                             Some(format!("permission denied: {}", responses[0].path));
@@ -882,6 +884,7 @@ mod tests {
             DownloadReply::Missing,
             DownloadReply::Extra,
             DownloadReply::Reordered,
+            DownloadReply::MissingBytes,
         ] {
             let root = tempfile::tempdir().unwrap();
             let backend = EngagementBackend::new(

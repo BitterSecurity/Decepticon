@@ -66,7 +66,7 @@ async fn upload(
     content: Vec<u8>,
 ) -> Result<(), MaterializationError> {
     let path = workspace_path(relative);
-    let files = [(path, content)];
+    let files = [(path.clone(), content)];
     let Some(upload) = backend.upload_files(cx, &files) else {
         return Err(MaterializationError::new(
             relative,
@@ -74,7 +74,13 @@ async fn upload(
         ));
     };
     let responses = upload.await;
-    if responses.len() != 1 || responses[0].error.is_some() {
+    if responses.len() != 1 || responses[0].path != path {
+        return Err(MaterializationError::new(
+            relative,
+            "Unconfirmed upload response",
+        ));
+    }
+    if responses[0].error.is_some() {
         let detail = responses
             .first()
             .and_then(|response| response.error.clone())
@@ -94,7 +100,7 @@ async fn snapshot(
     let responses = backend
         .download_files(cx, std::slice::from_ref(&path))
         .await;
-    if responses.len() != 1 {
+    if responses.len() != 1 || responses[0].path != path {
         return Err(MaterializationError::new(
             relative,
             "Missing download response",
@@ -105,7 +111,10 @@ async fn snapshot(
         Some("file_not_found") => upload(backend, cx, relative, content).await,
         Some(error) => Err(MaterializationError::new(relative, error)),
         None => {
-            let existing = response.content.as_deref().unwrap_or(&[]);
+            let existing = response
+                .content
+                .as_deref()
+                .ok_or_else(|| MaterializationError::new(relative, "Missing snapshot bytes"))?;
             if existing == content.as_slice() {
                 Ok(())
             } else if content.starts_with(existing) && snapshot_prefix_matches(existing, &content) {
@@ -281,7 +290,7 @@ async fn load_registry(
         Some(_) => return Err(invalid()),
         None => {}
     }
-    let bytes = response.content.as_deref().unwrap_or(&[]);
+    let bytes = response.content.as_deref().ok_or_else(invalid)?;
     if bytes.is_empty() {
         require_unproven_registry_recovery(checkpoint, backend, cx).await?;
         return Ok(None);

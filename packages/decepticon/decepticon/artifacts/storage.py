@@ -38,7 +38,9 @@ def _upload(backend: BackendProtocol, path: str, content: bytes) -> None:
         responses = backend.upload_files([(path, content)])
     except Exception as error:
         raise MaterializationError(path, str(error)) from error
-    if len(responses) != 1 or responses[0].error is not None:
+    if len(responses) != 1 or responses[0].path != path:
+        raise MaterializationError(path, "Unconfirmed upload response")
+    if responses[0].error is not None:
         raise MaterializationError(path, str(responses))
 
 
@@ -50,6 +52,8 @@ def _snapshot(backend: BackendProtocol, path: str, content: bytes) -> None:
     if len(responses) != 1:
         raise MaterializationError(path, "Missing download response")
     response = responses[0]
+    if response.path != path or (response.error is None and response.content is None):
+        raise MaterializationError(path, "Unconfirmed snapshot response")
     if response.error == "file_not_found":
         _upload(backend, path, content)
     elif response.error is not None:
@@ -164,7 +168,9 @@ def _load_registry(
     if len(responses) != 1:
         raise MaterializationError(REGISTRY_PATH, "Missing registry response")
     response = responses[0]
-    if response.error == "file_not_found" or (response.error is None and not response.content):
+    if response.path != REGISTRY_PATH:
+        raise MaterializationError(REGISTRY_PATH, "Unconfirmed registry response")
+    if response.error == "file_not_found" or (response.error is None and response.content == b""):
         _require_unproven_registry_recovery(checkpoint, backend)
         return None
     if response.error is not None or not response.content:

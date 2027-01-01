@@ -794,3 +794,34 @@ def test_shared_workspace_views_match_each_revision_after_reopen(tmp_path: Path)
     materialize(second, reopened)
     assert _listed_ids(tmp_path) == expected
     _assert_listed_views_match_revisions(tmp_path)
+
+
+@pytest.mark.parametrize("wrapped", [False, True])
+@pytest.mark.parametrize("fault", ["registry", "snapshot", "wrong_path", "wrong_upload"])
+def test_ambiguous_transfer_cannot_confirm_publication(
+    tmp_path: Path, wrapped: bool, fault: str
+) -> None:
+    from deepagents.backends.protocol import FileDownloadResponse, FileUploadResponse
+
+    class AmbiguousBackend(FilesystemBackend):
+        def download_files(self, paths: list[str]) -> list[FileDownloadResponse]:
+            path = paths[0]
+            if fault == "wrong_path":
+                return [FileDownloadResponse(path="unrelated", error="file_not_found")]
+            registry = path.endswith("artifact-registry.json")
+            if (registry and fault == "registry") or (not registry and fault == "snapshot"):
+                return [FileDownloadResponse(path=path)]
+            return super().download_files(paths)
+
+        def upload_files(self, files: list[tuple[str, bytes]]) -> list[FileUploadResponse]:
+            if fault == "wrong_upload" and files[0][0].endswith(".md"):
+                return [FileUploadResponse(path="unrelated")]
+            return super().upload_files(files)
+
+    files = AmbiguousBackend(root_dir=tmp_path, virtual_mode=True)
+    backend = ArtifactFilesystemBackend(files, "/workspace/case") if wrapped else files
+    with pytest.raises(MaterializationError):
+        materialize(committed(initial()), backend)
+    assert not list(tmp_path.rglob("artifact-registry.json"))
+    if fault != "wrong_upload":
+        assert not list(tmp_path.rglob("*.json"))
