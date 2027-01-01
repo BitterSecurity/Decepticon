@@ -1184,6 +1184,9 @@ export function useAgent({
       let previousQuestion: ActiveQuestion | null = null;
       if (previous) {
         const validated = await validateThread(previous.threadId);
+        if (validated.assistantId !== next) {
+          throw new Error("Session assistant changed. Refresh the session list.");
+        }
         const state = await clientRef.current.threads.getState(previous.threadId);
         checkSavedState(validated, state);
         const messages = (state.values as { messages?: LangChainMessage[] })?.messages ?? [];
