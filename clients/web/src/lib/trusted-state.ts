@@ -12,5 +12,9 @@ export function trustedApprovalsDir(engagementName: string): string | null {
   if (!ENGAGEMENT_LABEL.test(engagementName)) {
     throw new Error("Invalid engagement binding for trusted state.");
   }
+  const bound = (process.env.DECEPTICON_TRUSTED_ENGAGEMENT ?? "").trim();
+  if (bound && bound !== engagementName) {
+    throw new Error("Trusted approvals are bound to a different engagement.");
+  }
   return path.join(location, engagementName, "approvals");
 }

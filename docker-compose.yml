@@ -487,11 +487,18 @@ services:
       - BLUE_MONITOR_URL=http://blue-monitor:8085
     volumes:
       - ${DECEPTICON_HOME:-~/.decepticon}/workspace:/workspace
-      # Operator UI writes HITL decisions into host-owned trusted approvals.
-      # The sandbox never receives this mount. Web serves many engagements, so
-      # the trusted root is writable here; RoE files remain 0600 and owned by
-      # the host operator.
-      - ${DECEPTICON_TRUSTED_STATE_ROOT:-${DECEPTICON_HOME:-~/.decepticon}/trusted}:/run/decepticon/trusted
+      # Operator UI writes HITL decisions into the bound engagement's
+      # disposable approvals directory. The trusted policy root stays
+      # host-private: web never receives a mount of that tree, writable
+      # or otherwise. Ancestors are 0700 to the host UID, so UID 1001
+      # can reach approvals only through this nested bind. The sandbox
+      # never receives this mount. If the bind is missing, the UI fails
+      # closed instead of writing workspace copies.
+      - type: bind
+        source: ${DECEPTICON_TRUSTED_STATE_ROOT:-${DECEPTICON_HOME:-~/.decepticon}/trusted}/${DECEPTICON_TRUSTED_ENGAGEMENT:-${DECEPTICON_RUNTIME_ENGAGEMENT:-unbound}}/approvals
+        target: /run/decepticon/trusted/${DECEPTICON_TRUSTED_ENGAGEMENT:-${DECEPTICON_RUNTIME_ENGAGEMENT:-unbound}}/approvals
+        bind:
+          create_host_path: true
       - web_state:/var/lib/decepticon-web
     depends_on:
       langgraph:
