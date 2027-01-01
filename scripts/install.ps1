@@ -78,7 +78,7 @@ function Resolve-Version {
 }
 
 # ── SHA-256 helpers ──────────────────────────────────────────────────
-function Get-Sha256 { param($Path) (Get-FileHash -Algorithm SHA256 -Path $Path).Hash.ToLower() }
+function Get-Sha256 { param($Path) (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash.ToLower() }
 
 function Assert-Sha256 {
     param($Path, $Expected, $Label)
@@ -96,6 +96,76 @@ function Assert-Sha256 {
         Write-Err "  expected: $Expected"
         Write-Err "  got:      $actual"
         exit 1
+    }
+}
+
+# Keep the previous launcher and marker intact until integrity checks succeed.
+function Install-LauncherBinary {
+    param($Version, $Arch, $InstallDir, $BinDir)
+    $binaryName = "decepticon-windows-$Arch.exe"
+    $binaryPath = Join-Path $BinDir 'decepticon.exe'
+    $marker = Join-Path $InstallDir '.version'
+    $id = [guid]::NewGuid().ToString('N')
+    $stage = Join-Path $BinDir ".decepticon.download.$id"
+    $backup = Join-Path $BinDir ".decepticon.backup.$id"
+    $markerStage = Join-Path $InstallDir ".version.tmp.$id"
+    $markerBackup = Join-Path $InstallDir ".version.backup.$id"
+    $sumsPath = Join-Path $env:TEMP "decepticon-checksums-$id.txt"
+    $step = 'download launcher binary'
+    $committed = $false
+    try {
+        Invoke-WebRequest -Uri "$ReleaseBase/v$Version/$binaryName" -OutFile $stage
+        if ($env:DECEPTICON_SKIP_VERIFY -ne '1') {
+            $step = 'download launcher checksums'
+            Invoke-WebRequest -Uri "$ReleaseBase/v$Version/checksums.txt" -OutFile $sumsPath
+            $step = 'read launcher checksums'
+            $expected = $null
+            foreach ($line in Get-Content -LiteralPath $sumsPath) {
+                $p = $line -split '\s+', 2 | Where-Object { $_ }
+                if ($p.Count -eq 2 -and $p[1].Trim() -eq $binaryName) { $expected = $p[0].Trim() }
+            }
+            $step = 'hash the downloaded launcher'
+            if (-not $expected -or $expected -notmatch '^[A-Fa-f0-9]{64}$') {
+                throw 'Missing or malformed launcher checksum'
+            }
+            if ((Get-Sha256 $stage) -ne $expected) {
+                $step = 'verify launcher checksum'
+                throw 'Checksum mismatch'
+            }
+        }
+        $step = 'replace launcher and version marker'
+        Set-Content -LiteralPath $markerStage -Value $Version
+        $hadBinary = [IO.File]::Exists($binaryPath)
+        if ($hadBinary) {
+            [IO.File]::Replace($stage, $binaryPath, $backup)
+        } else {
+            [IO.File]::Move($stage, $binaryPath)
+        }
+        try {
+            if ([IO.File]::Exists($marker)) {
+                [IO.File]::Replace($markerStage, $marker, $markerBackup)
+            } else {
+                [IO.File]::Move($markerStage, $marker)
+            }
+            $committed = $true
+        } finally {
+            if (-not $committed) {
+                $step = 'restore the previous launcher'
+                if ($hadBinary) {
+                    [IO.File]::Replace($backup, $binaryPath, $stage)
+                } else {
+                    [IO.File]::Delete($binaryPath)
+                }
+                $step = 'replace version marker'
+            }
+        }
+    } catch {
+        throw "Failed to $step. Installation stopped."
+    } finally {
+        Remove-Item -LiteralPath $stage, $markerStage, $sumsPath -Force -ErrorAction SilentlyContinue
+        if ($committed) {
+            Remove-Item -LiteralPath $backup, $markerBackup -Force -ErrorAction SilentlyContinue
+        }
     }
 }
 
@@ -137,43 +207,20 @@ function Main {
             exit 1
         }
         Write-Info 'Verifying configuration files against release manifest...'
-        foreach ($line in Get-Content $manifestPath) {
+        foreach ($line in Get-Content -LiteralPath $manifestPath) {
             $parts = $line -split '\s+', 2 | Where-Object { $_ }
             if ($parts.Count -ne 2) { continue }
             $target = Join-Path $installDir ($parts[1].Trim())
-            if (Test-Path $target) { Assert-Sha256 $target $parts[0].Trim() $parts[1].Trim() }
+            if (Test-Path -LiteralPath $target) { Assert-Sha256 $target $parts[0].Trim() $parts[1].Trim() }
         }
-        Remove-Item $manifestPath -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $manifestPath -ErrorAction SilentlyContinue
     }
-    Set-Content -Path (Join-Path $installDir '.version') -Value $version
     Write-Success 'Configuration files downloaded.'
 
     # ── Launcher binary ──────────────────────────────────────────────
-    $binaryName = "decepticon-windows-$arch.exe"
     $binaryPath = Join-Path $binDir 'decepticon.exe'
-    Write-Info "Downloading launcher binary ($binaryName)..."
-    try {
-        Invoke-WebRequest -Uri "$ReleaseBase/v$version/$binaryName" -OutFile $binaryPath
-    } catch {
-        Write-Err "No launcher binary for windows/$arch in v$version."
-        exit 1
-    }
-    if ($env:DECEPTICON_SKIP_VERIFY -ne '1') {
-        $sumsPath = Join-Path $env:TEMP 'decepticon-checksums.txt'
-        try {
-            Invoke-WebRequest -Uri "$ReleaseBase/v$version/checksums.txt" -OutFile $sumsPath
-            $expected = $null
-            foreach ($line in Get-Content $sumsPath) {
-                $p = $line -split '\s+', 2 | Where-Object { $_ }
-                if ($p.Count -eq 2 -and $p[1].Trim() -eq $binaryName) { $expected = $p[0].Trim() }
-            }
-            Remove-Item $sumsPath -ErrorAction SilentlyContinue
-            Assert-Sha256 $binaryPath $expected $binaryName
-        } catch {
-            Write-Err 'Failed to verify launcher binary; set DECEPTICON_SKIP_VERIFY=1 to opt out.'
-            exit 1
-        }
-    }
+    try { Install-LauncherBinary $version $arch $installDir $binDir }
+    catch { Write-Err $_.Exception.Message; exit 1 }
     Write-Success "Launcher installed to $binaryPath"
 
     # ── PATH (user scope) ────────────────────────────────────────────
