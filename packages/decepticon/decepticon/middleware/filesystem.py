@@ -374,6 +374,11 @@ class EngagementFilesystemBackend(BackendProtocol):
             if max_bytes is None
             else [_download_file_bounded(self._backend, path, max_bytes) for path in real_paths]
         )
+        if len(result) != len(real_paths) or any(
+            response.path != expected or (response.error is None and response.content is None)
+            for response, expected in zip(result, real_paths, strict=True)
+        ):
+            return [FileDownloadResponse(path=path, error="invalid_response") for path in paths]
         return [
             FileDownloadResponse(path=paths[i], content=response.content, error=response.error)
             for i, response in enumerate(result)

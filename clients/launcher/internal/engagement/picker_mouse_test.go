@@ -9,7 +9,7 @@ import (
 
 func TestPickerMouseSelectsWithoutOpeningAndWheelClamps(t *testing.T) {
 	t.Setenv("DECEPTICON_MOUSE", "1")
-	m := newPickerModel(t.TempDir(), []EngagementEntry{{Slug: "alpha"}, {Slug: "beta"}})
+	m := newPickerModel(t.TempDir(), []EngagementEntry{{Slug: "alpha"}, {Slug: "beta"}}, "en")
 	next, _ := m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 	m = next.(pickerModel)
 	top := lipgloss.Height(m.list.Styles.TitleBar.Render(m.list.Styles.Title.Render(m.list.Title)))

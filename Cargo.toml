@@ -1,0 +1,10 @@
+[workspace]
+resolver = "3"
+members = ["crates/document-archive"]
+# These builds ship their own lockfiles and build contexts.
+exclude = ["benchmark", "runtime", "sandbox", "tests"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.100"
+publish = false

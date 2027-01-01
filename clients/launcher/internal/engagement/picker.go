@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/list"
@@ -251,6 +252,7 @@ func validateSlug(home, slug string) error {
 // ─── Bubble Tea picker ────────────────────────────────────────────────────
 
 type pickerItem struct {
+	language   string
 	slug       string // empty for the "[+] New" sentinel
 	isNew      bool
 	ready      bool
@@ -279,18 +281,51 @@ func (i pickerItem) Title() string {
 	return i.slug + "  (locked)"
 }
 
+// Keep untrusted terminal and direction controls out of the displayed identifier.
+// The stored scope and authorization decisions never use the escaped text.
+func scopeDisplayTarget(raw string) string {
+	for _, r := range raw {
+		if !unicode.IsPrint(r) {
+			return strconv.QuoteToASCII(raw)
+		}
+	}
+	return raw
+}
+
 func (i pickerItem) Description() string {
 	if i.isNew {
 		return "Create a new engagement workspace"
 	}
 	if i.inProgress {
+		switch i.language {
+		case "ur":
+			return "\u2067کوئی دائرۂ کار نافذ نہیں ہے\u2069"
+		case "ur-latn":
+			return "Koi daira-e-kaar nafiz nahin hai"
+		}
 		return "No enforced scope: create with targets or import plan/roe.json"
+	}
+	target := scopeDisplayTarget(i.scope.Target)
+	switch i.language {
+	case "ur":
+		state := "مسودہ، حدود قابلِ ترمیم ہیں"
+		if i.started {
+			state = "حدود تبدیل نہیں کی جا سکتیں"
+		}
+		// Isolate each RTL label and the technical identifier independently.
+		return fmt.Sprintf("\u2067%s\u2069 · \u2067دائرے میں %d\u2069 · \u2067ممنوع %d\u2069 · \u2066%s\u2069", state, i.scope.InCount, i.scope.DenyCount, target)
+	case "ur-latn":
+		state := "Musawada, hudood badal sakte hain"
+		if i.started {
+			state = "Hudood badli nahin ja saktin"
+		}
+		return fmt.Sprintf("%s · %d daire mein · %d mamnu · %s", state, i.scope.InCount, i.scope.DenyCount, target)
 	}
 	state := "draft — edit scope before starting"
 	if i.started {
 		state = "locked — scope immutable (new engagement for a different scope)"
 	}
-	return fmt.Sprintf("Red ready · %d in scope · %d denied · %s · %s", i.scope.InCount, i.scope.DenyCount, i.scope.Target, state)
+	return fmt.Sprintf("Red ready · %d in scope · %d denied · %s · %s", i.scope.InCount, i.scope.DenyCount, target, state)
 }
 
 type pickerKeyMap struct {
@@ -318,9 +353,10 @@ const (
 )
 
 type pickerModel struct {
-	home string
-	list list.Model
-	keys pickerKeyMap
+	language string
+	home     string
+	list     list.Model
+	keys     pickerKeyMap
 
 	// Last reported terminal size — kept so we can recompute list height
 	// whenever the confirm overlay shows or hides.
@@ -370,8 +406,8 @@ func (m pickerModel) renderConfirmOverlay() string {
 	return confirmStyle.Render(body)
 }
 
-func newPickerModel(home string, entries []EngagementEntry) pickerModel {
-	items := buildItems(entries)
+func newPickerModel(home string, entries []EngagementEntry, language string) pickerModel {
+	items := buildItems(entries, language)
 	delegate := list.NewDefaultDelegate()
 	delegate.Styles.SelectedTitle = delegate.Styles.SelectedTitle.Foreground(lipgloss.Color(ui.ColorFocus)).BorderForeground(lipgloss.Color(ui.ColorFocus)).Background(lipgloss.Color(ui.ColorRaised))
 	delegate.Styles.SelectedDesc = delegate.Styles.SelectedDesc.Foreground(lipgloss.Color(ui.ColorText)).BorderForeground(lipgloss.Color(ui.ColorFocus)).Background(lipgloss.Color(ui.ColorRaised))
@@ -388,13 +424,14 @@ func newPickerModel(home string, entries []EngagementEntry) pickerModel {
 	l.AdditionalShortHelpKeys = func() []key.Binding { return []key.Binding{keys.Delete} }
 	l.AdditionalFullHelpKeys = func() []key.Binding { return []key.Binding{keys.Delete} }
 
-	return pickerModel{home: home, list: l, keys: keys}
+	return pickerModel{home: home, language: language, list: l, keys: keys}
 }
 
-func buildItems(entries []EngagementEntry) []list.Item {
+func buildItems(entries []EngagementEntry, language string) []list.Item {
 	items := []list.Item{pickerItem{isNew: true}}
 	for _, e := range entries {
 		items = append(items, pickerItem{
+			language:   language,
 			slug:       e.Slug,
 			ready:      e.Ready,
 			started:    e.Started,
@@ -488,7 +525,7 @@ func (m pickerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m pickerModel) refresh() pickerModel {
 	all, _ := ScanEngagements(m.home)
-	m.list.SetItems(buildItems(all))
+	m.list.SetItems(buildItems(all, m.language))
 	return m
 }
 
@@ -518,7 +555,7 @@ func (m pickerModel) View() tea.View {
 }
 
 // Select runs the engagement picker.
-func Select(home, inventoryDSN string) (Choice, error) {
+func Select(home, inventoryDSN, language string) (Choice, error) {
 	// Open the asset inventory best-effort: on a first run (stack not up yet)
 	// Open fails and inv stays nil, which every inventory method no-ops on, so
 	// the wizard falls back to live discovery only.
@@ -536,7 +573,7 @@ func Select(home, inventoryDSN string) (Choice, error) {
 		all = nil
 	}
 
-	model := newPickerModel(home, all)
+	model := newPickerModel(home, all, strings.ToLower(strings.TrimSpace(language)))
 	finalModel, err := tea.NewProgram(model).Run()
 	if err != nil {
 		return Choice{}, fmt.Errorf("engagement picker failed: %w", err)

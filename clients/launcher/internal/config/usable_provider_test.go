@@ -90,6 +90,10 @@ func TestHasUsableProvider(t *testing.T) {
 			"CUSTOM_OPENAI_API_KEY":  "AbCdEfGhIjKlMnOpQrStUvWx",
 			"CUSTOM_OPENAI_MODEL":    "gpt-4o-mini",
 		}, "", true},
+		{"custom base+key without model", map[string]string{
+			"CUSTOM_OPENAI_API_BASE": "https://gateway.internal.corp/v1",
+			"CUSTOM_OPENAI_API_KEY":  "AbCdEfGhIjKlMnOpQrStUvWx",
+		}, "", false},
 		{"custom placeholder base", map[string]string{
 			"CUSTOM_OPENAI_API_BASE": "your-custom-openai-base-here",
 			"CUSTOM_OPENAI_API_KEY":  "AbCdEfGhIjKlMnOpQrStUvWx",
@@ -299,5 +303,19 @@ func TestValidateAuth_AlignedProviders(t *testing.T) {
 	err = ValidateAuth(map[string]string{})
 	if err == nil || !strings.Contains(err.Error(), "at least one model API key") {
 		t.Errorf("expected minimum-one API key guidance, got %v", err)
+	}
+}
+
+func TestCustomOpenAIRejectsEmptyOrTemplateSlug(t *testing.T) {
+	for _, model := range []string{"custom/", "CUSTOM/custom/", "custom/your-model"} {
+		env := map[string]string{
+			"CUSTOM_OPENAI_API_BASE": "https://llm.internal.corp/v1",
+			"CUSTOM_OPENAI_API_KEY":  realSecret40,
+			"CUSTOM_OPENAI_MODEL":    model,
+		}
+		if customOpenAIModel(env) != "" ||
+			!strings.Contains(ProviderProblem(env, "", "custom_openai_api"), "CUSTOM_OPENAI_MODEL") {
+			t.Errorf("accepted invalid custom model %q", model)
+		}
 	}
 }

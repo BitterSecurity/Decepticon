@@ -73,6 +73,7 @@ it("keeps explicitly configured dynamic IDs and clear available", async () => {
   vi.stubEnv("DECEPTICON_LITELLM_MODELS", "custom/new-model");
   vi.stubEnv("CUSTOM_OPENAI_API_BASE", "http://localhost:8000/v1");
   vi.stubEnv("CUSTOM_OPENAI_API_KEY", "x".repeat(24));
+  vi.stubEnv("CUSTOM_OPENAI_MODEL", "new-model");
   stubInventory("custom/new-model");
   const events = (await run("custom/new-model")).events;
   expect(events.at(-1)).toContain("Model override set: custom/new-model");

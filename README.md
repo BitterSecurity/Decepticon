@@ -71,6 +71,8 @@
 
 ## Install
 
+> General support for the legacy OSS web dashboard has ended. The terminal is the supported OSS interface. [Security coverage](SECURITY.md#legacy-oss-web-dashboard)
+
 **Required:** [Docker](https://docs.docker.com/get-docker/) with Compose v2 must be running before installation.
 
 **macOS, Linux or WSL2**

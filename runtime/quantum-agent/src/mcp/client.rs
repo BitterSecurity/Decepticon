@@ -119,11 +119,24 @@ impl QuantumClient {
     }
 
     pub(crate) async fn cancel_run(&self, thread_id: &str, run_id: &str) -> Result<(), String> {
-        self.post_json(
-            &format!("/threads/{thread_id}/runs/{run_id}/cancel"),
-            json!({}),
-        )
-        .await?;
+        let path = format!("/threads/{thread_id}/runs/{run_id}/cancel?wait=1");
+        let response = self
+            .http
+            .post(format!("{}{path}", self.base))
+            .json(&json!({}))
+            .send()
+            .await
+            .map_err(|error| format!("POST {path} failed: {error}"))?;
+        let status = response.status();
+        if status == reqwest::StatusCode::ACCEPTED {
+            return Err("cancellation accepted but termination is unconfirmed".to_owned());
+        }
+        if !matches!(
+            status,
+            reqwest::StatusCode::OK | reqwest::StatusCode::NO_CONTENT
+        ) {
+            return Err(format!("POST {path} failed: HTTP {}", status.as_u16()));
+        }
         Ok(())
     }
 
@@ -327,5 +340,116 @@ mod credential_tests {
         blue_server.abort();
         assert_eq!(api["key"], "synthetic-install-token");
         assert!(blue["key"].is_null());
+    }
+}
+
+#[cfg(test)]
+mod cancel_tests {
+    use super::*;
+    use axum::Router;
+    use axum::extract::Query;
+    use axum::http::StatusCode;
+    use axum::routing::post;
+    use std::collections::HashMap;
+    use std::sync::{Arc, Mutex};
+
+    fn client_for(base: String) -> QuantumClient {
+        QuantumClient {
+            http: Client::builder()
+                .no_proxy()
+                .redirect(reqwest::redirect::Policy::none())
+                .build()
+                .unwrap(),
+            other_http: Client::builder()
+                .no_proxy()
+                .redirect(reqwest::redirect::Policy::none())
+                .build()
+                .unwrap(),
+            base,
+        }
+    }
+
+    #[tokio::test]
+    async fn cancel_run_accepts_no_content_but_not_partial_content() {
+        for status in [StatusCode::NO_CONTENT, StatusCode::PARTIAL_CONTENT] {
+            let app = Router::new().route(
+                "/threads/{thread}/runs/{run}/cancel",
+                post(move || async move { status }),
+            );
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let base = format!("http://{}", listener.local_addr().unwrap());
+            let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+            let result = client_for(base).cancel_run("thread-1", "run-1").await;
+            server.abort();
+            assert_eq!(result.is_ok(), status == StatusCode::NO_CONTENT, "{status}");
+        }
+    }
+
+    #[tokio::test]
+    async fn cancel_run_waits_for_termination_and_rejects_accepted() {
+        let seen = Arc::new(Mutex::new(Vec::<String>::new()));
+        let seen_clone = seen.clone();
+        let app = Router::new().route(
+            "/threads/{thread}/runs/{run}/cancel",
+            post(move |Query(query): Query<HashMap<String, String>>| {
+                let seen = seen_clone.clone();
+                async move {
+                    seen.lock().unwrap().push(
+                        query
+                            .get("wait")
+                            .cloned()
+                            .unwrap_or_else(|| "missing".to_owned()),
+                    );
+                    StatusCode::ACCEPTED
+                }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let error = client_for(base)
+            .cancel_run("thread-1", "run-1")
+            .await
+            .expect_err("HTTP 202 is acknowledgement, not confirmed termination");
+        server.abort();
+        assert_eq!(seen.lock().unwrap().as_slice(), ["1"]);
+        assert!(
+            error.contains("unconfirmed"),
+            "cancel error should say termination is unconfirmed, got {error}"
+        );
+        assert!(
+            !error.contains("HTTP 202"),
+            "cancel error must not treat 202 as a completed cancel"
+        );
+    }
+
+    #[tokio::test]
+    async fn cancel_run_succeeds_only_after_wait_returns_ok() {
+        let seen = Arc::new(Mutex::new(Vec::<String>::new()));
+        let seen_clone = seen.clone();
+        let app = Router::new().route(
+            "/threads/{thread}/runs/{run}/cancel",
+            post(move |Query(query): Query<HashMap<String, String>>| {
+                let seen = seen_clone.clone();
+                async move {
+                    seen.lock().unwrap().push(
+                        query
+                            .get("wait")
+                            .cloned()
+                            .unwrap_or_else(|| "missing".to_owned()),
+                    );
+                    (StatusCode::OK, axum::Json(json!({})))
+                }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        client_for(base)
+            .cancel_run("thread-1", "run-1")
+            .await
+            .expect("wait=1 HTTP 200 is confirmed cancel");
+        server.abort();
+        assert_eq!(seen.lock().unwrap().as_slice(), ["1"]);
     }
 }
