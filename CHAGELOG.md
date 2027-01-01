@@ -15,15 +15,18 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
-- Proposed requiring an explicit custom OpenAI model on 2.2.x and rejecting empty or template names after provider prefixes ([PR #2314](https://github.com/BitterSecurity/Decepticon/pull/2314)).
+- Proposed documenting the end of general support for the legacy OSS web dashboard and the remaining security coverage for 2.2.x ([PR #2332](https://github.com/BitterSecurity/Decepticon/pull/2332)).
+
 - Proposed keeping cancellation error bodies out of the terminal and clarifying that background activity may continue ([PR #2306](https://github.com/BitterSecurity/Decepticon/pull/2306)).
 
 - Proposed distinguishing a rollback request from a local-only stop in the CLI ([#2286](https://github.com/BitterSecurity/Decepticon/pull/2286)).
+- Proposed preserving the previous Windows launcher and version on checksum failure, verifying literal paths and reporting the failed step ([#2290](https://github.com/BitterSecurity/Decepticon/pull/2290)).
 - Proposed keeping checked and unchecked onboarding options readable on light and dark terminals ([#2296](https://github.com/BitterSecurity/Decepticon/pull/2296)).
 
 - Proposed v2.2.3 Makefile repair ([#2240](https://github.com/BitterSecurity/Decepticon/pull/2240)). The credential lookups added in #2236 made every `make` command start thousands of shells on GNU Make 4.4 or newer. Look the files up without nested shells.
 
 - Proposed v2.2.3 Windows startup repair ([#2237](https://github.com/BitterSecurity/Decepticon/pull/2237)), backported from #1320. Docker Compose reads the Windows `NUL` device as an undefined volume, so native Windows startup failed when any optional credential file was absent. Mount an empty file under `DECEPTICON_HOME` instead. Also default Cerebras to GPT OSS 120B, as in #2220, because Cerebras retired `llama3.1-8b`.
+- Proposed requiring an explicit custom OpenAI model on 2.2.x and rejecting empty or template names after provider prefixes ([PR #2314](https://github.com/BitterSecurity/Decepticon/pull/2314)).
 
 - Proposed rejecting template credentials, endpoints and model IDs in local provider settings ([#2298](https://github.com/BitterSecurity/Decepticon/pull/2298)).
 
