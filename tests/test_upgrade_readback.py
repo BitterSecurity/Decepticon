@@ -91,6 +91,41 @@ class CleanupTests(unittest.TestCase):
 
 
 class LegacyDecisionTests(unittest.TestCase):
+    def test_main_run_catalog_without_optional_shapes_is_accepted(self):
+        import json
+        from unittest.mock import patch
+
+        from scripts.qualification.v222_upgrade_rollback import SOURCE_FILES
+
+        with redirect_stdout(StringIO()):
+            proof = Proof.__new__(Proof)
+            proof.args = Mock(tag="candidate")
+            proof.project = "dcrollback0123456789abcdef"
+            proof.checks = []
+            proof.run_catalog_summary = {}
+            hashes = {name: "a" * 64 for name in SOURCE_FILES}
+            payload = {
+                "format": "decepticon-v2.2.2-run-inventory-v1",
+                "source_files": [
+                    {"name": name, "sha256": digest} for name, digest in hashes.items()
+                ],
+                "run_rows": [{"status": "success"}],
+                "counter_rows": [{"present_in_runs": True}],
+            }
+            with patch(
+                "subprocess.run", return_value=Mock(returncode=0, stdout=json.dumps(payload))
+            ):
+                proof.catalog_source_runs("seed", hashes)
+            self.assertEqual(proof.outcome(), ("passed", 0))
+            self.assertEqual(proof.run_catalog_summary["non_json_shapes"], [])
+
+    def test_preflight_failure_classification_keeps_private_output_out(self):
+        result = Proof.planner_failure(
+            b"python_checkpoint_migrate: terminal run private-path private-value", 1
+        )
+        self.assertEqual(result, "helper refused: terminal run")
+        self.assertNotIn("private", result)
+
     def test_reviewed_disposable_scope_can_start_after_measured_refusal(self):
         import hashlib
         import json

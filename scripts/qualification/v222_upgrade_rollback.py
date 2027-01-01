@@ -609,14 +609,15 @@ class Proof:
             catalog = json.loads(done.stdout) if done.returncode == 0 else None
         except json.JSONDecodeError:
             catalog = None
+        shapes = catalog.get("non_json_shapes", []) if isinstance(catalog, dict) else None
         valid = (
             isinstance(catalog, dict)
             and catalog.get("format") == "decepticon-v2.2.2-run-inventory-v1"
             and isinstance(catalog.get("source_files"), list)
             and isinstance(catalog.get("run_rows"), list)
             and isinstance(catalog.get("counter_rows"), list)
-            and isinstance(catalog.get("non_json_shapes"), list)
-            and all(isinstance(shape, str) for shape in catalog["non_json_shapes"])
+            and isinstance(shapes, list)
+            and all(isinstance(shape, str) for shape in shapes)
         )
         if not self.check(
             phase,
@@ -657,7 +658,7 @@ class Proof:
             "retry_counter_count": len(counters),
             "orphan_retry_counter_count": sum(not row["present_in_runs"] for row in counters),
             "run_status_counts": dict(sorted(statuses.items())),
-            "non_json_shapes": catalog.get("non_json_shapes"),
+            "non_json_shapes": shapes,
         }
         if phase != "seed":
             self.diagnostic(
@@ -716,6 +717,31 @@ class Proof:
             done.returncode == 0,
             self.planner_failure(done.stderr.encode(), done.returncode) if done.returncode else "",
         )
+
+    @staticmethod
+    def planner_failure(stderr: bytes, code: int) -> str:
+        """Classify helper refusal without exposing source paths or payloads."""
+        prefix = b"python_checkpoint_migrate: "
+        if stderr.startswith(prefix):
+            for marker in (
+                "unsupported thread(s)",
+                "terminal run",
+                "retry counter",
+                "unmapped data",
+                "unsupported pickle",
+                "checkpoint",
+                "assistant",
+                "cron",
+                "SOURCE is live",
+                "target schema",
+                "migration intent",
+                "migration receipt",
+                "decode failed",
+            ):
+                if marker.encode() in stderr[len(prefix) :]:
+                    return f"helper refused: {marker}"
+            return "helper refused: unclassified"
+        return f"helper exit {code}"
 
     def start_stub(self) -> ThreadingHTTPServer:
         host = self.args.stub_host
