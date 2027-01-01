@@ -119,7 +119,9 @@ def _load_rules_for_workspace(workspace_path: str | None) -> MachineEnforcement:
     except FileNotFoundError:
         return MachineEnforcement(configured=False)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, TrustedStateError) as exc:
-        log.warning("roe: failed to read approved RoE for %s: %s; refusing gated tools", workspace_path, exc)
+        log.warning(
+            "roe: failed to read approved RoE for %s: %s; refusing gated tools", workspace_path, exc
+        )
         return MachineEnforcement(configured=False)
     block = data.get("machine_enforcement") if isinstance(data, dict) else None
     if not isinstance(block, dict):

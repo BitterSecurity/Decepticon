@@ -64,9 +64,10 @@ def _valid_label(value: str) -> bool:
 
 
 def _workspace_key(workspace_path: str) -> str:
-    bound = os.environ.get(BOUND_ENGAGEMENT_ENV, "").strip() or os.environ.get(
-        "DECEPTICON_TRUSTED_ENGAGEMENT", ""
-    ).strip()
+    bound = (
+        os.environ.get(BOUND_ENGAGEMENT_ENV, "").strip()
+        or os.environ.get("DECEPTICON_TRUSTED_ENGAGEMENT", "").strip()
+    )
     if bound:
         if not _valid_label(bound):
             raise TrustedStateError("Invalid engagement binding for trusted state")

@@ -79,7 +79,9 @@ def test_workspace_approval_append_is_not_accepted(tmp_path: Path, monkeypatch) 
     monkeypatch.setenv("DECEPTICON_TRUSTED_STATE_DIR", str(trusted))
     workspace.mkdir()
     middleware = HITLApprovalMiddleware(policy=[], transport=None)
-    transport = middleware._resolve_transport(_Req("bash", {}, state={"workspace_path": str(workspace)}))
+    transport = middleware._resolve_transport(
+        _Req("bash", {}, state={"workspace_path": str(workspace)})
+    )
     request = ApprovalRequest(
         request_id="req-self",
         engagement_name="demo",
