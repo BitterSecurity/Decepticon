@@ -17,10 +17,11 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed refreshing all three READMEs with live statistics, localized demo and benchmark links, and a trimmed web demo ([PR #2282](https://github.com/BitterSecurity/Decepticon/pull/2282)).
+- Merged refreshing all three READMEs with live statistics, localized demo and benchmark links, and a trimmed web demo ([PR #2282](https://github.com/BitterSecurity/Decepticon/pull/2282)).
 
-- Proposed adding direct demo links for mobile clients that hide embedded video players in all three READMEs ([PR #2278](https://github.com/BitterSecurity/Decepticon/pull/2278)).
-- Proposed grouping both videos under one Demo heading in all three READMEs ([PR #2267](https://github.com/BitterSecurity/Decepticon/pull/2267)).
+- Merged adding direct demo links for mobile clients that hide embedded video players in all three READMEs ([PR #2278](https://github.com/BitterSecurity/Decepticon/pull/2278)).
+- Merged grouping both videos under one Demo heading in all three READMEs ([PR #2267](https://github.com/BitterSecurity/Decepticon/pull/2267)).
+- Changelog sync review for platform checks, setup and telemetry ([PR #2283](https://github.com/BitterSecurity/Decepticon/pull/2283)).
 - Changelog sync review for backup, cancellation and README changes ([PR #2266](https://github.com/BitterSecurity/Decepticon/pull/2266)).
 - Merged replacing the duplicate CLI player with the earlier SaaS web demo and restoring localized guide artwork in all three READMEs ([PR #2265](https://github.com/BitterSecurity/Decepticon/pull/2265)).
 - Merged aligning the English, Korean and Turkish README demos, installation steps, benchmark visuals and documentation links ([PR #2264](https://github.com/BitterSecurity/Decepticon/pull/2264)).
@@ -36,12 +37,12 @@ dated version section and add a comparison link.
 - docs\(desktop\): establish web-first UI development and component research guide ([PR #2222](https://github.com/BitterSecurity/Decepticon/pull/2222)).
 - Changelog sync review: docs\(changelog\): sync trusted-state merge ([PR #2212](https://github.com/BitterSecurity/Decepticon/pull/2212)).
 - Merged warning when OAuth credentials cannot be saved without logging private file paths or raw operating system messages ([PR #2260](https://github.com/BitterSecurity/Decepticon/pull/2260)).
-- Proposed enforcing the Linux checkpoint archive boundary and scoping platform-specific test fixtures ([PR #2277](https://github.com/BitterSecurity/Decepticon/pull/2277)).
+- Merged enforcing the Linux checkpoint archive boundary and scoping platform-specific test fixtures ([PR #2277](https://github.com/BitterSecurity/Decepticon/pull/2277)).
 - Merged making the OpenShell gateway a required service and removing the legacy `sandbox` Compose service and `SANDBOX_URL`; the `decepticon-sandbox` image is still published for OpenShell sandboxes ([PR #2253](https://github.com/BitterSecurity/Decepticon/pull/2253); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).
 - Merged keeping one OpenShell sandbox per engagement and never replacing it: an approved network-only RoE change is applied to the running sandbox, while a different image or startup-only policy, a missing or failed sandbox, and a leftover policy-hash sandbox are refused until an operator acts ([PR #2252](https://github.com/BitterSecurity/Decepticon/pull/2252); [issue #1394](https://github.com/BitterSecurity/Decepticon/issues/1394)).
-- Proposed documenting the macOS Colima socket mount limitation and the scope of the host diagnostic ([PR #2279](https://github.com/BitterSecurity/Decepticon/pull/2279)).
+- Merged documenting the macOS Colima socket mount limitation and the scope of the host diagnostic ([PR #2279](https://github.com/BitterSecurity/Decepticon/pull/2279)).
 - Merged comparing release image names across build matrices, candidate records and the stable channel, and correcting the OpenShell gateway inventory in the release checklist ([PR #2254](https://github.com/BitterSecurity/Decepticon/pull/2254)).
-- Proposed counting Python telemetry export failures locally without logging private exception messages ([PR #2280](https://github.com/BitterSecurity/Decepticon/pull/2280)).
+- Merged counting Python telemetry export failures locally without logging private exception messages ([PR #2280](https://github.com/BitterSecurity/Decepticon/pull/2280)).
 - Merged serving the OpenShell gateway over TLS with client-certificate authentication, handing the client bundle to the server only, and removing the `DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED` opt-in ([PR #2246](https://github.com/BitterSecurity/Decepticon/pull/2246); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).
 - Merged admission of Podman-backed OpenShell sandboxes from the qualified 0.1.15 gateway and driver build, measured on native rootless Podman ([PR #2248](https://github.com/BitterSecurity/Decepticon/pull/2248); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).
 - Merged guidance and regression tests for checking workspace backups against an independent copy and retrying interrupted restores ([PR #2251](https://github.com/BitterSecurity/Decepticon/pull/2251)).
