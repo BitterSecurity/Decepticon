@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed distinguishing a rollback request from a local-only stop in the CLI ([#2286](https://github.com/BitterSecurity/Decepticon/pull/2286)).
+
 - Proposed v2.2.3 Makefile repair ([#2240](https://github.com/BitterSecurity/Decepticon/pull/2240)). The credential lookups added in #2236 made every `make` command start thousands of shells on GNU Make 4.4 or newer. Look the files up without nested shells.
 
 - Proposed v2.2.3 Windows startup repair ([#2237](https://github.com/BitterSecurity/Decepticon/pull/2237)), backported from #1320. Docker Compose reads the Windows `NUL` device as an undefined volume, so native Windows startup failed when any optional credential file was absent. Mount an empty file under `DECEPTICON_HOME` instead. Also default Cerebras to GPT OSS 120B, as in #2220, because Cerebras retired `llama3.1-8b`.
