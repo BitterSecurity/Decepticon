@@ -38,7 +38,10 @@ func runDaemon(_ *cobra.Command, _ []string) error {
 		return err
 	}
 
-	backend := internal.NewDockerComposeBackend()
+	backend, err := internal.NewDockerComposeBackend()
+	if err != nil {
+		return err
+	}
 
 	// Wire the launcher's compose override into the backend so
 	// docker compose sees the langgraph socket bind-mount that

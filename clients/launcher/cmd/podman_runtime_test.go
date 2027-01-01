@@ -1,20 +1,30 @@
 package cmd
 
 import (
+	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
+	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/compose"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/platform"
+	containerruntime "github.com/BitterSecurity/Decepticon/clients/launcher/internal/runtime"
 	"github.com/spf13/cobra"
 )
 
-func TestPodmanOnlyHostOnboardAndStartDoNotRequireDocker(t *testing.T) {
+func TestPodmanOnlyOnboardAndStartPreflight(t *testing.T) {
 	dir := t.TempDir()
 	log := filepath.Join(dir, "calls")
-	script := "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$PODMAN_TEST_LOG\"\ncase \"$*\" in\n  info*|version*|compose\\ --help|compose\\ version) exit 0 ;;\n  *) exit 9 ;;\nesac\n"
-	if err := os.WriteFile(filepath.Join(dir, "podman"), []byte(script), 0o755); err != nil {
+	name := "podman"
+	script := "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$PODMAN_TEST_LOG\"\ncase \"$*\" in\n  'info'*|'version'*|'compose --help'|'compose version') exit 0 ;;\n  *) exit 9 ;;\nesac\n"
+	if runtime.GOOS == "windows" {
+		name = "podman.cmd"
+		script = "@echo off\r\necho %*>>\"%PODMAN_TEST_LOG%\"\r\nexit /b 0\r\n"
+	}
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir)
@@ -22,8 +32,27 @@ func TestPodmanOnlyHostOnboardAndStartDoNotRequireDocker(t *testing.T) {
 	t.Setenv("DECEPTICON_CONTAINER_RUNTIME", "")
 
 	info := platform.Detect()
-	if !info.Ready() {
-		t.Fatalf("Podman-only host reported not ready: %+v hint=%q", info, info.DockerHint())
+	if !info.Ready() || !strings.Contains(systemCheckDescription(info), "Runtime  podman · running · compose") {
+		t.Fatalf("onboard Podman status = %q, hint = %q", systemCheckDescription(info), info.RuntimeHint())
+	}
+	rt, err := containerruntime.Detect()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := checkComposeVersion(context.Background(), rt.Name, func(ctx context.Context) ([]byte, error) {
+		return exec.CommandContext(ctx, rt.Bin, append(rt.ComposeArgs, "version")...).CombinedOutput()
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := compose.NewWithRuntime(rt).Runtime.Name; got != "podman" {
+		t.Fatalf("startup selected %q", got)
+	}
+	calls, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(calls), "compose version") {
+		t.Fatalf("Podman Compose not probed: %s", calls)
 	}
 
 	home := t.TempDir()
@@ -39,8 +68,11 @@ func TestPodmanOnlyHostOnboardAndStartDoNotRequireDocker(t *testing.T) {
 
 	start := &cobra.Command{}
 	start.SetContext(t.Context())
-	err := runStartMode(start, nil, "", false)
-	if err != nil && strings.Contains(err.Error(), "Docker is not installed") {
-		t.Fatalf("start refused a Podman-only host: %v", err)
+	startErr := runStartMode(start, nil, "", false)
+	if startErr != nil && strings.Contains(startErr.Error(), "Docker is not installed") {
+		t.Fatalf("start refused a Podman-only host: %v", startErr)
+	}
+	if startErr != nil && strings.Contains(startErr.Error(), "container runtime unavailable") {
+		t.Fatalf("start refused a Podman-only host: %v", startErr)
 	}
 }

@@ -1,7 +1,7 @@
 // Package runtime detects which container runtime is available on the
 // host (Docker, Podman, or nerdctl) and exposes the binary path plus
-// the right "compose" sub-command so the rest of the launcher can call
-// `Runtime().Bin compose ...` without caring which one is installed.
+// the right Compose executable and argument prefix. Direct container commands
+// use the engine executable even when Compose is supplied by a wrapper.
 //
 // Selection order (first hit wins):
 //  1. $DECEPTICON_CONTAINER_RUNTIME explicit override ("docker", "podman", "nerdctl")
@@ -15,6 +15,7 @@
 package runtime
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -29,12 +30,16 @@ type Runtime struct {
 	// Name is the canonical short name: "docker", "podman", "nerdctl".
 	Name string
 	// Bin is the absolute path of the binary to invoke.
+	// With the separate podman-compose provider, this is the Compose binary.
 	Bin string
+	// EngineBin runs direct container commands such as inspect, ps, and rm.
+	// It remains podman when Bin switches to podman-compose.
+	EngineBin string
 	// ComposeArgs is the prefix to prepend before compose sub-arguments.
 	// For Docker this is ["compose"] (Compose v2 plugin). For Podman it
 	// is also ["compose"] when Podman 4.4+ ships the built-in compose
-	// command, OR ["compose"] via the `podman-compose` Python wrapper
-	// (both expose the same `compose -f file up -d` shape).
+	// command. With the `podman-compose` Python wrapper, this is empty
+	// because the wrapper itself is the Compose executable.
 	ComposeArgs []string
 	// DockerHost is the socket the runtime exposes through the Docker API.
 	// For native Docker this is unset. For Podman it points at the
@@ -53,12 +58,20 @@ type Runtime struct {
 // never panics; on failure it returns a zero-value Runtime and an error
 // so the caller can render an installation hint.
 func Detect() (Runtime, error) {
+	return DetectContext(context.Background())
+}
+
+// DetectContext bounds the engine and provider probes by the caller's deadline.
+func DetectContext(ctx context.Context) (Runtime, error) {
 	// 1. Explicit override
 	if forced := strings.ToLower(strings.TrimSpace(os.Getenv("DECEPTICON_CONTAINER_RUNTIME"))); forced != "" {
 		switch forced {
 		case "docker", "podman", "nerdctl":
-			r, err := probe(forced)
+			r, err := probe(ctx, forced)
 			if err != nil {
+				if ctxErr := ctx.Err(); ctxErr != nil {
+					return Runtime{}, ctxErr
+				}
 				return Runtime{}, fmt.Errorf("DECEPTICON_CONTAINER_RUNTIME=%s requested but unusable: %w", forced, err)
 			}
 			return r, nil
@@ -69,9 +82,15 @@ func Detect() (Runtime, error) {
 
 	// 2-4. Autodetect in order of preference
 	for _, name := range []string{"docker", "podman", "nerdctl"} {
-		if r, err := probe(name); err == nil {
+		if err := ctx.Err(); err != nil {
+			return Runtime{}, err
+		}
+		if r, err := probe(ctx, name); err == nil {
 			return r, nil
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return Runtime{}, err
 	}
 
 	return Runtime{}, fmt.Errorf("no container runtime found on PATH (looked for docker, podman, nerdctl)")
@@ -79,7 +98,7 @@ func Detect() (Runtime, error) {
 
 // probe attempts to use a specific runtime; returns Runtime if it
 // responds to `<bin> info`, or an error.
-func probe(name string) (Runtime, error) {
+func probe(ctx context.Context, name string) (Runtime, error) {
 	bin, err := exec.LookPath(name)
 	if err != nil {
 		return Runtime{}, fmt.Errorf("%s not on PATH", name)
@@ -87,13 +106,13 @@ func probe(name string) (Runtime, error) {
 	// `<bin> info` succeeds only when the daemon is reachable. Don't
 	// blindly accept the binary's presence — Docker Desktop might be
 	// installed but stopped.
-	if err := exec.Command(bin, "info").Run(); err != nil {
+	if err := exec.CommandContext(ctx, bin, "info").Run(); err != nil {
 		return Runtime{}, fmt.Errorf("%s installed but daemon not reachable: %w", name, err)
 	}
 
-	r := Runtime{Name: name, Bin: bin, ComposeArgs: []string{"compose"}}
-	r.Version = versionString(bin)
-	r.Rootless = rootless(bin, name)
+	r := Runtime{Name: name, Bin: bin, EngineBin: bin, ComposeArgs: []string{"compose"}}
+	r.Version = versionString(ctx, bin)
+	r.Rootless = rootless(ctx, bin, name)
 
 	switch name {
 	case "podman":
@@ -106,7 +125,7 @@ func probe(name string) (Runtime, error) {
 		// `podman compose` is built-in from Podman 4.4 onward; older
 		// installs need the separate `podman-compose` Python wrapper.
 		// Fall back to it only if `podman compose --help` rejects.
-		if !hasBuiltinPodmanCompose(bin) {
+		if !hasBuiltinPodmanCompose(ctx, bin) {
 			if pc, err := exec.LookPath("podman-compose"); err == nil {
 				r.Bin = pc
 				r.ComposeArgs = nil // podman-compose IS the compose binary
@@ -116,8 +135,19 @@ func probe(name string) (Runtime, error) {
 		// nerdctl's compose sub-command is built-in since 0.16; older
 		// builds had a separate `nerdctl-compose`.
 	}
+	if err := ctx.Err(); err != nil {
+		return Runtime{}, err
+	}
 
 	return r, nil
+}
+
+// ContainerBin returns the engine executable, including when Compose uses a wrapper.
+func (r Runtime) ContainerBin() string {
+	if r.EngineBin != "" {
+		return r.EngineBin
+	}
+	return r.Bin
 }
 
 // podmanSocket returns the path of an existing Podman API socket, or
@@ -150,13 +180,13 @@ func podmanSocket() string {
 // rootless returns true when the runtime is running without root
 // privileges. Docker Desktop on macOS/Windows is "rootless" from the
 // host's perspective; the linux Docker daemon defaults to rootful.
-func rootless(bin, name string) bool {
+func rootless(ctx context.Context, bin, name string) bool {
 	switch name {
 	case "podman":
 		// `podman info --format {{.Host.Security.Rootless}}` returns
 		// "true" or "false". Older Podman doesn't have that key — assume
 		// rootless when the binary path is in $HOME (homebrew, nix).
-		out, err := exec.Command(bin, "info", "--format", "{{.Host.Security.Rootless}}").Output()
+		out, err := exec.CommandContext(ctx, bin, "info", "--format", "{{.Host.Security.Rootless}}").Output()
 		if err == nil {
 			return strings.TrimSpace(string(out)) == "true"
 		}
@@ -168,7 +198,7 @@ func rootless(bin, name string) bool {
 		if runtime.GOOS == "linux" {
 			// `docker info --format {{.SecurityOptions}}` lists "rootless"
 			// when the daemon is rootless.
-			out, err := exec.Command(bin, "info", "--format", "{{.SecurityOptions}}").Output()
+			out, err := exec.CommandContext(ctx, bin, "info", "--format", "{{.SecurityOptions}}").Output()
 			if err == nil && strings.Contains(string(out), "rootless") {
 				return true
 			}
@@ -177,7 +207,7 @@ func rootless(bin, name string) bool {
 		return true
 	case "nerdctl":
 		// Same heuristic as podman.
-		out, err := exec.Command(bin, "info", "--format", "{{.SecurityOptions}}").Output()
+		out, err := exec.CommandContext(ctx, bin, "info", "--format", "{{.SecurityOptions}}").Output()
 		return err == nil && strings.Contains(string(out), "rootless")
 	}
 	return false
@@ -185,18 +215,18 @@ func rootless(bin, name string) bool {
 
 // hasBuiltinPodmanCompose returns true when `podman compose --help`
 // exits 0 (i.e. Podman 4.4+ ships compose support inline).
-func hasBuiltinPodmanCompose(bin string) bool {
-	err := exec.Command(bin, "compose", "--help").Run()
+func hasBuiltinPodmanCompose(ctx context.Context, bin string) bool {
+	err := exec.CommandContext(ctx, bin, "compose", "--help").Run()
 	return err == nil
 }
 
 // versionString returns the runtime's reported version, "unknown" on
 // failure.
-func versionString(bin string) string {
-	out, err := exec.Command(bin, "version", "--format", "{{.Server.Version}}").Output()
+func versionString(ctx context.Context, bin string) string {
+	out, err := exec.CommandContext(ctx, bin, "version", "--format", "{{.Server.Version}}").Output()
 	if err != nil || len(out) == 0 {
 		// Some clients don't expose --format
-		out, err = exec.Command(bin, "--version").Output()
+		out, err = exec.CommandContext(ctx, bin, "--version").Output()
 		if err != nil {
 			return "unknown"
 		}

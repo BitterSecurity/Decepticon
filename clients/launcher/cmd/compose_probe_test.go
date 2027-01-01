@@ -41,7 +41,7 @@ func TestComposeProbeAcceptsSlowHealthyPlugin(t *testing.T) {
 	if _, err := composeProbeProcess("slow")(oldCtx); err == nil || !errors.Is(oldCtx.Err(), context.DeadlineExceeded) {
 		t.Fatalf("old cold-start reproduction did not reach its deadline: %v", err)
 	}
-	if err := checkComposeVersion(context.Background(), composeProbeProcess("slow")); err != nil {
+	if err := checkComposeVersion(context.Background(), "docker", composeProbeProcess("slow")); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -49,27 +49,27 @@ func TestComposeProbeAcceptsSlowHealthyPlugin(t *testing.T) {
 func TestComposeProbeReportsDeadlineAndCancellation(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
-	err := checkComposeVersion(ctx, composeProbeProcess("blocked"))
+	err := checkComposeVersion(ctx, "docker", composeProbeProcess("blocked"))
 	if !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, errComposeProbeTimeout) {
 		t.Fatalf("misleading deadline error: %v", err)
 	}
 	cancelled, stop := context.WithCancel(context.Background())
 	stop()
-	if err := checkComposeVersion(cancelled, composeProbeProcess("blocked")); !errors.Is(err, context.Canceled) {
+	if err := checkComposeVersion(cancelled, "docker", composeProbeProcess("blocked")); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 }
 
 func TestComposeProbeStillRejectsMissingPlugin(t *testing.T) {
-	err := checkComposeVersion(context.Background(), composeProbeProcess("missing"))
-	if err == nil || !strings.Contains(err.Error(), "unknown command: compose") || !strings.Contains(err.Error(), "Compose V2 is required") {
+	err := checkComposeVersion(context.Background(), "docker", composeProbeProcess("missing"))
+	if err == nil || !strings.Contains(err.Error(), "unknown command: compose") || !strings.Contains(err.Error(), "docker Compose is required") {
 		t.Fatal(err)
 	}
 }
 
 func TestComposeProbeOwnDeadlineDefersToActualStartup(t *testing.T) {
-	err := checkComposeVersion(context.Background(), composeProbeProcess("blocked"))
-	if !errors.Is(err, errComposeProbeTimeout) || !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "docker compose version") {
+	err := checkComposeVersion(context.Background(), "docker", composeProbeProcess("blocked"))
+	if !errors.Is(err, errComposeProbeTimeout) || !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "docker Compose") {
 		t.Fatalf("unexpected discovery result: %v", err)
 	}
 }

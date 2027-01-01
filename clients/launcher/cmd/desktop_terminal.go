@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
+	containerruntime "github.com/BitterSecurity/Decepticon/clients/launcher/internal/runtime"
 	"os"
 	"os/exec"
 	"strconv"
@@ -89,9 +90,15 @@ func writeDesktopTerminalOverlay(home, existing string, owner *desktopTerminalOw
 }
 
 func terminalDocker(args ...string) ([]byte, error) {
+	rt, err := containerruntime.Detect()
+	if err != nil {
+		return nil, fmt.Errorf("owned terminal setup: %w", err)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "docker", args...).CombinedOutput()
+	cmd := exec.CommandContext(ctx, rt.ContainerBin(), args...)
+	cmd.Env = rt.Apply(os.Environ())
+	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return nil, fmt.Errorf("owned terminal setup failed: %w", err)
 	}
