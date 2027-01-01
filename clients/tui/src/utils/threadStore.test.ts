@@ -30,6 +30,7 @@ it("reports session-list authentication failure instead of an empty history", as
 it("retrieves scoped history beyond twenty and refuses foreign or legacy resumes", async () => {
   // Given a real HTTP fixture serving paginated SDK thread requests.
   const requests: Record<string, unknown>[] = [];
+  let extra: Record<string, unknown>[] | undefined;
   const server = createServer(async (request, response) => {
     let body = "";
     for await (const chunk of request) body += chunk;
@@ -37,9 +38,13 @@ it("retrieves scoped history beyond twenty and refuses foreign or legacy resumes
     if (request.url === "/threads/search") {
       const query = JSON.parse(body);
       requests.push(query);
+      if (extra && query.offset === 100) {
+        response.end(JSON.stringify(extra));
+        return;
+      }
       const count = query.offset === 0 ? 100 : 5;
       response.end(JSON.stringify(Array.from({ length: count }, (_, i) => ({ thread_id: `t-${query.offset + i}`, updated_at: "2026-10-17", metadata: { engagement_name: "A", assistantId: "soundwave" } }))));
-    } else response.end(JSON.stringify({ thread_id: "foreign", updated_at: "2026-10-17", metadata: request.url === "/threads/legacy" ? {} : { engagement_name: "B", assistantId: "soundwave" } }));
+    } else response.end(JSON.stringify({ thread_id: request.url?.split("/").pop(), updated_at: "2026-10-17", metadata: request.url === "/threads/legacy" ? {} : { engagement_name: "B", assistantId: "soundwave" } }));
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -56,6 +61,21 @@ it("retrieves scoped history beyond twenty and refuses foreign or legacy resumes
     expect(entries).toHaveLength(105);
     expect(requests.map(request => request.offset)).toEqual([0, 100]);
     expect(requests.every(request => JSON.stringify(request.metadata) === JSON.stringify({ engagement_name: "A" }))).toBe(true);
+    const metadata = { engagement_name: "A", title: "기록 🔒" };
+    extra = [{ thread_id: "one", metadata }, { thread_id: "two", metadata }];
+    expect((await listThreads()).slice(-2).map(row => row.threadId)).toEqual(["one", "two"]);
+    extra = [{ thread_id: "t-0", metadata }];
+    await expect(listThreads()).rejects.toThrow("Invalid or repeated session ID");
+    extra = [{ thread_id: " ", metadata }];
+    await expect(listThreads()).rejects.toThrow("Invalid or repeated session ID");
+    extra = [{ thread_id: "other", metadata: { ...metadata, engagement_name: "B" } }];
+    await expect(listThreads()).rejects.toThrow("Session list scope mismatch");
+    expect((await listThreads({ scope: "all" })).at(-1)?.engagementName).toBe("B");
+    extra = [{ thread_id: "other", metadata: { ...metadata, workspace_path: "/unrelated" } }];
+    await expect(listThreads()).rejects.toThrow("Session list scope mismatch");
+    extra = [{ thread_id: "old", metadata: {} }];
+    await expect(listThreads()).rejects.toThrow("Session list scope mismatch");
+    expect((await listThreads({ scope: "legacy" })).map(row => row.threadId)).toEqual(["old"]);
     await expect(validateThread("foreign")).rejects.toThrow("different engagement");
     await expect(validateThread("legacy")).rejects.toThrow("Legacy session");
   } finally {
@@ -115,7 +135,7 @@ it("resumes only sessions bound to the current engagement and runtime workspace"
       for await (const chunk of request) body += chunk;
       writes.push(JSON.parse(body));
     }
-    response.end(JSON.stringify(request.url?.endsWith("/state") ? { values: { engagement_name: "owned-case", workspace_path: path } } : { thread_id: "session", updated_at: "2026-10-25", metadata: { engagement_name: "owned-case", assistantId: "decepticon", workspace_path: path } }));
+    response.end(JSON.stringify(request.url?.endsWith("/state") ? { values: { engagement_name: "owned-case", workspace_path: path } } : { thread_id: request.url?.split("/").pop(), updated_at: "2026-10-25", metadata: { engagement_name: "owned-case", assistantId: "decepticon", workspace_path: path } }));
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -176,6 +196,61 @@ it("reopens a saved current intake thread after restart without adopting legacy 
       assistantId: "decepticon_intake", engagementName: "owned", workspacePath: "/workspace",
     });
     await expect(restarted.claimLegacyThread("legacy-intake")).rejects.toThrow("no supported assistant");
+  } finally {
+    vi.unstubAllEnvs();
+    server.closeAllConnections();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+});
+
+it("rejects a different session before returning data or updating legacy metadata", async () => {
+  let id = "other";
+  let legacy = false;
+  let checkpoint: unknown = null;
+  let parent: unknown = null;
+  let writes = 0;
+  let reads = 0;
+  const server = createServer((request, response) => {
+    response.setHeader("Content-Type", "application/json");
+    if (request.method === "PATCH") writes++;
+    if (request.url?.endsWith("/state")) {
+      reads++;
+      response.end(JSON.stringify({ checkpoint, parent_checkpoint: parent, values: { title: "비공개 🔒" } }));
+      return;
+    }
+    response.end(JSON.stringify({
+      thread_id: id,
+      metadata: { assistantId: "soundwave", engagement_name: legacy ? undefined : "A" },
+    }));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new TypeError("Expected TCP port");
+  vi.resetModules();
+  vi.stubEnv("DECEPTICON_API_URL", `http://127.0.0.1:${address.port}`);
+  vi.stubEnv("DECEPTICON_ENGAGEMENT", "A");
+  try {
+    const { readThreadSnapshot, claimLegacyThread } = await import("./threadStore.js");
+    await expect(readThreadSnapshot("saved")).rejects.toThrow("Session identity mismatch");
+    legacy = true;
+    await expect(claimLegacyThread("saved")).rejects.toThrow("Session identity mismatch");
+    expect(reads).toBe(0);
+    id = "saved";
+    checkpoint = { thread_id: "other" };
+    await expect(claimLegacyThread("saved")).rejects.toThrow("Session identity mismatch");
+    expect(writes).toBe(0);
+    legacy = false;
+    await expect(readThreadSnapshot("saved")).rejects.toThrow("Session identity mismatch");
+    checkpoint = { checkpoint_id: "unbound" };
+    await expect(readThreadSnapshot("saved")).rejects.toThrow("Session identity mismatch");
+    checkpoint = { thread_id: "saved" };
+    parent = { thread_id: "other" };
+    await expect(readThreadSnapshot("saved")).rejects.toThrow("Session identity mismatch");
+    parent = null;
+    await expect(readThreadSnapshot("saved")).resolves.toMatchObject({ values: { title: "비공개 🔒" } });
+    checkpoint = null;
+    await expect(readThreadSnapshot("saved")).resolves.toBeTruthy();
   } finally {
     vi.unstubAllEnvs();
     server.closeAllConnections();

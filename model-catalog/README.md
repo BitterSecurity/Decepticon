@@ -71,7 +71,14 @@ If LiteLLM is unreachable or the map is invalid, refresh keeps the last known
 generated files. Local generation, verification and restore failures exit nonzero
 so that a failed refresh cannot be recorded as a successful review.
 
-The same workflow still writes `upstream-review.json` and opens a review PR
+The workflow uses `--require-map` to fail visibly on unavailable or invalid
+input. Local refresh keeps its offline fallback by default. The workflow token
+needs permission to create pull requests under both repository and organization
+policy. If creation fails after a push, the job fails and records the branch
+in its summary. Check for an existing review before retrying. A pushed branch
+alone does not update the main catalog.
+
+The same workflow writes `upstream-review.json` and requests a review PR
 when the review report, catalog or generated outputs change. The report lists
 upcoming and past-due deprecation dates even when the upstream map has not
 changed. These dates are review signals: check each provider's current
