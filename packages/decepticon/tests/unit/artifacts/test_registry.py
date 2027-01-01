@@ -696,3 +696,45 @@ def test_concurrent_first_save_lists_both_thread_documents(tmp_path: Path) -> No
         for future in futures:
             future.result()
     assert _listed_ids(tmp_path) == expected
+
+
+def _publish_registry(root: str, payload: str) -> None:
+    materialize(
+        ArtifactRegistry.model_validate_json(payload),
+        FilesystemBackend(root_dir=root, virtual_mode=True),
+    )
+
+
+def test_independent_processes_keep_both_shared_workspace_documents(tmp_path: Path) -> None:
+    from multiprocessing import get_context
+
+    first = _committed_finding("스레드 A 문서", "thread-a-finding", "a")
+    second = _committed_finding("스레드 B 문서", "thread-b-finding", "b")
+    expected = {
+        str(list_artifacts(first)[0].document_uuid),
+        str(list_artifacts(second)[0].document_uuid),
+    }
+    context = get_context("spawn")
+    workers = [
+        context.Process(target=_publish_registry, args=(str(tmp_path), first.model_dump_json())),
+        context.Process(target=_publish_registry, args=(str(tmp_path), second.model_dump_json())),
+    ]
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join()
+        assert worker.exitcode == 0
+    assert _listed_ids(tmp_path) == expected
+
+
+def test_missing_workspace_lock_support_fails_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import decepticon.artifacts.storage as storage
+
+    monkeypatch.setattr(storage, "_lock_exclusive", None)
+    with pytest.raises(MaterializationError, match="lock"):
+        materialize(
+            committed(initial()), FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+        )
+    assert not (tmp_path / "plan/artifact-registry.json").exists()

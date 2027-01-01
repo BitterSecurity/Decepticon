@@ -765,31 +765,6 @@ async fn stale_registry_is_rejected_before_any_writes() {
     assert_eq!(std::fs::read(path).unwrap(), b"{");
 }
 
-fn committed_named(slug: &str, key: &str) -> ArtifactRegistry {
-    let cases = cases();
-    let mut draft: ArtifactDraft = field(&cases, "draft");
-    draft.slug = slug.into();
-    draft.title = slug.into();
-    let created = create(
-        &ArtifactRegistry::default(),
-        draft,
-        &format!("create-{key}"),
-    )
-    .unwrap();
-    let artifact = list_artifacts(&created, None)[0];
-    commit(
-        &created,
-        &CommitRequest {
-            document_uuid: artifact.document_uuid,
-            expected_revision: artifact.revision(),
-            operation_key: format!("commit-{key}"),
-            reason: "handoff".into(),
-        },
-        &field(&cases, "actor"),
-    )
-    .unwrap()
-}
-
 fn listed_ids(root: &std::path::Path) -> Vec<String> {
     let registry: ArtifactRegistry =
         serde_json::from_slice(&std::fs::read(run_file(root, REGISTRY_PATH)).unwrap()).unwrap();
