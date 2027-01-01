@@ -49,6 +49,28 @@ cp SKILL.md copy/
 touch empty/SKILL.md
 git add .
 git -c user.name=fixture -c user.email=fixture@example.invalid commit -qm initial
+# A successful client exit alone must not qualify a backup or verification.
+mkdir "$tmp/stub"
+cat > "$tmp/stub/psql" <<'STUB'
+#!/bin/sh
+cat >/dev/null
+printf '%s' "$STUB_RESPONSE"
+exit "$STUB_STATUS"
+STUB
+chmod +x "$tmp/stub/psql"
+receipt="archive-ok:$(git rev-parse HEAD):3"$'\n'
+for action in store verify; do
+    for response in '' $'archive-ok:other:3\n' "archive-ok:$(git rev-parse HEAD):0"$'\n' "$receipt$receipt"; do
+        if PATH="$tmp/stub:$PATH" STUB_RESPONSE="$response" STUB_STATUS=0 \
+            "$tmp/document-archive" "$action" >"$tmp/failure" 2>&1; then
+            echo "Accepted invalid archive receipt" >&2
+            exit 1
+        fi
+        grep -q 'archive result unconfirmed' "$tmp/failure"
+        if grep -q '^Verified ' "$tmp/failure"; then exit 1; fi
+    done
+    reject env PATH="$tmp/stub:$PATH" STUB_RESPONSE="$receipt" STUB_STATUS=1 "$tmp/document-archive" "$action"
+done
 psql -X -v ON_ERROR_STOP=1 -c 'REVOKE INSERT ON document_archive.originals FROM archive_writer'
 reject archive writer store
 [[ $(psql -XAtc 'SELECT count(*) FROM document_archive.snapshots') == 1 ]]

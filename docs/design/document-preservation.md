@@ -31,7 +31,11 @@ the complete snapshot at the same commit and fails if a row is missing,
 added or changed. It never fills gaps in a previous snapshot. Verify after
 a database restore with `target/debug/document-archive verify` from the
 same commit. Verification compares the stored paths and bytes to the Git
-objects. A mismatch requires investigation and recovery from a trusted copy.
+objects. Both commands require a successful psql exit and an exact post-commit
+receipt for the checked revision and document count. Missing or unexpected
+output means the result is unconfirmed. After a lost connection, verify the
+same revision before drawing conclusions about whether it was stored.
+Use a trusted psql executable. The receipt is not a signature. A mismatch requires investigation and recovery from a trusted copy.
 Preserve the Git repository separately for commit history and licensing.
 Archive data is unencrypted at the application layer. Apply storage access,
 retention and backup controls appropriate for the source repository.
