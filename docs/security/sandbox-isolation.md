@@ -1,5 +1,9 @@
 # Sandbox Isolation
 
+> **Deprecated providers.** Both `docker` and `http` lack network policy enforcement.
+> Use the default `openshell` provider. A warning does not migrate existing
+> workspaces or make previously written files trustworthy.
+
 > Why the Kali sandbox runs root with hard capability/mem limits, and
 > what the per-engagement container lifecycle looks like.
 
