@@ -12,7 +12,7 @@ fn hex(out: &mut impl Write, data: &[u8]) -> io::Result<()> {
 
 fn snapshot(out: &mut impl Write, revision: &str, store: bool) -> io::Result<usize> {
     let tree = source::tree(revision)?;
-    let documents = manifest::documents(&tree, revision.len())?;
+    let documents = manifest::documents(&tree, &source::inventory(revision)?, revision.len())?;
     writeln!(out, "BEGIN; SET LOCAL search_path = pg_catalog;
         CREATE TEMP TABLE source_documents (path text PRIMARY KEY, body text NOT NULL) ON COMMIT DROP;
         COPY pg_temp.source_documents FROM STDIN;")?;
