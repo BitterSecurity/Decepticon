@@ -17,9 +17,9 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed defining v3.0.0 as a new-install release while v2.2.2 conversation migration remains unqualified, with isolated-home guidance ([PR #2375](https://github.com/BitterSecurity/Decepticon/pull/2375)).
+- Merged defining v3.0.0 as a new-install release while v2.2.2 conversation migration remains unqualified, with isolated-home guidance ([PR #2375](https://github.com/BitterSecurity/Decepticon/pull/2375)).
 
-- Proposed keeping database diagnostics containing private document data out of archive client output ([PR #2368](https://github.com/BitterSecurity/Decepticon/pull/2368)).
+- Merged keeping database diagnostics containing private document data out of archive client output ([PR #2368](https://github.com/BitterSecurity/Decepticon/pull/2368)).
 - Changelog sync review for archive confirmation, telemetry tooling and completed run migration ([PR #2367](https://github.com/BitterSecurity/Decepticon/pull/2367)).
 - Merged a requirement for a matching post-commit receipt before reporting a verified document archive ([PR #2365](https://github.com/BitterSecurity/Decepticon/pull/2365)).
 - Changelog sync review for repository layout, contributor documentation, storage and launcher protections ([PR #2364](https://github.com/BitterSecurity/Decepticon/pull/2364)).
@@ -126,7 +126,7 @@ dated version section and add a comparison link.
 - Merged one-page README artwork in English, Korean and Turkish, with visible install commands and the detailed sections in labelled folds ([PR #2234](https://github.com/BitterSecurity/Decepticon/pull/2234)).
 - Merged a workflow that redraws the README star count and benchmark figures and publishes them to a separate `readme-stats` branch ([PR #2233](https://github.com/BitterSecurity/Decepticon/pull/2233)).
 - Merged disclosure of the v2.2.2 and current CLI consent values in both onboarding guides ([PR #2357](https://github.com/BitterSecurity/Decepticon/pull/2357)).
-- Proposed links from the historical consent proposal to current telemetry defaults and preview limits ([PR #2372](https://github.com/BitterSecurity/Decepticon/pull/2372)).
+- Merged links from the historical consent proposal to current telemetry defaults and preview limits ([PR #2372](https://github.com/BitterSecurity/Decepticon/pull/2372)).
 - Merged clarification of telemetry defaults for current CLI and Desktop installs, correction of the historical v2.2.2 disclosure, and alignment of the gateway runbook ([PR #2203](https://github.com/BitterSecurity/Decepticon/pull/2203)).
 - Merged macOS desktop packaging that uses `npm` from `PATH` and finds the app bundle under `CARGO_TARGET_DIR`, plus temp-path test setup that passes under a symlinked `TMPDIR` ([PR #2217](https://github.com/BitterSecurity/Decepticon/pull/2217); [issue #2137](https://github.com/BitterSecurity/Decepticon/issues/2137)).
 - Merged recording the launcher `version` command in the A1 system map, running its source inventory check in every CI changes job, and checking desktop question rendering at its new component boundary ([PR #2227](https://github.com/BitterSecurity/Decepticon/pull/2227); [PR #2224](https://github.com/BitterSecurity/Decepticon/pull/2224); [PR #2226](https://github.com/BitterSecurity/Decepticon/pull/2226)).
@@ -162,11 +162,11 @@ dated version section and add a comparison link.
 - Merged source-faithful sandbox image builds: Obscura and the Rust scanner no longer share compiled Cargo targets across builds, while downloaded crates remain cached. Sandbox release candidates require packaged binary and pinned-source verification ([PR #2065](https://github.com/BitterSecurity/Decepticon/pull/2065)).
 - Changelog sync review for the merged Assistant migration ([PR #2173](https://github.com/BitterSecurity/Decepticon/pull/2173)).
 - Merged preservation of stopped v2.2.2 system and supported custom assistant versions, including duplicate rows and absolute source ordinals, with an import-time digest receipt. An independent installation key authenticates the imported Quantum journal and subsequent API changes; the helper rejects the measured same-credential SQL `api_delete` spoof in disposable PostgreSQL. The key is generated and retained by onboarding, forwarded to the server and migration helper, and required before target writes. Host-key compromise and whole-database rollback need separate recovery evidence. The Quantum source and Work graph pin change, so paused WorkV1 resume, installed backup/restore and remaining migration classes still block release qualification ([PR #2099](https://github.com/BitterSecurity/Decepticon/pull/2099); [QuantumAgent PR #64](https://github.com/BitterSecurity/QuantumAgent/pull/64); [QuantumAgent PR #65](https://github.com/BitterSecurity/QuantumAgent/pull/65); [issues #2034](https://github.com/BitterSecurity/Decepticon/issues/2034), [#2044](https://github.com/BitterSecurity/Decepticon/issues/2044)).
-- Proposed disclosure of the default telemetry recipient in the launcher and Python consent notices ([PR #2371](https://github.com/BitterSecurity/Decepticon/pull/2371)).
+- Merged disclosure of the default telemetry recipient in the launcher and Python consent notices ([PR #2371](https://github.com/BitterSecurity/Decepticon/pull/2371)).
 - Merged disclosing telemetry retention and deletion limits in the launcher and Python consent notices ([PR #2172](https://github.com/BitterSecurity/Decepticon/pull/2172)).
 - Changelog sync review for the merged Store Item import ([PR #2170](https://github.com/BitterSecurity/Decepticon/pull/2170)).
 - Merged bounded v2.2.2 Item-only store import preserving namespace, key, JSON value and both timestamps, with an atomic imported baseline and source receipt. A separate installation key binds the imported source digest to authenticated Store changes; the helper rejects same-credential SQL cause spoofing, and onboarding/start/migrate preserve and pass the key. Vectors, retry data, unsupported source shapes, whole-volume rollback and installed release qualification remain separate gates ([PR #2105](https://github.com/BitterSecurity/Decepticon/pull/2105); [issue #2034](https://github.com/BitterSecurity/Decepticon/issues/2034)).
-- Proposed clarification of the scope of telemetry opt-out in Python consent and confirmation messages ([PR #2370](https://github.com/BitterSecurity/Decepticon/pull/2370)).
+- Merged clarification of the scope of telemetry opt-out in Python consent and confirmation messages ([PR #2370](https://github.com/BitterSecurity/Decepticon/pull/2370)).
 - Merged clarification that the usage telemetry opt-out is separate from model requests and LangSmith tracing ([PR #2358](https://github.com/BitterSecurity/Decepticon/pull/2358)).
 - Merged clarifying when a saved telemetry preference takes effect in the Python CLI ([PR #2171](https://github.com/BitterSecurity/Decepticon/pull/2171)).
 - Changelog sync review for the merged #2127 LM Studio route ([PR #2168](https://github.com/BitterSecurity/Decepticon/pull/2168)).
@@ -321,7 +321,7 @@ dated version section and add a comparison link.
 - docs: update OpenCode Go onboard note after #1219 ([PR #1876](https://github.com/BitterSecurity/Decepticon/pull/1876)).
 - feat\(launcher\): support --client opencode in skill install ([PR #1878](https://github.com/BitterSecurity/Decepticon/pull/1878)).
 - test: make the two host-dependent suites hermetic ([PR #1924](https://github.com/BitterSecurity/Decepticon/pull/1924)).
-- Proposed a privacy warning for telemetry status and clarification of how an installation ID links batches ([PR #2369](https://github.com/BitterSecurity/Decepticon/pull/2369)).
+- Merged a privacy warning for telemetry status and clarification of how an installation ID links batches ([PR #2369](https://github.com/BitterSecurity/Decepticon/pull/2369)).
 - Merged opt-out notice explaining local ID retention and the scope of stopping future telemetry ([PR #2177](https://github.com/BitterSecurity/Decepticon/pull/2177)).
 - fix\(privacy\): explain what the telemetry preview leaves out ([PR #1949](https://github.com/BitterSecurity/Decepticon/pull/1949)).
 - Merged privacy warning about identifying text and IDs in masked telemetry exports ([PR #2179](https://github.com/BitterSecurity/Decepticon/pull/2179)).
@@ -408,7 +408,7 @@ dated version section and add a comparison link.
 - fix\(runtime\): disable langgraph hot-reload in the shipped stack ([PR #1857](https://github.com/BitterSecurity/Decepticon/pull/1857)).
 - docs: add a Turkish README aligned with current main ([PR #1862](https://github.com/BitterSecurity/Decepticon/pull/1862)).
 - Merged disclosure of the text and identifiers that training and quarantine files can retain ([PR #2180](https://github.com/BitterSecurity/Decepticon/pull/2180)).
-- Proposed links to private telemetry deletion guidance in the issue chooser and public issue forms ([PR #2373](https://github.com/BitterSecurity/Decepticon/pull/2373)).
+- Merged links to private telemetry deletion guidance in the issue chooser and public issue forms ([PR #2373](https://github.com/BitterSecurity/Decepticon/pull/2373)).
 - docs: keep telemetry deletion identifiers out of public issues ([PR #1859](https://github.com/BitterSecurity/Decepticon/pull/1859)).
 - Merged documentation of which private workspace files may remain after uninstall ([PR #2176](https://github.com/BitterSecurity/Decepticon/pull/2176)).
 - docs: describe the actual scope of a Compose volume reset ([PR #1858](https://github.com/BitterSecurity/Decepticon/pull/1858)).
