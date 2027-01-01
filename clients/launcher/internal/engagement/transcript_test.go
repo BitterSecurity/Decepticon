@@ -158,3 +158,108 @@ func TestExplicitHistoryIDWithoutRuns(t *testing.T) {
 		t.Fatalf("explicit lookup failed: %q, %v", got, err)
 	}
 }
+
+func TestNameLookupDistinguishesIncompleteSearch(t *testing.T) {
+	for _, tc := range []struct {
+		name, state, runs, next, total string
+		want                           string
+	}{
+		{name: "forbidden state", state: "denied", want: "incomplete"},
+		{name: "broken state", state: "{", want: "incomplete"},
+		{name: "broken run", runs: "[", want: "incomplete"},
+		{name: "filtered run", runs: "[]", want: "incomplete"},
+		{name: "more pages", next: "1", total: "2", want: "incomplete"},
+		{name: "missing row", total: "2", want: "incomplete"},
+		{name: "bad count", total: "private-marker", want: "incomplete"},
+		{name: "complete", total: "1", want: "no thread found"},
+		{name: "legacy", want: "no thread found"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/threads/search":
+					if tc.next != "" {
+						w.Header().Set("X-Pagination-Next", tc.next)
+					}
+					if tc.total != "" {
+						w.Header().Set("X-Pagination-Total", tc.total)
+					}
+					io.WriteString(w, `[{"thread_id":"private-marker"}]`)
+				case "/threads/private-marker/state":
+					switch tc.state {
+					case "denied":
+						http.Error(w, "private-marker", http.StatusForbidden)
+					case "":
+						io.WriteString(w, `{"values":{"engagement_name":"other"}}`)
+					default:
+						io.WriteString(w, tc.state)
+					}
+				case "/threads/private-marker/runs":
+					if tc.runs != "" {
+						io.WriteString(w, tc.runs)
+						return
+					}
+					io.WriteString(w, `[{"run_id":"r"}]`)
+				default:
+					t.Errorf("unexpected request %s", r.URL.Path)
+					http.NotFound(w, r)
+				}
+			}))
+			defer server.Close()
+			got, err := ResolveThreadID(t.Context(), server.Client(), server.URL, "saved")
+			if got != "" || err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "private-marker") {
+				t.Fatalf("expected %q without server details, got %q, %v", tc.want, got, err)
+			}
+		})
+	}
+}
+
+func TestEmptyPageWithMoreResultsCannotConfirmIdle(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Pagination-Total", "1")
+		io.WriteString(w, "[]")
+	}))
+	defer server.Close()
+	if id, err := FindBusyThread(t.Context(), server.Client(), server.URL); err == nil || id != "" {
+		t.Fatal("accepted contradictory empty page as idle")
+	}
+}
+
+func TestThreadPageRequiresEvidenceAtLimit(t *testing.T) {
+	for _, tc := range []struct {
+		total    string
+		complete bool
+	}{
+		{"", false},
+		{"2", true},
+		{"3", false},
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if tc.total != "" {
+				w.Header().Set("X-Pagination-Total", tc.total)
+			}
+			io.WriteString(w, `[{"thread_id":"first"},{"thread_id":"second"}]`)
+		}))
+		page, err := searchThreadIDs(t.Context(), server.Client(), server.URL, threadQuery{Limit: 2})
+		server.Close()
+		if err != nil || page.complete != tc.complete || len(page.ids) != 2 {
+			t.Fatalf("unexpected result at limit with total %q: %v, %v", tc.total, page, err)
+		}
+	}
+}
+
+func TestThreadPageRejectsDuplicateAndExcessRows(t *testing.T) {
+	for _, body := range []string{
+		`[{"thread_id":"a"},{"thread_id":"a"}]`,
+		`[{"thread_id":"a"},{"thread_id":"b"},{"thread_id":"c"}]`,
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			io.WriteString(w, body)
+		}))
+		page, err := searchThreadIDs(t.Context(), server.Client(), server.URL, threadQuery{Limit: 2})
+		server.Close()
+		if err == nil || len(page.ids) != 0 {
+			t.Fatal("returned invalid thread page")
+		}
+	}
+}

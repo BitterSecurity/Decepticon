@@ -6,11 +6,13 @@ package engagement
 // `decepticon_transcript` tool reads, exposed to the host CLI.
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -49,14 +51,19 @@ func ResolveThreadID(ctx context.Context, client *http.Client, baseURL, engageme
 		return state.ThreadID, nil
 	}
 
-	ids, err := searchThreadIDs(ctx, client, baseURL, `{"limit": 100}`)
+	page, err := searchThreadIDs(ctx, client, baseURL, threadQuery{Limit: 100})
 	if err != nil {
 		return "", err
 	}
-	for _, id := range ids {
+	incomplete := !page.complete
+	for _, id := range page.ids {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
 		state, err := FetchThreadState(ctx, client, baseURL, id)
 		if err != nil {
-			continue // unreadable thread — try the next candidate
+			incomplete = true
+			continue
 		}
 		// The run's input engagement_name is the authoritative identity: the
 		// thread state's copy is mutable — when a workspace's plan documents
@@ -67,6 +74,7 @@ func ResolveThreadID(ctx context.Context, client *http.Client, baseURL, engageme
 		stateName := state.EngagementName
 		runName, runErr := latestRunEngagementName(ctx, client, baseURL, id)
 		if runErr != nil {
+			incomplete = true
 			continue // A mutable state name cannot authenticate an unreadable run.
 		}
 		if runName != "" {
@@ -75,6 +83,12 @@ func ResolveThreadID(ctx context.Context, client *http.Client, baseURL, engageme
 		if strings.EqualFold(stateName, engagement) {
 			return state.ThreadID, nil
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	if incomplete {
+		return "", fmt.Errorf("thread lookup incomplete; retry or specify a thread ID")
 	}
 	return "", fmt.Errorf("no thread found for engagement %q", engagement)
 }
@@ -137,9 +151,13 @@ func isThreadIDShape(value string) bool {
 // FindBusyThread returns the id of a thread with a run in progress, or ""
 // only when the server returns an explicit empty list.
 func FindBusyThread(ctx context.Context, client *http.Client, baseURL string) (string, error) {
-	ids, err := searchThreadIDs(ctx, client, baseURL, `{"status": "busy", "limit": 1}`)
-	if err != nil || len(ids) == 0 {
+	page, err := searchThreadIDs(ctx, client, baseURL, threadQuery{Status: "busy", Limit: 1})
+	if err != nil {
 		return "", err
+	}
+	ids := page.ids
+	if len(ids) == 0 && page.complete {
+		return "", nil
 	}
 	if len(ids) != 1 || !isThreadIDShape(strings.ToLower(ids[0])) {
 		return "", fmt.Errorf("invalid busy thread search reply")
@@ -147,21 +165,35 @@ func FindBusyThread(ctx context.Context, client *http.Client, baseURL string) (s
 	return ids[0], nil
 }
 
-func searchThreadIDs(ctx context.Context, client *http.Client, baseURL, query string) ([]string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(baseURL, "/")+"/threads/search",
-		strings.NewReader(query))
+type threadQuery struct {
+	Status string `json:"status,omitempty"`
+	Limit  int    `json:"limit"`
+}
+
+type threadPage struct {
+	ids      []string
+	complete bool
+}
+
+func searchThreadIDs(ctx context.Context, client *http.Client, baseURL string, query threadQuery) (threadPage, error) {
+	body, err := json.Marshal(query)
 	if err != nil {
-		return nil, err
+		return threadPage{}, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(baseURL, "/")+"/threads/search",
+		bytes.NewReader(body))
+	if err != nil {
+		return threadPage{}, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	ApplyAPIToken(req)
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("thread search: %w", err)
+		return threadPage{}, fmt.Errorf("thread search: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("thread search returned HTTP %d", resp.StatusCode)
+		return threadPage{}, fmt.Errorf("thread search returned HTTP %d", resp.StatusCode)
 	}
 	var threads []struct {
 		ThreadID string `json:"thread_id"`
@@ -170,17 +202,29 @@ func searchThreadIDs(ctx context.Context, client *http.Client, baseURL, query st
 	// accepts a valid prefix, and JSON null decodes into a nil slice.
 	const maxReply = 8 << 20
 	reply, err := io.ReadAll(io.LimitReader(resp.Body, maxReply+1))
-	if err != nil || len(reply) > maxReply || json.Unmarshal(reply, &threads) != nil || threads == nil {
-		return nil, fmt.Errorf("invalid or incomplete thread search reply")
+	if err != nil || len(reply) > maxReply || json.Unmarshal(reply, &threads) != nil || threads == nil || len(threads) > query.Limit {
+		return threadPage{}, fmt.Errorf("invalid or incomplete thread search reply")
 	}
 	ids := make([]string, 0, len(threads))
+	seen := make(map[string]bool, len(threads))
 	for _, t := range threads {
 		if strings.TrimSpace(t.ThreadID) == "" {
-			return nil, fmt.Errorf("thread search reply missing thread ID")
+			return threadPage{}, fmt.Errorf("thread search reply missing thread ID")
 		}
+		if seen[t.ThreadID] {
+			return threadPage{}, fmt.Errorf("duplicate thread ID in search reply")
+		}
+		seen[t.ThreadID] = true
 		ids = append(ids, t.ThreadID)
 	}
-	return ids, nil
+	// A first page with more results cannot establish absence. Older servers
+	// omit pagination headers, so a full unmarked page is inconclusive.
+	totals := resp.Header.Values("X-Pagination-Total")
+	complete := len(ids) < query.Limit
+	if len(totals) != 0 {
+		complete = len(totals) == 1 && totals[0] == strconv.Itoa(len(ids))
+	}
+	return threadPage{ids: ids, complete: complete && len(resp.Header.Values("X-Pagination-Next")) == 0}, nil
 }
 
 // FetchThreadState reads /threads/{id}/state and extracts the engagement
