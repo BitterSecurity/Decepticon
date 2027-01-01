@@ -282,3 +282,15 @@ def lg_api_feature_postgres() -> bool:
     from langgraph_api.feature_flags import IS_POSTGRES_OR_GRPC_BACKEND  # noqa: PLC0415
 
     return IS_POSTGRES_OR_GRPC_BACKEND
+
+
+def _install_runtime_cancel() -> None:
+    """Install 2.2.x cancel patches when the LangGraph server is loading this app."""
+    try:
+        from decepticon.server.runtime_cancel import install
+    except ImportError:
+        return
+    install()
+
+
+_install_runtime_cancel()
