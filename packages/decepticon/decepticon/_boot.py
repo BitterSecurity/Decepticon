@@ -44,7 +44,9 @@ def _oss_skill_sources_for(role: str) -> tuple[str, ...]:
     audit-time view that matches what the runtime actually loads
     (closes spec §8 gap #2).
     """
-    return (f"/skills/standard/{role}/", "/skills/shared/")
+    from decepticon.agents.middleware_slots import SKILL_DIR_BY_ROLE
+
+    return (f"/skills/standard/{SKILL_DIR_BY_ROLE.get(role, role)}/", "/skills/shared/")
 
 
 def _register_oss_roles() -> None:

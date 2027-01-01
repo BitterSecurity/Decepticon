@@ -86,7 +86,7 @@ logger = logging.getLogger(__name__)
 # ─────────────────────────────────────────────────────────────────────
 
 # Roles whose skill directory is not named after the role.
-_SKILL_DIR_BY_ROLE: dict[str, str] = {
+SKILL_DIR_BY_ROLE: dict[str, str] = {
     "cloud_hunter": "cloud",
     "postexploit": "post-exploit",
 }
@@ -108,10 +108,9 @@ def skills_sources_for(role: str) -> list[str]:
     they pass an explicit ``skill_sources=`` kwarg to ``build_middleware``
     instead (see the 6 OSS plugin factories for the canonical pattern).
     The fallback exists purely so the OSS 10 standard factories don't
-    have to repeat ``[f"/skills/standard/{_ROLE}/", "/skills/shared/"]``
-    each.
+    have to repeat their standard directory and ``/skills/shared/`` each.
     """
-    skill_dir = _SKILL_DIR_BY_ROLE.get(role, role)
+    skill_dir = SKILL_DIR_BY_ROLE.get(role, role)
     base = [f"/skills/standard/{skill_dir}/", "/skills/shared/", *benchmark_skill_sources()]
     return [*base, *load_plugin_skill_sources(role)]
 
