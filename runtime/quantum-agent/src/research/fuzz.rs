@@ -5,6 +5,9 @@ use serde_json::{Map, Value, json};
 #[path = "fuzz_classify.rs"]
 pub mod fuzz_classify;
 
+#[path = "fuzz_record.rs"]
+pub mod fuzz_record;
+
 const TOOL: &str = "fuzz_harness";
 const DEFAULT_ENTRY: &str = "parse";
 const DOC: &str = "Emit a minimal starter harness for a target + engine pair.\n\nENGINES: libfuzzer, afl++, honggfuzz, jazzer, atheris, cargo-fuzz,\ngo-fuzz, boofuzz. Returns ready-to-compile/run source code.\n\nArgs:\n    engine: Fuzzer engine name.\n    target: Module / library under test (used in template strings).\n    entry: Entry function / symbol to attach the harness to.";
