@@ -42,30 +42,43 @@ func colimaOpsSocketError(goos, dockerHost, socketPath, userHome string) error {
 	return fmt.Errorf("opscontrol_socket_unmountable: Colima cannot bind-mount the opscontrol Unix socket at %s because that path is on the virtiofs home share. langgraph needs this socket at /var/run/decepticon-ops.sock for ops tools. Set DECEPTICON_OPSCONTROL_RUN_DIR to a directory the Colima VM can see and forward that socket into the VM, or use Docker Desktop. Start stopped so the stack does not come up without a reachable ops socket. Do not expose the control socket over TCP", socketPath)
 }
 
-func probeImage() string {
-	out, err := exec.Command("docker", "images", "--format", "{{.ID}}").Output()
-	if err == nil {
-		for _, id := range strings.Split(string(out), "\n") {
-			if id = strings.TrimSpace(id); id != "" {
-				return id
-			}
+func localProbeImage() string {
+	out, err := exec.Command("docker", "images", "-q").Output()
+	if err != nil {
+		return ""
+	}
+	for _, id := range strings.Split(string(out), "\n") {
+		if id = strings.TrimSpace(id); id != "" {
+			return id
 		}
 	}
-	return "alpine:3.20"
+	return ""
+}
+
+func bindProbeSupported(goos string) bool {
+	return goos != "windows"
 }
 
 // probeOpsSocketBind asks the Docker engine to bind-mount the host socket
 // the same way the langgraph overlay will. A virtiofs share that cannot
 // materialize the socket fails here instead of later as a raw Compose error.
+// The probe uses a local image only: start must not pull alpine:3.20.
 func probeOpsSocketBind(socketPath string) error {
+	if !bindProbeSupported(runtime.GOOS) {
+		return nil
+	}
+	image := localProbeImage()
+	if image == "" {
+		return nil
+	}
 	name := fmt.Sprintf("decepticon-ops-sock-probe-%d", os.Getpid())
 	if rmOut, rmErr := exec.Command("docker", "rm", "-f", name).CombinedOutput(); rmErr != nil && !strings.Contains(string(rmOut), "No such container") {
 		return fmt.Errorf("remove leftover ops socket probe container: %s", strings.TrimSpace(string(rmOut)))
 	}
 	out, err := exec.Command(
-		"docker", "create", "--name", name,
+		"docker", "create", "--pull", "never", "--name", name,
 		"-v", socketPath+":/var/run/decepticon-ops.sock",
-		probeImage(),
+		image,
 	).CombinedOutput()
 	rmOut, rmErr := exec.Command("docker", "rm", "-f", name).CombinedOutput()
 	if err != nil {
