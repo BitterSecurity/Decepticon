@@ -271,7 +271,6 @@ export const CURRENT_PROD_MODELS: Record<string, string[]> = {
   "Shared catalog / openai": [
     "openai/gpt-6.1-terra",
     "openai/gpt-5.5",
-    "openai/gpt-5-nano",
     "openai/gpt-5.3-codex",
     "openai/mimo-vl",
     "openai/mimo-rl",
@@ -286,9 +285,6 @@ export const CURRENT_PROD_MODELS: Record<string, string[]> = {
     "gemini/gemini-4-carbon",
     "gemini/gemini-4-neon",
     "gemini/gemini-helium"
-  ],
-  "Shared catalog / cerebras": [
-    "cerebras/llama3.1-8b"
   ],
   "Shared catalog / opencode": [
     "opencode/claude-opus-4-6",

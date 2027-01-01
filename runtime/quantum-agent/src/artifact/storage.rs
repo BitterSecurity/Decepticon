@@ -133,12 +133,63 @@ fn posix_relpath(path: &str, start: &str) -> String {
     }
 }
 
+// Treat workspace data only as a veto. Never import paths or operations
+// from a potentially modified projection into a trusted checkpoint.
+async fn require_compatible_registry(
+    registry: &ArtifactRegistry,
+    backend: &BackendRef,
+    cx: &mut BackendCx,
+) -> Result<(), MaterializationError> {
+    let path = workspace_path(REGISTRY_PATH);
+    let responses = backend
+        .download_files(cx, std::slice::from_ref(&path))
+        .await;
+    let invalid = || MaterializationError::new(REGISTRY_PATH, "Cannot read existing registry");
+    let [response] = responses.as_slice() else {
+        return Err(invalid());
+    };
+    if response.path != path {
+        return Err(invalid());
+    }
+    match response.error.as_deref() {
+        Some("file_not_found") => return Ok(()),
+        Some(_) => return Err(invalid()),
+        None => {}
+    }
+    let previous: ArtifactRegistry =
+        serde_json::from_slice(response.content.as_deref().ok_or_else(invalid)?)
+            .map_err(|_| invalid())?;
+    previous.validate().map_err(|_| invalid())?;
+    let compatible = previous.information_log_uuid == registry.information_log_uuid
+        && previous
+            .operations
+            .iter()
+            .all(|(key, receipt)| registry.operations.get(key) == Some(receipt))
+        && previous.artifacts.iter().all(|(key, old)| {
+            registry.artifacts.get(key).is_some_and(|new| {
+                old.document_uuid == new.document_uuid
+                    && old.number == new.number
+                    && new.revisions.starts_with(&old.revisions)
+                    && (new.draft_version > old.draft_version
+                        || (new.draft_version == old.draft_version && new.draft == old.draft))
+            })
+        });
+    if !compatible {
+        return Err(MaterializationError::new(
+            REGISTRY_PATH,
+            "Artifact registry conflict",
+        ));
+    }
+    Ok(())
+}
+
 /// Write snapshots, views, then the publication envelope. Never claim atomic CAS.
 pub async fn materialize(
     registry: &ArtifactRegistry,
     backend: &BackendRef,
     cx: &mut BackendCx,
 ) -> Result<ArtifactRegistry, MaterializationError> {
+    require_compatible_registry(registry, backend, cx).await?;
     for artifact in registry.artifacts.values() {
         for revision in &artifact.revisions {
             let path = format!(

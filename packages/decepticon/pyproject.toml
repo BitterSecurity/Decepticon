@@ -1,8 +1,8 @@
 [project]
 name = "decepticon"
-# Dev version (<root VERSION>.dev0) — replaced with the git tag at Docker
-# build time via ARG VERSION in containers/langgraph.Dockerfile. After each
-# final release, one sync PR bumps VERSION and these fields (RELEASE.md).
+# Dev version (<root VERSION>.dev0). Live source Compose builds the Quantum
+# image from containers/quantum-agent.Dockerfile. After each final release,
+# one sync PR bumps VERSION and these fields (RELEASE.md).
 version = "2.2.2.dev0"
 description = "AI-powered autonomous red team testing framework"
 readme = "README.md"
@@ -119,7 +119,7 @@ blue = ["bs-autobot>=0.1.1"]
 # the compiled RoE policy into the SDK's SandboxSpec proto and manages the
 # sandbox lifecycle. Without it the openshell provider stays unavailable.
 # Pin the SDK to the gateway's qualified release. The compose stack uses 0.1.11.
-openshell = ["openshell==0.1.11"]
+openshell = ["openshell==0.1.15"]
 all = ["decepticon[neo4j,telemetry,mcp,blue,openshell]"]
 
 [project.scripts]

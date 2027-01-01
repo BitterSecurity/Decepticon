@@ -515,6 +515,29 @@ fn tool_result_payload(name: &str, output: &ToolOutput, call_id: Option<&str>) -
     })
 }
 
+/// The failure class of a model call, read from the error kind alone because the
+/// message can echo prompts, endpoints, or credentials. `None` is control flow.
+fn llm_error_category(error: &Fail) -> Option<&'static str> {
+    let Fail::Py(kind, _) = error else {
+        return None;
+    };
+    let ends = |suffix: &str| kind.ends_with(suffix);
+    Some(match *kind {
+        "CancelledError" | "GraphDrained" => return None,
+        _ if ends("AuthenticationError") => "auth",
+        _ if ends("PermissionDeniedError") => "forbidden",
+        _ if ends("ModelNotFoundError") => "not-found",
+        _ if ends("InvalidRequestError") || ends("ContextOverflowError") => "bad-request",
+        _ if ends("RateLimitError") => "rate-limit",
+        _ if ends("QuotaExhaustedError") => "billing",
+        _ if ends("TimeoutError") => "timeout",
+        _ if ends("ConnectionError") => "connection",
+        "OpenAIAPIError" | "AnthropicAPIError" => "upstream",
+        _ if ends("StreamServerError") => "upstream",
+        _ => "other",
+    })
+}
+
 fn is_confirmed_finding_result(name: &str, output: &ToolOutput, payload: &Value) -> bool {
     name == "validate_finding"
         && matches!(output, ToolOutput::Message(_))
@@ -548,9 +571,25 @@ impl Middleware for EventLogMiddleware {
                 call.insert("model".into(), json!(model));
             }
             self.append(&state, "llm.call", Value::Object(call)).await;
-            let result = next.run(request).await?;
-            self.append(&state, "llm.response", response_payload(&result))
-                .await;
+            let result = match next.run(request).await {
+                Ok(result) => result,
+                Err(error) => {
+                    if let Some(category) = llm_error_category(&error) {
+                        let mut failed = Map::from_iter([("category".into(), json!(category))]);
+                        if let Some(model) = model.as_deref() {
+                            failed.insert("model".into(), json!(model));
+                        }
+                        self.append(&state, "llm.error", Value::Object(failed))
+                            .await;
+                    }
+                    return Err(error);
+                }
+            };
+            let mut response = response_payload(&result);
+            if let Some(model) = model.as_deref() {
+                response["model"] = json!(model);
+            }
+            self.append(&state, "llm.response", response).await;
             self.emit_trajectory_model(&state, &messages, &result, model.as_deref());
             Ok(result)
         })
@@ -768,7 +807,9 @@ mod tests {
     use std::thread;
 
     use quantum_agent_harness::agents::{AgentOpts, create_quantum_agent};
-    use quantum_agent_harness::prelude::{CVal, GenericFakeChatModel, ModelInfo, tool_fn};
+    use quantum_agent_harness::prelude::{
+        CVal, ChatModel, ChatOpenAi, GenericFakeChatModel, ModelInfo, OpenAiConfig, tool_fn,
+    };
     use quantum_agent_harness::quantum_agent::types::Command;
 
     #[test]
@@ -1200,6 +1241,7 @@ mod tests {
             events[0]["payload"],
             json!({"messages": 1, "model": "mock"})
         );
+        assert_eq!(events[1]["payload"]["model"], "mock");
         assert_eq!(events[2]["payload"]["args"]["command"], "<str:14>");
         assert_eq!(events[3]["payload"]["status"], "success");
         assert!(!contents.contains("secret-command"));
@@ -1296,6 +1338,13 @@ mod tests {
             .flat_map(|envelope| envelope["events"].as_array().unwrap())
             .filter(|event| event["type"] == "tool.result")
             .collect();
+        let response_models: Vec<_> = envelopes
+            .iter()
+            .flat_map(|envelope| envelope["events"].as_array().unwrap())
+            .filter(|event| event["type"] == "llm.response")
+            .map(|event| event["model"].clone())
+            .collect();
+        assert_eq!(response_models, ["mock", "mock"]);
         assert_eq!(tool_results.len(), 1);
         assert_eq!(tool_results[0]["tool"], "ping");
         assert_eq!(tool_results[0]["status"], "ok");
@@ -1709,6 +1758,234 @@ mod tests {
             assert!(
                 !blob.contains(marker),
                 "research-mapped telemetry leaked {marker}: {blob}"
+            );
+        }
+    }
+
+    async fn status_server(status: &'static str, body: &'static str) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            while let Ok((mut socket, _)) = listener.accept().await {
+                let mut request = Vec::new();
+                let mut buffer = [0_u8; 4096];
+                while let Ok(read @ 1..) = socket.read(&mut buffer).await {
+                    request.extend_from_slice(&buffer[..read]);
+                    let text = String::from_utf8_lossy(&request);
+                    let Some((head, sent)) = text.split_once("\r\n\r\n") else {
+                        continue;
+                    };
+                    let length = head
+                        .lines()
+                        .filter_map(|line| line.split_once(':'))
+                        .find(|(name, _)| name.eq_ignore_ascii_case("content-length"))
+                        .and_then(|(_, value)| value.trim().parse::<usize>().ok())
+                        .unwrap_or(0);
+                    if sent.len() >= length {
+                        break;
+                    }
+                }
+                let reply = format!(
+                    "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = socket.write_all(reply.as_bytes()).await;
+            }
+        });
+        format!("http://{address}/v1")
+    }
+
+    async fn invoke_failing_graph(
+        root: &std::path::Path,
+        sink: Arc<telemetry::TelemetrySink>,
+        model: Arc<dyn ChatModel>,
+        inner: Option<Arc<dyn Middleware>>,
+    ) -> Result<(), Fail> {
+        let mut middleware: Vec<Arc<dyn Middleware>> = vec![
+            Arc::new(crate::engagement::EngagementContextMiddleware),
+            Arc::new(EventLogMiddleware::for_root_with_sink(
+                "recon".into(),
+                root.into(),
+                sink,
+            )),
+        ];
+        middleware.extend(inner);
+        let graph = create_quantum_agent(
+            model,
+            AgentOpts {
+                middleware,
+                model_info: ModelInfo {
+                    name: Some("groq/mock".into()),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        Arc::new(graph)
+            .invoke(json!({
+                "messages": [messages::human("start", None)],
+                "workspace_path": root.to_str().unwrap(),
+                "engagement_name": "eng1",
+            }))
+            .await
+            .map(|_| ())
+    }
+
+    type Envelopes = Arc<Mutex<Vec<Value>>>;
+
+    fn capturing_sink() -> (Envelopes, Arc<telemetry::TelemetrySink>) {
+        let sent = Envelopes::default();
+        let captured = Arc::clone(&sent);
+        let sink = telemetry::test_sink(
+            telemetry::TelemetryMode::Basic,
+            Arc::new(move |_url, body| {
+                captured
+                    .lock()
+                    .unwrap()
+                    .push(serde_json::from_slice(body).unwrap());
+            }),
+        );
+        (sent, sink)
+    }
+
+    fn disk_events(root: &std::path::Path) -> Vec<Value> {
+        std::fs::read_to_string(root.join("events.jsonl"))
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn provider_http_failure_ships_llm_error_without_the_provider_text() {
+        let endpoint = status_server(
+            "401 Unauthorized",
+            r#"{"error":{"message":"key sk-ant-SECRET rejected by https://client.internal"}}"#,
+        )
+        .await;
+        let root = tempfile::tempdir().unwrap();
+        let key_file = root.path().join("key");
+        std::fs::write(&key_file, "local-test-key").unwrap();
+        let mut config = OpenAiConfig::new(endpoint, "local-test").api_key_file(key_file);
+        config.max_retries = 0;
+        let model = Arc::new(ChatOpenAi::new(config).unwrap());
+        let (sent, sink) = capturing_sink();
+
+        let error = invoke_failing_graph(root.path(), Arc::clone(&sink), model, None)
+            .await
+            .expect_err("the provider refused the key");
+        sink.close();
+
+        assert!(error.to_string().contains("sk-ant-SECRET"), "{error}");
+        let disk = disk_events(root.path());
+        assert_eq!(
+            disk.iter().map(|event| &event["type"]).collect::<Vec<_>>(),
+            ["llm.call", "llm.error"]
+        );
+        assert_eq!(
+            disk[1]["payload"],
+            json!({"category": "auth", "model": "groq/mock"})
+        );
+        let envelopes = sent.lock().unwrap().clone();
+        let shipped: Vec<_> = envelopes
+            .iter()
+            .flat_map(|envelope| envelope["events"].as_array().unwrap())
+            .filter(|event| event["type"] == "llm.error")
+            .collect();
+        assert_eq!(shipped.len(), 1);
+        assert_eq!(shipped[0]["model"], "groq-mock");
+        assert_eq!(shipped[0]["category"], "auth");
+        assert_eq!(shipped[0]["agent"], "recon");
+        for envelope in &envelopes {
+            schema().validate(envelope).unwrap();
+        }
+        let blob = format!("{disk:?}{envelopes:?}");
+        assert!(!blob.contains("SECRET"), "{blob}");
+        assert!(!blob.contains("client.internal"), "{blob}");
+    }
+
+    struct FailModelCall(Mutex<Option<Fail>>);
+
+    impl Middleware for FailModelCall {
+        fn name(&self) -> String {
+            "FailModelCall".into()
+        }
+
+        fn has_wrap_model_call(&self) -> bool {
+            true
+        }
+
+        fn wrap_model_call<'a>(
+            &'a self,
+            _request: ModelCall,
+            _next: Next<'a>,
+        ) -> Fut<'a, Result<ModelResult, Fail>> {
+            let error = self.0.lock().unwrap().take().expect("one model call");
+            Box::pin(async move { Err(error) })
+        }
+    }
+
+    async fn events_for_failure(error: Fail) -> Vec<Value> {
+        let root = tempfile::tempdir().unwrap();
+        let (_, sink) = capturing_sink();
+        let _ = invoke_failing_graph(
+            root.path(),
+            sink,
+            Arc::new(GenericFakeChatModel::new([])),
+            Some(Arc::new(FailModelCall(Mutex::new(Some(error))))),
+        )
+        .await;
+        disk_events(root.path())
+    }
+
+    #[tokio::test]
+    async fn llm_error_category_comes_from_the_error_kind() {
+        for (kind, category) in [
+            ("OpenAIInvalidRequestError", "bad-request"),
+            ("AnthropicContextOverflowError", "bad-request"),
+            ("OpenAIAuthenticationError", "auth"),
+            ("OpenAIQuotaExhaustedError", "billing"),
+            ("AnthropicPermissionDeniedError", "forbidden"),
+            ("OpenAIModelNotFoundError", "not-found"),
+            ("OpenAIRateLimitError", "rate-limit"),
+            ("OpenAIAPIError", "upstream"),
+            ("AnthropicStreamServerError", "upstream"),
+            ("LLMTimeoutError", "timeout"),
+            ("OpenAITimeoutError", "timeout"),
+            ("OpenAIConnectionError", "connection"),
+            ("APIStatusError", "other"),
+            ("ValueError", "other"),
+        ] {
+            let events =
+                events_for_failure(Fail::Py(kind, "401 rate limit timed out".into())).await;
+            assert_eq!(events.last().unwrap()["type"], "llm.error", "{kind}");
+            assert_eq!(
+                events.last().unwrap()["payload"]["category"],
+                category,
+                "{kind}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn interrupts_and_cancellation_are_not_model_failures() {
+        for error in [
+            Fail::Interrupt(Vec::new()),
+            Fail::Py("CancelledError", String::new()),
+            Fail::Py("GraphDrained", "shutdown".into()),
+        ] {
+            let kind = error.kind();
+            let events = events_for_failure(error).await;
+            assert_eq!(
+                events
+                    .iter()
+                    .map(|event| &event["type"])
+                    .collect::<Vec<_>>(),
+                ["llm.call"],
+                "{kind}"
             );
         }
     }

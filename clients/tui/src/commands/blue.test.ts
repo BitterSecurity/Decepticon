@@ -1,10 +1,21 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { assessBlueCoverage, blueConfigPath, blueMonitorReady, engagementProjectSuffix, parseBlueUpArgs, parseLocalUpstream } from "./blue.js";
+import blue, { assessBlueCoverage, blueConfigPath, blueMonitorReady, engagementProjectSuffix, parseBlueUpArgs, parseLocalUpstream } from "./blue.js";
 
 describe("Blue mode readiness", () => {
   afterEach(() => vi.unstubAllGlobals());
+
+  it("reports HTTP status without a host daemon or inferred mount paths", async () => {
+    const response = { ok: true, json: async () => ({ latest_seq: 1, collector_available: true, watch_enabled: true }) };
+    const request = vi.fn().mockResolvedValue(response);
+    vi.stubGlobal("fetch", request);
+    const addSystemEvent = vi.fn();
+    await blue.execute("status", { addSystemEvent } as unknown as Parameters<typeof blue.execute>[1]);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(addSystemEvent).toHaveBeenCalledWith(expect.stringContaining("Sensor: connected"));
+    expect(addSystemEvent).toHaveBeenCalledWith(expect.stringContaining("logs=unknown"));
+  });
 
   it("requires both the monitor and sensor", async () => {
     const fetchMock = vi.fn()

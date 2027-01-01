@@ -111,6 +111,7 @@ export function REPL({ initialMessage, resumeThread }: REPLProps) {
   useGlobalKeybindings({
     onInterrupt: agent.interrupt,
     onCancel: agent.cancel,
+    onRetryCancel: agent.retryCancel,
     onExit: exit,
     onClearQueue: agent.clearQueuedMessage,
     addSystemEvent: agent.addSystemEvent,

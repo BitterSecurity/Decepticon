@@ -8,6 +8,8 @@ import type { useAgent as UseAgentHook } from "./useAgent.js";
 import type { useGlobalKeybindings as UseGlobalKeybindingsHook } from "./useGlobalKeybindings.js";
 import type { AppStateProvider as AppStateProviderComponent } from "../state/AppState.js";
 
+const ackOnly = "Cancellation request acknowledged. Background activity may still be running.";
+
 const keys = vi.hoisted<{ handler: null | ((input: string, key: Record<string, boolean>) => void) }>(() => ({ handler: null }));
 vi.mock("ink", () => ({ useInput: (handler: typeof keys.handler) => { keys.handler = handler; } }));
 vi.mock("../utils/threadStore.js", () => ({
@@ -61,6 +63,7 @@ function mountAgent() {
     useGlobalKeybindings({
       onInterrupt: agent.interrupt,
       onCancel: agent.cancel,
+      onRetryCancel: agent.retryCancel,
       onExit,
       onClearQueue: agent.clearQueuedMessage,
       addSystemEvent: agent.addSystemEvent,
@@ -163,16 +166,18 @@ describe("keyboard-to-agent run control over loopback", () => {
     ctrlC();
     expect(controls).toEqual([]);
     expect(result.current.queuedMessages).toEqual([]);
-    expect(result.current.events.some(event => event.content === "Cancelled.")).toBe(false);
+    expect(result.current.events.some(event => event.content === ackOnly)).toBe(false);
     act(() => { result.current.submit("blocked while cancelling"); result.current.resume(); result.current.answerQuestion("blocked"); });
     await act(async () => { expect(await result.current.selectAssistant("decepticon")).toBe(false); });
     emit(streams[0]!, "values", { messages: [{ type: "ai", content: "discarded before metadata" }] });
     emit(streams[0]!, "metadata", { run_id: "delayed-run" });
     await waitFor(() => expect(controls).toHaveLength(1));
     expect(controls[0]).toMatchObject({ threadId: "fixture-thread", runId: "delayed-run", action: "rollback", wait: "1" });
-    expect(result.current.events.some(event => event.content === "Cancelled.")).toBe(false);
+    expect(result.current.events.some(event => event.content === ackOnly)).toBe(false);
     acknowledge(controls[0]!);
-    await waitFor(() => expect(result.current.events.some(event => event.content === "Cancelled.")).toBe(true));
+    await waitFor(() => expect(result.current.events.some(event => event.content === ackOnly)).toBe(true));
+    // Acknowledgement precedes the last server event and cannot prove termination.
+    expect(result.current.events.some(event => event.content === "Cancelled.")).toBe(false);
     emit(streams[0]!, "values", { messages: [{ type: "ai", content: "discarded late completion" }] });
     streams[0]!.response.end();
     act(() => result.current.resume());
@@ -202,9 +207,9 @@ describe("keyboard-to-agent run control over loopback", () => {
     acknowledge(controls[0]!, status);
     emit(streams[0]!, "values", { messages: [{ type: "ai", content: "late completion" }] });
     streams[0]!.response.end();
-    expect(result.current.events.some(event => event.content === "Cancelled.")).toBe(false);
+    expect(result.current.events.some(event => event.content === ackOnly)).toBe(false);
     acknowledge(controls[1]!);
-    await waitFor(() => expect(result.current.events.some(event => event.content === "Cancelled.")).toBe(true));
+    await waitFor(() => expect(result.current.events.some(event => event.content === ackOnly)).toBe(true));
     act(() => result.current.resume());
     expect(result.current).toMatchObject({ runState: "idle", error: null, activeQuestion: null, streamingText: "", queuedMessages: [] });
     expect(result.current.events.some(event => /late completion|^Paused\.|^Could not pause:/.test(event.content))).toBe(false);
@@ -226,7 +231,7 @@ describe("keyboard-to-agent run control over loopback", () => {
     expect(controls[1]).toMatchObject({ runId: "ended-before-ack", action: "rollback", wait: "1" });
     acknowledge(controls[0]!);
     acknowledge(controls[1]!);
-    await waitFor(() => expect(result.current.events.some(event => event.content === "Cancelled.")).toBe(true));
+    await waitFor(() => expect(result.current.events.some(event => event.content === ackOnly)).toBe(true));
     expect(result.current).toMatchObject({ runState: "idle", error: null });
     expect(result.current.events.some(event => /^Paused\./.test(event.content))).toBe(false);
     expect(streams).toHaveLength(1);
@@ -259,8 +264,50 @@ describe("keyboard-to-agent run control over loopback", () => {
     acknowledge(controls[0]!);
     acknowledge(controls[1]!, 400);
     await waitFor(() => expect(result.current.error).toMatch(/server cancellation could not be confirmed:.*The run may still be active\./));
-    expect(result.current.events.some(event => event.content === "Cancelled.")).toBe(false);
+    expect(result.current.events.some(event => event.content === ackOnly)).toBe(false);
     expect(result.current.runState).toBe("idle");
+  });
+
+  it("retries only the rejected rollback and exits normally after acknowledgement", async () => {
+    const { result, onExit } = mountAgent();
+    await waitFor(() => expect(streams).toHaveLength(1));
+    ctrlC();
+    ctrlC();
+    emit(streams[0]!, "metadata", { run_id: "retry-run" });
+    await waitFor(() => expect(controls).toHaveLength(1));
+    acknowledge(controls[0]!, 400);
+    await waitFor(() => expect(result.current.error).toContain("retry"));
+    ctrlC();
+    ctrlC();
+    await waitFor(() => expect(controls).toHaveLength(2));
+    expect(controls[1]).toMatchObject({ threadId: "fixture-thread", runId: "retry-run", action: "rollback", wait: "1" });
+    expect(onExit).not.toHaveBeenCalled();
+    acknowledge(controls[1]!);
+    await waitFor(() => expect(result.current.events.some(event => event.content === ackOnly)).toBe(true));
+    expect(result.current.error).toBeNull();
+    ctrlC();
+    expect(onExit).toHaveBeenCalledOnce();
+    expect(controls).toHaveLength(2);
+  });
+
+  it("does not retry a stale rollback after a new stream starts", async () => {
+    const { result, onExit } = mountAgent();
+    await waitFor(() => expect(streams).toHaveLength(1));
+    ctrlC();
+    ctrlC();
+    emit(streams[0]!, "metadata", { run_id: "previous-run" });
+    await waitFor(() => expect(controls).toHaveLength(1));
+    acknowledge(controls[0]!, 400);
+    await waitFor(() => expect(result.current.error).toContain("retry"));
+    act(() => result.current.submit("new local fixture"));
+    await waitFor(() => expect(streams).toHaveLength(2));
+    emit(streams[1]!, "metadata", { run_id: "next-run" });
+    emit(streams[1]!, "values", { messages: [{ type: "ai", content: "done" }] });
+    streams[1]!.response.end();
+    await waitFor(() => expect(result.current.runState).toBe("idle"));
+    ctrlC();
+    expect(onExit).toHaveBeenCalledOnce();
+    expect(controls).toHaveLength(1);
   });
 
   it("reports an unidentified ended stream without claiming server cancellation", async () => {
@@ -270,8 +317,9 @@ describe("keyboard-to-agent run control over loopback", () => {
     ctrlC();
     streams[0]!.response.end();
     await waitFor(() => expect(result.current.error).toContain("No run ID was received."));
+    expect(result.current.error).not.toContain("Ctrl+C to retry");
     expect(controls).toEqual([]);
-    expect(result.current.events.some(event => event.content === "Cancelled.")).toBe(false);
+    expect(result.current.events.some(event => event.content === ackOnly)).toBe(false);
     expect(result.current.runState).toBe("idle");
   });
 
@@ -313,7 +361,7 @@ describe("keyboard-to-agent run control over loopback", () => {
     await waitFor(() => expect(controls).toHaveLength(2));
     expect(controls[1]).toMatchObject({ runId: "new-resumed-run", action: "rollback", wait: "1" });
     acknowledge(controls[1]!);
-    await waitFor(() => expect(result.current.events.some(event => event.content === "Cancelled.")).toBe(true));
+    await waitFor(() => expect(result.current.events.some(event => event.content === ackOnly)).toBe(true));
     expect(result.current.runState).toBe("idle");
   });
 

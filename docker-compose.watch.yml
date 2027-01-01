@@ -11,7 +11,7 @@
 #
 # Service `langgraph` is the historical Compose name for the Quantum
 # server. Rebuild the Quantum image inputs. Do not sync the old Python
-# package trees or rebuild containers/langgraph.Dockerfile.
+# package trees.
 services:
   langgraph:
     develop:

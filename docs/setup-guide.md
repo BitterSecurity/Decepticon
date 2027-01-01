@@ -2,6 +2,12 @@
 
 Complete installation, authentication, and configuration reference.
 
+Live source Compose starts the Quantum agent image
+(`decepticon-quantum-agent` / `decepticon-quantum-server`). The Compose
+service, container, and `LANGGRAPH_PORT` keep the historical `langgraph`
+names because the CLI, TUI, MCP, and launcher still use that client
+contract. Published `v2.2.2` still ships Python LangGraph.
+
 ---
 
 ## Table of Contents
@@ -27,12 +33,21 @@ Complete installation, authentication, and configuration reference.
 | Requirement | Minimum | Recommended |
 |-------------|---------|-------------|
 | OS | Linux (x86_64, arm64), macOS (arm64, x86_64), WSL2 on Windows | Ubuntu 22.04+ / Kali 2024+ / macOS 14+ / WSL2 with Ubuntu or Kali |
-| Container runtime | Docker Engine 24+ with Compose v2 **OR** Podman 4.4+ with `podman compose` **OR** nerdctl with compose plugin | Docker Desktop / Colima / Podman Desktop |
+| Container runtime | Docker Engine 24+ with Compose v2 **OR** Podman 4.4+ with `podman compose` **OR** nerdctl with compose plugin | Docker Desktop / Podman Desktop |
 | RAM | 8 GB | 16 GB |
 | Disk | 10 GB free | 20 GB free |
 | Network | Outbound HTTPS | Low-latency connection |
 
 Docker is the only hard dependency. Everything else runs in containers.
+
+**Colima on macOS.** With Colima 0.10.3 and a virtiofs home share,
+[v2.2.2 can fail to start](https://github.com/BitterSecurity/Decepticon/issues/2138)
+when Compose mounts `$DECEPTICON_HOME/run/ops.sock`. The host can report
+`opscontrol_socket: ok` even when the Linux VM cannot use the Unix socket
+through the share. If the mount fails with `operation not supported`, check
+the active Docker context and Colima mount type before changing workspace
+permissions. A regular file at that path cannot carry socket traffic.
+Keep the control socket private. Do not expose it over TCP.
 
 ### Supported environments
 
@@ -557,7 +572,7 @@ decepticon
 - LiteLLM routes `auth/*` through `claude_code_handler.py`
 - The handler reads OAuth tokens from `~/.claude/.credentials.json`
 - Requests hit `api.anthropic.com` with Bearer auth + Claude Code headers
-- Tokens auto-refresh when expired using the stored refresh token
+- Only Claude Code on the host renews tokens. Restart the proxy after renewal.
 - Fallback models stay on API-key provider for redundancy
 
 **Alternative token sources (in priority order):**
@@ -617,12 +632,9 @@ decepticon
   `DECEPTICON_AUTH_CHATGPT=true`.
 - `docker-compose.yml` mounts the host's Codex CLI credential file
   (`~/.codex/auth.json`) into the LiteLLM container at
-  `/root/.codex/auth.json` (read-write, so the in-container refresh path
-  can persist rotated tokens back to the host).
-- The `auth/` handler reads and writes the same `auth.json` the Codex CLI
-  itself uses, so a host-side `codex login` is visible to the running
-  container without a restart, and a refresh inside the container is
-  visible to the host CLI on the next call.
+  `/run/decepticon/codex.auth.json` (read-only).
+- Only the host CLI rotates credentials. Restart the proxy after a host
+  login because an atomic file replacement may leave the old mount visible.
 
 **Setup:**
 
@@ -817,7 +829,7 @@ decepticon stop             # Stop all services, keep data
 decepticon status           # Show running services
 decepticon logs [service]   # Follow service logs
 decepticon update           # Explicitly refresh config/images and upgrade when available
-decepticon remove           # Uninstall Decepticon completely
+decepticon remove           # Uninstall Decepticon. Workspace files may remain.
 decepticon --version        # Show installed version
 ```
 
@@ -825,9 +837,9 @@ decepticon --version        # Show installed version
 
 ```bash
 decepticon logs litellm     # LiteLLM proxy logs
-decepticon logs langgraph   # LangGraph agent logs
+decepticon logs langgraph   # Quantum agent logs (Compose service name remains langgraph)
 decepticon logs neo4j       # Knowledge graph logs
-decepticon kg-health        # Neo4j connection diagnostics
+decepticon kg-health        # Quantum runtime and Neo4j diagnostics
 ```
 
 See [CLI Reference](cli-reference.md) for the complete command list.
@@ -844,10 +856,10 @@ Complete walkthrough from zero to a running autonomous engagement, covering ever
 # One-line install (Linux/macOS)
 curl -fsSL https://decepticon.red/install | bash
 
-# Or from source
+# Or from source: launcher + locally built images, isolated .dogfood home
 git clone https://github.com/BitterSecurity/Decepticon.git
 cd Decepticon
-make install
+make dogfood
 ```
 
 Verify:
@@ -888,7 +900,7 @@ This single command:
 1. **Validates** your `.env` configuration
 2. **Pulls** Docker images (first run only, ~2 GB)
 3. **Starts** the core services in dependency order:
-   - PostgreSQL → LiteLLM proxy → Neo4j → Sandbox → LangGraph → CLI
+   - PostgreSQL → LiteLLM proxy → Neo4j → Sandbox → Quantum agent → CLI
 4. **Waits** for all healthchecks to pass (~60-120s first run, ~10s subsequent)
 5. **Shows** the engagement picker
 6. **Launches** the interactive terminal CLI
@@ -900,7 +912,7 @@ Once running, you have:
 | Service | Port | Purpose |
 |---------|------|---------|
 | **LiteLLM** | 4000 | LLM API gateway — routes to providers, tracks usage, handles fallback |
-| **LangGraph** | 2024 | Agent runtime — hosts all 17 agents as a streaming API |
+| **Quantum agent** | 2024 | Agent runtime — hosts the agents as a streaming API. Compose still names this service `langgraph`. |
 | **Neo4j** | 7474/7687 | Knowledge graph — persistent attack chain memory |
 | **Sandbox** | (internal) | Isolated Kali Linux — runs all offensive tools |
 | **PostgreSQL** | 5432 | Persistence — LiteLLM usage logs |
@@ -1026,16 +1038,20 @@ decepticon
 
 ```bash
 decepticon status       # Container status (docker compose ps)
-decepticon kg-health    # Knowledge graph diagnostics (LangGraph + Neo4j connection)
+decepticon kg-health    # Knowledge graph diagnostics (Quantum runtime + Neo4j connection)
 ```
 
 **View logs for specific service:**
 
 ```bash
-decepticon logs              # LangGraph (default)
+decepticon logs              # Quantum agent (default Compose service langgraph)
 decepticon logs litellm      # LLM proxy
 decepticon logs neo4j        # Knowledge graph
 ```
+
+Keep raw logs and screenshots of them private. For a public issue, use a
+synthetic example. If your version offers a [support preview](cli-reference.md#read-only-diagnosis-and-export),
+review it locally and share only the relevant fields.
 
 ---
 
@@ -1075,7 +1091,7 @@ LANGSMITH_PROJECT=decepticon
 ### Custom Ports
 
 ```bash
-LANGGRAPH_PORT=2024   # Agent runtime
+LANGGRAPH_PORT=2024   # Quantum agent API (historical env var name)
 LITELLM_PORT=4000     # LLM proxy
 POSTGRES_PORT=5432    # Database
 ```
@@ -1161,9 +1177,9 @@ cat ~/.claude/.credentials.json | python3 -c "import sys,json; d=json.load(sys.s
 **ChatGPT OAuth: missing or expired auth**
 
 The Decepticon `auth/` ChatGPT handler reads the Codex CLI credential
-store at `~/.codex/auth.json`. If the file is missing or the refresh
-token is rejected, run `codex login` on the host and retry. The handler
-picks up the refreshed file automatically (no container restart needed).
+store at `~/.codex/auth.json`. Run `codex login` on the host and restart
+the proxy. Recreate the service if the credential file was previously
+missing or the selected account path changed.
 
 **SuperGrok: missing or expired auth**
 

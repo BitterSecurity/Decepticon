@@ -419,19 +419,19 @@ async fn seed_search_with_opts(
     .unwrap();
 }
 
-fn prerequisite_files() -> [(&'static str, &'static str); 5] {
+fn prerequisite_files(registry: &str) -> [(&'static str, &str); 5] {
     [
         ("plan/mission.md", "mission"),
         ("recon/SUMMARY.md", "recon"),
         ("findings/info_observations-and-negative-results.md", "info"),
         ("findings/objective-results.md", "results"),
-        ("plan/artifact-registry.json", "{}"),
+        ("plan/artifact-registry.json", registry),
     ]
 }
 
 fn write_prerequisite_artifacts(root: &std::path::Path) {
     let base = root.join("workspace/run-a");
-    for (relative, body) in prerequisite_files() {
+    for (relative, body) in prerequisite_files(&created_registry()) {
         let path = base.join(relative);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         if !path.exists() {
@@ -443,7 +443,7 @@ fn write_prerequisite_artifacts(root: &std::path::Path) {
 async fn seed_prerequisite_state_files(saver: &Saver, thread: &str) {
     let seed = Arc::new(seed_graph());
     let mut files = serde_json::Map::new();
-    for (relative, body) in prerequisite_files() {
+    for (relative, body) in prerequisite_files(&created_registry()) {
         files.insert(
             format!("/workspace/run-a/{relative}"),
             json!({"content": body, "encoding": "utf-8"}),
@@ -4735,13 +4735,20 @@ async fn goal_met_runs_shared_gates_before_disposition_checks() {
     assert_no_receipt(&closed);
 }
 
-#[tokio::test]
-async fn goal_met_fail_closed_paths_write_no_receipt() {
+// Independent failure cases start with fresh checkpoints. Sharing their
+// directory would exercise stale-registry protection during fixture setup.
+fn isolated_receipt_workspace() -> (tempfile::TempDir, BackendRef) {
     let root = tempfile::tempdir().unwrap();
     let backend: BackendRef = Arc::new(EngagementBackend::new(
         Arc::new(FilesystemBackend::new(root.path(), true)),
         false,
     ));
+    (root, backend)
+}
+
+#[tokio::test]
+async fn goal_met_fail_closed_paths_write_no_receipt() {
+    let (root, backend) = isolated_receipt_workspace();
     let thread = "receipt-goal-met-empty-opplan";
     let saver = Saver::memory();
     let (prepared, report_uuid) =
@@ -4770,6 +4777,7 @@ async fn goal_met_fail_closed_paths_write_no_receipt() {
     );
     assert_no_receipt(&empty);
 
+    let (root, backend) = isolated_receipt_workspace();
     let thread = "receipt-goal-met-blocked";
     let (prepared, report_uuid) =
         prepare_verified_close(&saver, thread, backend.clone(), root.path(), None, true).await;
@@ -4797,6 +4805,7 @@ async fn goal_met_fail_closed_paths_write_no_receipt() {
     );
     assert_no_receipt(&blocked);
 
+    let (root, backend) = isolated_receipt_workspace();
     let thread = "receipt-goal-met-missing-bytes";
     let (prepared, report_uuid) =
         prepare_verified_close(&saver, thread, backend.clone(), root.path(), None, true).await;
@@ -4827,11 +4836,7 @@ async fn goal_met_fail_closed_paths_write_no_receipt() {
 
 #[tokio::test]
 async fn operator_stopped_runs_shared_gates_and_evidence_scan_first() {
-    let root = tempfile::tempdir().unwrap();
-    let backend: BackendRef = Arc::new(EngagementBackend::new(
-        Arc::new(FilesystemBackend::new(root.path(), true)),
-        false,
-    ));
+    let (root, backend) = isolated_receipt_workspace();
     let saver = Saver::memory();
 
     let thread = "receipt-operator-stopped-stale";
@@ -4859,6 +4864,7 @@ async fn operator_stopped_runs_shared_gates_and_evidence_scan_first() {
     );
     assert_no_receipt(&stale);
 
+    let (root, backend) = isolated_receipt_workspace();
     let thread = "receipt-operator-stopped-unpublished";
     let (prepared, report_uuid) =
         prepare_verified_close(&saver, thread, backend.clone(), root.path(), None, true).await;
@@ -4901,6 +4907,7 @@ async fn operator_stopped_runs_shared_gates_and_evidence_scan_first() {
     );
     assert_no_receipt(&unpublished);
 
+    let (root, backend) = isolated_receipt_workspace();
     let thread = "receipt-operator-stopped-missing-bytes";
     let (_prepared, report_uuid) =
         prepare_verified_close(&saver, thread, backend.clone(), root.path(), None, true).await;

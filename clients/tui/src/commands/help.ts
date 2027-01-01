@@ -19,7 +19,7 @@ const EXAMPLES: ReadonlyArray<readonly [string, string]> = [
   ["/scope", "/scope import <file> --confirm"],
   ["/resume", "/resume"],
   ["/export", "/export markdown ./findings.md"],
-  ["/blue", "/blue up 127.0.0.1:3000"],
+  ["/blue", "/blue status"],
 ];
 
 const help: Command = {

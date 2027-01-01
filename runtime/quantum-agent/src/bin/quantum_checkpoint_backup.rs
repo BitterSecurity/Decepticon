@@ -88,12 +88,11 @@ fn parse_args() -> Result<Option<Action>, String> {
 }
 
 fn run(action: Action) -> io::Result<()> {
-    #[cfg(not(target_os = "linux"))]
-    {
-        let _ = action;
+    // Keep argument validation identical on every host. Unsupported hosts
+    // must stop before a path lookup, database connection or subprocess.
+    if !cfg!(target_os = "linux") {
         return Err(io::Error::other("requires Linux"));
     }
-    #[cfg(target_os = "linux")]
     match action {
         Action::Inspect(snapshot) => inspect(Path::new(&snapshot)),
         Action::Backup(source, snapshot) => backup(&uri(&source)?, Path::new(&snapshot)),
@@ -228,14 +227,50 @@ fn file_digest(path: &Path) -> io::Result<(String, u64)> {
     Ok((hex(&hasher.finalize()), bytes))
 }
 
-fn read_snapshot(path: &Path) -> io::Result<(PathBuf, Snapshot)> {
-    let dir = std::path::absolute(path)?;
-    let snapshot: Snapshot = serde_json::from_str(&fs::read_to_string(dir.join(MANIFEST))?)
-        .map_err(|error| io::Error::other(format!("invalid manifest: {error}")))?;
+fn check_manifest(snapshot: &Snapshot) -> io::Result<()> {
     if snapshot.format_version != FORMAT || snapshot.dump_file != DUMP {
         return Err(io::Error::other("unsupported snapshot manifest"));
     }
-    require_quantum_tables(&snapshot.tables)?;
+    if snapshot.source_database.is_empty() || snapshot.dump_bytes == 0 {
+        return Err(io::Error::other(
+            "manifest requires a source_database and positive dump_bytes; use an intact backup",
+        ));
+    }
+    for (field, digest) in [
+        ("content_digest", &snapshot.content_digest),
+        ("dump_sha256", &snapshot.dump_sha256),
+    ] {
+        if digest.len() != 64
+            || !digest
+                .bytes()
+                .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+        {
+            return Err(io::Error::other(format!(
+                "invalid manifest {field}: expected 64 lowercase hexadecimal digits; use an intact backup"
+            )));
+        }
+    }
+    let mut names = std::collections::HashSet::new();
+    if snapshot
+        .tables
+        .iter()
+        .any(|name| name.is_empty() || !names.insert(name))
+    {
+        return Err(io::Error::other(
+            "manifest tables must contain unique, nonempty names; use an intact backup",
+        ));
+    }
+    require_quantum_tables(&snapshot.tables)
+}
+
+fn read_snapshot(path: &Path) -> io::Result<(PathBuf, Snapshot)> {
+    let dir = std::path::absolute(path)?;
+    let snapshot: Snapshot = serde_json::from_slice(&fs::read(dir.join(MANIFEST))?)
+        .map_err(|error| io::Error::other(format!(
+            "invalid manifest JSON or field type at line {}, column {}; use an intact version 1 manifest",
+            error.line(), error.column()
+        )))?;
+    check_manifest(&snapshot)?;
     let (digest, bytes) = file_digest(&dir.join(DUMP))?;
     if digest != snapshot.dump_sha256 || bytes != snapshot.dump_bytes {
         return Err(io::Error::other(
@@ -251,6 +286,8 @@ fn inspect(path: &Path) -> io::Result<()> {
         "{}",
         serde_json::json!({
             "status": "verified",
+            "verified_scope": "manifest_structure_and_dump_checksum",
+            "database_content_checked": false,
             "format_version": FORMAT,
             "source_database": snapshot.source_database,
             "dump_bytes": snapshot.dump_bytes,
@@ -260,15 +297,26 @@ fn inspect(path: &Path) -> io::Result<()> {
     Ok(())
 }
 
+// pg_dump and pg_restore must use the exact path whose digest we check.
+fn dump_argument(path: &Path) -> io::Result<&str> {
+    path.to_str().ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "backup directory must use UTF-8; choose a different parent directory",
+        )
+    })
+}
+
 fn write_snapshot(stage: &Path, source: &str, tables: &[String], digest: &str) -> io::Result<()> {
-    let dump_arg = stage.join(DUMP).to_string_lossy().into_owned();
+    let dump_path = stage.join(DUMP);
+    let dump_arg = dump_argument(&dump_path)?;
     tool(
         "pg_dump",
         &[
             "--format=custom",
             "--no-owner",
             "--file",
-            &dump_arg,
+            dump_arg,
             "--dbname",
             source,
         ],
@@ -295,21 +343,57 @@ fn backup(source: &str, snapshot: &Path) -> io::Result<()> {
     let tables = public_tables(source)?;
     require_quantum_tables(&tables)?;
     let digest = content_digest(source, &tables)?;
+    publish_snapshot(&destination, |stage| {
+        write_snapshot(stage, source, &tables, &digest)
+    })?;
+    println!("backup complete: {}", destination.display());
+    Ok(())
+}
+
+// Other platforms have no qualified atomic no-replace publisher.
+#[cfg(not(target_os = "linux"))]
+fn publish_snapshot(
+    _destination: &Path,
+    _write: impl FnOnce(&Path) -> io::Result<()>,
+) -> io::Result<()> {
+    Err(io::Error::other("requires Linux"))
+}
+
+#[cfg(target_os = "linux")]
+fn publish_snapshot(
+    destination: &Path,
+    write: impl FnOnce(&Path) -> io::Result<()>,
+) -> io::Result<()> {
+    use rustix::fs::{CWD, RenameFlags, renameat_with};
+    use std::os::unix::fs::DirBuilderExt;
+
     let parent = destination
         .parent()
         .ok_or_else(|| io::Error::other("snapshot needs a parent"))?;
     fs::create_dir_all(parent)?;
     let stage = parent.join(format!(".quantum-checkpoint-backup-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&stage);
-    fs::create_dir(&stage)?;
-    let result = write_snapshot(&stage, source, &tables, &digest)
-        .and_then(|()| fs::rename(&stage, &destination));
+    if stage == destination {
+        return Err(io::Error::other(
+            "snapshot name reserved for staging; choose a different name",
+        ));
+    }
+    // A reused PID can name a previous interrupted backup. Never clean it up.
+    fs::DirBuilder::new().mode(0o700).create(&stage).map_err(|err| {
+        if err.kind() == io::ErrorKind::AlreadyExists {
+            io::Error::new(err.kind(), "backup staging path already exists; preserve it and retry in a fresh directory")
+        } else {
+            err
+        }
+    })?;
+    let result = write(&stage).and_then(|()| {
+        // The destination may have appeared while pg_dump was running.
+        renameat_with(CWD, &stage, CWD, destination, RenameFlags::NOREPLACE)?;
+        Ok(())
+    });
     if result.is_err() {
         let _ = fs::remove_dir_all(&stage);
     }
-    result?;
-    println!("backup complete: {}", destination.display());
-    Ok(())
+    result
 }
 
 fn validate(source: &str, snapshot: &Path) -> io::Result<()> {
@@ -332,28 +416,34 @@ fn validate(source: &str, snapshot: &Path) -> io::Result<()> {
 
 fn restore(snapshot: &Path, target: &str) -> io::Result<()> {
     let (dir, recorded) = read_snapshot(snapshot)?;
+    let dump_path = dir.join(DUMP);
+    let dump_arg = dump_argument(&dump_path)?;
     require_stopped(target, "target")?;
     if !public_tables(target)?.is_empty() {
         return Err(io::Error::other(
             "target database already has tables; restore only into an empty database",
         ));
     }
-    let dump_arg = dir.join(DUMP).to_string_lossy().into_owned();
     tool(
         "pg_restore",
         &[
             "--dbname",
             target,
             "--no-owner",
+            "--single-transaction",
             "--exit-on-error",
-            &dump_arg,
+            dump_arg,
         ],
     )?;
     let restored = public_tables(target)?;
-    require_quantum_tables(&restored)?;
+    if restored != recorded.tables {
+        return Err(io::Error::other(
+            "restored public tables differ from manifest tables after commit; preserve the target and retry with an intact backup in a new empty database",
+        ));
+    }
     if content_digest(target, &restored)? != recorded.content_digest {
         return Err(io::Error::other(
-            "restored content digest does not match the snapshot",
+            "restored content digest does not match the snapshot after commit; preserve the target and retry with an intact backup in a new empty database",
         ));
     }
     println!("restored database {}", database_name(target)?);
@@ -362,4 +452,83 @@ fn restore(snapshot: &Path, target: &str) -> io::Result<()> {
         "Not restored: LangGraph langgraph_data, WorkStore, leftover volumes, workspace files, live runtime state"
     );
     Ok(())
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn reject_incomplete_snapshot_metadata() {
+        let mut snapshot = Snapshot {
+            format_version: FORMAT,
+            source_database: "fixture".to_owned(),
+            dump_file: DUMP.to_owned(),
+            dump_sha256: "a".repeat(64),
+            dump_bytes: 42,
+            tables: REQUIRED.map(str::to_owned).to_vec(),
+            content_digest: "b".repeat(64),
+        };
+        check_manifest(&snapshot).unwrap();
+        for invalid in ["unknown".to_owned(), "x".repeat(64), "a".repeat(63)] {
+            snapshot.content_digest = invalid;
+            assert!(check_manifest(&snapshot).is_err());
+        }
+        snapshot.content_digest = "b".repeat(64);
+        snapshot.tables.push("store".to_owned());
+        assert!(check_manifest(&snapshot).is_err());
+    }
+
+    #[test]
+    fn distinguish_invalid_bytes_from_a_literal_replacement_character() {
+        use std::os::unix::ffi::OsStrExt;
+
+        let invalid = Path::new(std::ffi::OsStr::from_bytes(b"snap-\xff"));
+        let valid = Path::new("snap-\u{fffd}");
+        assert_eq!(invalid.to_string_lossy(), valid.to_str().unwrap());
+        assert_eq!(
+            dump_argument(invalid).unwrap_err().kind(),
+            io::ErrorKind::InvalidInput
+        );
+        assert_eq!(dump_argument(valid).unwrap(), "snap-\u{fffd}");
+    }
+
+    #[test]
+    fn preserve_interrupted_backup_on_pid_reuse() {
+        let root = tempfile::tempdir().unwrap();
+        let stage = root
+            .path()
+            .join(format!(".quantum-checkpoint-backup-{}", std::process::id()));
+        let destination = root.path().join("snapshot");
+        assert!(publish_snapshot(&stage, |_| panic!("reserved name")).is_err());
+        fs::create_dir(&stage).unwrap();
+        let prior = stage.join(DUMP);
+        fs::write(&prior, b"previous").unwrap();
+        let error = publish_snapshot(&destination, |_| panic!("staging collision")).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read(prior).unwrap(), b"previous");
+        assert!(!destination.exists());
+    }
+
+    #[test]
+    fn preserve_concurrent_destination_and_retry_privately() {
+        let root = tempfile::tempdir().unwrap();
+        let destination = root.path().join("snapshot");
+        let error = publish_snapshot(&destination, |stage| {
+            fs::write(stage.join(DUMP), b"new")?;
+            fs::create_dir(&destination)
+        })
+        .unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read_dir(&destination).unwrap().count(), 0);
+        assert_eq!(fs::read_dir(root.path()).unwrap().count(), 1);
+        fs::remove_dir(&destination).unwrap();
+        publish_snapshot(&destination, |stage| fs::write(stage.join(DUMP), b"retry")).unwrap();
+        assert_eq!(fs::read(destination.join(DUMP)).unwrap(), b"retry");
+        assert_eq!(
+            destination.metadata().unwrap().permissions().mode() & 0o077,
+            0
+        );
+    }
 }

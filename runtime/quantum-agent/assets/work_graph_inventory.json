@@ -9,7 +9,7 @@
     ],
     "prompts": [
       {"path":"src/agent/prompt.rs","sha256":"2cfb9229760de9144922134e920841e05a56ee6925101bfb29f31e2a9fd9ec66"},
-      {"path":"src/agent/prompt/policy.rs","sha256":"cb393a2db7a8431d3ccad8cec3f5966c75f691369e1f203c204ae7aeea7ad40e"},
+      {"path":"src/agent/prompt/policy.rs","sha256":"14e4e610e44fa9e25e2b5698ae8981cc18338c42746846c77de29bf8ede98fd8"},
       {"path":"assets/prompts/analyst_mindset.md","sha256":"5d3fe170cf79ef7a0eb00f293f4a47a82f2cd682b1cebcb562b26cd29288c16c"},
       {"path":"assets/prompts/bash.md","sha256":"20cf0b6c6843f91800014cdd988980395bc619415bb9ce269955a50e410aa252"},
       {"path":"assets/prompts/claude4_persona.json","sha256":"bbadeeec6c970452dcde5098dd98ff661d6118879fca83e551e3d64cb8f13097"},
@@ -18,7 +18,7 @@
       {"path":"assets/prompts/finding_protocol_pointer.md","sha256":"4f3c0fcc8fb1497804e4e59df183d1f7e503574e53f7ff78cd52f91f86fdbd91"},
       {"path":"assets/prompts/language.md","sha256":"756f0e112764e4acd8fb9733580bf5d5baa757e12eed6b10be08f8aa09b3ebba"},
       {"path":"assets/prompts/language_aliases.json","sha256":"6c45ba03d8854aeb68fa1b4b6c748c4444ce9f0cb8799ff4dd6ab20a93d179d4"},
-      {"path":"assets/prompts/language_names.json","sha256":"bacfa56b12149ddb0b7b0cab8695783e82dc2bf1ed2a331ca40d6825da0b008e"},
+      {"path":"assets/prompts/language_names.json","sha256":"219e685b0f782b067c7f615c3088839a8273d0a765093fe6539121a84f233364"},
       {"path":"assets/prompts/output_discipline.md","sha256":"61d78e56b893533b9d872dfce287c9fa6bf0bbd16b8dfcb49e585bd999a9ab1a"},
       {"path":"assets/prompts/verification_gate.md","sha256":"71ac3b28a0f40f5eddeb1fec9feb13492d60591c4bc109c391db231f76413d40"},
       {"path":"assets/prompts/wenyan_policy.md","sha256":"9ef0912c9f4e027ac3baa42e2e0df13b077ec99f8ab054b5147ad658783e5410"},
@@ -51,7 +51,7 @@
       {"path":"src/verification.rs","sha256":"743bf740393d5661837d5787fdc3dca4d663edc022f0cb32cdcf051e92154eb7"},
       {"path":"src/sandbox/backend.rs","sha256":"f6bff435f4e6be3b97b6732abd5defda7f17cc46cc70084c5a6c84d82af52bc5"},
       {"path":"src/sandbox/work_graph.rs","sha256":"84d84824893fbac0250f7677c8004f53ed8ac45c0c8b41a10aad1662a8be7704"},
-      {"path":"src/roles.rs","sha256":"2635bd9c8c45e6a1a4ca3913832121b6019492587d8270a8912f7599bdb551b7"},
+      {"path":"src/roles.rs","sha256":"04973c4e4335c49948751948de377a83c76b816bcb13687ebb0dddfa221d3034"},
       {"path":"src/execution_graph.rs","sha256":"7827cf585307d76884312ba54fe77c0bbec7469f9a246e3bdd4de2d7687efba3"}
     ],
     "middleware": [
@@ -70,8 +70,8 @@
       {"path":"role_roster.json","sha256":"f241ba4eb2059928179b380f436a67ac7192a22a4ea35e5b1d85f23d0d75d156"}
     ],
     "quantum_api": [
-      {"path":"Cargo.lock","sha256":"c05ecc7d7afb064dc5b14955af729d96bb3b76aefb646d833e9affd79020c08f"},
-      {"path":"Cargo.toml","sha256":"035e0602a4b5461d0d3a60cc81114febcb0436f1a8f531f2f7ccff25d846186b"},
+      {"path":"Cargo.lock","sha256":"59b4df2fdb525e56eaca2ed9b22c731d54027cf865970a80835c2c6fd3906377"},
+      {"path":"Cargo.toml","sha256":"5d1fe7cd35d579a699619becec4325389799e9992884d1b623534e19d3a6d683"},
       {"path":"assets/work_quantum_api_contract.json","sha256":"c798a820fbc3fe3950157c8afaf7c1c15879468df5d9e1757f04afd07de089f2"}
     ],
     "observation_policy": [

@@ -134,6 +134,7 @@ interface UseAgentReturn {
   interrupt: () => Promise<void>;
   /** Hard cancel the current run (Ctrl+C double, or from paused). State lost. */
   cancel: () => void;
+  retryCancel: () => boolean;
   /** Resume a paused run with optional operator feedback. */
   resume: (value?: string, restoreSession?: boolean) => void;
   /** Enqueue a message to auto-submit when current run completes. */
@@ -255,7 +256,7 @@ async function assertAssistantReady(assistant: string, apiUrl: string): Promise<
       throw new DOMException("AutoBot is unavailable as an observation assistant. Check the server and retry.", "NotAllowedError");
     }
     if (!(await blueMonitorReady())) {
-      throw new DOMException("Blue sensor is unavailable. Use /blue up 127.0.0.1:3000 before sending in Blue mode.", "NotAllowedError");
+      throw new DOMException("Blue sensor is unavailable. Use /blue status for host startup instructions.", "NotAllowedError");
     }
   }
   if (assistant === "autobot" && !(await assistantGraphRegistered(assistant, apiUrl))) {
@@ -280,6 +281,9 @@ export function useAgent({
   const runIdRef = useRef<string | null>(null);
   const switchingRef = useRef(false);
   const interruptRef = useRef<AbortController | null>(null);
+  // A stopped local stream no longer owns the server handle. Keep a rejected
+  // rollback separate from the active run so pause/resume cannot reuse it.
+  const retryTargetRef = useRef<{ threadId: string; runId: string } | null>(null);
   const cancellingRef = useRef<{ stream: AbortController | null } | null>(null);
   const queueGenerationRef = useRef(0);
   const streamReadyRef = useRef<Promise<void> | null>(null);
@@ -641,6 +645,7 @@ export function useAgent({
         }
       };
 
+      retryTargetRef.current = null;
       let ready = (): void => {};
       runIdRef.current = null;
       streamReadyRef.current = new Promise<void>((resolve) => { ready = resolve; });
@@ -988,13 +993,13 @@ export function useAgent({
 
   // ── Cancel (hard abort, no resume) ─────────────────────────────
 
-  const cancel = useCallback(() => {
+  const hardCancel = useCallback((retryRunId?: string) => {
     // A hard cancel may supersede an operator pause, never a mode switch.
     if (switchingRef.current || cancellingRef.current) return;
     const stream = abortRef.current;
     const ready = stream ? streamReadyRef.current : null;
     const threadId = threadIdRef.current;
-    const knownRunId = runIdRef.current;
+    const knownRunId = retryRunId ?? runIdRef.current;
     const operation = { stream };
     cancellingRef.current = operation;
     interruptRef.current?.abort();
@@ -1025,15 +1030,21 @@ export function useAgent({
         const runId = knownRunId ?? runIdRef.current;
         stream?.abort();
         if (!threadId || !runId) throw new Error("No run ID was received.");
+        retryTargetRef.current = { threadId, runId };
         await runControlRequest(
           signal => clientRef.current.runs.cancel(threadId, runId, true, "rollback", { signal }),
           deadline,
           "Server cancellation did not acknowledge within 10 seconds.",
         );
-        addSystemEvent("Cancelled.");
+        retryTargetRef.current = null;
+        // A rollback acknowledgement does not establish that background activity stopped.
+        addSystemEvent("Cancellation request acknowledged. Background activity may still be running.");
       } catch (error) {
         stream?.abort();
-        const message = `Local stream stopped, but server cancellation could not be confirmed: ${error instanceof Error ? error.message : String(error)} The run may still be active.`;
+        const hint = retryTargetRef.current
+          ? " Press Ctrl+C to retry before starting another run, or Ctrl+D twice to exit."
+          : "";
+        const message = `Local stream stopped, but server cancellation could not be confirmed: ${error instanceof Error ? error.message : String(error)} The run may still be active.${hint}`;
         setError(message);
         addSystemEvent(message);
       } finally {
@@ -1047,6 +1058,18 @@ export function useAgent({
     };
     void cancelRun();
   }, [addSystemEvent, resetStreamState]);
+
+  const cancel = useCallback(() => hardCancel(), [hardCancel]);
+  const retryCancel = useCallback(() => {
+    // Ctrl+C during the acknowledgement window must not exit or send twice.
+    if (cancellingRef.current) return true;
+    const target = retryTargetRef.current;
+    if (!target || target.threadId !== threadIdRef.current) return false;
+    if (switchingRef.current || restoringRef.current || abortRef.current || interruptRef.current ||
+        runStateRef.current !== "idle") return true;
+    hardCancel(target.runId);
+    return true;
+  }, [hardCancel]);
 
   // ── Clear ──────────────────────────────────────────────────────
 
@@ -1067,6 +1090,7 @@ export function useAgent({
       addSystemEvent("Finish or cancel the current run and handle /queue before starting a fresh conversation.");
       return;
     }
+    retryTargetRef.current = null;
     eventsRef.current = [];
     setEvents([]);
     threadIdRef.current = null;
@@ -1142,6 +1166,7 @@ export function useAgent({
           return content ? [{ id: `evt-${++_nextEventId}`, timestamp: Date.now(), type: message.type === "human" ? "user" : "ai_message", content }] : [];
         });
       }
+      retryTargetRef.current = null;
       threadIdRef.current = saved?.threadId ?? previous?.threadId ?? null;
       workspaceRef.current = saved?.workspacePath ?? previous?.workspacePath ?? runtimeWorkspace();
       lastCountRef.current = saved?.lastCount ?? previousCount;
@@ -1571,6 +1596,7 @@ export function useAgent({
     submit,
     interrupt,
     cancel,
+    retryCancel,
     resume,
     enqueue,
     clearQueuedMessage,

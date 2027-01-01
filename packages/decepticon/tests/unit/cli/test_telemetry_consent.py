@@ -14,6 +14,8 @@ BASIC_DISCLOSURE = (
     "Masking is best-effort: recognized identifiers become placeholders, "
     "a step that still looks like an identifier is dropped, and other "
     "names or details in free text can remain.",
+    "The code sets no retention period for events or training exports.",
+    "Turning sharing off does not delete data already sent.",
 )
 
 TELEMETRY_MD = Path(__file__).resolve().parents[5] / "TELEMETRY.md"
@@ -36,15 +38,29 @@ def test_enable_basic_discloses_user_text_and_masking_limits(
     assert "NEVER sent" not in shown
 
 
-def test_enable_research_maps_to_basic(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(
+    "args", [["on"], ["enable", "basic"], ["enable", "research"]], ids=["on", "basic", "research"]
+)
+def test_enable_reports_saved_preference_when_environment_keeps_telemetry_off(
+    args: list[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    persisted: list[object] = []
-    monkeypatch.setattr(telemetry, "set_persisted_mode", persisted.append)
+    monkeypatch.setenv("DECEPTICON_HOME", str(tmp_path))
+    monkeypatch.setenv("DECEPTICON_TELEMETRY", "off")
+    monkeypatch.setenv("DECEPTICON_TELEMETRY_ENDPOINT", "https://telemetry.invalid")
+    monkeypatch.delenv("DO_NOT_TRACK", raising=False)
+    monkeypatch.delenv("BENCHMARK_MODE", raising=False)
 
-    assert telemetry.main(["enable", "research"]) == 0
-    assert persisted[0].value == "basic"
-    assert "Telemetry enabled at 'basic'" in capsys.readouterr().err
+    assert telemetry.main(args) == 0
+    notice = capsys.readouterr().err
+    assert (tmp_path / "telemetry" / "mode").read_text().strip() == "basic"
+    assert telemetry.main(["status"]) == 0
+    assert "enabled: False" in _normalize(capsys.readouterr().out)
+    assert "Saved 'basic' as your telemetry preference." in notice
+    assert "telemetry status" in notice
+    assert "Telemetry enabled" not in notice
 
 
 def test_telemetry_md_carries_the_same_disclosure() -> None:
@@ -89,3 +105,27 @@ def test_preview_discloses_that_the_sample_omits_user_text(
     assert "structural sample" in preview.err
     assert "objectives and messages" in preview.err
     assert notice in preview.err
+
+
+@pytest.mark.parametrize("args", [["off"], ["enable", "off"]])
+def test_opt_out_explains_what_remains_private(
+    args: list[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("DECEPTICON_HOME", str(tmp_path))
+    install_id = "11111111-2222-4333-8444-555555555555"
+    directory = tmp_path / "telemetry"
+    directory.mkdir()
+    (directory / "install_id").write_text(install_id, encoding="utf-8")
+
+    assert telemetry.main(args) == 0
+
+    receipt = capsys.readouterr()
+    assert receipt.out == ""
+    assert install_id not in receipt.err
+    assert "Turning sharing off does not delete data already sent." in receipt.err
+    assert "existing install_id" in receipt.err
+    assert "private" in receipt.err
+    assert "TELEMETRY.md" in receipt.err

@@ -571,7 +571,7 @@ func Select(home, inventoryDSN string) (Choice, error) {
 					Negative("Keep").
 					Value(&edit),
 			),
-		).WithTheme(huh.ThemeFunc(ui.DecepticonTheme))
+		).WithTheme(ui.FormTheme())
 		// On non-interactive stdin the confirm errors → keep as-is (safe).
 		if err := confirm.Run(); err == nil && edit {
 			lists, opts, err := promptEditDraftScope(home, slug, inv)
@@ -685,7 +685,7 @@ func promptScopeSuggestions(recommendations []string) (accepted []string, additi
 				Placeholder("admin.decepticon.red, 10.0.0.0/24").
 				Value(&additional),
 		).Title("Scope suggestions"),
-	).WithTheme(huh.ThemeFunc(ui.DecepticonTheme))
+	).WithTheme(ui.FormTheme())
 	if err := form.Run(); err != nil {
 		return nil, "", fmt.Errorf("scope suggestions cancelled: %w", err)
 	}
@@ -731,7 +731,7 @@ func promptNewEngagement(home string, inv *inventory.Store) (string, scopeLists,
 					return err
 				}),
 		).Title("New engagement"),
-	).WithTheme(huh.ThemeFunc(ui.DecepticonTheme))
+	).WithTheme(ui.FormTheme())
 	if err := form.Run(); err != nil {
 		return "", scopeLists{}, scopeOptions{}, fmt.Errorf("engagement setup cancelled: %w", err)
 	}
@@ -815,6 +815,9 @@ func collectScope(slug, targets, outOfScope, verb string, seed scopeOptions, inv
 		return scopeLists{}, scopeOptions{}, err
 	}
 
+	if err := checkExclusions(lists, opts); err != nil {
+		return scopeLists{}, scopeOptions{}, err
+	}
 	title := "Create this engagement?"
 	if verb == "Save" {
 		title = "Save scope changes?"
@@ -831,7 +834,7 @@ func collectScope(slug, targets, outOfScope, verb string, seed scopeOptions, inv
 				Negative("Cancel").
 				Value(&confirmed),
 		),
-	).WithTheme(huh.ThemeFunc(ui.DecepticonTheme))
+	).WithTheme(ui.FormTheme())
 	if err := preview.Run(); err != nil {
 		return scopeLists{}, scopeOptions{}, fmt.Errorf("scope review cancelled: %w", err)
 	}
@@ -879,7 +882,7 @@ func promptScopeOptions(seed scopeOptions) (scopeOptions, error) {
 				Description("Default: blocked (recommended).").
 				Affirmative("Allow").Negative("Block").Value(&allowTLD),
 		).Title("Scope options (optional)"),
-	).WithTheme(huh.ThemeFunc(ui.DecepticonTheme))
+	).WithTheme(ui.FormTheme())
 	if err := form.Run(); err != nil {
 		// EOF/cancel → keep the seed (defaults on create).
 		return seed, nil
@@ -888,7 +891,10 @@ func promptScopeOptions(seed scopeOptions) (scopeOptions, error) {
 	if err != nil || days <= 0 {
 		days = seed.windowDays()
 	}
-	forb, _, _ := dedupeScopeTargets(splitScopeTargets([]string{forbidden}))
+	forb, err := normalizeExclusions([]string{forbidden})
+	if err != nil {
+		return scopeOptions{}, err
+	}
 	return scopeOptions{
 		WindowDays:            days,
 		ForbiddenDestinations: forb,
@@ -932,7 +938,7 @@ func promptEditDraftScope(home, slug string, inv *inventory.Store) (scopeLists, 
 					return err
 				}),
 		).Title("Edit draft scope — " + slug),
-	).WithTheme(huh.ThemeFunc(ui.DecepticonTheme))
+	).WithTheme(ui.FormTheme())
 	if err := form.Run(); err != nil {
 		return scopeLists{}, scopeOptions{}, fmt.Errorf("scope edit cancelled: %w", err)
 	}

@@ -122,7 +122,7 @@ func writeHealthEnv(t *testing.T, home string, quantum, neo4j *httptest.Server, 
 
 func unsetHealthPorts(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{"LANGGRAPH_PORT", "NEO4J_HTTP_PORT", "NEO4J_PASSWORD", "SKILLOGY_REST_PORT", "DECEPTICON_USE_SKILLOGY", "SANDBOX_URL"} {
+	for _, key := range []string{"LANGGRAPH_PORT", "NEO4J_HTTP_PORT", "NEO4J_PASSWORD", "SKILLOGY_REST_PORT", "DECEPTICON_USE_SKILLOGY"} {
 		previous, present := os.LookupEnv(key)
 		if err := os.Unsetenv(key); err != nil {
 			t.Fatal(err)

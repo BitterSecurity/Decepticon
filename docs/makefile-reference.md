@@ -71,7 +71,7 @@ CLI tests are part of `make quality-cli`. To run them in isolation: `npm run tes
 |--------|-------------|
 | `make status` | Show running service status (`docker compose ps`) |
 | `make logs [SVC=service]` | Follow logs (default: `langgraph`). Override: `make logs SVC=litellm` |
-| `make health` | Quantum `langgraph` healthcheck plus Neo4j health checks |
+| `make health` | Inspect the launcher Compose project (`-p decepticon --profile cli`) and run the Quantum `langgraph` healthcheck plus Neo4j. After `make dogfood`, set `DECEPTICON_HOME` to `.dogfood` if that isolated home holds the running stack. |
 | `make clean` | Stop services, remove Compose volumes labeled for the installed and development projects, and delete `.dogfood/`. Host files under `~/.decepticon` stay. Use this when you want the next `make dogfood` to start from a fresh onboard wizard. |
 
 ---

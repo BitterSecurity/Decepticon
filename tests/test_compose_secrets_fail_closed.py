@@ -8,10 +8,9 @@ rendered-config tests:
    missing secret fails closed instead of silently using a published
    default. (Render-only paths such as the installers' ``pull`` supply
    explicit placeholder values; the launcher persists real secrets.)
-2. The shipped OpenShell gateway TOMLs keep
-   ``allow_unauthenticated_users = false``. The launcher may render
-   ``true`` into its private copy only under the explicit loopback
-   opt-in; the files in git must never opt in by themselves.
+2. Every shipped OpenShell gateway TOML (and launcher template) serves TLS,
+   authenticates users by client certificate and admits no unauthenticated
+   caller. Compose hands the client bundle to the server and to nothing else.
 3. Pre-onboard Compose commands that must render before any ``.env``
    exists (the ``dogfood`` image build, like the installers' ``pull``)
    supply render-only placeholder values for every required secret.
@@ -63,13 +62,70 @@ def test_bhce_admin_recreation_is_not_persisted_in_compose() -> None:
     assert "BHCE_RECREATE_DEFAULT_ADMIN" not in text
 
 
-def test_gateway_tomls_default_to_authenticated() -> None:
-    for name in ("gateway.docker.toml", "gateway.podman.toml"):
-        text = (ROOT / "containers" / "openshell" / name).read_text()
-        assert "allow_unauthenticated_users = false" in text, (
-            f"containers/openshell/{name} must default to authenticated admission"
-        )
-        assert "allow_unauthenticated_users = true" not in text
+def test_gateway_configs_require_client_certificates() -> None:
+    configs = [ROOT / "containers/openshell" / f"gateway.{e}.toml" for e in ("docker", "podman")]
+    configs += [
+        ROOT / "clients/launcher/internal/openshell" / f"gateway.{e}.toml.tmpl"
+        for e in ("docker", "podman")
+    ]
+    for path in configs:
+        text = path.read_text()
+        assert "disable_tls" not in text, path
+        assert "allow_unauthenticated_users = false" in text, path
+        assert "[openshell.gateway.mtls_auth]\nenabled = true" in text, path
+        for key in ("guest_tls_ca", "cert_path", "key_path", "client_ca_path"):
+            assert re.search(rf'^{key}\s+= "\S+/tls/\S+"$', text, re.MULTILINE), (path, key)
+
+
+@pytest.mark.parametrize("overlay", [(), ("-f", "docker-compose.quantum.yml")])
+def test_only_the_server_receives_the_gateway_client_bundle(overlay: tuple[str, ...]) -> None:
+    if shutil.which("docker") is None:
+        pytest.skip("Docker Compose CLI is unavailable")
+    env = os.environ.copy()
+    for key in REQUIRED_SECRETS:
+        env[key] = "render-only-test-value"
+    env.update(
+        OPENSHELL_DATA_DIR="/data",
+        DECEPTICON_QUANTUM_UID="1234",
+        DECEPTICON_QUANTUM_GID="1235",
+        DECEPTICON_RUNTIME_USER="1234:1235",
+    )
+    files = ("-f", "docker-compose.yml", *overlay) if overlay else ()
+    result = subprocess.run(
+        ["docker", "compose", *files, "config", "--format", "json"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    services = json.loads(result.stdout)["services"]
+
+    mounts = {
+        name: [v for v in svc.get("volumes", []) if v.get("source") == "openshell_client_tls"]
+        for name, svc in services.items()
+    }
+    assert {name for name, found in mounts.items() if found} == {
+        "langgraph",
+        "openshell-client-bundle",
+    }
+    server = services["langgraph"]
+    assert mounts["langgraph"][0]["read_only"] is True
+    assert server["environment"]["DECEPTICON_OPENSHELL_TLS_DIR"] == mounts["langgraph"][0]["target"]
+    assert "openshell-client-bundle" in server["depends_on"]
+    # The server never sees the data dir, which holds the CA and signing keys.
+    assert not [v for v in server["volumes"] if str(v.get("source", "")).startswith("/data")]
+
+    bundle = services["openshell-client-bundle"]
+    assert bundle["environment"]["BUNDLE_OWNER"] == "1234:1235"
+    assert bundle["network_mode"] == "none"
+    assert [(v["source"], v.get("read_only", False)) for v in bundle["volumes"]] == [
+        ("/data/tls", True),
+        ("openshell_client_tls", False),
+    ]
+
+    generate = services["openshell-gateway-init"]["command"]
+    assert generate[generate.index("--server-san") + 1] == "openshell-gateway"
 
 
 def test_dogfood_build_supplies_render_only_placeholders() -> None:
@@ -118,8 +174,6 @@ def test_pre_onboard_compose_renders_without_env_file(tmp_path: Path) -> None:
                 "compose",
                 "--profile",
                 "cli",
-                "--profile",
-                "openshell",
                 "config",
                 "--quiet",
             ],
@@ -223,8 +277,6 @@ def test_openshell_and_ad_host_ports_do_not_collide() -> None:
         [
             "docker",
             "compose",
-            "--profile",
-            "openshell",
             "--profile",
             "ad",
             "config",

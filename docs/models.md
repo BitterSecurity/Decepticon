@@ -24,7 +24,7 @@ For each agent, Decepticon resolves a tier (from the profile) and walks your Aut
 |-----------------------|-------------------------------------------|-----------------------------------------------|-----------------------------------------------|
 | `anthropic_api`       | `anthropic/claude-opus-4-8`               | `anthropic/claude-sonnet-5`                   | `anthropic/claude-haiku-4-5`                  |
 | `anthropic_oauth`     | `auth/claude-opus-4-8`                    | `auth/claude-sonnet-5`                        | `auth/claude-haiku-4-5`                       |
-| `openai_api`          | `openai/gpt-5.5`                          | `openai/gpt-5.4`                              | `openai/gpt-5-nano`                           |
+| `openai_api`          | `openai/gpt-5.5`                          | `openai/gpt-5.4`                              | `openai/gpt-6-luna`                           |
 | `openai_oauth`        | `auth/gpt-5.5`                            | `auth/gpt-5.4`                                | `auth/gpt-5.4-mini`                           |
 | `google_api`          | `gemini/gemini-2.5-pro`                   | `gemini/gemini-2.5-flash`                     | `gemini/gemini-2.5-flash-lite`                |
 | `google_oauth`        | `gemini-sub/gemini-2.5-pro`               | `gemini-sub/gemini-2.5-flash`                 | — *(falls through)*                           |
@@ -154,7 +154,7 @@ OPENAI_API_KEY=sk-...
 |------------------|------------------------|----------|
 | decepticon (HIGH)| `openai/gpt-5.5`      | —        |
 | detector (MID)   | `openai/gpt-5.4`      | —        |
-| recon (LOW)      | `openai/gpt-5-nano` | —        |
+| recon (LOW)      | `openai/gpt-6-luna` | —        |
 
 ### Claude Code OAuth + Anthropic API (subscription primary, paid fallback)
 
@@ -184,7 +184,7 @@ OPENAI_API_KEY=sk-...
 |------------------|-------------------------------|-------------------------|
 | decepticon (HIGH)| `anthropic/claude-opus-4-7`   | `openai/gpt-5.5`        |
 | detector (MID)   | `anthropic/claude-sonnet-4-6` | `openai/gpt-5.4`        |
-| recon (LOW)      | `anthropic/claude-haiku-4-5`  | `openai/gpt-5-nano`   |
+| recon (LOW)      | `anthropic/claude-haiku-4-5`  | `openai/gpt-6-luna`   |
 
 Cross-provider fallback — when Anthropic hits a rate limit or outage, OpenAI takes over seamlessly.
 
@@ -350,15 +350,13 @@ startup so you can confirm what got picked up.
 ## Subscription OAuth Providers
 
 Use monthly subscriptions instead of per-token API billing. These LiteLLM
-handlers authenticate via OAuth/session tokens. ChatGPT reads the mounted
-Codex CLI credentials (`~/.codex/auth.json`). Re-logging in on the host does
-not guarantee that a running container sees an atomically replaced file.
-A replacement by the proxy may also fail on an individual file mount, so
-a refreshed token held in memory is not proof of persistence after restart.
-When the Claude credentials file is writable, refresh preserves its nested
-credential format and unrelated settings. A replacement or removal visible
-during refresh is not overwritten with the refresh result. This does not
-establish coordination with concurrent host writes or change bind mounts.
+handlers authenticate via OAuth/session tokens. Only the host Claude Code
+and Codex CLIs renew their credentials. The proxy reads the selected file
+without refreshing, rewriting or copying it. On expiration or rejection,
+renew with the corresponding CLI on the host. Restart the proxy after
+renewal because a single-file bind can still refer to the old file after
+an atomic rename. If the selected path changed, recreate the service with
+the new mount. Do not give the proxy write access to the host account.
 
 | Subscription | AuthMethod | Models | Handler |
 |---|---|---|---|

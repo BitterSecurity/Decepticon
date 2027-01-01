@@ -14,18 +14,19 @@ use raw::proto::{
 use sha2::{Digest, Sha256};
 
 use super::policy::{compiled_to_proto, effective_policy_matches};
+use super::provision::BINDING_LABEL;
+use super::reconcile::ENGAGEMENT_LABEL;
 use super::roe::{WorkspacePolicy, sandbox_binding_digest, sandbox_name};
 use super::transport::{AdmissionReader, OpenShellAdmission, OpenShellTransport};
 use crate::trusted_state;
 
-const BINDING_LABEL: &str = "decepticon-binding";
 const RPC_TIMEOUT: Duration = Duration::from_secs(30);
 const ADMISSION_TTL: Duration = Duration::from_secs(3600);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum IdentityEvidence {
     Reported,
-    DockerV012Policy,
+    ContainerPolicy,
 }
 
 #[derive(Clone, Copy)]
@@ -45,18 +46,29 @@ pub(crate) struct ExactRuntimeIdentity<'a> {
     pub image: &'a str,
 }
 
+/// The OpenShell 0.1.15 Docker and Podman drivers apply the policy's numeric
+/// UID:GID but do not report a resolved workload identity, so the gateway
+/// omits the `WorkloadIdentity` condition. Only this exact gateway release and
+/// driver build may fall back to the requested policy identity. The driver
+/// version embeds the OpenShell commit it was built from
+/// (containers/openshell-gateway.Dockerfile).
+const CONTAINER_POLICY_GATEWAY_VERSION: &str = "0.1.15";
+const CONTAINER_POLICY_DRIVER_VERSION: &str = "0.0.1-dev.2458+g8805a42d9";
+const CONTAINER_POLICY_DRIVERS: [&str; 2] = ["docker", "podman"];
+
 fn identity_evidence(info: &GetGatewayInfoResponse) -> IdentityEvidence {
-    if info.gateway_version == "0.1.12"
+    if info.gateway_version == CONTAINER_POLICY_GATEWAY_VERSION
         && info.compute_drivers.len() == 1
-        && info.compute_drivers[0].name == "docker"
+        && CONTAINER_POLICY_DRIVERS.contains(&info.compute_drivers[0].name.as_str())
         && info.compute_drivers[0]
             .capabilities
             .as_ref()
             .is_some_and(|capabilities| {
-                capabilities.driver_name == "docker" && capabilities.driver_version == "0.1.12"
+                capabilities.driver_name == info.compute_drivers[0].name
+                    && capabilities.driver_version == CONTAINER_POLICY_DRIVER_VERSION
             })
     {
-        IdentityEvidence::DockerV012Policy
+        IdentityEvidence::ContainerPolicy
     } else {
         IdentityEvidence::Reported
     }
@@ -136,9 +148,16 @@ fn identity(
     if metadata.workspace != context.workspace {
         return Err("OpenShell sandbox belongs to a different workspace".into());
     }
+    // An engagement's sandbox outlives each approval, so its binding is an
+    // annotation that the gateway rewrites with each approved policy revision.
+    let bindings = if metadata.labels.contains_key(ENGAGEMENT_LABEL) {
+        &metadata.annotations
+    } else {
+        &metadata.labels
+    };
     if metadata.id.is_empty()
         || context.binding_digest.is_empty()
-        || metadata.labels.get(BINDING_LABEL).map(String::as_str) != Some(context.binding_digest)
+        || bindings.get(BINDING_LABEL).map(String::as_str) != Some(context.binding_digest)
     {
         return Err("OpenShell binding does not match owned workspace and policy".into());
     }
@@ -198,7 +217,7 @@ fn verify_workload_identity(
         .iter()
         .filter(|condition| condition.r#type == "WorkloadIdentity");
     let Some(condition) = conditions.next() else {
-        if evidence != IdentityEvidence::DockerV012Policy {
+        if evidence != IdentityEvidence::ContainerPolicy {
             return Err("OpenShell workload identity was not reported".into());
         }
         let requested = sandbox
@@ -206,10 +225,10 @@ fn verify_workload_identity(
             .as_ref()
             .and_then(|spec| spec.policy.as_ref())
             .and_then(|policy| policy.process.as_ref())
-            .ok_or("OpenShell Docker sandbox has no requested process identity")?;
+            .ok_or("OpenShell container sandbox has no requested process identity")?;
         if requested != process {
             return Err(
-                "OpenShell Docker sandbox process identity differs from compiled policy".into(),
+                "OpenShell container sandbox process identity differs from compiled policy".into(),
             );
         }
         return Ok(());
@@ -952,6 +971,30 @@ mod tests {
     }
 
     #[test]
+    fn an_engagement_sandbox_admits_only_the_annotated_binding() {
+        let (mut sandbox, config, status, policy) = fixture();
+        let metadata = sandbox.metadata.as_mut().unwrap();
+        metadata
+            .labels
+            .insert(ENGAGEMENT_LABEL.into(), "engagement".into());
+        let verify = |sandbox: &Sandbox, binding| {
+            verify_runtime_snapshot(
+                sandbox, &config, &status, sandbox, "default", binding, &policy,
+            )
+        };
+        // The creation-time label admits nothing once an engagement owns it.
+        assert!(verify(&sandbox, "full-binding").is_err());
+        sandbox
+            .metadata
+            .as_mut()
+            .unwrap()
+            .annotations
+            .insert(BINDING_LABEL.into(), "next-binding".into());
+        verify(&sandbox, "next-binding").expect("approved revision");
+        assert!(verify(&sandbox, "full-binding").is_err());
+    }
+
+    #[test]
     fn missing_or_root_workload_identity_fails_admission() {
         let (mut before, config, status, policy) = fixture();
         let mut missing_process = policy.clone();
@@ -1000,23 +1043,38 @@ mod tests {
     }
 
     #[test]
-    fn stock_docker_identity_uses_only_matching_gateway_policy_evidence() {
+    fn stock_container_identity_uses_only_matching_gateway_policy_evidence() {
         let (mut before, config, status, policy) = fixture();
         before.status.as_mut().unwrap().conditions.clear();
         let gateway = GetGatewayInfoResponse {
-            gateway_version: "0.1.12".into(),
+            gateway_version: CONTAINER_POLICY_GATEWAY_VERSION.into(),
             compute_drivers: vec![ComputeDriverInfo {
                 name: "docker".into(),
                 capabilities: Some(ComputeDriverCapabilities {
                     driver_name: "docker".into(),
-                    driver_version: "0.1.12".into(),
+                    driver_version: CONTAINER_POLICY_DRIVER_VERSION.into(),
                     ..Default::default()
                 }),
             }],
             ..Default::default()
         };
         let evidence = identity_evidence(&gateway);
-        assert_eq!(evidence, IdentityEvidence::DockerV012Policy);
+        assert_eq!(evidence, IdentityEvidence::ContainerPolicy);
+        let podman = GetGatewayInfoResponse {
+            compute_drivers: vec![ComputeDriverInfo {
+                name: "podman".into(),
+                capabilities: Some(ComputeDriverCapabilities {
+                    driver_name: "podman".into(),
+                    driver_version: CONTAINER_POLICY_DRIVER_VERSION.into(),
+                    ..Default::default()
+                }),
+            }],
+            ..gateway.clone()
+        };
+        assert_eq!(
+            identity_evidence(&podman),
+            IdentityEvidence::ContainerPolicy
+        );
         let context = IdentityContext {
             workspace: "default",
             binding_digest: "full-binding",
@@ -1093,7 +1151,7 @@ mod tests {
 
         for changed_gateway in [
             GetGatewayInfoResponse {
-                gateway_version: "0.1.11".into(),
+                gateway_version: "0.1.12".into(),
                 ..gateway.clone()
             },
             GetGatewayInfoResponse {
@@ -1102,8 +1160,30 @@ mod tests {
             },
             GetGatewayInfoResponse {
                 compute_drivers: vec![ComputeDriverInfo {
+                    capabilities: Some(ComputeDriverCapabilities {
+                        driver_name: "docker".into(),
+                        driver_version: "0.1.12".into(),
+                        ..Default::default()
+                    }),
+                    ..gateway.compute_drivers[0].clone()
+                }],
+                ..gateway.clone()
+            },
+            GetGatewayInfoResponse {
+                compute_drivers: vec![ComputeDriverInfo {
                     name: "podman".into(),
                     ..gateway.compute_drivers[0].clone()
+                }],
+                ..gateway.clone()
+            },
+            GetGatewayInfoResponse {
+                compute_drivers: vec![ComputeDriverInfo {
+                    name: "vm".into(),
+                    capabilities: Some(ComputeDriverCapabilities {
+                        driver_name: "vm".into(),
+                        driver_version: CONTAINER_POLICY_DRIVER_VERSION.into(),
+                        ..Default::default()
+                    }),
                 }],
                 ..gateway.clone()
             },
@@ -1116,9 +1196,9 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore = "requires an isolated live OpenShell v0.1.12 Docker gateway and bound sandbox"]
+    #[ignore = "requires an isolated live OpenShell 0.1.15 Docker or Podman gateway and bound sandbox"]
     async fn stock_docker_gateway_admits_loaded_nonroot_policy() {
-        use openshell_sdk::ClientConfig;
+        use crate::sandbox::gateway::client_config;
 
         let endpoint = std::env::var("DECEPTICON_OPENSHELL_LIVE_ENDPOINT")
             .expect("DECEPTICON_OPENSHELL_LIVE_ENDPOINT");
@@ -1126,7 +1206,7 @@ mod tests {
             .expect("DECEPTICON_OPENSHELL_LIVE_SANDBOX");
         let binding = std::env::var("DECEPTICON_OPENSHELL_LIVE_BINDING")
             .expect("DECEPTICON_OPENSHELL_LIVE_BINDING");
-        let client = OpenShellClient::connect(ClientConfig::new(endpoint))
+        let client = OpenShellClient::connect(client_config(&endpoint).expect("gateway TLS"))
             .await
             .expect("live gateway");
         let mut grpc = client.raw_grpc_fresh().await.expect("authenticated RPC");
@@ -1137,7 +1217,7 @@ mod tests {
             .into_inner();
         assert_eq!(
             identity_evidence(&gateway),
-            IdentityEvidence::DockerV012Policy
+            IdentityEvidence::ContainerPolicy
         );
         let sandbox = grpc
             .get_sandbox(GetSandboxRequest {

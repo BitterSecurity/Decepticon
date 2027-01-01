@@ -14,8 +14,9 @@ training pipeline consumes. One JSON object per engagement:
         {"step": 3, "role": "agent", "agent": "exploit",    "text": "..."}
     ]}
 
-All content is already masked (``<HOST_1>`` / ``<CRED_1>``) — no real target
-ever reached PostHog, so the export is safe to share as a dataset.
+Keep the export private. Client masking can leave names and other identifying
+details in free text. The export also retains ``install_id`` and ``session_id``.
+See TELEMETRY.md for retention and deletion requests.
 
 Auth (no new account — reuse the deploy creds):
     set -a; . ~/.decepticon/telemetry-deploy.env; set +a
@@ -190,7 +191,11 @@ def _self_test() -> int:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        description="Export the masked reasoning corpus from PostHog as JSONL."
+        description=(
+            "Export the masked reasoning corpus from PostHog as JSONL. "
+            "Keep the output private. It includes installation and session IDs, "
+            "and free text can still identify people or organizations."
+        )
     )
     ap.add_argument("--out", default="-", help="output JSONL path (default: stdout)")
     ap.add_argument(

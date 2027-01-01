@@ -19,8 +19,14 @@
 | `decepticon kg-health` | Diagnose the Neo4j knowledge graph |
 | `decepticon update` | Explicitly refresh config files, Docker images, and the launcher binary when a release is available |
 | `decepticon remove` | Confirm removal and choose whether to preserve workspace data |
-| `decepticon remove --preserve-workspace` | Back up engagement data before removing the installation |
+| `decepticon remove --preserve-workspace` | Keep workspace files. Removal still deletes database volumes. |
 | `decepticon --version` | Show installed version |
+| `decepticon version` | Show installed version (same output as `--version`) |
+
+The interactive prompt defaults to keeping the workspace. If you keep
+an existing workspace, its files remain in `~/decepticon-workspace-backup`
+after removal. Keep this directory private. Uninstalling cannot retract
+telemetry already sent. See [retention and deletion requests](../TELEMETRY.md#where-it-goes-and-for-how-long).
 
 ### Scope and workflow selection
 
@@ -68,6 +74,12 @@ decepticon logs neo4j       # Neo4j graph database
 decepticon logs sandbox     # Kali Linux sandbox
 ```
 
+Keep service logs and conversation transcripts private. With
+`logs --engagement`, even a one-message excerpt includes the engagement
+name and thread ID. `--limit` changes the message count without redacting
+message text. Use synthetic examples in public bug reports. Share only
+relevant fields you have reviewed in the [support preview](#read-only-diagnosis-and-export).
+
 ### Offline workspace file recovery
 
 From a source checkout, use `scripts/workspace_backup.py` with Python 3.11+
@@ -90,7 +102,34 @@ need the original workspace. On success it prints one JSON object with
 and `coverage` with `included` and `excluded` lists. The output contains no
 workspace paths, names, or hashes. A failed inspection returns nonzero
 without printing a summary. This checks consistency, not who made the backup.
-Use `validate WORKSPACE BACKUP` if you also want to compare with the original.
+Use `validate WORKSPACE BACKUP` to compare with the stopped original.
+
+If the original is unavailable and you have an independently retained,
+trusted V1 backup from the **same snapshot**, compare the two copies before
+restoring. Keep both directories stable and separate throughout the check.
+
+```bash
+python3 scripts/workspace_backup.py inspect ./trusted-backup &&
+  python3 scripts/workspace_backup.py validate ./trusted-backup/workspace ./workspace-backup &&
+  python3 scripts/workspace_backup.py restore ./workspace-backup ./recovered-workspace &&
+  python3 scripts/workspace_backup.py validate ./recovered-workspace ./trusted-backup
+```
+
+The first command checks the reference against its own manifest. The second
+checks the candidate against its manifest and compares its tree with the
+reference. Either failure stops the chain before restore. Two different
+snapshots can each pass `inspect` even when file contents differ. A mismatch
+can indicate a different snapshot or damaged data. Keep both copies and
+confirm which snapshot you intended to restore. A match covers workspace
+files only and cannot establish that a separately saved database belongs
+to the same point in time.
+
+After an interruption, check whether the destination exists. If it is absent,
+repeat the checks and restore to the unused path. If it exists, keep it intact
+and run the final comparison above. Use a fresh path for any retry. A forced
+stop can leave a private `.workspace-backup-*` directory beside the intended
+destination. It may contain partial copies of sensitive files. Keep it private
+and never use it as a recovery source.
 
 Restore verifies the backup again, then publishes to a fresh directory; it
 never merges with or overwrites an existing path. Its report names the
@@ -100,8 +139,11 @@ preserved. This is not session recovery or runtime migration: it does not
 restore session checkpoints, database snapshots or service volumes, or live
 runtime state. Ownership, ACLs, and extended attributes are not preserved
 either. Files inside the backed-up workspace are copied as bytes, not imported
-into a database or opened by an application. Keep the backup itself private:
-unlike the inspection summary, it contains the workspace files and names.
+into a database or opened by an application. Keep the entire backup
+private, including `manifest.json`. The manifest lists relative paths
+and file hashes even though the inspection summary omits them. Review
+terminal output before sharing it. Completion messages for `backup`,
+`validate`, and `restore` include a local path.
 
 This utility uses its own `workspace/` and `manifest.json` bundle. A plain
 workspace copy from `decepticon remove --preserve-workspace` is not such a
@@ -126,19 +168,41 @@ BIN="$(scripts/dev-rust.sh --print-target-dir)/debug/quantum_checkpoint_backup"
 The first store is the stopped Quantum database, typically
 `decepticon_quantum`. `backup` writes a new snapshot directory with
 `manifest.json` and a custom-format `decepticon_quantum.dump` of that one
-database. It refuses an existing destination and refuses a live writer when
+database. Use a trusted, private parent directory with a UTF-8 path.
+The backup is built in an owner-only directory and published without
+replacing an existing destination, even if it appears during the dump.
+An interrupted backup can leave a private `.quantum-checkpoint-backup-*`
+directory. Preserve it separately and retry in a fresh directory. Do not
+use partial files for recovery. Backup also refuses a live writer when
 `pg_stat_activity` shows another client session.
 
-`inspect` checks the manifest and the stored dump digest. It prints no row
-values. `validate` recomputes a content digest of the stopped source tables
+`inspect` checks the manifest structure and the stored dump checksum.
+Its JSON includes `verified_scope` and `database_content_checked: false`.
+A verified checksum cannot establish that the listed tables match the
+database or that the archive restores successfully. The summary omits
+row values but includes the database name in `source_database`. Replace
+that name with a synthetic example before sharing the summary. Keep the
+dump and manifest private.
+
+`validate` recomputes a content digest of the stopped source tables
 and compares that digest with the manifest. Two `pg_dump -Fc` files of one
 unchanged database are not byte-equal, so `validate` does not compare dump
 file hashes.
 
 `restore` loads the dump into an empty database named by `TARGET_URI`. Create
-that database first. Restore refuses a target that already has tables, and
+that database first. Use a UTF-8 path for the snapshot and all its parent
+directories. If the path cannot be represented exactly, restore stops before
+connecting to the target. Move the intact snapshot to a UTF-8 path and retry.
+Restore refuses a target that already has tables, and
 refuses a target that has another client session. It never drops the source
-database and never runs `pg_restore --clean`. On success it prints the target
+database and never runs `pg_restore --clean`. The dump runs in one transaction.
+If a SQL statement fails during `pg_restore`, PostgreSQL rolls back the
+changes from that transaction. Check the target before retrying. The tool compares
+the table inventory and row contents after commit. If either comparison
+fails, preserve the populated database for diagnosis and use an intact
+backup and a new empty target for the next attempt.
+
+On success it prints the target
 database name and that session checkpoints were restored from the named
 snapshot. It also prints that LangGraph `langgraph_data`, WorkStore, leftover
 volumes, workspace files, and live runtime state were not restored.
@@ -199,19 +263,27 @@ busy, error, and malformed threads are recorded as unsupported. A nonempty
 source key that the Quantum `decepticon` schema does not accept stays
 unsupported. Empty extra keys do not block migrated-readable. On success the
 command prints the target database name, the migrated-readable count, the
-unsupported count, that `SOURCE` was not modified, that default Compose was
-not switched, and that resume remains unsupported. It does not print message
-text, checkpoint values, or secrets such as `proxy_api_key`.
+unsupported count and whether the source was modified. The migration
+command does not switch the Compose configuration or start a run.
 
-This command does not resume a migrated thread by starting a run.
-`legacy_checkpoint_audit` still reports `migration_supported` false. Default
-Compose still starts Python LangGraph.
+`python_checkpoint_migrate verify` checks the existing target schema before
+reading the migration receipt. On an empty database it reports missing
+migration history and leaves the database empty. A missing receipt in an
+initialized database is a separate failure. Preserve the source and target
+for investigation in either case.
+
+The migration intent records the PostgreSQL cluster identifier, database
+OID and database name. Restoring a dump into another database can preserve
+every row while changing that identity. In this case verification refuses
+the copy. Keep the original database and its backup. Do not edit the intent
+or receipt to make a copy pass. A successful backup comparison alone does
+not establish that migrated sessions can resume.
 
 ---
 
 ## Interactive Terminal UI
 
-The interactive CLI is built with React 19 + [Ink](https://github.com/vadimdemedes/ink). It streams events from LangGraph in real time.
+The interactive CLI is built with React 19 + [Ink](https://github.com/vadimdemedes/ink). It streams events from the Quantum agent runtime in real time.
 
 ### Keyboard shortcuts
 
@@ -234,7 +306,7 @@ The interactive CLI is built with React 19 + [Ink](https://github.com/vadimdemed
 | `?` on empty input | Toggle keyboard help; `?` inside a prompt stays literal |
 | Ctrl+D on empty idle input | Press twice within 800 ms to exit; with text, delete forward |
 | Ctrl+O | Toggle compact output and transcript detail |
-| Ctrl+C | Pause a run; press again within 500 ms to cancel. When idle, clear the draft before exiting |
+| Ctrl+C | Pause a run and press again within 500 ms to cancel. When idle, Ctrl+C clears a draft first. If cancellation fails after a run ID arrives, press Ctrl+C with an empty prompt to retry before starting another run. Press Ctrl+D twice to exit without retrying |
 | Esc | Close the focused menu/search first; otherwise pause an active run without discarding queued messages. Return from transcript before pausing; idle Esc can clear waiting messages |
 
 Shift+Enter needs a distinct terminal key sequence. Compatible Kitty/WezTerm/Ghostty terminals negotiate enhanced keys automatically; unsupported terminals keep their existing input mode. If a terminal sends ordinary Enter for Shift+Enter, use `\` then Enter or Ctrl+J. Decepticon does not rewrite terminal settings.
@@ -341,15 +413,17 @@ support; no shortcuts for those capabilities are registered here.
 ### Read-only diagnosis and export
 
 Run `decepticon doctor` or `decepticon doctor --json` on the host. Required checks
-cover configuration, authentication presence, Docker, Compose and LangGraph.
+cover configuration, authentication presence, Docker, Compose and the Quantum agent. The doctor check name remains `langgraph` because that is still the Compose service and host `/ok` contract.
 Opscontrol and Blue are reported separately as optional capabilities. Checks have
 bounded timeouts and print recovery commands; they never start, stop or reset a
 service, rotate credentials, or print secret values. Authentication presence does
 not establish that a remote provider login remains valid. A failed required check
 returns a nonzero exit status; optional unavailable components do not.
 
-Run `decepticon doctor --share` to preview a support report, or add `--json`
-for its structured form. Neither saves nor uploads the report. Both omit
+`doctor --json` alone prints the regular diagnostic report in JSON.
+To preview the support report, use `decepticon doctor --share` or
+`decepticon doctor --share --json`.
+Neither preview saves nor uploads the report. Both omit
 probe messages, recovery commands, paths, endpoints, credentials, and
 engagement or session data. The report lists check outcomes and observable
 core container states, image identifiers, architecture, OOM exits, and configured
@@ -372,7 +446,7 @@ requests and retry delays; `DECEPTICON_STARTUP_TIMEOUT_SECONDS` remains availabl
 for genuinely slow graph initialization. Increasing it does not repair an
 unreachable published port.
 
-The same startup budget now controls LiteLLM and LangGraph's Compose healthcheck
+The same startup budget now controls LiteLLM and the Quantum agent's Compose healthcheck
 grace, so a fixed shorter health window cannot end startup first. Export a positive
 integer in the launcher's environment, for example
 `DECEPTICON_STARTUP_TIMEOUT_SECONDS=1200 decepticon start`. The default is 600
@@ -453,7 +527,7 @@ backup contains secrets and is written with owner-only permissions.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `LANGGRAPH_PORT` | `2024` | LangGraph API server port |
+| `LANGGRAPH_PORT` | `2024` | Quantum agent API port. The variable keeps its historical name. |
 | `LITELLM_PORT` | `4000` | LiteLLM proxy port |
 | `POSTGRES_PORT` | `5432` | PostgreSQL port |
 

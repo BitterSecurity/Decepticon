@@ -437,14 +437,11 @@ RUN mkdir -p /workspace \
 # UID:GID 1000:1000 for its workload.
 WORKDIR /workspace
 
-# Skills are NO LONGER baked into the sandbox image. They live in the
-# langgraph container (see ``containers/langgraph.Dockerfile``), where
-# they are read in-process by ``FilesystemBackend`` via the
-# ``CompositeBackend`` route declared in
-# ``decepticon/backends/__init__.py:make_agent_backend``. Skills are
-# read-only knowledge — they don't need the sandbox's isolated
-# execution environment, and avoiding the HTTP round-trip per skill
-# read saves agent-init latency.
+# Skills are NO LONGER baked into the sandbox image. They are copied into
+# the Quantum agent image (see ``containers/quantum-agent.Dockerfile``)
+# and loaded by ``decepticon-quantum-server``. Skills are read-only
+# knowledge — they don't need the sandbox's isolated execution
+# environment.
 
 COPY containers/sandbox-entrypoint.sh /entrypoint.sh
 # Strip any CR so the image builds correctly even from a Windows host

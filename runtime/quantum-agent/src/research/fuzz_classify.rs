@@ -468,10 +468,11 @@ mod tests {
     #[test]
     fn dangling_relative_symlink_root_follows_missing_target() {
         let dir = tempfile::tempdir().expect("tempdir");
-        let link = dir.path().join("rel_link");
+        let root = dir.path().canonicalize().unwrap();
+        let link = root.join("rel_link");
         std::os::unix::fs::symlink("missing-target", &link).unwrap();
         let dumped = parse(&fuzz_classify(link.to_str().unwrap()).unwrap());
-        let expected = dir.path().join("missing-target");
+        let expected = root.join("missing-target");
         assert_eq!(dumped["root"], expected.display().to_string());
         assert_eq!(dumped["language"], Value::Null);
         assert_eq!(dumped["engine"], Value::Null);
@@ -482,8 +483,9 @@ mod tests {
     #[test]
     fn dangling_absolute_symlink_root_follows_missing_target() {
         let dir = tempfile::tempdir().expect("tempdir");
-        let target = dir.path().join("no-such");
-        let link = dir.path().join("abs_link");
+        let root = dir.path().canonicalize().unwrap();
+        let target = root.join("no-such");
+        let link = root.join("abs_link");
         std::os::unix::fs::symlink(&target, &link).unwrap();
         let dumped = parse(&fuzz_classify(link.to_str().unwrap()).unwrap());
         assert_eq!(dumped["root"], target.display().to_string());

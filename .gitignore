@@ -136,3 +136,7 @@ benchmark/results/XBEN-*-24/run-loop*.log
 
 # Internal design docs (specs/plans) — local only, not part of OSS distribution
 docs/superpowers/
+
+# Desktop source and packaging are maintained separately.
+/clients/desktop/
+/scripts/desktop/

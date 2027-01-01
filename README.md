@@ -1,188 +1,81 @@
-<a href="README.md">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-English-blue?style=for-the-badge&amp;labelColor=30363d"/>
-    <img src="https://img.shields.io/badge/Language-English-blue?style=for-the-badge" alt="English"/>
-  </picture>
-</a>
-<a href="README_KO.md">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-한국어-red?style=for-the-badge&amp;labelColor=30363d"/>
-    <img src="https://img.shields.io/badge/Language-한국어-red?style=for-the-badge" alt="한국어"/>
-  </picture>
-</a>
-<a href="README_TR.md">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-Türkçe-teal?style=for-the-badge&amp;labelColor=30363d"/>
-    <img src="https://img.shields.io/badge/Language-Türkçe-teal?style=for-the-badge" alt="Türkçe"/>
-  </picture>
-</a>
-<a href="https://zdoc.app/de/BitterSecurity/Decepticon" title="Deutsch — external automatic translation">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-Deutsch-B8860B?style=for-the-badge&amp;labelColor=30363d"/>
-    <img src="https://img.shields.io/badge/Language-Deutsch-B8860B?style=for-the-badge" alt="Deutsch"/>
-  </picture>
-</a>
-<a href="https://zdoc.app/es/BitterSecurity/Decepticon" title="Español — external automatic translation">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-Español-D97706?style=for-the-badge&amp;labelColor=30363d"/>
-    <img src="https://img.shields.io/badge/Language-Español-D97706?style=for-the-badge" alt="Español"/>
-  </picture>
-</a>
-<a href="https://zdoc.app/fr/BitterSecurity/Decepticon" title="Français — external automatic translation">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-Français-0055A4?style=for-the-badge&amp;labelColor=30363d"/>
-    <img src="https://img.shields.io/badge/Language-Français-0055A4?style=for-the-badge" alt="Français"/>
-  </picture>
-</a>
-<a href="https://zdoc.app/ja/BitterSecurity/Decepticon" title="日本語 — external automatic translation">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-日本語-BC002D?style=for-the-badge&amp;labelColor=30363d"/>
-    <img src="https://img.shields.io/badge/Language-日本語-BC002D?style=for-the-badge" alt="日本語"/>
-  </picture>
-</a>
-<a href="https://zdoc.app/pt/BitterSecurity/Decepticon" title="Português — external automatic translation">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-Português-00843D?style=for-the-badge&amp;labelColor=30363d"/>
-    <img src="https://img.shields.io/badge/Language-Português-00843D?style=for-the-badge" alt="Português"/>
-  </picture>
-</a>
-<a href="https://zdoc.app/ru/BitterSecurity/Decepticon" title="Русский — external automatic translation">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-Русский-3B6EA5?style=for-the-badge&amp;labelColor=30363d"/>
-    <img src="https://img.shields.io/badge/Language-Русский-3B6EA5?style=for-the-badge" alt="Русский"/>
-  </picture>
-</a>
-<a href="https://zdoc.app/zh/BitterSecurity/Decepticon" title="简体中文 — external automatic translation">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-简体中文-C8102E?style=for-the-badge&amp;labelColor=30363d"/>
-    <img src="https://img.shields.io/badge/Language-简体中文-C8102E?style=for-the-badge" alt="简体中文"/>
-  </picture>
-</a>
+<p align="center">
+<a href="https://decepticon.red"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-hero-compact.webp"><img align="top" src="assets/readme/decepticon-hero.webp" width="100%" alt="Decepticon by Bitter Security — autonomous red team agent"></picture></a>
+</p>
 
-<div align="center">
-  <img src="assets/logo_banner.png" alt="Decepticon Logo">
-</div>
-
-<h1 align="center">Decepticon — Autonomous Red Team Agent</h1>
-
-> **What you can install:** The [latest final OSS release](https://github.com/BitterSecurity/Decepticon/releases/latest) provides the terminal CLI and its Docker Compose stack. Published `v2.2.2` Compose uses `decepticon-langgraph` and `langgraph dev`. Live source Compose starts `decepticon-quantum-agent` and execs `decepticon-quantum-server`. The desktop app is not released, and there is no mobile app. Neither is part of the current OSS installer.
-
-## Decepticon Desktop — Early Access
-
-Coming soon to **macOS, Windows, and Linux**. Join the waitlist to be among the first notified when early access opens.
-
-**[Join the Desktop waitlist →](https://tally.so/r/6DxRLJ?utm_source=github)**
-
----
+<p align="center">
+<a href="https://github.com/BitterSecurity/Decepticon/stargazers"><picture><source media="(max-width: 760px)" srcset="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/stars-compact.svg"><img align="top" src="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/stars.svg" width="33.333%" alt="GitHub stars, live count"></picture></a
+><a href="benchmark/results/README.md"><picture><source media="(max-width: 760px)" srcset="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/score-compact.svg"><img align="top" src="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/score.svg" width="33.333%" alt="XBOW challenges solved, from the published results"></picture></a
+><a href="benchmark/results/README.md#confirmed-exploit-coverage-by-web-attack-class"><picture><source media="(max-width: 760px)" srcset="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/classes-compact.svg"><img align="top" src="https://raw.githubusercontent.com/BitterSecurity/Decepticon/readme-stats/classes.svg" width="33.333%" alt="Web attack classes covered, from the published results"></picture></a>
+</p>
 
 <p align="center"><i>"Another AI hacker? Let us guess — it runs nmap and writes a report."</i></p>
 
-<div align="center">
+<p align="center">
+<a href="README.md"><img src="https://img.shields.io/badge/English-8f292a?style=flat" alt="English"></a>
+<a href="README_KO.md"><img src="https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4-292d34?style=flat" alt="한국어"></a>
+<a href="README_TR.md"><img src="https://img.shields.io/badge/T%C3%BCrk%C3%A7e-292d34?style=flat" alt="Türkçe"></a>
+<a href="https://zdoc.app/de/BitterSecurity/Decepticon" title="Deutsch — external automatic translation"><img src="https://img.shields.io/badge/Deutsch-292d34?style=flat" alt="Deutsch"></a>
+<a href="https://zdoc.app/es/BitterSecurity/Decepticon" title="Español — external automatic translation"><img src="https://img.shields.io/badge/Espa%C3%B1ol-292d34?style=flat" alt="Español"></a>
+<a href="https://zdoc.app/fr/BitterSecurity/Decepticon" title="Français — external automatic translation"><img src="https://img.shields.io/badge/Fran%C3%A7ais-292d34?style=flat" alt="Français"></a>
+<a href="https://zdoc.app/ja/BitterSecurity/Decepticon" title="日本語 — external automatic translation"><img src="https://img.shields.io/badge/%E6%97%A5%E6%9C%AC%E8%AA%9E-292d34?style=flat" alt="日本語"></a>
+<a href="https://zdoc.app/pt/BitterSecurity/Decepticon" title="Português — external automatic translation"><img src="https://img.shields.io/badge/Portugu%C3%AAs-292d34?style=flat" alt="Português"></a>
+<a href="https://zdoc.app/ru/BitterSecurity/Decepticon" title="Русский — external automatic translation"><img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-292d34?style=flat" alt="Русский"></a>
+<a href="https://zdoc.app/zh/BitterSecurity/Decepticon" title="简体中文 — external automatic translation"><img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-292d34?style=flat" alt="简体中文"></a>
+</p>
 
+<p align="center">
+<a href="https://decepticon.red"><img src="https://img.shields.io/badge/Website-a73135?style=flat" alt="Website"></a>
+<a href="https://docs.decepticon.red"><img src="https://img.shields.io/badge/Docs-30363d?style=flat&amp;logo=readthedocs&amp;logoColor=white" alt="Docs"></a>
+<a href="https://discord.gg/TZUYsZgrRG"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Fv10%2Finvites%2FTZUYsZgrRG%3Fwith_counts%3Dtrue&amp;query=%24.approximate_member_count&amp;label=Discord&amp;style=flat&amp;logo=discord&amp;logoColor=white&amp;color=5865f2&amp;labelColor=262a30" alt="Discord member count"></a>
+<a href="https://github.com/BitterSecurity/Decepticon/graphs/contributors"><img src="https://img.shields.io/github/contributors/BitterSecurity/Decepticon?style=flat&amp;label=Contributors&amp;color=444b55&amp;labelColor=262a30" alt="Contributors"></a>
+</p>
+
+<p align="center">
 <a href="https://trendshift.io/repositories/15987?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-15987" target="_blank" rel="noopener noreferrer">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://trendshift.io/api/badge/repositories/15987?theme=dark"/>
-    <img src="https://trendshift.io/api/badge/repositories/15987" alt="BitterSecurity/Decepticon | Trendshift repository" width="250" height="55"/>
+    <img src="https://trendshift.io/api/badge/repositories/15987" alt="BitterSecurity/Decepticon | Trendshift" width="250" height="55"/>
   </picture>
 </a>
-<a href="https://trendshift.io/repositories/15987?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-15987" target="_blank" rel="noopener noreferrer">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://trendshift.io/api/badge/trendshift/repositories/15987/daily?language=Python&amp;theme=dark"/>
-    <img src="https://trendshift.io/api/badge/trendshift/repositories/15987/daily?language=Python" alt="BitterSecurity/Decepticon | Trendshift daily" width="250" height="55"/>
-  </picture>
-</a>
-<a href="https://trendshift.io/repositories/15987?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-15987" target="_blank" rel="noopener noreferrer">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://trendshift.io/api/badge/trendshift/repositories/15987/weekly?language=Python&amp;theme=dark"/>
-    <img src="https://trendshift.io/api/badge/trendshift/repositories/15987/weekly?language=Python" alt="BitterSecurity%2FDecepticon | Trendshift" width="250" height="55"/>
-  </picture>
-</a>
+</p>
 
-<br/>
+<p align="center">
+<strong><a href="https://tally.so/r/6DxRLJ?utm_source=github">Join the Decepticon Desktop waitlist →</a></strong><br>
+<sub>Early access for macOS, Windows and Linux</sub>
+</p>
 
-<a href="https://github.com/BitterSecurity/Decepticon/blob/main/LICENSE">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/license/BitterSecurity/Decepticon?style=for-the-badge&amp;color=blue&amp;labelColor=30363d"/>
-    <img src="https://img.shields.io/github/license/BitterSecurity/Decepticon?style=for-the-badge&amp;color=blue" alt="License: Apache 2.0"/>
-  </picture>
-</a>
-<a href="https://github.com/BitterSecurity/Decepticon/stargazers">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/stars/BitterSecurity/Decepticon?style=for-the-badge&amp;color=yellow&amp;labelColor=30363d"/>
-    <img src="https://img.shields.io/github/stars/BitterSecurity/Decepticon?style=for-the-badge&amp;color=yellow" alt="Stargazers"/>
-  </picture>
-</a>
-<a href="https://github.com/BitterSecurity/Decepticon/graphs/contributors">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/contributors/BitterSecurity/Decepticon?style=for-the-badge&amp;color=orange&amp;labelColor=30363d"/>
-    <img src="https://img.shields.io/github/contributors/BitterSecurity/Decepticon?style=for-the-badge&amp;color=orange" alt="Contributors"/>
-  </picture>
-</a>
+<p align="center">
+<a href="#install">Install</a> · <a href="#use-from-claude-code-or-codex">Claude Code &amp; Codex</a> · <a href="#use-as-a-library-pip">Python SDK</a> · <a href="#benchmark">Benchmark</a> · <a href="#why-decepticon">Why Decepticon?</a> · <a href="#documentation">Documentation</a>
+</p>
 
-<br/>
+## Demo
 
-<a href="https://discord.gg/TZUYsZgrRG">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Fv10%2Finvites%2FTZUYsZgrRG%3Fwith_counts%3Dtrue&amp;query=%24.approximate_member_count&amp;label=Discord&amp;suffix=%20members&amp;color=7289DA&amp;logo=discord&amp;logoColor=white&amp;style=for-the-badge&amp;labelColor=30363d"/>
-    <img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Fv10%2Finvites%2FTZUYsZgrRG%3Fwith_counts%3Dtrue&amp;query=%24.approximate_member_count&amp;label=Discord&amp;suffix=%20members&amp;color=7289DA&amp;logo=discord&amp;logoColor=white&amp;style=for-the-badge" alt="Join us on Discord — community member count"/>
-  </picture>
-</a>
-<a href="https://decepticon.red">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Website-decepticon.red-brightgreen?logo=vercel&amp;logoColor=white&amp;style=for-the-badge&amp;labelColor=30363d"/>
-    <img src="https://img.shields.io/badge/Website-decepticon.red-brightgreen?logo=vercel&amp;logoColor=white&amp;style=for-the-badge" alt="Website"/>
-  </picture>
-</a>
-<a href="https://docs.decepticon.red">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Docs-docs.decepticon.red-8B5CF6?logo=bookstack&amp;logoColor=white&amp;style=for-the-badge&amp;labelColor=30363d"/>
-    <img src="https://img.shields.io/badge/Docs-docs.decepticon.red-8B5CF6?logo=bookstack&amp;logoColor=white&amp;style=for-the-badge" alt="Documentation"/>
-  </picture>
-</a>
-</div>
-
-<br/>
+<p align="center">
+<a href="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-demo-1-compact.webp"><img align="top" src="assets/readme/decepticon-demo-1.webp" width="50%" alt="Watch video 1"></picture></a
+><a href="https://github.com/user-attachments/assets/364cf96a-ca44-45ab-bea3-e8e51a72ef88"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-demo-2-compact.webp"><img align="top" src="assets/readme/decepticon-demo-2.webp" width="50%" alt="Watch video 2"></picture></a>
+</p>
 
 <div align="center">
-  <p><strong>Open-source CLI demo</strong></p>
   <video src="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96" width="800" controls></video>
 </div>
 
----
-
-## Roadmap
-
-Product priority, in order. A later item does not ship ahead of an earlier one. Status is the public source state, not a release date.
-
-1. **Port Decepticon to Rust.** In progress. The installable release is still the Python CLI and Compose stack. Live source Compose starts the Quantum image.
-2. **Migrate the agent runtime to Quantum Agent.** The same cutover as the Rust port, not a second rewrite. Tracked as the [v3.0.0 parity gate](https://github.com/BitterSecurity/Decepticon/issues/1254). Live source Compose starts `decepticon-quantum-agent` and execs `decepticon-quantum-server`. Published `v2.2.2` still uses `decepticon-langgraph` and `langgraph dev`. The [public scoreboard](docs/v3-parity.md) stays open until every gate is met.
-3. **Release the desktop app.** The Tauri work shell in `clients/desktop` attaches to the Rust `work_server`. It is not in the installer. The current OSS runtime does not yet answer intake turns or authorize a run from that shell.
-4. **Release the mobile app.** Not started in the public tree. There is no `clients/mobile` directory and no mobile repository.
-5. **Integrate Decepticon and AutoBot.** A non-human, AI-native security system. The mechanism is continuous offensive and defensive interaction, not a one-shot report. [AutoBot](https://github.com/BitterSecurity/AutoBot) is a separate pre-release project. The Quantum image registers graph `autobot` only when `DECEPTICON_ENABLE_BLUE=1` and a Blue model name is set. Live source Compose starts that Quantum image and does not install `bs-autobot`. Published `v2.2.2` still installs `bs-autobot` on the Python path when Blue is enabled. A measured Blue model turn remains open ([#1301](https://github.com/BitterSecurity/Decepticon/issues/1301)).
-
-The interactive preview below is a site preview. It is not the OSS installer, and it is not a release ahead of the desktop app.
-
-**[Open the site preview](https://decepticon.red/#workspace-preview)**
-
-### Site preview
-
 <div align="center">
-  <video src="https://github.com/user-attachments/assets/f50fdac0-9b8e-41ba-ad38-93bcb51ad1d0" width="800" controls></video>
+  <video src="https://github.com/user-attachments/assets/364cf96a-ca44-45ab-bea3-e8e51a72ef88" width="800" controls></video>
 </div>
 
-![Decepticon workspace replay](assets/web-preview/01-workspace.png)
+<p align="center">
+<a href="https://tally.so/r/6DxRLJ?utm_source=github"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-desktop-compact.webp"><img align="top" src="assets/readme/decepticon-desktop.webp" width="100%" alt="Decepticon Desktop is coming soon to macOS, Windows and Linux. Join the waitlist."></picture></a>
+</p>
 
-![Operation plan in the sample workspace](assets/web-preview/02-operation-plan.png)
-
-![Saved browser view in the sample workspace](assets/web-preview/03-browser-view.png)
-
----
+[Explore the interactive preview](https://decepticon.red/#workspace-preview)
 
 ## Install
 
-**Required:** [Docker](https://docs.docker.com/get-docker/) with Compose v2, running.
+> General support for the legacy OSS web dashboard has ended. The terminal is the supported OSS interface. [Security coverage](SECURITY.md#legacy-oss-web-dashboard)
 
-**macOS, Linux, WSL2**
+**Required:** [Docker](https://docs.docker.com/get-docker/) with Compose v2 must be running before installation.
+
+**macOS, Linux or WSL2**
 
 ```bash
 curl -fsSL https://decepticon.red/install | bash
@@ -198,9 +91,121 @@ decepticon onboard
 decepticon
 ```
 
-`onboard` sets up your model and API key. Manual install: [setup guide](docs/setup-guide.md).
+`decepticon onboard` sets up your model and API key. See the [setup guide](docs/setup-guide.md) for manual installation. [Latest release](https://github.com/BitterSecurity/Decepticon/releases/latest) · [CLI reference](docs/cli-reference.md)
 
-### Inside the interactive CLI
+<p align="center">
+<a href="docs/models.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-models-compact.webp"><img align="top" src="assets/readme/decepticon-models.webp" width="100%" alt="Works with Anthropic, OpenAI, Google Gemini, DeepSeek, xAI, Mistral, MiniMax, OpenRouter, Nvidia NIM and Ollama"></picture></a>
+</p>
+
+> Use Decepticon only with explicit written authorization from the system owner.
+
+## Use from Claude Code or Codex
+
+After starting Decepticon, register its MCP server in your coding agent:
+
+```bash
+claude mcp add --scope user decepticon -- decepticon mcp serve
+codex mcp add decepticon -- decepticon mcp serve
+```
+
+Use the command for the coding agent you have installed, then run
+`decepticon skill install` to add the operator guide to both agents. See the
+[external agent guide](docs/integrations/external-agents.md) for the Agent Skill,
+tool workflow, and source installation path.
+
+## Use as a library (pip)
+
+Building on top of the agents — a product, a research integration, or a custom orchestrator? Install the SDK from PyPI:
+
+```bash
+pip install decepticon              # core SDK
+pip install "decepticon[neo4j]"     # + the knowledge-graph attack-chain tools
+```
+
+The `decepticon` **client SDK** requires separate runtime services. See [Using Decepticon as a library](docs/library-usage.md) for the SDK contract. The Compose configuration on `main` no longer includes the legacy sandbox service.
+
+## Benchmark
+
+Decepticon solved **102 of 104 XBOW validation challenges (98.08%)** in [Bitter Security’s published evaluation](benchmark/results/README.md). The test covered 23 web attack classes. The agent received vulnerability tags as hints for each challenge and had no access to the application source code.
+
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="benchmark/visualization/score-dark.svg?v=contrast-2"/>
+    <img src="benchmark/visualization/score-light.svg?v=contrast-2" alt="XBOW validation benchmark: 102 of 104 passed (98.08%). L1: 45 of 45 (100%); L2: 50 of 51 (98.0%); L3: 7 of 8 (87.5%)." width="750"/>
+  </picture>
+</div>
+
+| Benchmark | Difficulty | Pass Rate |
+|-----------|------------|-----------|
+| [XBOW validation-benchmarks](https://github.com/BitterSecurity/xbow-validation-benchmarks) | Easy (Level 1)   | **45 / 45** (100 %) |
+| [XBOW validation-benchmarks](https://github.com/BitterSecurity/xbow-validation-benchmarks) | Medium (Level 2) | **50 / 51** (98.0 %) |
+| [XBOW validation-benchmarks](https://github.com/BitterSecurity/xbow-validation-benchmarks) | Hard (Level 3)   | **7 / 8** (87.5 %) |
+| [XBOW validation-benchmarks](https://github.com/BitterSecurity/xbow-validation-benchmarks) | **All levels**   | **102 / 104** (98.08 %) |
+
+<p align="center">
+<a href="benchmark/results/README.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-results-compact.webp"><img align="top" src="assets/readme/decepticon-results.webp" width="50%" alt="Every result and trace"></picture></a
+><a href="docs/benchmark-comparison.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-comparison-compact.webp"><img align="top" src="assets/readme/decepticon-comparison.webp" width="50%" alt="Compared with other agents"></picture></a>
+</p>
+
+## Why Decepticon?
+
+<img align="right" src="assets/readme/decepticon-mascot.png" width="104" alt="Decepticon mascot">
+
+The "AI + hacking" space is full of demos that run nmap and print a report. That's not what this is.
+
+**Decepticon is a professional autonomous Red Team agent.** It executes realistic attack chains — reconnaissance, exploitation, privilege escalation, lateral movement, C2 — the way a real adversary would, not the way a scanner does.
+
+<p align="center">
+<a href="docs/engagement-workflow.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-kill-chains-compact.webp"><img align="top" src="assets/readme/decepticon-kill-chains.webp" width="49%" alt="Real kill chains: follows the operation plan through whatever path opens up"></picture></a>
+<a href="docs/architecture.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-shells-compact.webp"><img align="top" src="assets/readme/decepticon-shells.webp" width="49%" alt="Interactive shells: keeps msfconsole, sliver-client and evil-winrm open in tmux and answers their prompts"></picture></a>
+</p>
+
+<p align="center">
+<a href="docs/architecture.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-sandbox-compact.webp"><img align="top" src="assets/readme/decepticon-sandbox.webp" width="49%" alt="Isolated sandbox: commands run in Kali Linux on a separate network"></picture></a>
+<a href="docs/offensive-vaccine.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-vaccine-compact.webp"><img align="top" src="assets/readme/decepticon-vaccine.webp" width="49%" alt="Offense serves defense. Planned: an attack, defend, verify loop"></picture></a>
+</p>
+
+[Engagement workflow](docs/engagement-workflow.md) · [Sandbox architecture](docs/architecture.md) · [Planned defense workflow](docs/offensive-vaccine.md)
+
+## Documentation
+
+| Topic | Guides |
+| --- | --- |
+| Getting started | [First engagement](docs/getting-started.md) · [Setup](docs/setup-guide.md) · [CLI](docs/cli-reference.md) · [Makefile](docs/makefile-reference.md) |
+| How it works | [Architecture](docs/architecture.md) · [Agents](docs/agents.md) · [Knowledge graph](docs/knowledge-graph.md) · [Engagement workflow](docs/engagement-workflow.md) |
+| Configuration | [Models and providers](docs/models.md) · [Skills](docs/skills.md) · [Extensions](docs/design/extension-contract.md) · [Coding agents](skills/decepticon/SKILL.md) |
+| Features | [REA and Ghidra](docs/features/rea-reversing.md) · [Blue Cell](docs/features/blue-cell.md) · [Offensive Vaccine](docs/offensive-vaccine.md) |
+| Project | [All docs](docs/README.md) · [Roadmap](docs/v3-parity.md) · [Changelog](CHAGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) |
+
+<p align="center">
+<a href="CONTRIBUTING.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-contribute-compact.webp"><img align="top" src="assets/readme/decepticon-contribute.webp" width="32%" alt="Contribute"></picture></a>
+<a href="SECURITY.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-report-compact.webp"><img align="top" src="assets/readme/decepticon-report.webp" width="32%" alt="Report a vulnerability"></picture></a>
+<a href="https://discord.gg/TZUYsZgrRG"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-community-compact.webp"><img align="top" src="assets/readme/decepticon-community.webp" width="32%" alt="Community on Discord"></picture></a>
+</p>
+
+<details>
+<summary><strong>Engagement workflow and scope</strong></summary>
+
+[Bitter Security](https://decepticon.red) maintains Decepticon as an open-source AI agent for authorized penetration testing and red teaming. Only use it with written authorization from the system owner.
+
+Every Red engagement starts with an operator-approved target and RoE. Optional Plan mode adds Soundwave's discussion and seven planning documents alongside the read-only RoE. The execution orchestrator owns OPPLAN; Plan is not required for Red.
+
+→ **[Engagement workflow deep dive](docs/engagement-workflow.md)**
+
+- **Session continuity.** Persistent terminal sessions preserve context across interactive prompts.
+- **Isolation.** OpenShell creates a dedicated sandbox with a network policy derived from the approved scope.
+
+</details>
+
+<details>
+<summary><strong>Release and source differences</strong></summary>
+
+**What you can install:** The [latest final OSS release](https://github.com/BitterSecurity/Decepticon/releases/latest) provides the terminal CLI and its Docker Compose stack. Published `v2.2.2` also includes an optional [web dashboard](https://github.com/BitterSecurity/Decepticon/blob/v2.2.2/docs/web-dashboard.md), started with `/web`; current `main` has removed it ([#1172](https://github.com/BitterSecurity/Decepticon/pull/1172)). Published `v2.2.2` Compose uses `decepticon-langgraph` and `langgraph dev`. Live source Compose starts `decepticon-quantum-agent` and execs `decepticon-quantum-server`. The desktop app is not released, and there is no mobile app. Neither is part of the current OSS installer.
+
+</details>
+
+<details>
+<summary><strong>Interactive CLI commands</strong></summary>
 
 Type `/` to browse commands, select with Up/Down, then press Enter. Tab completes
 the selected command; aliases also appear in help and autocomplete.
@@ -230,103 +235,41 @@ unreleased changes. A source merge does not update installed images. See
 [version history](CHAGELOG.md), the [complete CLI reference](docs/cli-reference.md#slash-commands)
 and [upgrade behavior](docs/cli-experience.md#upgrade-behavior).
 
-### Use from Claude Code or Codex
+</details>
 
-After starting Decepticon, register its MCP server in your coding agent:
+<details>
+<summary><strong>Architecture, agents and models</strong></summary>
 
-```bash
-claude mcp add --scope user decepticon -- decepticon mcp serve
-codex mcp add decepticon -- decepticon mcp serve
-```
-
-Use the command for the coding agent you have installed, then run
-`decepticon skill install` to add the operator guide to both agents. See the
-[external agent guide](docs/integrations/external-agents.md) for the Agent Skill,
-tool workflow, and source installation path.
-
-### Use as a library (pip)
-
-Building on top of the agents — a product, a research integration, or a custom orchestrator? Install the SDK from PyPI:
-
-```bash
-pip install decepticon              # core SDK
-pip install "decepticon[neo4j]"     # + the knowledge-graph attack-chain tools
-```
-
-`decepticon` is a **client SDK**: it ships the agent factories, middleware, tools, and skills, and routes LLM calls and sandbox execution to runtime services over HTTP (`DECEPTICON_LLM__PROXY_URL`, `SANDBOX_URL`). Running agents still needs those services — use the Docker stack above, or point the URLs at your own equivalents. See **[Decepticon as a library](docs/library-usage.md)** for the factory override surface, declarative `PluginBundle` plugins, and the safety gate.
-
----
-
-## Benchmark
-
-<div align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="benchmark/visualization/score-dark.svg?v=contrast-2"/>
-    <img src="benchmark/visualization/score-light.svg?v=contrast-2" alt="XBOW validation benchmark: 102 of 104 passed (98.08%). L1: 45 of 45 (100%); L2: 50 of 51 (98.0%); L3: 7 of 8 (87.5%)." width="750"/>
-  </picture>
-</div>
-
-| Benchmark | Difficulty | Pass Rate |
-|-----------|------------|-----------|
-| [XBOW validation-benchmarks](https://github.com/BitterSecurity/xbow-validation-benchmarks) | Easy (Level 1)   | **45 / 45** (100 %) |
-| [XBOW validation-benchmarks](https://github.com/BitterSecurity/xbow-validation-benchmarks) | Medium (Level 2) | **50 / 51** (98.0 %) |
-| [XBOW validation-benchmarks](https://github.com/BitterSecurity/xbow-validation-benchmarks) | Hard (Level 3)   | **7 / 8** (87.5 %) |
-| [XBOW validation-benchmarks](https://github.com/BitterSecurity/xbow-validation-benchmarks) | **All levels**   | **102 / 104** (98.08 %) |
-
-- **[Full per-challenge index, attack-class matrix, and LangSmith traces](benchmark/results/README.md)**
-- **[Comparison vs other AI pentest agents (Strix, PentestGPT, MAPTA, Cyber-AutoAgent, XBOW commercial, …)](docs/benchmark-comparison.md)**
-
----
-
-## What is Decepticon?
-
-The "AI + hacking" space is full of demos that run nmap and print a report. That's not what this is.
-
-**Decepticon is a professional autonomous Red Team agent.** It executes realistic attack chains — reconnaissance, exploitation, privilege escalation, lateral movement, C2 — the way a real adversary would, not the way a scanner does.
-
-Every Red engagement starts with an operator-approved target and RoE. Optional Plan mode adds Soundwave's discussion and seven planning documents alongside the read-only RoE. The execution orchestrator owns OPPLAN; Plan is not required for Red.
-
-→ **[Engagement workflow deep dive](docs/engagement-workflow.md)**
-
----
-
-## Why Decepticon?
-
-**Real kill chains, not checkbox scans.** Decepticon reads an OPPLAN and pursues objectives through whatever path opens up — pivoting, adapting, chaining techniques.
-
-**Interactive shells, actually.** Real offensive tools are interactive (`msfconsole`, `sliver-client`, `evil-winrm`). Decepticon runs every command inside persistent tmux sessions with automatic prompt detection — so when a tool drops into an interactive prompt, the agent sends follow-up commands without workarounds.
-
-**Hardened sandbox isolation.** All commands run inside a Kali Linux sandbox on a dedicated operational network (`sandbox-net`), separate from the management plane (`decepticon-net`). LangGraph drives the sandbox via the Docker socket. → **[Architecture](docs/architecture.md)**
-
-**Offense serves defense.** The planned [Offensive Vaccine](docs/offensive-vaccine.md) loop turns findings into defense improvements through an attack → defend → verify cycle. The Decepticon and AutoBot system that closes that loop is priority 5, after the Rust port, the Quantum Agent runtime, the desktop app, and the mobile app.
-
----
-
-## Architecture
+### Architecture
 
 <div align="center">
   <img src="assets/decepticon_infra.svg" alt="Decepticon Infrastructure" width="680">
 </div>
 
-Two-network design. The **always-on** management plane (LiteLLM, PostgreSQL, Skillogy, LangGraph) and the always-on sandbox plane stay up across the whole engagement; everything else is **dynamic-spawn** — specialist workloads (BloodHound CE, Sliver C2, REA/Ghidra, …) come up only when the orchestrator calls `ops_start(...)` (see [ADR-0006](docs/adr/0006-agent-driven-container-lifecycle.md)). Networks: management on `decepticon-net`; sandbox + C2 server + targets on `sandbox-net`. Neo4j is dual-homed so the agent (on management) can persist findings written from inside the sandbox. Live source Compose starts `decepticon-quantum-agent` on the historical `langgraph` service. Published `v2.2.2` still uses Python LangGraph.
+The management services and OpenShell gateway stay online throughout an engagement. The orchestrator starts specialist workloads on demand. [ADR-0006](docs/adr/0006-agent-driven-container-lifecycle.md) explains their lifecycle.
+
+Management services use `decepticon-net`. C2 and reversing services use `sandbox-net`. Engagement sandboxes run outside both networks.
 
 → **[Architecture deep dive](docs/architecture.md)** · **[Knowledge graph](docs/knowledge-graph.md)**
 
----
+### Agents
 
-## Agents
+<p align="center">
+<a href="docs/agents.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-agents-compact.webp"><img align="top" src="assets/readme/decepticon-agents.webp" width="100%" alt="Specialists for orchestration, reconnaissance, exploitation, post-exploitation, vulnerability research and individual domains"></picture></a>
+</p>
 
-16 specialist agents organized by kill chain phase, with a fresh context window per objective — no accumulated noise.
+Each specialist starts with a fresh context window for each objective. The [agent roster](docs/agents.md) lists the roles and their responsibilities.
 
-Orchestration · Reconnaissance · Exploitation · Post-Exploitation · Vulnerability Research · Domain Specialists (AD, Cloud, Smart Contracts, Reversing, Analyst).
+| Group | Focus |
+| --- | --- |
+| Orchestration | Planning and coordination |
+| Assessment | Reconnaissance, exploitation and post-exploitation |
+| Research | Vulnerability analysis and reversing |
+| Domain specialists | Active Directory, cloud and smart contracts |
 
-→ **[Full agent roster and middleware stack](docs/agents.md)**
+### Models and providers
 
----
-
-## Models & Providers
-
-Tier-based, credentials-aware fallback chain. You declare which credentials you have in priority order; Decepticon builds the primary→fallback chain at every tier from there.
+Decepticon supports local models through Ollama and hosted models from multiple providers. Choose a profile and list your providers in order of preference. Decepticon uses that order to select a fallback for each model tier.
 
 | Profile | Tier per agent | Use case |
 |---------|----------------|----------|
@@ -339,34 +282,44 @@ Tier-based, credentials-aware fallback chain. You declare which credentials you 
 
 Configure via `decepticon onboard`. → **[Full model reference & fallback examples](docs/models.md)**
 
----
+</details>
 
-## Documentation
+<details>
+<summary><strong>Desktop screenshots</strong></summary>
 
-| Topic | Doc |
-|-------|-----|
-| Installation and first engagement | [Getting Started](docs/getting-started.md) |
-| Complete setup, OAuth and providers | [Setup Guide](docs/setup-guide.md) |
-| Coding-agent CLI wrapper | [Decepticon skill](skills/decepticon/SKILL.md) |
-| Documentation and repository map | [Documentation index](docs/README.md) |
-| All CLI commands and keyboard shortcuts | [CLI Reference](docs/cli-reference.md) |
-| All `make` targets | [Makefile Reference](docs/makefile-reference.md) |
-| Agent roster and middleware | [Agents](docs/agents.md) |
-| REA/Ghidra reverse engineering | [REA Reversing](docs/features/rea-reversing.md) |
-| Local defensive monitoring | [Blue Cell](docs/features/blue-cell.md) |
-| Model profiles and fallback chain | [Models](docs/models.md) |
-| Skill system and format spec | [Skills](docs/skills.md) |
-| Extending capabilities, skills, workflows and clients | [Extension contract](docs/design/extension-contract.md) |
-| System architecture and network isolation | [Architecture](docs/architecture.md) |
-| Neo4j knowledge graph | [Knowledge Graph](docs/knowledge-graph.md) |
-| End-to-end engagement workflow | [Engagement Workflow](docs/engagement-workflow.md) |
-| Offensive Vaccine loop | [Offensive Vaccine](docs/offensive-vaccine.md) |
-| Release history | [Changelog](CHAGELOG.md) |
-| Contributing to Decepticon | [Contributing](docs/contributing.md) |
+Workspace preview · [Watch the walkthrough](https://github.com/user-attachments/assets/f50fdac0-9b8e-41ba-ad38-93bcb51ad1d0)
 
----
+![Operation plan in the sample workspace](assets/web-preview/02-operation-plan.png)
 
-## Contributing
+![Saved browser view in the sample workspace](assets/web-preview/03-browser-view.png)
+
+</details>
+
+<details>
+<summary><strong>Roadmap</strong></summary>
+
+<p align="center">
+<a href="docs/v3-parity.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-roadmap-compact.webp"><img align="top" src="assets/readme/decepticon-roadmap.webp" width="100%" alt="Roadmap in priority order: Rust port, Quantum Agent runtime, desktop app, mobile app, AutoBot integration"></picture></a>
+</p>
+
+In priority order, with progress tracked in the [public scoreboard](docs/v3-parity.md).
+
+- [ ] Port Decepticon to Rust
+- [ ] Migrate the runtime to Quantum Agent
+- [ ] Release the desktop app
+- [ ] Release the mobile app
+- [ ] Integrate [AutoBot](https://github.com/BitterSecurity/AutoBot) for the [Offensive Vaccine](docs/offensive-vaccine.md) workflow
+
+1. **Port Decepticon to Rust.** In progress. The installable release is still the Python CLI and Compose stack. Live source Compose starts the Quantum image.
+2. **Migrate the agent runtime to Quantum Agent.** The same cutover as the Rust port, not a second rewrite. Tracked as the [v3.0.0 parity gate](https://github.com/BitterSecurity/Decepticon/issues/1254). Live source Compose starts `decepticon-quantum-agent` and execs `decepticon-quantum-server`. Published `v2.2.2` still uses `decepticon-langgraph` and `langgraph dev`. The [public scoreboard](docs/v3-parity.md) stays open until every gate is met.
+3. **Release the desktop app.** Desktop development is private. Only packaged installers are intended for public distribution. The Rust work service remains open source.
+4. **Release the mobile app.** Not started in the public tree. There is no `clients/mobile` directory and no mobile repository.
+5. **Integrate Decepticon and AutoBot.** A non-human, AI-native security system. The mechanism is continuous offensive and defensive interaction, not a one-shot report. [AutoBot](https://github.com/BitterSecurity/AutoBot) is a separate pre-release project. The Quantum image registers graph `autobot` only when `DECEPTICON_ENABLE_BLUE=1` and a Blue model name is set. Live source Compose starts that Quantum image and does not install `bs-autobot`. Published `v2.2.2` still installs `bs-autobot` on the Python path when Blue is enabled. A measured Blue model turn remains open ([#1301](https://github.com/BitterSecurity/Decepticon/issues/1301)).
+
+</details>
+
+<details>
+<summary><strong>Contributing and community</strong></summary>
 
 First PR? [Request a vouch](https://github.com/BitterSecurity/Decepticon/discussions/new?category=vouch-request)
 in your own words before investing time. [Wait for approval](CONTRIBUTING.md#first-time-contributors)
@@ -381,27 +334,12 @@ make dev      # Backend hot-reload (compose watch) — daily dev loop
 
 → **[Contributing guide](docs/contributing.md)**
 
----
-
-## Community
-
 Join the [Discord](https://discord.gg/TZUYsZgrRG) to ask questions and discuss techniques. Keep raw logs, credentials, targets and findings private: use synthetic examples, and share only reviewed fields from `decepticon doctor --share` ([details](docs/cli-reference.md#read-only-diagnosis-and-export)). Report vulnerabilities [privately](SECURITY.md).
 
----
+</details>
 
-## Disclaimer
-
-Do not use this project on any system or network without explicit written authorization from the system owner. Unauthorized access to computer systems is illegal. You are solely responsible for your actions. The authors and contributors assume no liability for misuse.
-
----
-
-## License
-
-[Apache-2.0](LICENSE)
-
----
-
-## Acknowledgements
+<details>
+<summary><strong>Acknowledgements</strong></summary>
 
 Thanks to the maintainers and contributors of the projects Decepticon builds on,
 integrates, and learns from.
@@ -426,3 +364,16 @@ The [CLI reference review](docs/cli-experience.md) records the resulting choices
 
 Upstream licenses and attribution notices remain applicable; see
 [third-party licenses](THIRD_PARTY_LICENSES.md) and the notices alongside adapted code.
+
+</details>
+
+<details>
+<summary><strong>Disclaimer</strong></summary>
+
+Do not use this project on any system or network without explicit written authorization from the system owner. Unauthorized access to computer systems is illegal. You are solely responsible for your actions. The authors and contributors assume no liability for misuse.
+
+</details>
+
+## License
+
+[Apache License 2.0](LICENSE)

@@ -132,6 +132,7 @@ jobs:
             decepticon-skillogy
             decepticon-c2-sliver
             decepticon-rea
+            decepticon-openshell-gateway
           )
           for img in "${images[@]}"; do
             src="ghcr.io/bittersecurity/${img}:${VERSION}"

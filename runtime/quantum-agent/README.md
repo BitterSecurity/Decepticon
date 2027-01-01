@@ -155,26 +155,33 @@ cap leaves calls unchanged. Source tests were added for the mock proxy, graph,
 and real `ChatOpenAi` request body, but they have not run for this branch;
 the current image and live CLI/TUI are not yet measured.
 `sandbox::roe` compiles the local RoE machine block into the deterministic
-OpenShell network and filesystem policy, including deny-overlap checks,
-OSINT allowance, pinned ports and binaries. It hashes the canonical policy
-and binds the workspace, policy and operator-approved RoE bytes into the
-sandbox identity. Twenty-eight recorded Python cases match the Rust output
-and hash. The optional Rust server path initializes the trusted host resolver.
+OpenShell network and filesystem policy, including deny-overlap checks and
+pinned ports and binaries. Network destinations come only from the RoE. It
+hashes the canonical policy and binds the workspace, policy and
+operator-approved RoE bytes into the sandbox identity. Twenty-five recorded
+Python cases match the Rust output and hash. The optional Rust server path
+initializes the trusted host resolver.
 The gateway health and API registration were verified with v0.1.11; live
 RoE provisioning and admitted file/Bash execution still require validation.
 The cases in `fixtures/policy_compiler.jsonl` were recorded from OSS
 `6b15092d` using `policy_compiler.py` and `MachineEnforcement.from_dict`;
 each record carries its RoE input, environment overrides and Python result.
+The records omit the `osint_allowance` section that
+[ADR-0020](../../docs/adr/0020-public-web-openshell-boundary.md) removed, with
+hashes recomputed to match.
 `sandbox::policy` converts only the compiled policy's known fields into the
 official SDK protobuf and rejects a changed policy hash. Its effective-policy
 comparison allows only the supervisor's documented proxy baseline paths;
 network, process, landlock and all other policy fields must match exactly.
-`sandbox::provision` creates a sandbox with the compiled policy and full
-binding label in the initial SDK request, waits for readiness, and verifies
-the effective policy before returning it. Existing names are accepted only
-when their live policy and complete binding match. `sandbox::admission`
+`sandbox::provision` keeps one sandbox per engagement, named after the
+engagement and not the policy. `sandbox::reconcile` creates it once, with the
+compiled policy, an engagement label and binding annotations, and afterwards
+only writes approved network rules to it, as described in the
+[sandbox lifecycle](../../docs/deploy/openshell-gateway.md#engagement-sandbox-lifecycle).
+`sandbox::provision` then verifies the effective policy before returning it.
+`sandbox::admission`
 performs authenticated SDK reads and verifies the
-effective policy, loaded ACK, full binding label and stable sandbox generation
+effective policy, loaded ACK, full binding and stable sandbox generation
 across a before/after read. Its local admission source attaches to a ready
 sandbox, rechecks the operator-owned RoE bytes and live gateway observations
 on each operation, and renews only the same binding and runtime generation.
@@ -184,15 +191,15 @@ required before server cutover. `sandbox::local` assembles the trusted
 local path: read approved RoE, create or verify the confined sandbox, start the
 retained daemon, check its exact readiness identity, attach the live admission
 source, then expose a transport that checks admission for every call. The
-local resolver shares one binding per complete workspace, policy and approval
-identity, rechecks the live binding on reuse, and closes the old transport
-when the approved RoE changes. This still uses the existing Python sandbox
+local resolver holds one binding per engagement, applies one approval at a
+time, rechecks the live binding on reuse, and closes the old transport before
+the sandbox takes a changed RoE. This still uses the existing Python sandbox
 image; replacing that daemon and
 registering the per-run binding in the default server remain.
 The Rust engagement policy now asks OpenShell v0.1.12 to fail startup if
 Landlock cannot enforce the filesystem rules and selects workload UID:GID
-1000:1000. Both settings are part of the canonical policy hash, so an older
-sandbox name is never silently reused. Admission checks the gateway's
+1000:1000. Both settings are fixed at sandbox start, so a change to either
+is refused for an engagement that already has a sandbox. Admission checks the gateway's
 effective policy, loaded acknowledgment, and resolved workload identity.
 The sandbox image provides a writable `/workspace` for that nonroot process;
 the default Python Compose service keeps its existing root-run behavior.
@@ -329,7 +336,10 @@ migrated. Source Compose starting Quantum is not A5 completion.
 Set `DECEPTICON_OPENSHELL_ENDPOINT` to the local gateway host and port, such as
 `openshell-gateway:8080` (compose service DNS) or `127.0.0.1:8080` (the
 gateway's loopback-published host port), to opt into the admitted OpenShell file and Bash
-tools. The server accepts a full `http://` or `https://` URL as well. It uses
+tools. A bare `host:port` means `https://`, and `DECEPTICON_OPENSHELL_TLS_DIR`
+must then name a directory holding `ca.crt`, `tls.crt` and `tls.key` for the
+gateway's mTLS. Compose sets both. A full `http://` URL is still accepted for a
+plaintext gateway you run yourself; the shipped gateway refuses it. It uses
 `DECEPTICON_OPENSHELL_WORKSPACE` (default `default`), optional
 `DECEPTICON_OPENSHELL_IMAGE`, and the same RoE policy environment options as
 the Python host. An invalid or unavailable configured gateway stops startup.
