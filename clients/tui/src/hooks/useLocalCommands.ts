@@ -52,7 +52,7 @@ export function useLocalCommands({ agent, blue, connection, onSessionSelected }:
               { value: "claim", label: "Link and open this conversation", description: "Only choose this if the conversation belongs to the current engagement" },
             ], onSelect: async (choice) => {
               if (choice !== "claim") return;
-              await claimLegacyThread(id);
+              await claimLegacyThread(id, selected);
               onSessionSelected(); currentAgent.current.resume(id, true);
             } });
           return;

@@ -162,9 +162,18 @@ export async function validateThread(threadId: string, signal?: AbortSignal): Pr
   return saved;
 }
 
+function checkSelection(selected: ThreadEntry, current: ThreadEntry): void {
+  if (selected.threadId !== current.threadId || selected.lastUsed !== current.lastUsed ||
+      selected.title !== current.title || selected.assistantId !== current.assistantId ||
+      selected.engagementName !== current.engagementName || selected.workspacePath !== current.workspacePath) {
+    throw new SessionScopeError(current.threadId, "Session changed. Refresh the list and review it again.");
+  }
+}
+
 /** Explicit user-confirmed adoption; callers must show the target engagement first. */
-export async function claimLegacyThread(threadId: string): Promise<ThreadEntry> {
+export async function claimLegacyThread(threadId: string, selected?: ThreadEntry): Promise<ThreadEntry> {
   const saved = await fetchEntry(threadId);
+  if (selected) checkSelection(selected, saved);
   if (!saved.legacyMetadata) return validateThread(threadId);
   if (!["soundwave", "decepticon", "autobot"].includes(saved.assistantId)) throw new SessionScopeError(threadId, "Legacy session has no supported assistant; metadata must be repaired before adoption.");
   if (saved.workspacePath && !acceptsRuntimeWorkspace(saved.workspacePath)) {
@@ -173,7 +182,9 @@ export async function claimLegacyThread(threadId: string): Promise<ThreadEntry> 
   const target = { ...saved, engagementName: process.env.DECEPTICON_ENGAGEMENT ?? "", workspacePath: runtimeWorkspace() };
   const state = await getClient().threads.getState(threadId);
   checkSavedState(target, state);
-  // ThreadPatch merges metadata. Do not regenerate the title or last-used date.
+  // A checkpoint read may overlap another client's edit. Recheck before
+  // merging metadata. The API does not support an atomic conditional patch.
+  checkSelection(saved, await fetchEntry(threadId));
   await getClient().threads.update(threadId, { metadata: {
     engagement_name: target.engagementName,
     workspace_path: target.workspacePath,

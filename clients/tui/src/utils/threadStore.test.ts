@@ -392,3 +392,53 @@ it("checks session page boundaries against the HTTP response before returning an
     await new Promise<void>(resolve => server.close(() => resolve()));
   }
 });
+
+it.each([
+  ["title before confirmation", { title: "다른 대화" }, true],
+  ["assistant before confirmation", { assistantId: "autobot" }, true],
+  ["revision before confirmation", { updated_at: "2027-01-02" }, true],
+  ["workspace during state read", { workspace_path: "/other" }, false],
+  ["engagement during state read", { engagement_name: "B" }, false],
+  ["assistant during state read", { assistantId: "autobot" }, false],
+  ["revision during state read", { updated_at: "2027-01-02" }, false],
+] as const)("does not write after a legacy conversation changes: %s", async (_, change, before) => {
+  let reads = 0;
+  let writes = 0;
+  let changed = false;
+  const server = createServer((request, response) => {
+    response.setHeader("Content-Type", "application/json");
+    if (request.method === "PATCH") writes++;
+    if (request.url?.endsWith("/state")) {
+      reads++;
+      changed = true;
+      response.end(JSON.stringify({ values: {} }));
+      return;
+    }
+    const { updated_at, ...metadata } = {
+      title: "대화 📚", assistantId: "soundwave", updated_at: "2027-01-01",
+      ...(changed ? change : {}),
+    };
+    const thread = { thread_id: "legacy", updated_at, metadata };
+    response.end(JSON.stringify(request.url?.endsWith("/search") ? [thread] : thread));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new TypeError("Expected TCP port");
+  vi.resetModules();
+  vi.stubEnv("DECEPTICON_API_URL", `http://127.0.0.1:${address.port}`);
+  vi.stubEnv("DECEPTICON_ENGAGEMENT", "A");
+  try {
+    const { listThreads, claimLegacyThread } = await import("./threadStore.js");
+    const [selected] = await listThreads({ scope: "legacy" });
+    expect(selected?.title).toBe("대화 📚");
+    changed = before;
+    await expect(claimLegacyThread("legacy", selected)).rejects.toThrow("Session changed");
+    expect(reads).toBe(before ? 0 : 1);
+    expect(writes).toBe(0);
+  } finally {
+    vi.unstubAllEnvs();
+    server.closeAllConnections();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+});
