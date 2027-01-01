@@ -24,6 +24,7 @@ dated version section and add a comparison link.
 - Proposed recovering truncated artifact snapshots and empty registry leftovers only when existing files belong to the retrying checkpoint, and rejecting recovery that would drop a prior committed document ([PR #2310](https://github.com/BitterSecurity/Decepticon/pull/2310)).
 - fix\(runtime\): remove unused Python LangGraph image and fix launcher health ([PR #2303](https://github.com/BitterSecurity/Decepticon/pull/2303)).
 - fix\(quantum\): pin the standard roster to STANDARD\_GRAPH\_IDS ([PR #2307](https://github.com/BitterSecurity/Decepticon/pull/2307)).
+- Proposed waiting for the server before confirming cancellation and treating unconfirmed responses as errors ([PR #2311](https://github.com/BitterSecurity/Decepticon/pull/2311)).
 - feat\(quantum\): port unattached exploit\_search ToolRef ([PR #2299](https://github.com/BitterSecurity/Decepticon/pull/2299)).
 - fix\(privacy\): suppress cancellation error bodies and clarify pending activity on 2.2.x ([PR #2306](https://github.com/BitterSecurity/Decepticon/pull/2306)).
 - Merged keeping cancellation error bodies out of the terminal and clarifying that background activity may continue ([PR #2305](https://github.com/BitterSecurity/Decepticon/pull/2305)).
