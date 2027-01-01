@@ -15,6 +15,8 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
+- Proposed stopping `decepticon start` with `opscontrol_socket_unmountable` when Colima cannot bind-mount the opscontrol socket ([PR #2319](https://github.com/BitterSecurity/Decepticon/pull/2319)). Default Colima startup with a reachable ops socket remains unrecovered.
+
 - Proposed keeping cancellation error bodies out of the terminal and clarifying that background activity may continue ([PR #2306](https://github.com/BitterSecurity/Decepticon/pull/2306)).
 
 - Proposed distinguishing a rollback request from a local-only stop in the CLI ([#2286](https://github.com/BitterSecurity/Decepticon/pull/2286)).
