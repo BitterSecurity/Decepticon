@@ -50,7 +50,12 @@ def _snapshot(backend: BackendProtocol, path: str, content: bytes) -> None:
     elif response.error is not None:
         raise MaterializationError(path, response.error)
     elif response.content != content:
-        raise MaterializationError(path, "Immutable snapshot differs")
+        existing = response.content or b""
+        # A truncated leftover is an interrupted write, not a committed snapshot.
+        if content.startswith(existing):
+            _upload(backend, path, content)
+        else:
+            raise MaterializationError(path, "Immutable snapshot differs")
 
 
 def _require_compatible_registry(registry: ArtifactRegistry, backend: BackendProtocol) -> None:
@@ -62,7 +67,7 @@ def _require_compatible_registry(registry: ArtifactRegistry, backend: BackendPro
     if len(responses) != 1:
         raise MaterializationError(REGISTRY_PATH, "Missing registry response")
     response = responses[0]
-    if response.error == "file_not_found":
+    if response.error == "file_not_found" or (response.error is None and not response.content):
         return
     if response.error is not None or not response.content:
         raise MaterializationError(REGISTRY_PATH, "Cannot read existing registry")

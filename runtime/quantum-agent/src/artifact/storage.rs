@@ -98,13 +98,16 @@ async fn snapshot(
         Some(error) => Err(MaterializationError::new(relative, error)),
         None => {
             let existing = response.content.as_deref().unwrap_or(&[]);
-            if existing != content.as_slice() {
+            if existing == content.as_slice() {
+                Ok(())
+            } else if content.starts_with(existing) {
+                // A truncated leftover is an interrupted write, not a committed snapshot.
+                upload(backend, cx, relative, content).await
+            } else {
                 Err(MaterializationError::new(
                     relative,
                     "Immutable snapshot differs",
                 ))
-            } else {
-                Ok(())
             }
         }
     }
@@ -156,9 +159,11 @@ async fn require_compatible_registry(
         Some(_) => return Err(invalid()),
         None => {}
     }
-    let previous: ArtifactRegistry =
-        serde_json::from_slice(response.content.as_deref().ok_or_else(invalid)?)
-            .map_err(|_| invalid())?;
+    let bytes = response.content.as_deref().unwrap_or(&[]);
+    if bytes.is_empty() {
+        return Ok(());
+    }
+    let previous: ArtifactRegistry = serde_json::from_slice(bytes).map_err(|_| invalid())?;
     previous.validate().map_err(|_| invalid())?;
     let compatible = previous.information_log_uuid == registry.information_log_uuid
         && previous
