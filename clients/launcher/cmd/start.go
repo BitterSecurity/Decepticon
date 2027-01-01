@@ -441,6 +441,8 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		// override: agent ops_* tools will return a "daemon
 		// unreachable" diagnostic rather than crashing the boot.
 		ui.Warning("infracontrol daemon not started: " + err.Error())
+	} else if err := requireBindableOpsSocket(sock); err != nil {
+		return err
 	} else if err := os.Setenv("DECEPTICON_OPSCONTROL_SOCK_HOST", sock); err != nil {
 		ui.Warning("set DECEPTICON_OPSCONTROL_SOCK_HOST: " + err.Error())
 	}

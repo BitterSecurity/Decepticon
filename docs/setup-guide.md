@@ -34,6 +34,15 @@ Complete installation, authentication, and configuration reference.
 
 Docker is the only hard dependency. Everything else runs in containers.
 
+**Colima on macOS.** Colima's default virtiofs home share cannot bind-mount
+the opscontrol Unix socket at `$DECEPTICON_HOME/run/ops.sock`. `decepticon start`
+stops with `opscontrol_socket_unmountable` instead of bringing langgraph up
+without that socket. langgraph ops tools need the socket at
+`/var/run/decepticon-ops.sock`. Relocate the daemon with
+`DECEPTICON_OPSCONTROL_RUN_DIR` to a directory the Colima VM can see and
+forward that socket into the VM, or use Docker Desktop. Do not expose the
+control socket over TCP.
+
 ### Supported environments
 
 OSS install targets and what we test against:
