@@ -17,7 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed updating React and React DOM to 19.2.9 and fixing TUI cursor positions around spacing vowel signs with string-width 8.2.2 ([PR #2431](https://github.com/BitterSecurity/Decepticon/pull/2431)).
+- Changelog sync review for TUI patch updates ([PR #2432](https://github.com/BitterSecurity/Decepticon/pull/2432)).
+- Merged updating React and React DOM to 19.2.9 and fixing TUI cursor positions around spacing vowel signs with string-width 8.2.2 ([PR #2431](https://github.com/BitterSecurity/Decepticon/pull/2431)).
 - Changelog sync review for LiteLLM input checks ([PR #2430](https://github.com/BitterSecurity/Decepticon/pull/2430)).
 - Merged rejecting ambiguous LiteLLM maps before updating catalog prices or replacing the review report ([PR #2429](https://github.com/BitterSecurity/Decepticon/pull/2429)).
 - Changelog sync review for CLI history lookup ([PR #2428](https://github.com/BitterSecurity/Decepticon/pull/2428)).
