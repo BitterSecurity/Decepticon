@@ -14,9 +14,9 @@ ENV CARGO_NET_GIT_FETCH_WITH_CLI=true
 # Registry and Git downloads are cached. Lock the shared download caches because
 # the multi-platform release build runs amd64 and arm64 at the same time; Cargo
 # can otherwise observe an incomplete Git clone of openshell-sdk.
-# Compiled targets stay inside this
-# source-specific build layer: a shared target cache can reuse a binary built
-# from another worktree when its copied files have older mtimes.
+# Compiled targets stay inside this source-specific build layer: a shared
+# target cache can reuse a binary built from another worktree when its copied
+# files have older mtimes.
 RUN --mount=type=cache,target=/usr/local/cargo/registry,id=quantum-agent-cargo-registry,sharing=locked \
     --mount=type=cache,target=/usr/local/cargo/git,id=quantum-agent-cargo-git,sharing=locked \
     cargo build --locked --release \
