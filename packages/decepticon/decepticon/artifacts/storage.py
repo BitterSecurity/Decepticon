@@ -1,5 +1,6 @@
 """Retryable filesystem projections; checkpoint remains the single-writer authority."""
 
+import json
 from dataclasses import dataclass
 from hashlib import sha256
 from posixpath import dirname, relpath
@@ -50,7 +51,103 @@ def _snapshot(backend: BackendProtocol, path: str, content: bytes) -> None:
     elif response.error is not None:
         raise MaterializationError(path, response.error)
     elif response.content != content:
-        raise MaterializationError(path, "Immutable snapshot differs")
+        existing = response.content or b""
+        # A truncated leftover is recoverable only when it is a prefix of this
+        # revision. Parsed leftovers must also keep the same document identity.
+        if content.startswith(existing) and _snapshot_prefix_matches(existing, content):
+            _upload(backend, path, content)
+        else:
+            raise MaterializationError(path, "Immutable snapshot differs")
+
+
+def _snapshot_prefix_matches(existing: bytes, content: bytes) -> bool:
+    if not existing:
+        return True
+    try:
+        parsed = json.loads(existing)
+        expected = json.loads(content)
+    except ValueError:
+        return True
+    if not isinstance(parsed, dict) or not isinstance(expected, dict):
+        return False
+    for key in ("document_uuid", "revision"):
+        if key in parsed and parsed[key] != expected.get(key):
+            return False
+    return True
+
+
+def _relative_publication_path(path: str) -> str | None:
+    text = path.replace("\\", "/").lstrip("/")
+    if text.startswith("workspace/"):
+        text = text[len("workspace/") :]
+    for marker in (
+        "plan/artifacts/",
+        "findings/",
+        "plan/hypotheses/",
+        "plan/attack-plans/",
+        "report/",
+    ):
+        index = text.find(marker)
+        if index != -1:
+            return text[index:]
+    return None
+
+
+def _checkpoint_publication_paths(registry: ArtifactRegistry) -> set[str]:
+    paths: set[str] = set()
+    for artifact in registry.artifacts.values():
+        for revision in artifact.revisions:
+            paths.add(f"plan/artifacts/{artifact.document_uuid}/{revision.revision:06}.json")
+            if artifact.draft.kind != ArtifactKind.INFO_ENTRY:
+                paths.add(revision.relative_path)
+        paths.update(artifact.aliases)
+    if any(
+        artifact.draft.kind == ArtifactKind.INFO_ENTRY and artifact.revisions
+        for artifact in registry.artifacts.values()
+    ):
+        paths.add(INFO_PATH)
+    return paths
+
+
+def _glob_publication_files(backend: BackendProtocol, pattern: str, path: str) -> set[str]:
+    try:
+        result = backend.glob(pattern, path)
+    except NotImplementedError as error:
+        raise MaterializationError(REGISTRY_PATH, "Cannot list existing artifacts") from error
+    except Exception as error:
+        raise MaterializationError(REGISTRY_PATH, "Cannot list existing artifacts") from error
+    if result.truncated:
+        raise MaterializationError(REGISTRY_PATH, "Cannot list existing artifacts")
+    if result.error:
+        detail = result.error.lower()
+        if "not found" in detail or "path_not_found" in detail:
+            return set()
+        raise MaterializationError(REGISTRY_PATH, "Cannot list existing artifacts")
+    found: set[str] = set()
+    for item in result.matches or []:
+        raw = item["path"] if isinstance(item, dict) else item.path
+        relative = _relative_publication_path(str(raw))
+        if relative is not None:
+            found.add(relative)
+    return found
+
+
+def _require_unproven_registry_recovery(
+    registry: ArtifactRegistry, backend: BackendProtocol
+) -> None:
+    """Empty or missing registry bytes cannot prove this is a first publication."""
+    existing = set()
+    existing |= _glob_publication_files(backend, "**/*.json", "/plan/artifacts")
+    existing |= _glob_publication_files(backend, "**/*.md", "/findings")
+    existing |= _glob_publication_files(backend, "**/*.md", "/plan")
+    existing |= _glob_publication_files(backend, "**/*.md", "/report")
+    covered = _checkpoint_publication_paths(registry)
+    info_prefix = f"plan/artifacts/{registry.information_log_uuid}/"
+    foreign = {
+        path for path in existing if path not in covered and not path.startswith(info_prefix)
+    }
+    if foreign:
+        raise MaterializationError(REGISTRY_PATH, "Cannot read existing registry")
 
 
 def _require_compatible_registry(registry: ArtifactRegistry, backend: BackendProtocol) -> None:
@@ -62,7 +159,8 @@ def _require_compatible_registry(registry: ArtifactRegistry, backend: BackendPro
     if len(responses) != 1:
         raise MaterializationError(REGISTRY_PATH, "Missing registry response")
     response = responses[0]
-    if response.error == "file_not_found":
+    if response.error == "file_not_found" or (response.error is None and not response.content):
+        _require_unproven_registry_recovery(registry, backend)
         return
     if response.error is not None or not response.content:
         raise MaterializationError(REGISTRY_PATH, "Cannot read existing registry")
