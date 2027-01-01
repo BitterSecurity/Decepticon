@@ -120,3 +120,15 @@ func TestResolveThreadIDTrustsRunInputOverStateName(t *testing.T) {
 		t.Fatal("the state-overwritten name must not resolve to this thread")
 	}
 }
+
+func TestCancelRunDoesNotEchoServerBody(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "Authorization: Bearer synthetic-private-value\n\x1b[2J", http.StatusForbidden)
+	}))
+	defer server.Close()
+
+	err := CancelRun(context.Background(), server.Client(), server.URL, "thread", "run")
+	if err == nil || err.Error() != "run cancel returned HTTP 403" {
+		t.Fatal("cancel failure should report only the HTTP status")
+	}
+}
