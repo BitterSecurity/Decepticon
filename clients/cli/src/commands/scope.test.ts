@@ -34,6 +34,7 @@ describe("operator scope registration", () => {
     expect(await readFile(path.join(root, "plan", "roe.json"))).toEqual(validRoe);
     expect((await stat(path.join(root, "plan", "roe.json"))).mode & 0o777).toBe(0o600);
     expect(await readdir(path.join(root, "plan"))).toEqual(["roe.json"]);
+    expect(process.env.DECEPTICON_TRUSTED_STATE_ROOT).toBeUndefined();
     // The imported human-only document has no machine block yet, so Red stays
     // gated until an updated scope with one is installed.
     await expect(assertRedApproved()).rejects.toThrow("no enforced machine block");
@@ -66,6 +67,15 @@ describe("operator scope registration", () => {
     await scope.execute(`import candidate.json${scenario === "no confirmation" ? "" : " --confirm"}`, ctx);
     // Then no scope exists.
     await expect(stat(path.join(root, "plan", "roe.json"))).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("publishes trusted RoE before the workspace copy when trusted state is configured", async () => {
+    const trusted = await mkdtemp(path.join(tmpdir(), "scope-trusted-"));
+    vi.stubEnv("DECEPTICON_TRUSTED_STATE_ROOT", trusted);
+    vi.stubEnv("DECEPTICON_RUNTIME_ENGAGEMENT", "direct");
+    await scope.execute("import candidate.json --confirm", ctx);
+    expect(await readFile(path.join(trusted, "direct", "roe.json"))).toEqual(validRoe);
+    expect(await readFile(path.join(root, "plan", "roe.json"))).toEqual(validRoe);
   });
 
   it("rejects a validator response for different bytes", async () => {

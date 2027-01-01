@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { link, lstat, mkdir, open, unlink } from "node:fs/promises";
 import path from "node:path";
 import { MAX_ROE_BYTES, validateRoe } from "./roeValidation.js";
+import { publishTrustedRoe } from "../utils/trustedState.js";
 import type { Command } from "./types.js";
 
 async function missing(filename: string): Promise<void> {
@@ -55,6 +56,7 @@ export const scope: Command = {
         try {
           await output.writeFile(raw);
           await output.sync();
+          await publishTrustedRoe(root, raw);
           await link(temporary, destination);
         } finally {
           await output.close();

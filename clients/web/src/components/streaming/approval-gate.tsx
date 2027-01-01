@@ -36,11 +36,16 @@ export function ApprovalGate({ engagementId, className }: ApprovalGateProps) {
         const res = await fetch(`/api/engagements/${engagementId}/approvals`, {
           signal,
         });
-        if (!res.ok) return;
+        if (!res.ok) {
+          // Fail closed: do not keep showing approvals the API cannot serve.
+          setRequests([]);
+          return;
+        }
         const data = (await res.json()) as ApprovalRequest[];
         setRequests(Array.isArray(data) ? data : []);
       } catch {
-        // Transient — keep prior state, retry next tick.
+        if (signal?.aborted) return;
+        setRequests([]);
       }
     },
     [engagementId],
