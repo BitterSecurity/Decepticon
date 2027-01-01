@@ -17,6 +17,10 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- fix\(installer\): verify literal paths and report checksum failure stages on 2.2.x ([PR #2290](https://github.com/BitterSecurity/Decepticon/pull/2290)).
+- fix\(runtime\): remove unused Python LangGraph image and fix launcher health ([PR #2303](https://github.com/BitterSecurity/Decepticon/pull/2303)).
+- fix\(quantum\): pin the standard roster to STANDARD\_GRAPH\_IDS ([PR #2307](https://github.com/BitterSecurity/Decepticon/pull/2307)).
+- feat\(quantum\): port unattached exploit\_search ToolRef ([PR #2299](https://github.com/BitterSecurity/Decepticon/pull/2299)).
 - fix\(privacy\): suppress cancellation error bodies and clarify pending activity on 2.2.x ([PR #2306](https://github.com/BitterSecurity/Decepticon/pull/2306)).
 - Merged keeping cancellation error bodies out of the terminal and clarifying that background activity may continue ([PR #2305](https://github.com/BitterSecurity/Decepticon/pull/2305)).
 
@@ -34,6 +38,7 @@ dated version section and add a comparison link.
 - Changelog sync review for cancellation and validation fixes ([PR #2288](https://github.com/BitterSecurity/Decepticon/pull/2288)).
 - Changelog sync review for OSS safety and interface fixes ([PR #2304](https://github.com/BitterSecurity/Decepticon/pull/2304)).
 - Changelog sync review for cancellation privacy ([PR #2308](https://github.com/BitterSecurity/Decepticon/pull/2308)).
+- Changelog sync review for desktop, installer, and runtime records ([PR #2323](https://github.com/BitterSecurity/Decepticon/pull/2323)).
 - Merged warning about both legacy sandbox names without network policy enforcement ([PR #2300](https://github.com/BitterSecurity/Decepticon/pull/2300)).
 - Changelog sync review for backup, cancellation and README changes ([PR #2266](https://github.com/BitterSecurity/Decepticon/pull/2266)).
 - Merged replacing the duplicate CLI player with the earlier SaaS web demo and restoring localized guide artwork in all three READMEs ([PR #2265](https://github.com/BitterSecurity/Decepticon/pull/2265)).
@@ -48,7 +53,7 @@ dated version section and add a comparison link.
 - fix\(llm\): give every offered provider working default models ([PR #2236](https://github.com/BitterSecurity/Decepticon/pull/2236)).
 - fix: v2.2.3 first-run hotfix \(placeholder models, proxy routes, langgraph freeze\) ([PR #2231](https://github.com/BitterSecurity/Decepticon/pull/2231)).
 - fix\(deps\): repair v2.2.x dependency audits ([PR #2232](https://github.com/BitterSecurity/Decepticon/pull/2232)).
-- Proposed using literal PowerShell paths for installer checksum verification and cleanup ([PR #2289](https://github.com/BitterSecurity/Decepticon/pull/2289)).
+- Merged using literal PowerShell paths for installer checksum verification and cleanup ([PR #2289](https://github.com/BitterSecurity/Decepticon/pull/2289)).
 - Merged keeping provider URLs, raw connection errors and model identifiers out of onboarding diagnostics while retaining HTTP status, model counts and configuration guidance ([PR #2257](https://github.com/BitterSecurity/Decepticon/pull/2257)).
 - Merged offering separate Urdu and Roman Urdu operator response preferences ([PR #2291](https://github.com/BitterSecurity/Decepticon/pull/2291)).
 - docs\(desktop\): establish web-first UI development and component research guide ([PR #2222](https://github.com/BitterSecurity/Decepticon/pull/2222)).
@@ -62,7 +67,7 @@ dated version section and add a comparison link.
 - Merged managing Blue sensors from the host and using HTTP for terminal status ([PR #2293](https://github.com/BitterSecurity/Decepticon/pull/2293)).
 - Merged comparing release image names across build matrices, candidate records and the stable channel, and correcting the OpenShell gateway inventory in the release checklist ([PR #2254](https://github.com/BitterSecurity/Decepticon/pull/2254)).
 - Merged counting Python telemetry export failures locally without logging private exception messages ([PR #2280](https://github.com/BitterSecurity/Decepticon/pull/2280)).
-- Proposed removing the host daemon socket and Docker clients from the CLI service ([PR #2292](https://github.com/BitterSecurity/Decepticon/pull/2292)).
+- Merged removing the host daemon socket and Docker clients from the CLI service ([PR #2292](https://github.com/BitterSecurity/Decepticon/pull/2292)).
 - Merged rejecting conflicting or discarded scope exclusions before either saved copy can change ([PR #2287](https://github.com/BitterSecurity/Decepticon/pull/2287)).
 - Merged rejecting stale registry replacements before altering published files ([PR #2297](https://github.com/BitterSecurity/Decepticon/pull/2297)).
 - Merged serving the OpenShell gateway over TLS with client-certificate authentication, handing the client bundle to the server only, and removing the `DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED` opt-in ([PR #2246](https://github.com/BitterSecurity/Decepticon/pull/2246); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).
@@ -75,7 +80,7 @@ dated version section and add a comparison link.
 - Merged dark-terminal theming for the launcher engagement picker forms ([PR #2206](https://github.com/BitterSecurity/Decepticon/pull/2206); [issue #1998](https://github.com/BitterSecurity/Decepticon/issues/1998)).
 - Merged recapture of the three site preview screenshots so the fictional sample target uses the reserved `.example` domain ([PR #2245](https://github.com/BitterSecurity/Decepticon/pull/2245)).
 - Merged correction of the README and three guides: published `v2.2.2` includes the optional web dashboard started with `/web`, while current `main` has removed it ([PR #2244](https://github.com/BitterSecurity/Decepticon/pull/2244)).
-- Proposed moving desktop source and packaging to a private workspace while retaining the public work service ([PR #2243](https://github.com/BitterSecurity/Decepticon/pull/2243)).
+- Merged moving desktop source and packaging to a private workspace while retaining the public work service ([PR #2243](https://github.com/BitterSecurity/Decepticon/pull/2243)).
 - The telemetry gateway accepts `llm.error` events, which carry a model id and a coarse failure category but no error text. The gateway must be deployed before the first client release that sends them ([PR #2239](https://github.com/BitterSecurity/Decepticon/pull/2239)).
 - Merged updating ws to 8.23.4 in the client and telemetry gateway locks to address two denial-of-service advisories ([PR #2235](https://github.com/BitterSecurity/Decepticon/pull/2235)).
 - Merged one-page README artwork in English, Korean and Turkish, with visible install commands and the detailed sections in labelled folds ([PR #2234](https://github.com/BitterSecurity/Decepticon/pull/2234)).
