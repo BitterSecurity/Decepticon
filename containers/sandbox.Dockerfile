@@ -382,10 +382,14 @@ ENV INSANE_CHROMIUM_PATH=/usr/bin/chromium
 ARG INSTALL_REVERSING=false
 ARG GHIDRA_VERSION=12.1
 ARG GHIDRA_BUILD_DATE=20260513
-ARG GHIDRA_SHA256=""
+ARG GHIDRA_SHA256=aa5cbcbbf48f41ca185fce900e19592f1ade4cd5994eb6e0ede468dac8a6f302
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked,id=sandbox-apt-cache \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked,id=sandbox-apt-lists \
     if [ "$INSTALL_REVERSING" = "true" ]; then \
+        case "$GHIDRA_SHA256" in \
+            *[!0-9a-fA-F]*) echo "Invalid GHIDRA_SHA256" >&2; exit 1 ;; \
+        esac; \
+        [ "${#GHIDRA_SHA256}" -eq 64 ] || { echo "Expected a 64-digit GHIDRA_SHA256" >&2; exit 1; }; \
         apt-get update && \
         apt-get install -y --no-install-recommends --no-install-suggests \
             openjdk-21-jdk-headless \
@@ -394,9 +398,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked,id=sandbox-apt-cache
             unzip && \
         curl -fsSL -o /tmp/ghidra.zip \
             "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_${GHIDRA_VERSION}_build/ghidra_${GHIDRA_VERSION}_PUBLIC_${GHIDRA_BUILD_DATE}.zip" && \
-        if [ -n "$GHIDRA_SHA256" ]; then \
-            echo "$GHIDRA_SHA256  /tmp/ghidra.zip" | sha256sum -c - ; \
-        fi && \
+        printf '%s  /tmp/ghidra.zip\n' "$GHIDRA_SHA256" | sha256sum -c - && \
         unzip -q /tmp/ghidra.zip -d /opt && \
         mv "/opt/ghidra_${GHIDRA_VERSION}_PUBLIC" /opt/ghidra && \
         rm /tmp/ghidra.zip ; \
