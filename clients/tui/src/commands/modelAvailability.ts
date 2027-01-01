@@ -193,11 +193,12 @@ export function isConfiguredModel(id: string, env: Environment): boolean {
   }
   if (dynamicModelIds(env).includes(id)) {
     // Local providers: an explicitly set placeholder base/model/key
-    // blocks the provider even when another field is real; an empty
-    // model keeps the default and an empty base keeps the default base.
+    // blocks the provider even when another field is real. Custom
+    // endpoints also need an explicit model; other local providers
+    // may keep a default model when only the base is set.
     if (id.startsWith("custom/")) {
       const custom = providerState(env, ["CUSTOM_OPENAI_API_BASE"], ["CUSTOM_OPENAI_MODEL"], ["custom/"], ["CUSTOM_OPENAI_API_KEY"]);
-      return !custom.blocked && custom.base && custom.key;
+      return !custom.blocked && custom.base && custom.key && custom.model;
     }
     if (id.startsWith("compat/")) {
       const compat = providerState(env, ["OPENAI_COMPAT_GATEWAY_API_BASE"], COMPAT_MODEL_NAMES, ["compat/"], ["OPENAI_COMPAT_GATEWAY_API_KEY"]);

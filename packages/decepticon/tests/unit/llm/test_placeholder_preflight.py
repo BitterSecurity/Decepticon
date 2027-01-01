@@ -197,6 +197,13 @@ class TestStockTemplateState:
         assert _method_is_configured(method) is True
         assert resolve_chain(Tier.HIGH, Credentials(methods=[method])) == [expected]
 
+    def test_custom_endpoint_without_model_is_not_configured(self, monkeypatch):
+        monkeypatch.setenv("CUSTOM_OPENAI_API_BASE", "https://llm.internal.corp/v1")
+        monkeypatch.setenv("CUSTOM_OPENAI_API_KEY", "sk-" + "b" * 40)
+        monkeypatch.delenv("CUSTOM_OPENAI_MODEL", raising=False)
+        assert _method_is_configured(AuthMethod.CUSTOM_OPENAI_API) is False
+        assert resolve_chain(Tier.HIGH, Credentials(methods=[AuthMethod.CUSTOM_OPENAI_API])) == []
+
 
 def _transport(handler):
     return httpx.MockTransport(handler)

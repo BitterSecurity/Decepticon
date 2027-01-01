@@ -378,7 +378,7 @@ bridge gateway. If it still cannot reach a network-bound LM Studio server, set
 `LMSTUDIO_API_BASE` to a host address reachable from the LiteLLM container.
 The onboarding wizard's `lm-studio` key is only a sentinel for servers without
 authentication; it is not an LM Studio token.
-| Custom gateway | `CUSTOM_OPENAI_API_KEY`, `CUSTOM_OPENAI_API_BASE`, `CUSTOM_OPENAI_MODEL` |
+| Custom gateway | `CUSTOM_OPENAI_API_KEY`, `CUSTOM_OPENAI_API_BASE`, `CUSTOM_OPENAI_MODEL` (required; no vendor default) |
 
 **OpenAI-compatible gateways / aggregators:**
 

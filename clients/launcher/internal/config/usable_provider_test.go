@@ -90,6 +90,10 @@ func TestHasUsableProvider(t *testing.T) {
 			"CUSTOM_OPENAI_API_KEY":  "AbCdEfGhIjKlMnOpQrStUvWx",
 			"CUSTOM_OPENAI_MODEL":    "gpt-4o-mini",
 		}, "", true},
+		{"custom base+key without model", map[string]string{
+			"CUSTOM_OPENAI_API_BASE": "https://gateway.internal.corp/v1",
+			"CUSTOM_OPENAI_API_KEY":  "AbCdEfGhIjKlMnOpQrStUvWx",
+		}, "", false},
 		{"custom placeholder base", map[string]string{
 			"CUSTOM_OPENAI_API_BASE": "your-custom-openai-base-here",
 			"CUSTOM_OPENAI_API_KEY":  "AbCdEfGhIjKlMnOpQrStUvWx",

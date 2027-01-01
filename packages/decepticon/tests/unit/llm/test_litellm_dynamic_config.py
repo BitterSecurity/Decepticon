@@ -1007,8 +1007,13 @@ def test_collect_requested_models_keeps_qualified_custom_openai_model() -> None:
     assert collect_requested_models(env) == {"custom/qwen3-coder"}
 
 
-def test_collect_requested_models_defaults_an_empty_custom_openai_model() -> None:
+def test_collect_requested_models_rejects_an_empty_custom_openai_model() -> None:
     env = {**_CUSTOM_OPENAI_ENV, "CUSTOM_OPENAI_MODEL": ""}
+    assert collect_requested_models(env) == set()
+
+
+def test_collect_requested_models_keeps_an_explicit_legacy_custom_model() -> None:
+    env = {**_CUSTOM_OPENAI_ENV, "CUSTOM_OPENAI_MODEL": "gpt-4o-mini"}
     assert collect_requested_models(env) == {"custom/gpt-4o-mini"}
     params = build_model_entry("custom/gpt-4o-mini")["litellm_params"]
     assert params["model"] == "openai/gpt-4o-mini"
