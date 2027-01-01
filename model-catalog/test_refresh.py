@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -209,6 +210,30 @@ def test_generate_failure_restores_previous_catalog_and_outputs(tmp_path: Path) 
     assert "keeping last known catalog" in result.stdout
     assert (root / "model-catalog/catalog.json").read_bytes() == catalog_before
     assert (root / "config/litellm.yaml").read_bytes() == yaml_before
+
+
+def test_refresh_preserves_existing_catalog_permissions(tmp_path: Path) -> None:
+    root = make_tree(tmp_path)
+    path = root / "model-catalog/catalog.json"
+    path.chmod(0o640)
+    before = stat.S_IMODE(path.stat().st_mode)
+    upstream = tmp_path / "map.json"
+    write_json(upstream, sample_map())
+    result = run_refresh(root, upstream)
+    assert result.returncode == 0, result.stderr
+    assert stat.S_IMODE(path.stat().st_mode) == before
+
+
+def test_unrepresentable_cost_retains_local_price(tmp_path: Path) -> None:
+    root = make_tree(tmp_path)
+    upstream = tmp_path / "map.json"
+    payload = sample_map()
+    payload["example"]["input_cost_per_token"] = 10**400
+    write_json(upstream, payload)
+    result = run_refresh(root, upstream)
+    assert result.returncode == 0, result.stderr
+    catalog = json.loads((root / "model-catalog/catalog.json").read_text())
+    assert catalog["models"][0]["info"]["input_cost_per_token"] == 1e-6
 
 
 def test_refresh_cli_does_not_print_environment_secrets(

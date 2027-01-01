@@ -12,6 +12,7 @@ import copy
 import json
 import math
 import os
+import sys
 import tempfile
 import urllib.error
 import urllib.request
@@ -86,8 +87,7 @@ def finite_cost(value: object) -> bool:
     return (
         isinstance(value, (int, float))
         and not isinstance(value, bool)
-        and math.isfinite(value)
-        and value >= 0
+        and 0 <= value <= sys.float_info.max
     )
 
 
@@ -122,11 +122,10 @@ def apply_upstream(catalog: dict[str, Any], upstream: dict[str, Any]) -> tuple[d
                 if name not in info or name not in entry or not finite_cost(entry[name]):
                     continue
                 current = info[name]
-                if same_number(current, entry[name]):
+                if not finite_cost(current) or same_number(current, entry[name]):
                     continue
-                if finite_cost(current):
-                    info[name] = entry[name]
-                    stats["cost_updates"] += 1
+                info[name] = entry[name]
+                stats["cost_updates"] += 1
         for name in LIMIT_FIELDS:
             if name not in info or name not in entry:
                 continue
@@ -200,6 +199,7 @@ def write_catalog(path: Path, catalog: dict[str, Any]) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(encoded)
+        tmp_path.chmod(path.stat().st_mode & 0o777)
         tmp_path.replace(path)
     except OSError:
         if tmp_path.exists():
