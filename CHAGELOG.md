@@ -37,6 +37,7 @@ dated version section and add a comparison link.
 - fix: v2.2.3 first-run hotfix \(placeholder models, proxy routes, langgraph freeze\) ([PR #2231](https://github.com/BitterSecurity/Decepticon/pull/2231)).
 - fix\(deps\): repair v2.2.x dependency audits ([PR #2232](https://github.com/BitterSecurity/Decepticon/pull/2232)).
 - Merged keeping provider URLs, raw connection errors and model identifiers out of onboarding diagnostics while retaining HTTP status, model counts and configuration guidance ([PR #2257](https://github.com/BitterSecurity/Decepticon/pull/2257)).
+- Proposed using literal PowerShell paths for installer checksum verification and cleanup ([PR #2289](https://github.com/BitterSecurity/Decepticon/pull/2289)).
 - docs\(desktop\): establish web-first UI development and component research guide ([PR #2222](https://github.com/BitterSecurity/Decepticon/pull/2222)).
 - Changelog sync review: docs\(changelog\): sync trusted-state merge ([PR #2212](https://github.com/BitterSecurity/Decepticon/pull/2212)).
 - Merged warning when OAuth credentials cannot be saved without logging private file paths or raw operating system messages ([PR #2260](https://github.com/BitterSecurity/Decepticon/pull/2260)).
