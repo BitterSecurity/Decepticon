@@ -30,22 +30,9 @@ RUN npm run build --workspace=@decepticon/tui
 FROM node:24-slim
 WORKDIR /app
 
-# The `/blue` slash command shells out to `docker compose` against the host
-# docker daemon (the docker.sock is bind-mounted in docker-compose.yml) to
-# start and stop the local Blue Cell sensor. That requires
-# the docker CLI + compose plugin inside this image. Pulled from Docker's
-# official Debian repo so we get docker-ce-cli + docker-compose-plugin
-# without dragging in the dockerd daemon (which docker.io would).
+# Blue status uses the sensor and monitor APIs. Keep daemon clients out of the image.
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends ca-certificates curl gnupg && \
-    install -m 0755 -d /etc/apt/keyrings && \
-    curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc && \
-    chmod a+r /etc/apt/keyrings/docker.asc && \
-    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian $(. /etc/os-release && echo $VERSION_CODENAME) stable" \
-      > /etc/apt/sources.list.d/docker.list && \
-    apt-get update && \
-    apt-get install -y --no-install-recommends docker-ce-cli docker-buildx-plugin docker-compose-plugin && \
-    apt-get purge -y --auto-remove gnupg && \
+    apt-get install -y --no-install-recommends ca-certificates curl && \
     rm -rf /var/lib/apt/lists/*
 
 # Copy compiled output + runtime dependencies. We run plain `node` on the
@@ -62,10 +49,7 @@ COPY --from=builder /app/clients/shared/streaming/package.json ./clients/shared/
 COPY --from=builder /app/clients/shared/streaming/dist ./clients/shared/streaming/dist
 COPY --from=builder /app/clients/tui/dist ./dist
 # The blue sensor stack moved to BitterSecurity/AutoBot (migration stage 2c).
-# The /blue CLI surfaces expect the sensor compose files at /app/blue-sensor;
-# deployments source them from the AutoBot repository checkout (or a future
-# autobot distribution) — see examples/local-sensor there. Keep the mount
-# point declarative so the compose files can be installed without rebuilding.
+# Host-managed AutoBot sensors are documented separately.
 COPY examples/README.md /app/blue-sensor/README.md
 
 ENV DECEPTICON_API_URL=http://langgraph:2024

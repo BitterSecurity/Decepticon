@@ -283,7 +283,7 @@ not establish that migrated sessions can resume.
 
 ## Interactive Terminal UI
 
-The interactive CLI is built with React 19 + [Ink](https://github.com/vadimdemedes/ink). It streams events from LangGraph in real time.
+The interactive CLI is built with React 19 + [Ink](https://github.com/vadimdemedes/ink). It streams events from the Quantum agent runtime in real time.
 
 ### Keyboard shortcuts
 
@@ -413,7 +413,7 @@ support; no shortcuts for those capabilities are registered here.
 ### Read-only diagnosis and export
 
 Run `decepticon doctor` or `decepticon doctor --json` on the host. Required checks
-cover configuration, authentication presence, Docker, Compose and LangGraph.
+cover configuration, authentication presence, Docker, Compose and the Quantum agent. The doctor check name remains `langgraph` because that is still the Compose service and host `/ok` contract.
 Opscontrol and Blue are reported separately as optional capabilities. Checks have
 bounded timeouts and print recovery commands; they never start, stop or reset a
 service, rotate credentials, or print secret values. Authentication presence does
@@ -446,7 +446,7 @@ requests and retry delays; `DECEPTICON_STARTUP_TIMEOUT_SECONDS` remains availabl
 for genuinely slow graph initialization. Increasing it does not repair an
 unreachable published port.
 
-The same startup budget now controls LiteLLM and LangGraph's Compose healthcheck
+The same startup budget now controls LiteLLM and the Quantum agent's Compose healthcheck
 grace, so a fixed shorter health window cannot end startup first. Export a positive
 integer in the launcher's environment, for example
 `DECEPTICON_STARTUP_TIMEOUT_SECONDS=1200 decepticon start`. The default is 600
@@ -527,7 +527,7 @@ backup contains secrets and is written with owner-only permissions.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `LANGGRAPH_PORT` | `2024` | LangGraph API server port |
+| `LANGGRAPH_PORT` | `2024` | Quantum agent API port. The variable keeps its historical name. |
 | `LITELLM_PORT` | `4000` | LiteLLM proxy port |
 | `POSTGRES_PORT` | `5432` | PostgreSQL port |
 

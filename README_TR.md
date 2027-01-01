@@ -282,7 +282,7 @@ Katman tabanlı, kimlik bilgilerini dikkate alan yedekleme zinciri. Hangi kimlik
 
 1. **Decepticon'u Rust'a taşı.** Devam ediyor. Kurulabilir sürüm hâlâ Python CLI aracı ve Compose yığınıdır. Kaynak ağacındaki `main` dalında Compose, Quantum imajını kullanır.
 2. **Ajan çalışma zamanını Quantum Agent'a taşı.** Rust taşımasıyla aynı geçiş, ikinci bir yeniden yazım değil. [v3.0.0 eşdeğerlik kapısı](https://github.com/BitterSecurity/Decepticon/issues/1254) altında izlenir. Yayımlanan `v2.2.2` sürümünde Compose hâlâ Python LangGraph kullanır. [Genel durum panosu](docs/v3-parity.md) tüm kapılar karşılanana kadar açık kalır.
-3. **Masaüstü uygulamasını yayınla.** `clients/desktop` içindeki Tauri çalışma kabuğu Rust `work_server` servisine bağlanır. Kurulum programında yer almaz. Mevcut OSS çalışma zamanı henüz bu kabuktan giriş turlarını yanıtlamaz veya bir çalışmayı yetkilendirmez.
+3. **Masaüstü uygulamasını yayınla.** Masaüstü uygulaması özel olarak geliştiriliyor. Yalnızca kurulum dosyaları yayımlanacak. Rust çalışma servisi açık kaynaklı kalacak.
 4. **Mobil uygulamayı yayınla.** Kamuya açık ağaçta başlanmadı. `clients/mobile` dizini ve mobil deposu yoktur.
 5. **Decepticon ile AutoBot'u birleştir.** İnsan olmayan, yapay zekâ yerlisi bir güvenlik sistemi. Mekanizma sürekli saldırı ve savunma etkileşimidir, tek seferlik bir rapor değil. [AutoBot](https://github.com/BitterSecurity/AutoBot) ayrı bir yayın öncesi projesidir. Quantum sunucusu `autobot` kaydını belirli koşullarda yapar. Gerçek bir modelle doğrulama henüz tamamlanmadı ([#1301](https://github.com/BitterSecurity/Decepticon/issues/1301)).
 

@@ -186,7 +186,7 @@ launcher:
 ##   1. Down + purge volumes (parity with `decepticon remove`)
 ##   2. Build all images from local code (replaces `compose pull` from GHCR)
 ##   3. up -d --no-build --wait --wait-timeout  (identical to launcher Up)
-##   4. Health checks (identical to `decepticon health`)
+##   4. Health checks (identical to `make health`, launcher Compose project)
 ## Use dogfood for the full release flow; use smoke when the compose stack
 ## is the only thing you've changed.
 smoke:
@@ -200,17 +200,17 @@ smoke:
 	$(COMPOSE) --profile cli build
 	@echo ""
 	@echo "[3/5] Starting services (--no-build --wait, OSS launcher flow)..."
-	$(COMPOSE) --profile cli up -d --no-build --wait \
+	$(COMPOSE) -p decepticon --profile cli up -d --no-build --wait \
 		--wait-timeout $${DECEPTICON_STARTUP_TIMEOUT_SECONDS:-600}
 	@echo ""
 	@echo "[4/5] Health checks..."
 	@$(MAKE) -s health
 	@echo ""
 	@echo "[5/5] Teardown (ephemeral smoke credentials are not persisted)..."
-	@$(COMPOSE) $(PROFILES_ALL) down --volumes --remove-orphans 2>/dev/null; true
+	@$(COMPOSE) -p decepticon $(PROFILES_ALL) down --volumes --remove-orphans 2>/dev/null; true
 	@echo ""
 	@echo "=== smoke OK — stack mirrors OSS user state (torn down) ==="
-	@echo "  LangGraph was: http://localhost:$${LANGGRAPH_PORT:-2024}"
+	@echo "  Quantum agent was: http://localhost:$${LANGGRAPH_PORT:-2024}"
 	@echo "  Run dogfood:  make dogfood"
 
 # ── OpenShell gateway (standing compute boundary) ────────────────
@@ -404,12 +404,40 @@ status:
 logs:
 	$(COMPOSE) logs -f $(or $(SVC),langgraph)
 
-## Health checks: Quantum langgraph process + Neo4j.
+## Health checks: Quantum process on the launcher Compose project + Neo4j.
+## Matches `decepticon start`: `-p decepticon --profile cli`. The Compose
+## service name stays `langgraph` because CLI, TUI, MCP, and the launcher
+## still address that client contract.
 health:
-	@$(COMPOSE) exec -T langgraph decepticon-quantum-server healthcheck >/dev/null 2>&1 \
-		&& echo "langgraph: OK" || (echo "langgraph: FAIL" && exit 1)
-	@$(COMPOSE) exec -T neo4j cypher-shell -u neo4j -p "$${NEO4J_PASSWORD:?NEO4J_PASSWORD is required - set it in .env (or export it)}" "RETURN 1 AS ok;" >/dev/null 2>&1 \
-		&& echo "neo4j: OK" || (echo "neo4j: FAIL" && exit 1)
+	@stack="$${DECEPTICON_STACK_NAME:-}"; project="$${DECEPTICON_COMPOSE_PROJECT:-}"; \
+	case "$$stack" in *[!a-z0-9-]* ) echo "invalid DECEPTICON_STACK_NAME: $$stack" >&2; exit 2;; esac; \
+	if [ -z "$$project" ]; then project="decepticon$${stack:+-$$stack}"; fi; \
+	case "$$project" in ""|[!a-z0-9]*|*[!a-z0-9_-]* ) echo "invalid DECEPTICON_COMPOSE_PROJECT: $$project" >&2; exit 2;; esac; \
+	envfile=""; \
+	if [ -n "$${DECEPTICON_HOME:-}" ] && [ -f "$${DECEPTICON_HOME}/.env" ]; then \
+		envfile="$${DECEPTICON_HOME}/.env"; \
+	elif [ -f "$(DOGFOOD_HOME)/.env" ]; then \
+		envfile="$(DOGFOOD_HOME)/.env"; \
+	elif [ -f "$(CURDIR)/.env" ]; then \
+		envfile="$(CURDIR)/.env"; \
+	fi; \
+	compose() { \
+		if [ -n "$$envfile" ]; then \
+			docker compose -p "$$project" --profile cli --env-file "$$envfile" "$$@"; \
+		else \
+			docker compose -p "$$project" --profile cli "$$@"; \
+		fi; \
+	}; \
+	if [ -z "$${NEO4J_PASSWORD:-}" ] && [ -n "$$envfile" ]; then \
+		NEO4J_PASSWORD="$$(sed -n 's/^NEO4J_PASSWORD=//p' "$$envfile" | tail -n 1)"; \
+		NEO4J_PASSWORD="$${NEO4J_PASSWORD%\"}"; \
+		NEO4J_PASSWORD="$${NEO4J_PASSWORD#\"}"; \
+		export NEO4J_PASSWORD; \
+	fi; \
+	compose exec -T langgraph decepticon-quantum-server healthcheck >/dev/null 2>&1 \
+		&& echo "langgraph: OK" || { echo "langgraph: FAIL"; exit 1; }; \
+	compose exec -T neo4j cypher-shell -u neo4j -p "$${NEO4J_PASSWORD:?NEO4J_PASSWORD is required - set it in .env (or export it)}" "RETURN 1 AS ok;" >/dev/null 2>&1 \
+		&& echo "neo4j: OK" || { echo "neo4j: FAIL"; exit 1; }
 
 ## Full teardown: containers + volumes + .dogfood/. Destructive — also
 ## wipes the dogfood .env (API keys) so the next `make dogfood` starts
