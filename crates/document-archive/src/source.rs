@@ -1,12 +1,19 @@
 //! Read committed source objects without replacement or lazy network fetches.
-use std::{io, process::Command};
+use std::{
+    io::{self, Write},
+    process::{Command, Stdio},
+};
+
+fn command() -> Command {
+    let mut command = Command::new("git");
+    command
+        .env("GIT_NO_LAZY_FETCH", "1")
+        .env("GIT_NO_REPLACE_OBJECTS", "1");
+    command
+}
 
 fn git(args: &[&str]) -> io::Result<Vec<u8>> {
-    let output = Command::new("git")
-        .env("GIT_NO_LAZY_FETCH", "1")
-        .env("GIT_NO_REPLACE_OBJECTS", "1")
-        .args(args)
-        .output()?;
+    let output = command().args(args).output()?;
     if !output.status.success() {
         return Err(io::Error::other("cannot read committed source"));
     }
@@ -35,7 +42,8 @@ pub(super) fn inventory(revision: &str) -> io::Result<Vec<u8>> {
         "-z",
         "--no-relative",
         "--no-commit-id",
-        "--name-only",
+        "--raw",
+        "--no-abbrev",
         "--no-renames",
         "--ignore-submodules=none",
         &empty,
@@ -49,5 +57,19 @@ pub(super) fn tree(revision: &str) -> io::Result<Vec<u8>> {
 }
 
 pub(super) fn blob(oid: &str) -> io::Result<Vec<u8>> {
-    git(&["cat-file", "blob", oid])
+    let body = git(&["cat-file", "blob", oid])?;
+    // Check the exact bytes read, including empty blobs. No -w or path filters.
+    let mut child = command()
+        .args(["hash-object", "--stdin", "--no-filters"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let sent = child.stdin.take().unwrap().write_all(&body);
+    let output = child.wait_with_output()?;
+    sent?;
+    if !output.status.success() || output.stdout.strip_suffix(b"\n") != Some(oid.as_bytes()) {
+        return Err(io::Error::other("source blob mismatch"));
+    }
+    Ok(body)
 }

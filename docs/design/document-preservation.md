@@ -38,6 +38,12 @@ objects. Both commands require a successful psql exit and an exact post-commit
 receipt for the checked revision and document count. Missing or unexpected
 output means the result is unconfirmed. After a lost connection, verify the
 same revision before drawing conclusions about whether it was stored.
+The client compares paths, modes and full object IDs from two Git listings.
+It checks the bytes read for each blob with `git hash-object --stdin`
+before staging them. This requires a trusted Git executable and object store.
+It detects inconsistent reads without writing Git objects or running content
+filters. It does not authenticate the repository or its authors.
+
 Use a trusted psql executable. The receipt is not a signature. A mismatch requires investigation and recovery from a trusted copy.
 Preserve the Git repository separately for commit history and licensing.
 Archive data is unencrypted at the application layer. Apply storage access,
