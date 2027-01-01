@@ -16,6 +16,7 @@ Keep proposed and unmerged changes out of released sections.
 ## [Unreleased]
 
 - Proposed recovering truncated artifact snapshots and merging independent shared-workspace registries on the Python 2.2.x path ([PR #2317](https://github.com/BitterSecurity/Decepticon/pull/2317)).
+- Proposed rejecting overlapping document and redirect paths before a shared save can overwrite files ([PR #2330](https://github.com/BitterSecurity/Decepticon/pull/2330)).
 - Proposed keeping cancellation error bodies out of the terminal and clarifying that background activity may continue ([PR #2306](https://github.com/BitterSecurity/Decepticon/pull/2306)).
 
 - Proposed distinguishing a rollback request from a local-only stop in the CLI ([#2286](https://github.com/BitterSecurity/Decepticon/pull/2286)).
