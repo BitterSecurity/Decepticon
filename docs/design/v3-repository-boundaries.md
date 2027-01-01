@@ -13,7 +13,7 @@ source tree or a completed runtime cutover. The v3 parity and upgrade gates in
 | `runtime/quantum-agent` | One large Decepticon Rust crate: graphs, Work state, adapters, API handlers and multiple binaries; consumes pinned external QuantumAgent crates |
 | `runtime/python-checkpoint-migrate` | Independent stopped v2.2.2 to Quantum converter and receipt verifier |
 | `sandbox/tools/web`, `sandbox/tools/scanner` | Sandbox-side Rust tools |
-| `clients/launcher`, `clients/tui`, `clients/desktop` | Go host launcher, TypeScript TUI and desktop client |
+| `clients/launcher`, `clients/tui` | Go host launcher and TypeScript TUI. The desktop app is maintained privately. |
 | `containers`, `docker-compose*.yml` | Image builds and service topology |
 
 The source Compose already selects the Rust server for its historical
@@ -52,7 +52,6 @@ sandbox/
 clients/
   launcher/                      # host command, installer state and Docker control
   tui/                           # interactive client
-  desktop/                       # desktop client
 packages/
   decepticon*/                   # existing Python product, sandbox and SDK
 containers/                      # image definitions, not product logic

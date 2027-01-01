@@ -49,7 +49,7 @@ Business processes use `WORKFLOW.md` under the framework workflow catalog.
 | `runtime/quantum-agent/` | Quantum Agent server, `work_server`, and MCP binary |
 | `clients/launcher/` | Installed Go launcher |
 | `clients/tui/` | Interactive Ink terminal UI |
-| `clients/desktop/` | Tauri work shell; not in the OSS installer |
+| Desktop (separate private repository) | Public distribution is limited to installers |
 | `clients/shared/` | Shared client libraries |
 | `skills/` | External coding-agent wrapper skills; separate from runtime Skillogy knowledge |
 | `benchmark/` | Benchmarks, including the canonical `benchmark.terminal_bench` adapter |

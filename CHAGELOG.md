@@ -53,6 +53,7 @@ dated version section and add a comparison link.
 - Merged dark-terminal theming for the launcher engagement picker forms ([PR #2206](https://github.com/BitterSecurity/Decepticon/pull/2206); [issue #1998](https://github.com/BitterSecurity/Decepticon/issues/1998)).
 - Merged recapture of the three site preview screenshots so the fictional sample target uses the reserved `.example` domain ([PR #2245](https://github.com/BitterSecurity/Decepticon/pull/2245)).
 - Merged correction of the README and three guides: published `v2.2.2` includes the optional web dashboard started with `/web`, while current `main` has removed it ([PR #2244](https://github.com/BitterSecurity/Decepticon/pull/2244)).
+- Proposed moving desktop source and packaging to a private workspace while retaining the public work service ([PR #2243](https://github.com/BitterSecurity/Decepticon/pull/2243)).
 - The telemetry gateway accepts `llm.error` events, which carry a model id and a coarse failure category but no error text. The gateway must be deployed before the first client release that sends them ([PR #2239](https://github.com/BitterSecurity/Decepticon/pull/2239)).
 - Merged updating ws to 8.23.4 in the client and telemetry gateway locks to address two denial-of-service advisories ([PR #2235](https://github.com/BitterSecurity/Decepticon/pull/2235)).
 - Merged one-page README artwork in English, Korean and Turkish, with visible install commands and the detailed sections in labelled folds ([PR #2234](https://github.com/BitterSecurity/Decepticon/pull/2234)).

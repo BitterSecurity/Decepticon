@@ -86,14 +86,20 @@ approval. A merge alone does not declare a deployment or a release.
 
 | Item | Decision |
 |---|---|
-| Product scope | Decepticon OSS backend orchestration, selected embedded engines and retained domain tools, their execution, packaging, and data boundaries, and the CLI, TUI, and Tauri desktop that use the same contract. |
+| Product scope | Decepticon OSS backend orchestration, selected embedded engines and retained domain tools, their execution, packaging, and data boundaries, and the CLI and TUI. The private desktop client uses the same public contract. |
 | Clients | The CLI, TUI, MCP, skills, and desktop retain their own implementation stacks and consume the same state, event, and error contract on the Rust backend and Quantum Agent. This migration changes clients only as needed for backend connection and existing behavior. New desktop features follow the verified release candidate. |
 | Runtime target | The Quantum Agent is the single owner of agent execution. Rust is the default path for product execution. |
 | Work priority | Complete the Rust orchestration boundary and single-runtime switch to the Quantum Agent first. Keep domain tools in Python when their admitted interface preserves behavior and a Rust port is not justified. Then record the memory, CPU, disk, elapsed time, idle memory, and idle CPU comparison at the product level and disclose it. Those numbers are not a pass gate. |
 | Data policy | Optional compatibility: preserve the originals and keep existing records readable. Resume is supported only for verified combinations. |
 | Verification inputs | Isolated synthetic data and approved test environments. Personal records and credentials are never placed in public evidence. |
 
-The desktop is an independent Tauri + Rust native app. Its base screen structure
+The desktop is an independent Tauri + Rust native app. Desktop source, native
+packaging and preview builds stay in the private workspace. Only reviewed
+installers are intended for public distribution. The Rust Work service and
+client contracts remain open source. Previously published code retains its
+existing licenses.
+
+The desktop’s base screen structure
 and interactions reproduce a general-purpose assistant desktop experience, and
 its Decepticon-specific capabilities bring over the engagement progress,
 findings, and Browser / Terminal / Ghidra / BloodHound observation surfaces.
