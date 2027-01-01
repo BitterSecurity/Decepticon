@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed updating eight public cost estimates from the January 1 LiteLLM snapshot and flagging the Codestral deprecation date for review ([PR #2374](https://github.com/BitterSecurity/Decepticon/pull/2374)).
 - Proposed keeping database diagnostics containing private document data out of archive client output ([PR #2368](https://github.com/BitterSecurity/Decepticon/pull/2368)).
 - Changelog sync review for archive confirmation, telemetry tooling and completed run migration ([PR #2367](https://github.com/BitterSecurity/Decepticon/pull/2367)).
 - Merged a requirement for a matching post-commit receipt before reporting a verified document archive ([PR #2365](https://github.com/BitterSecurity/Decepticon/pull/2365)).
