@@ -256,6 +256,7 @@ dated version section and add a comparison link.
 - fix\(telemetry\): mask uppercase and bracket URLs before the fail-closed scan ([PR #2022](https://github.com/BitterSecurity/Decepticon/pull/2022)).
 - docs: match remaining free-file guides to live main 0fc3de26 ([PR #2024](https://github.com/BitterSecurity/Decepticon/pull/2024)).
 - fix\(desktop\): match habitat, Geist, and toolbar chrome ([PR #2019](https://github.com/BitterSecurity/Decepticon/pull/2019)).
+- Proposed clearer uninstall notices distinguishing workspace files from database volumes ([PR #2381](https://github.com/BitterSecurity/Decepticon/pull/2381)).
 - fix\(launcher\): pin remove confirm forms to FormTheme ([PR #2021](https://github.com/BitterSecurity/Decepticon/pull/2021)).
 - Merged clarification of deletion requests for telemetry events captured without a PostHog profile ([PR #2175](https://github.com/BitterSecurity/Decepticon/pull/2175)).
 - docs\(telemetry\): publish retention from live code ([PR #2020](https://github.com/BitterSecurity/Decepticon/pull/2020)).
