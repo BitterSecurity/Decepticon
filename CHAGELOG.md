@@ -61,6 +61,7 @@ dated version section and add a comparison link.
 - Merged managing Blue sensors from the host and using HTTP for terminal status ([PR #2293](https://github.com/BitterSecurity/Decepticon/pull/2293)).
 - Merged comparing release image names across build matrices, candidate records and the stable channel, and correcting the OpenShell gateway inventory in the release checklist ([PR #2254](https://github.com/BitterSecurity/Decepticon/pull/2254)).
 - Merged counting Python telemetry export failures locally without logging private exception messages ([PR #2280](https://github.com/BitterSecurity/Decepticon/pull/2280)).
+- Proposed removing the host daemon socket and Docker clients from the CLI service ([PR #2292](https://github.com/BitterSecurity/Decepticon/pull/2292)).
 - Merged rejecting conflicting or discarded scope exclusions before either saved copy can change ([PR #2287](https://github.com/BitterSecurity/Decepticon/pull/2287)).
 - Merged rejecting stale registry replacements before altering published files ([PR #2297](https://github.com/BitterSecurity/Decepticon/pull/2297)).
 - Merged serving the OpenShell gateway over TLS with client-certificate authentication, handing the client bundle to the server only, and removing the `DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED` opt-in ([PR #2246](https://github.com/BitterSecurity/Decepticon/pull/2246); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).

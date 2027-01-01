@@ -779,15 +779,7 @@ services:
     container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-cli
     stdin_open: true
     tty: true
-    # `/blue` slash command: the CLI shells out to `docker compose` for the
-    # local Blue sensor against the host docker daemon. To do that it
-    # needs (a) the docker.sock so commands reach the host daemon and
-    # (b) the on-host Decepticon home mounted at a known in-container path
-    # so `--env-file` resolves.
-    #
-    # OSS scope: user == host owner. Multi-tenant deployments never
-    # expose the docker socket to a tenant CLI — those deployments
-    # override this service's volumes via a compose overlay.
+    # Blue telemetry uses HTTP. Manage sensors from the trusted host.
     environment:
       - DECEPTICON_RUNTIME_ENGAGEMENT=${DECEPTICON_RUNTIME_ENGAGEMENT:-}
       - DECEPTICON_RUNTIME_USER=${DECEPTICON_RUNTIME_USER:-10001:10001}
@@ -809,14 +801,11 @@ services:
       - DECEPTICON_COMPOSE_ENV_FILE=/decepticon-home/.env
       - DECEPTICON_COMPOSE_PROJECT=decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
       - ${DECEPTICON_HOME:-~/.decepticon}:/decepticon-home
       - ${DECEPTICON_ENGAGEMENT_WORKSPACE:-${DECEPTICON_HOME:-~/.decepticon}/workspace}:/workspace
     # Do NOT override WORKDIR — the cli image's entrypoint is
     # `node dist/index.js` resolved relative to /app (set by
-    # containers/cli.Dockerfile). The slash command resolves the
-    # compose project via the DECEPTICON_COMPOSE_FILE / _ENV_FILE
-    # env vars above, so working_dir on this container is irrelevant.
+    # containers/cli.Dockerfile).
     depends_on:
       langgraph:
         condition: service_healthy

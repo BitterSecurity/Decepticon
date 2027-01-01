@@ -143,7 +143,7 @@ The chains that matter, ranked by realistic damage:
 
 4. **Plugin entry-point poisoning.** Operator runs `pip install decepticon-plugin-foo` from a typosquat. Bundle's `__init__.py` exfiltrates `.env` at agent startup. **Not closed by bundle activation filtering**: installed Python entry-point code can execute during loading, and unlabelled contributions can be always-load. Treat plugin installation as trusted code; signed-bundle verification remains separate.
 
-5. **Prompt-injection-driven RCE via docker socket.** The old `DockerSandbox` transport mounted `/var/run/docker.sock` into the agent container. Any agent-controlled command could escape to the host. Source Compose gives the `langgraph` service no Docker socket. The operator CLI container still mounts the host Docker socket for service control.
+5. **Prompt-injection-driven RCE via docker socket.** The old `DockerSandbox` transport mounted `/var/run/docker.sock` into the agent container. Any agent-controlled command could escape to the host. Source Compose gives the `langgraph` service no Docker socket. The operator CLI also has no compute socket. Only the OpenShell gateway receives it. Local overlays that restore a socket grant host-level privileges.
 
 ## Future hardening
 
