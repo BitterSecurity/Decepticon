@@ -26,7 +26,7 @@ const PY_SPACE: &str = r"[\s\x1c-\x1f]";
 
 static ASAN_SUMMARY: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&format!(
-        r"(?s)AddressSanitizer:{PY_SPACE}+(?P<kind>[\w\-]+).*?\n(?P<summary>SUMMARY:.*)"
+        r"(?s)AddressSanitizer:{PY_SPACE}+(?P<kind>[\p{{L}}\p{{N}}_\-]+).*?\n(?P<summary>SUMMARY:.*)"
     ))
     .expect("asan regex")
 });
@@ -71,6 +71,14 @@ fn first_line(text: &str) -> &str {
     ])
     .next()
     .unwrap_or_default()
+}
+
+fn python_isspace(ch: char) -> bool {
+    ch.is_whitespace() || matches!(ch, '\u{001c}'..='\u{001f}')
+}
+
+fn python_strip(text: &str) -> &str {
+    text.trim_matches(python_isspace)
 }
 
 const ND_ZEROS: &[u32] = &[
@@ -138,7 +146,7 @@ fn stack_frames(log: &str) -> Vec<String> {
     STACK_FRAME
         .captures_iter(log)
         .take(MAX_STACK_FRAMES)
-        .map(|found| found["frame"].trim().to_owned())
+        .map(|found| python_strip(&found["frame"]).to_owned())
         .collect()
 }
 
@@ -149,7 +157,7 @@ fn parse_asan(log: &str) -> Result<Option<Crash>, Fail> {
         return Ok(Some(Crash {
             sanitizer: "ASan",
             severity: severity_for(&kind),
-            summary: first_line(found["summary"].trim()).to_owned(),
+            summary: first_line(python_strip(&found["summary"])).to_owned(),
             stack: stack_frames(log),
             file: location.as_ref().map(|(file, _)| file.clone()),
             line: location.map(|(_, line)| line),
@@ -332,7 +340,7 @@ fn tool_with_graph(graph: Arc<dyn EnrichmentGraph>) -> ToolRef {
                 "log": {"type": "string"},
                 "engine": {"type": "string"}
             },
-            "required": ["log", "engine"]
+            "required": []
         }),
         move |args, runtime: ToolRuntime| {
             let graph = graph.clone();
@@ -358,12 +366,15 @@ mod tests {
     use std::sync::Arc;
 
     use quantum_agent_harness::backends::Fut;
-    use quantum_agent_harness::prelude::{BackendRef, StateBackend};
+    use quantum_agent_harness::prelude::{
+        BackendRef, GenericFakeChatModel, ModelInfo, StateBackend, messages,
+    };
     use serde_json::json;
 
     use super::*;
     use crate::research::kg_compat::FakeEnrichmentGraph;
     use crate::roles;
+    use crate::{AgentBuild, build_agent};
 
     const SYMBOLIC_LOG: &str = "=================================================================\n==12345==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x...\nREAD of size 4 at 0x... thread T0\n    #0 0x... in parse_frame src/codec.c:42\n    #1 0x... in main src/main.c:10\nSUMMARY: AddressSanitizer: heap-buffer-overflow src/codec.c:42 in parse_frame\n";
     const HEX_LOG: &str = "==1234==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x602000000010\nREAD of size 4 at 0x602000000010 thread T0\n    #0 0x4f1234 in parse_http /src/parser.c:42:18\n    #1 0x4f5678 in main /src/main.c:10:5\nSUMMARY: AddressSanitizer: heap-buffer-overflow /src/parser.c:42:18 in parse_http";
@@ -544,6 +555,17 @@ mod tests {
         assert_eq!(arabic.line.as_deref(), Some("42"));
         let us = crash("AddressSanitizer:\u{001f}heap-use-after-free\nSUMMARY: z");
         assert_eq!(us.kind, "heap-use-after-free");
+        let numeric = crash("AddressSanitizer: heap²-overflow\nSUMMARY: x");
+        assert_eq!(numeric.kind, "heap²-overflow");
+        let combining = crash("AddressSanitizer: heap\u{0301}-overflow\nSUMMARY: x");
+        assert_eq!(combining.kind, "heap");
+        let stripped = crash(
+            "==1==ERROR: AddressSanitizer: heap-buffer-overflow\nSUMMARY: AddressSanitizer: heap-buffer-overflow\u{001f}",
+        );
+        assert_eq!(
+            stripped.summary,
+            "SUMMARY: AddressSanitizer: heap-buffer-overflow"
+        );
     }
 
     #[test]
@@ -666,7 +688,7 @@ mod tests {
     #[test]
     fn tool_name_schema_and_unattached_roles() {
         assert_eq!(tool().name(), TOOL);
-        assert_eq!(tool().args_schema()["required"], json!(["log", "engine"]));
+        assert_eq!(tool().args_schema()["required"], json!([]));
         let roster: Value =
             serde_json::from_str(include_str!("../../role_roster.json")).expect("roster");
         let names: Vec<_> = roster["specs"]
@@ -688,6 +710,47 @@ mod tests {
                     "{role} attached {TOOL}"
                 );
             }
+        }
+    }
+
+    #[tokio::test]
+    async fn missing_log_invoke_reaches_python_validation() {
+        let graph = build_agent(AgentBuild {
+            model: Arc::new(GenericFakeChatModel::new([
+                messages::ai(
+                    "",
+                    None,
+                    &[messages::ToolCall::new(
+                        TOOL,
+                        json!({"engine": "libfuzzer"}),
+                        "crash-1",
+                    )],
+                ),
+                json!("Recorded."),
+            ])),
+            role: "analyst".into(),
+            system_prompt: "Record the crash.".into(),
+            backend: Arc::new(StateBackend) as BackendRef,
+            subagents: vec![],
+            tools: vec![tool_with_graph(Arc::new(FakeEnrichmentGraph::default()))],
+            model_info: ModelInfo::default(),
+            step_budget: None,
+            budget: None,
+            sandbox_notification: None,
+            model_override: None,
+            run_controls: None,
+        })
+        .expect("graph");
+        match Arc::new(graph)
+            .invoke(json!({"messages":[{"role":"user","content":"Record it"}]}))
+            .await
+        {
+            Err(Fail::Py(kind, message)) => {
+                assert_eq!(kind, "ValidationError");
+                assert!(message.contains("log\n  Field required"), "{message}");
+                assert!(!message.contains("Expected a required field"), "{message}");
+            }
+            other => panic!("expected ValidationError, got {other:?}"),
         }
     }
 }
