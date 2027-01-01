@@ -17,11 +17,12 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed stricter offline checkpoint inspection. Partial inventories require a recognized shard, and both catalogs and migration use the same seven-file manifest ([PR #2407](https://github.com/BitterSecurity/Decepticon/pull/2407)).
+- Changelog sync review for offline manifest validation and Cargo lockfile checks ([PR #2410](https://github.com/BitterSecurity/Decepticon/pull/2410)).
+- Merged stricter offline checkpoint inspection. Partial inventories require a recognized shard, and both catalogs and migration use the same seven-file manifest ([PR #2407](https://github.com/BitterSecurity/Decepticon/pull/2407)).
 - Changelog sync review for calendar validation and release records ([PR #2406](https://github.com/BitterSecurity/Decepticon/pull/2406)).
 - Added a workflow to repair the missing Skillogy SBOM for v3.0.0 ([PR #2405](https://github.com/BitterSecurity/Decepticon/pull/2405)).
 - Recorded the v3.0.0 release and version metadata ([PR #2404](https://github.com/BitterSecurity/Decepticon/pull/2404)).
-- Proposed offline Cargo lockfile checks for missing, duplicated and mismatched workspace packages ([PR #2408](https://github.com/BitterSecurity/Decepticon/pull/2408)).
+- Merged offline Cargo lockfile checks for missing, duplicated and mismatched workspace packages ([PR #2408](https://github.com/BitterSecurity/Decepticon/pull/2408)).
 - Merged validation of legacy Python calendar fields and preservation of precise UTC offsets. Catalog timestamps requiring RFC 3339 reject sub-minute offsets instead of silently rounding them ([PR #2403](https://github.com/BitterSecurity/Decepticon/pull/2403)).
 - Changelog sync review for archive consistency and TUI tests ([PR #2402](https://github.com/BitterSecurity/Decepticon/pull/2402)).
 - Merged the TUI test dependency update to @testing-library/react 16.3.3 to avoid nested act calls during event dispatch. No runtime change or migration is required ([PR #2400](https://github.com/BitterSecurity/Decepticon/pull/2400)).
