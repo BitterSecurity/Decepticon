@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed requiring a matching post-commit receipt before reporting a verified document archive ([PR #2365](https://github.com/BitterSecurity/Decepticon/pull/2365)).
 - Changelog sync review for repository layout, contributor documentation, storage and launcher protections ([PR #2364](https://github.com/BitterSecurity/Decepticon/pull/2364)).
 - Legacy branch record only. The host authorization change in [PR #2320](https://github.com/BitterSecurity/Decepticon/pull/2320) merged into `release/2.2.x`. The v3 launcher change is recorded separately below.
 - Merged private launcher directory protections and terminal selection contrast tests ([PR #2362](https://github.com/BitterSecurity/Decepticon/pull/2362)).

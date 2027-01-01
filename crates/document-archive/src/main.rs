@@ -80,13 +80,14 @@ fn main() -> io::Result<()> {
     let mut child = Command::new("psql")
         .args([
             "-X",
-            "-q",
+            "-qAt",
             "-w",
             "-v",
             "ON_ERROR_STOP=1",
             "-v",
             &format!("revision={revision}"),
         ])
+        .stdout(Stdio::piped())
         .stdin(Stdio::piped())
         .spawn()?;
     let result = snapshot(
@@ -94,10 +95,14 @@ fn main() -> io::Result<()> {
         revision,
         store,
     );
-    let status = child.wait()?;
+    let output = child.wait_with_output()?;
     let count = result?;
-    if !status.success() {
+    let expected = format!("archive-ok:{revision}:{count}\n");
+    if !output.status.success() {
         return Err(io::Error::other("archive transaction failed"));
+    }
+    if output.stdout != expected.as_bytes() {
+        return Err(io::Error::other("archive result unconfirmed"));
     }
     println!("Verified {count} originals at {revision}");
     Ok(())

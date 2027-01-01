@@ -11,4 +11,10 @@ SELECT (SELECT document_count FROM document_archive.snapshots WHERE revision = :
            OR dst.body IS DISTINCT FROM decode(src.body, 'hex')
            OR dst.digest IS DISTINCT FROM sha256(dst.body)
     );
+-- Capture only a validated snapshot. Emit the receipt after COMMIT succeeds.
+SELECT 'archive-ok:' || revision || ':' || document_count AS receipt
+FROM document_archive.snapshots
+WHERE revision = :'revision' AND EXISTS (SELECT FROM pg_temp.verified WHERE ok)
+\gset
 COMMIT;
+SELECT :'receipt';
