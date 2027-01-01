@@ -167,6 +167,9 @@ services:
       - GROK_AUTH_PATH=/run/decepticon/grok.auth.json
       - HOME=/tmp/decepticon-home
       - DECEPTICON_LITELLM_USER=${DECEPTICON_LITELLM_USER:-10001:10001}
+      # An engagement can populate public before Prisma's first migration.
+      # Baseline files must be writable after the proxy drops privileges.
+      - LITELLM_MIGRATION_DIR=/tmp/litellm-migrations
       - DATABASE_URL=postgresql://decepticon:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}@postgres:5432/litellm
     depends_on:
       postgres:

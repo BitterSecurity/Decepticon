@@ -25,6 +25,7 @@ Module import has no side effects.
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 import httpx
@@ -36,20 +37,51 @@ import httpx
 _CONNECT_RETRIES = 3
 
 
+def _default_transport(transport: Any, trust_env: bool, async_mode: bool) -> Any:
+    if transport is not None:
+        return transport
+    # httpx's environment proxy discovery is bypassed when a custom transport
+    # is supplied. Keep its default transport in proxy environments so OAuth
+    # requests can leave corporate networks and isolated Docker runtimes.
+    if trust_env and any(
+        os.environ.get(name)
+        for name in (
+            "HTTP_PROXY",
+            "HTTPS_PROXY",
+            "ALL_PROXY",
+            "http_proxy",
+            "https_proxy",
+            "all_proxy",
+        )
+    ):
+        return None
+    if async_mode:
+        return httpx.AsyncHTTPTransport(retries=_CONNECT_RETRIES)
+    return httpx.HTTPTransport(retries=_CONNECT_RETRIES)
+
+
 def sync_client(**kwargs: Any) -> httpx.Client:
     """Construct an ``httpx.Client`` with connect-retry resilience.
 
     Caller-supplied ``transport`` overrides the default retrying transport.
     All other kwargs are forwarded to ``httpx.Client`` verbatim.
     """
-    transport = kwargs.pop("transport", None) or httpx.HTTPTransport(retries=_CONNECT_RETRIES)
-    return httpx.Client(transport=transport, **kwargs)
+    transport = _default_transport(
+        kwargs.pop("transport", None), kwargs.get("trust_env", True), False
+    )
+    if transport is not None:
+        kwargs["transport"] = transport
+    return httpx.Client(**kwargs)
 
 
 def async_client(**kwargs: Any) -> httpx.AsyncClient:
     """Construct an ``httpx.AsyncClient`` with connect-retry resilience."""
-    transport = kwargs.pop("transport", None) or httpx.AsyncHTTPTransport(retries=_CONNECT_RETRIES)
-    return httpx.AsyncClient(transport=transport, **kwargs)
+    transport = _default_transport(
+        kwargs.pop("transport", None), kwargs.get("trust_env", True), True
+    )
+    if transport is not None:
+        kwargs["transport"] = transport
+    return httpx.AsyncClient(**kwargs)
 
 
 def post(url: str, **kwargs: Any) -> httpx.Response:

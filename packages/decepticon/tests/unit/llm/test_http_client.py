@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import httpx
@@ -109,3 +111,46 @@ class TestDropInShape:
 
         assert captured[0].headers["x-token"] == "abc"
         assert captured[0].content == b"raw-bytes"
+
+
+@pytest.fixture
+def local_http_proxy():
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"through-proxy")
+
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}"
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()
+
+
+def test_sync_client_honors_environment_proxy(monkeypatch, local_http_proxy):
+    monkeypatch.setenv("HTTP_PROXY", local_http_proxy)
+    monkeypatch.setenv("http_proxy", local_http_proxy)
+    monkeypatch.setenv("NO_PROXY", "")
+    monkeypatch.setenv("no_proxy", "")
+    with sync_client(timeout=3) as client:
+        response = client.get("http://unresolvable.invalid/proxy-check")
+    assert response.text == "through-proxy"
+
+
+@pytest.mark.asyncio
+async def test_async_client_honors_environment_proxy(monkeypatch, local_http_proxy):
+    monkeypatch.setenv("HTTP_PROXY", local_http_proxy)
+    monkeypatch.setenv("http_proxy", local_http_proxy)
+    monkeypatch.setenv("NO_PROXY", "")
+    monkeypatch.setenv("no_proxy", "")
+    async with async_client(timeout=3) as client:
+        response = await client.get("http://unresolvable.invalid/proxy-check")
+    assert response.text == "through-proxy"
