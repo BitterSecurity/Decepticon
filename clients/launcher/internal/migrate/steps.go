@@ -113,8 +113,9 @@ const TelemetryConsentBlurb = "" +
 	"Identifiers are masked (10.0.0.5 -> <HOST_1>, acme.com -> <DOMAIN_1>).\n" +
 	"Masking is best-effort: recognized identifiers become placeholders,\n" +
 	"a step that still looks like an identifier is dropped, and other\n" +
-	"names or details in free text can remain. Your IP is dropped at the\n" +
-	"gateway.\n\n" +
+	"names or details in free text can remain.\n\n" +
+	"With the default endpoint, telemetry goes through BitterSecurity's\n" +
+	"Cloudflare Worker to its PostHog project. The Worker drops your IP.\n\n" +
 	"The code sets no retention period for events or training exports.\n" +
 	"Turning sharing off does not delete data already sent. See TELEMETRY.md.\n\n" +
 	"Choose No to set DECEPTICON_TELEMETRY=off. To stop sharing later,\n" +
