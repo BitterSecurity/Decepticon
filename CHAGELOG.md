@@ -25,6 +25,7 @@ dated version section and add a comparison link.
 - Changelog sync review for the document archive ([PR #2359](https://github.com/BitterSecurity/Decepticon/pull/2359)).
 - Merged an offline Rust archive for committed Markdown originals with PostgreSQL restore and integrity checks ([PR #2353](https://github.com/BitterSecurity/Decepticon/pull/2353)).
 - Changelog sync review for the PostgreSQL restore drill ([PR #2351](https://github.com/BitterSecurity/Decepticon/pull/2351)).
+- Proposed updating the telemetry gateway development toolchain to TypeScript 7, Vitest 5.1 and current Cloudflare tooling ([PR #2366](https://github.com/BitterSecurity/Decepticon/pull/2366)).
 - Merged a local PostgreSQL restore drill for committed Markdown source bytes ([PR #2350](https://github.com/BitterSecurity/Decepticon/pull/2350)).
 - Changelog sync review for v3 startup and public dependency checks ([PR #2349](https://github.com/BitterSecurity/Decepticon/pull/2349)).
 - Proposed migrating completed v2.2.2 runs and their retry claim counts into v3, with preflight rejection for active or unrecognized run state ([PR #2361](https://github.com/BitterSecurity/Decepticon/pull/2361)).
