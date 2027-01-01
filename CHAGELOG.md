@@ -15,7 +15,7 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
-- Proposed surfacing Claude Code OAuth refusals as a content filter on 2.2.x ([PR #2327](https://github.com/BitterSecurity/Decepticon/pull/2327)), backported from #1822. Anthropic `stop_reason: refusal` previously became `finish_reason: stop` with empty content, so the CLI reported that the cause was unknown. Map refusal to `content_filter` and keep `stop_details` so the CLI can say the provider reported a content filter. No automatic retry, provider switch, or safeguard bypass.
+- Proposed surfacing Claude Code OAuth refusals as a content filter on 2.2.x ([PR #2327](https://github.com/BitterSecurity/Decepticon/pull/2327)), backported from #1822. Anthropic `stop_reason: refusal` previously became `finish_reason: stop` with empty content, so the CLI reported that the cause was unknown. Map refusal to `content_filter` and keep `stop_details` so the CLI can say the provider reported a content filter. No automatic retry, provider switch, or safeguard bypass. Discard pending calls on refusal or incomplete streams.
 
 - Proposed keeping cancellation error bodies out of the terminal and clarifying that background activity may continue ([PR #2306](https://github.com/BitterSecurity/Decepticon/pull/2306)).
 
