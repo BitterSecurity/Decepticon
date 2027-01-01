@@ -54,8 +54,10 @@ from pydantic import BaseModel
 from decepticon.graph_registry import _BUNDLE_TO_GRAPHS  # private, but stable: bundle->graphs map
 from decepticon.server.desktop_settings import router as desktop_settings_router
 from decepticon.server.operator_contracts import router as operator_contract_router
+from decepticon.server.runtime_cancel import install as install_runtime_cancel
 
 logger = logging.getLogger(__name__)
+install_runtime_cancel()
 
 
 # ── Wire models ──────────────────────────────────────────────────────────────

@@ -48,9 +48,7 @@ async def test_listener_accepts_cancel_after_idle_timeout(
 
     queue: asyncio.Queue[_ControlMessage] = asyncio.Queue()
     done = ValueEvent()
-    task = asyncio.create_task(
-        ops.listen_for_cancellation(queue, uuid4(), uuid4(), done)
-    )
+    task = asyncio.create_task(ops.listen_for_cancellation(queue, uuid4(), uuid4(), done))
     try:
         await asyncio.sleep(0.15)
         monkeypatch.setattr(asyncio, "wait_for", real_wait_for)

@@ -24,9 +24,7 @@ import pytest
 pytestmark = [pytest.mark.integration, pytest.mark.slow]
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
-PLUGINS_API = (
-    REPO_ROOT / "packages" / "decepticon" / "decepticon" / "server" / "plugins_api.py"
-)
+PLUGINS_API = REPO_ROOT / "packages" / "decepticon" / "decepticon" / "server" / "plugins_api.py"
 DECEPTICON_ROOT = REPO_ROOT / "packages" / "decepticon"
 TICKS = 200
 DELAY = 0.05
@@ -134,9 +132,7 @@ class LangGraphServer:
         env["ISSUE_2272_COUNTER"] = str(self.counter)
         env["ISSUE_2272_TICKS"] = str(TICKS)
         env["ISSUE_2272_DELAY"] = str(DELAY)
-        env["PYTHONPATH"] = os.pathsep.join(
-            [str(DECEPTICON_ROOT), env.get("PYTHONPATH", "")]
-        )
+        env["PYTHONPATH"] = os.pathsep.join([str(DECEPTICON_ROOT), env.get("PYTHONPATH", "")])
         env.update(self.extra_env)
         log_path = self.directory / "langgraph.log"
         self.log_file = log_path.open("w", encoding="utf-8")
@@ -178,7 +174,9 @@ class LangGraphServer:
                 return
             time.sleep(0.2)
         self.log_file.flush()
-        raise AssertionError(f"langgraph did not become healthy: {log_path.read_text(encoding='utf-8')}")
+        raise AssertionError(
+            f"langgraph did not become healthy: {log_path.read_text(encoding='utf-8')}"
+        )
 
     def stop(self, sig: signal.Signals = signal.SIGTERM) -> None:
         if self.process is None:
@@ -244,9 +242,7 @@ def test_sync_timeout_freezes_independent_counter(tmp_path: Path) -> None:
         deadline = time.time() + 15
         run_status = None
         while time.time() < deadline:
-            status, run = _http(
-                "GET", f"{server.base}/threads/{thread_id}/runs/{run_id}"
-            )
+            status, run = _http("GET", f"{server.base}/threads/{thread_id}/runs/{run_id}")
             if status == 200 and isinstance(run, dict):
                 run_status = run.get("status")
                 if run_status == "timeout":
@@ -283,9 +279,7 @@ def test_restart_does_not_resume_cancelled_sync_work(tmp_path: Path) -> None:
     try:
         time.sleep(2.0)
         after = _read_counter(restarted.counter)
-        run_http, _ = _http(
-            "GET", f"{restarted.base}/threads/{thread_id}/runs/{run_id}"
-        )
+        run_http, _ = _http("GET", f"{restarted.base}/threads/{thread_id}/runs/{run_id}")
         assert before_restart == ack, (
             f"sync cancel leftover continued before restart: {ack} -> {before_restart}"
         )
