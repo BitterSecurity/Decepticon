@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"bytes"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"os/exec"
@@ -71,21 +73,28 @@ func probeOpsSocketBind(socketPath string) error {
 	if image == "" {
 		return nil
 	}
-	name := fmt.Sprintf("decepticon-ops-sock-probe-%d", os.Getpid())
-	if rmOut, rmErr := exec.Command("docker", "rm", "-f", name).CombinedOutput(); rmErr != nil && !strings.Contains(string(rmOut), "No such container") {
-		return fmt.Errorf("remove leftover ops socket probe container: %s", strings.TrimSpace(string(rmOut)))
-	}
-	out, err := exec.Command(
-		"docker", "create", "--pull", "never", "--name", name,
-		"-v", socketPath+":/var/run/decepticon-ops.sock",
-		image,
-	).CombinedOutput()
-	rmOut, rmErr := exec.Command("docker", "rm", "-f", name).CombinedOutput()
+	// Docker assigns the name. Never remove a guessed name or force-stop a
+	// container that may have been started by another process.
+	var stderr bytes.Buffer
+	create := exec.Command("docker", "create", "--pull", "never",
+		"-v", socketPath+":/var/run/decepticon-ops.sock", image)
+	create.Stderr = &stderr
+	out, err := create.Output()
 	if err != nil {
-		return fmt.Errorf("opscontrol_socket_unmountable: Docker cannot bind-mount the opscontrol Unix socket at %s into langgraph (%s). langgraph needs this socket at /var/run/decepticon-ops.sock for ops tools. Set DECEPTICON_OPSCONTROL_RUN_DIR to a directory the container VM can see and forward that socket into the VM. Start stopped so the stack does not come up without a reachable ops socket. Do not expose the control socket over TCP", socketPath, strings.TrimSpace(string(out)))
+		if strings.Contains(stderr.String(), "operation not supported") {
+			return fmt.Errorf("opscontrol_socket_unmountable: bind operation not supported. Do not expose the control socket over TCP")
+		}
+		return fmt.Errorf("opscontrol socket probe failed: %w", err)
 	}
-	if rmErr != nil && !strings.Contains(string(rmOut), "No such container") {
-		return fmt.Errorf("remove ops socket probe container: %s", strings.TrimSpace(string(rmOut)))
+	id := strings.TrimSpace(string(out))
+	if len(id) != 64 {
+		return fmt.Errorf("unexpected container ID from socket probe")
+	}
+	if _, err := hex.DecodeString(id); err != nil {
+		return fmt.Errorf("invalid container ID from socket probe")
+	}
+	if err := exec.Command("docker", "rm", id).Run(); err != nil {
+		return fmt.Errorf("remove ops socket probe container: %w", err)
 	}
 	return nil
 }
