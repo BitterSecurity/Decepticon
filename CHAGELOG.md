@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed rejecting unconfirmed file transfers before treating a snapshot as empty or marking a registry as saved ([PR #2342](https://github.com/BitterSecurity/Decepticon/pull/2342)).
 - fix\(storage\): recover truncated snapshots and merge shared 2.2.x registries ([PR #2317](https://github.com/BitterSecurity/Decepticon/pull/2317)).
 - fix\(llm\): surface Claude OAuth refusals as content\_filter on 2.2.x ([PR #2327](https://github.com/BitterSecurity/Decepticon/pull/2327)).
 - docs: end general support for the legacy OSS web dashboard on 2.2.x ([PR #2332](https://github.com/BitterSecurity/Decepticon/pull/2332)).
