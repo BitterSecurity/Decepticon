@@ -59,7 +59,7 @@ jobs:
       telemetry: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.telemetry }}
       rust: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.rust }}
       scanner: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.scanner }}
-      docker-images: ${{ github.event_name == 'workflow_dispatch' && '["langgraph","litellm","sandbox","cli","c2-sliver","skillogy","c2-havoc","quantum-agent","rea","openshell-gateway"]' || steps.docker.outputs.changes }}
+      docker-images: ${{ github.event_name == 'workflow_dispatch' && '["litellm","sandbox","cli","c2-sliver","skillogy","c2-havoc","quantum-agent","rea","openshell-gateway"]' || steps.docker.outputs.changes }}
       workflows: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.app.outputs.workflows }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -181,16 +181,6 @@ jobs:
         if: github.event_name != 'workflow_dispatch'
         with:
           filters: |
-            langgraph:
-              - 'containers/langgraph.Dockerfile'
-              - 'scripts/blue_autobot_graph.py'
-              - 'scripts/render_langgraph_runtime_config.py'
-              - 'packages/decepticon/**'
-              - 'packages/decepticon-core/**'
-              - 'packages/decepticon-sdk/**'
-              - 'pyproject.toml'
-              - 'uv.lock'
-              - '.github/workflows/ci.yml'
             litellm:
               - 'containers/litellm.Dockerfile'
               - 'config/litellm.yaml'
@@ -204,12 +194,10 @@ jobs:
               - 'sandbox/tools/scanner/Cargo.toml'
               - 'sandbox/tools/scanner/Cargo.lock'
               - 'sandbox/tools/scanner/src/**'
-              # Skills no longer ship in the sandbox image — they live under
-              # packages/decepticon/src/decepticon/skills and are read
-              # in-process by the langgraph service (see
-              # packages/decepticon/src/decepticon/backends/__init__.py).
-              # Skill changes rebuild langgraph (via the packages/decepticon/**
-              # filter above), not the sandbox.
+              # Skills no longer ship in the sandbox image. They are copied
+              # into the Quantum agent image and loaded by
+              # decepticon-quantum-server. Skill changes rebuild
+              # quantum-agent, not the sandbox.
               - '.github/workflows/ci.yml'
             cli:
               - 'containers/cli.Dockerfile'
@@ -346,11 +334,12 @@ jobs:
         run: DECEPTICON_QUANTUM_UID=1000 DECEPTICON_QUANTUM_GID=1000 DECEPTICON_QUANTUM_MODEL=ci-validation docker compose -f docker-compose.yml -f docker-compose.quantum.yml config > /dev/null
 
   python:
-    # ubuntu-only by design: the Python backend ships and runs inside the
-    # langgraph Docker image (python:3.13-slim — Linux), never natively on
-    # a developer's macOS/Windows host. The pip-installable `decepticon`
-    # SDK is a thin client that routes execution to those Linux services
-    # over HTTP, so there is no macOS/Windows Python runtime to validate.
+    # ubuntu-only by design: remaining Python packages, Skillogy, and
+    # host-side tests run on Linux. Live source Compose starts the Quantum
+    # agent image, not a Python LangGraph server. The pip-installable
+    # `decepticon` SDK is a thin client that routes execution to those
+    # Linux services over HTTP, so there is no macOS/Windows Python
+    # runtime to validate.
     # Testing Python on macOS only bought 10x CI minutes, flakiness, and a
     # docker-not-available failure on the slow benchmark suite. The Go
     # launcher and the TS CLI DO run on the host, so those jobs keep their
@@ -752,8 +741,9 @@ jobs:
       # ~20 Go-stdlib / Debian-advisory CRITICAL findings surfaced by
       # this gate and (b) decide whether they need base-image upgrades.
       # Hard-fail enforcement was attempted in this PR but the existing
-      # base images (langgraph, cli) ship CRITICAL CVEs that can't be
-      # fixed in a hotfix window — moved to a follow-up supply-chain PR.
+      # base images (cli and other published images) ship CRITICAL CVEs
+      # that can't be fixed in a hotfix window — moved to a follow-up
+      # supply-chain PR.
       - name: Trivy image scan
         uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
         with:
@@ -772,8 +762,8 @@ jobs:
           if-no-files-found: ignore
 
   # Build arm64 images before release; LiteLLM executes its Prisma CLI
-  # during the build. Sandbox compiles the Rust web CLI on a native arm64
-  # runner; its former standalone QEMU build exceeded 30 minutes.
+  # during the build. Sandbox and quantum-agent compile Rust on a native
+  # arm64 runner; QEMU builds of those images exceeded the job timeout.
   #
   # No Trivy step here: `load: false` means the image stays
   # in the buildx cache and isn't materialized into the host Docker, so
@@ -783,16 +773,16 @@ jobs:
     name: Docker arm64 smoke (${{ matrix.image }})
     needs: changes
     if: needs.changes.outputs.docker-images != '[]'
-    runs-on: ${{ matrix.image == 'sandbox' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    runs-on: ${{ (matrix.image == 'sandbox' || matrix.image == 'quantum-agent') && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        image: [cli, langgraph, litellm, sandbox]
+        image: [cli, quantum-agent, litellm, sandbox]
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - uses: docker/setup-qemu-action@06116385d9baf250c9f4dcb4858b16962ea869c3 # v4.1.0
-        if: matrix.image != 'sandbox'
+        if: matrix.image != 'sandbox' && matrix.image != 'quantum-agent'
       - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
       - name: Build linux/arm64 image (no push)
         uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0

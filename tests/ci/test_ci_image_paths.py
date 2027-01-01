@@ -74,6 +74,7 @@ class ImagePathTests(unittest.TestCase):
     def test_every_dockerfile_selects_its_matrix_image(self) -> None:
         dockerfiles = sorted((ROOT / "containers").glob("*.Dockerfile"))
         self.assertTrue(dockerfiles)
+        self.assertNotIn("langgraph", {path.stem for path in dockerfiles})
         self.assertEqual(set(self.docker), {path.stem for path in dockerfiles})
         for path in dockerfiles:
             changed = path.relative_to(ROOT).as_posix()
