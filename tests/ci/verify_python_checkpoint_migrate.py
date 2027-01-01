@@ -4,7 +4,7 @@ Set PCM_ADMIN_URI to a postgres URI whose database can CREATE DATABASE.
 Set PYTHON_CHECKPOINT_MIGRATE_PYTHON to a Python that can import langgraph
 when writing the fixture store. The migrate binary itself does not start Python.
 Build first with scripts/dev-rust.sh +1.100 build --locked
---manifest-path ../python-checkpoint-migrate/Cargo.toml --bin python_checkpoint_migrate.
+--manifest-path ../../migrations/python-checkpoint/Cargo.toml --bin python_checkpoint_migrate.
 """
 
 from __future__ import annotations
@@ -696,7 +696,7 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
 
     def test_nonempty_item_import_rejects_same_credential_sql_spoof(self) -> None:
         fixture = (
-            ROOT / "runtime/python-checkpoint-migrate/tests/fixtures/v222_item_store_protocol2.pckl"
+            ROOT / "migrations/python-checkpoint/tests/fixtures/v222_item_store_protocol2.pckl"
         )
         (self.source / "store.pckl").write_bytes(fixture.read_bytes())
         before = file_hashes(self.source)
@@ -715,8 +715,7 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
 
     def test_disabled_cron_import_rejects_same_credential_live_sql_edit(self) -> None:
         fixture = (
-            ROOT
-            / "runtime/python-checkpoint-migrate/tests/fixtures/v222_custom_disabled_cron_ops.pckl"
+            ROOT / "migrations/python-checkpoint/tests/fixtures/v222_custom_disabled_cron_ops.pckl"
         )
         ops_path = self.source / ".langgraph_ops.pckl"
         original_ops = pickle.loads(ops_path.read_bytes())

@@ -4,7 +4,7 @@ FROM rust:1.100-bookworm AS builder
 
 WORKDIR /app
 COPY runtime/quantum-agent/ runtime/quantum-agent/
-COPY runtime/python-checkpoint-migrate/ runtime/python-checkpoint-migrate/
+COPY migrations/python-checkpoint/ migrations/python-checkpoint/
 ENV CARGO_BUILD_JOBS=2
 ENV CARGO_TARGET_DIR=/app/runtime/quantum-agent/target
 # Git CLI can fetch the pinned OpenShell commit even when Cargo's libgit2
@@ -23,7 +23,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,id=quantum-agent-cargo-r
       --manifest-path runtime/quantum-agent/Cargo.toml \
       --bin server --bin time_window_resume --bin decepticon-mcp \
     && cargo build --locked --release \
-      --manifest-path runtime/python-checkpoint-migrate/Cargo.toml \
+      --manifest-path migrations/python-checkpoint/Cargo.toml \
       --bin python_checkpoint_migrate \
     && install -Dm755 runtime/quantum-agent/target/release/server /out/decepticon-quantum-server \
     && install -Dm755 runtime/quantum-agent/target/release/time_window_resume /out/decepticon-time-window-resume \

@@ -11,7 +11,7 @@ source tree or a completed runtime cutover. The v3 parity and upgrade gates in
 | `packages/decepticon` | Published Python LangGraph product, skills and workflow documents, and legacy tool code |
 | `packages/decepticon-core`, `packages/decepticon-sdk` | Python contracts and plugin author SDK |
 | `runtime/quantum-agent` | One large Decepticon Rust crate: graphs, Work state, adapters, API handlers and multiple binaries; consumes pinned external QuantumAgent crates |
-| `runtime/python-checkpoint-migrate` | Independent stopped v2.2.2 to Quantum converter and receipt verifier |
+| `migrations/python-checkpoint` | Independent stopped v2.2.2 to Quantum converter and receipt verifier |
 | `sandbox/tools/web`, `sandbox/tools/scanner` | Sandbox-side Rust tools |
 | `clients/launcher`, `clients/tui` | Go host launcher and TypeScript TUI. The desktop app is maintained privately. |
 | `containers`, `docker-compose*.yml` | Image builds and service topology |
@@ -26,9 +26,10 @@ their ownership is difficult to enforce.
 ## Proposed target layout
 
 ```text
+Cargo.toml                       # virtual Cargo workspace for product Rust crates
+Cargo.lock
 crates/
-  Cargo.toml                     # virtual Cargo workspace for product Rust crates
-  Cargo.lock
+  document-archive/              # original document preservation
   agent/                         # Decepticon agent package; depends on QuantumAgent
     Cargo.toml
     src/
@@ -42,9 +43,8 @@ crates/
       bin/                       # thin server, resumer and MCP entrypoints
     tests/
 migrations/
-  Cargo.toml                     # one conversion package and independent lockfile
-  Cargo.lock
-  src/                           # converters grouped by source format/version
+  document-archive/              # numbered SQL migrations
+  python-checkpoint/             # offline converter with an independent lockfile
 sandbox/
   tools/
     web/                         # restricted public-web program
@@ -184,7 +184,8 @@ launcher binary, Compose file, migration and rollback together.
    that candidate. A directory rename or a green unit suite alone cannot
    qualify the release.
 
-This plan keeps the current `runtime/quantum-agent`,
-`runtime/python-checkpoint-migrate` and `runtime/sandbox-*` paths during
-extraction. The remaining Rust path moves require measured Work-pin, Docker
-build, installed client and CI transitions.
+The offline converter now lives in `migrations/python-checkpoint`. Its
+package name, lockfile, installed binary and receipt format stay unchanged.
+See [Rust development builds](../development/rust-builds.md) for the manifest
+path relative to the build wrapper. The product runtime remains under
+`runtime/quantum-agent`. Further moves require separate compatibility checks.

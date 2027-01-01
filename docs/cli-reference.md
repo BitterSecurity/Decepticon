@@ -251,7 +251,7 @@ Compose project name or `$DECEPTICON_HOME`. Decode runs in the
 Set `PYTHON_CHECKPOINT_MIGRATE` when the binary is not on `PATH`.
 
 ```bash
-scripts/dev-rust.sh +1.100 build --locked --manifest-path ../python-checkpoint-migrate/Cargo.toml --bin python_checkpoint_migrate
+scripts/dev-rust.sh +1.100 build --locked --manifest-path ../../migrations/python-checkpoint/Cargo.toml --bin python_checkpoint_migrate
 BIN="$(scripts/dev-rust.sh --print-target-dir)/debug/python_checkpoint_migrate"
 "$BIN" inspect "$SOURCE"
 "$BIN" migrate "$SOURCE" "$TARGET_URI"
