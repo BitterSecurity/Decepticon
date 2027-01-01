@@ -300,5 +300,12 @@ Failures (offline, gateway down) are silently dropped — telemetry never blocks
 or breaks an engagement. The gateway holds the analytics backend credential, so
 the OSS client only ever knows the public endpoint URL.
 
+The Python exporter keeps per-instance counts of events discarded on queue
+overflow, encoding errors, HTTP 4xx or 5xx responses, and other transport
+failures. `BatchExporter.loss_counts()` returns an in-memory snapshot. These
+counts reset with the exporter and are never included in `telemetry.drop` or
+uploaded. They count client-side failures and cannot establish whether a server
+received a request before a timeout.
+
 See `telemetry-gateway/README.md` for the gateway, and
 `docs/design/2026-06-20-telemetry-data-collection-design.md` for the full design.

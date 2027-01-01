@@ -100,3 +100,56 @@ def test_bounded_queue_drops_oldest() -> None:
     payload = json.loads(sent[0])
     # only the last 5 survive the bounded buffer
     assert [e["ts"] for e in payload["events"]] == [3, 4, 5, 6, 7]
+    assert exp.loss_counts() == {"queue": 3}
+
+
+def test_transport_loss_is_local_and_redacted(caplog) -> None:
+    import logging
+    from email.message import Message
+    from urllib.error import HTTPError
+
+    errors = iter(
+        [
+            HTTPError("https://private.invalid", 413, "private reason", Message(), None),
+            HTTPError("https://private.invalid", 502, "private reason", Message(), None),
+            OSError("private endpoint"),
+        ]
+    )
+    attempts = []
+
+    def reject(_url: str, _body: bytes) -> None:
+        attempts.append(1)
+        raise next(errors)
+
+    exp = BatchExporter(
+        endpoint="https://private.invalid",
+        envelope=_envelope,
+        batch_size=2,
+        flush_interval_s=0,
+        transport=reject,
+    )
+    with caplog.at_level(logging.DEBUG, logger=exporter_mod.__name__):
+        for i in range(5):
+            exp.record({"private body": i})
+        exp.close()
+    assert "private" not in caplog.text
+    assert len(attempts) == 3
+    assert exp.loss_counts() == {"http_4xx": 2, "http_5xx": 2, "transport": 1}
+    exp.loss_counts().clear()
+    assert exp.loss_counts()["transport"] == 1
+
+
+def test_encoding_failure_does_not_poison_next_flush() -> None:
+    sent: list[bytes] = []
+    exp = BatchExporter(
+        endpoint="https://gw.example",
+        envelope=_envelope,
+        batch_size=1,
+        flush_interval_s=0,
+        transport=lambda _, body: sent.append(body),
+    )
+    exp.record({"bad": object()})
+    exp.record({"ok": True})
+    exp.close()
+    assert exp.loss_counts() == {"encoding": 1}
+    assert [json.loads(body) for body in sent] == [_envelope([{"ok": True}])]
