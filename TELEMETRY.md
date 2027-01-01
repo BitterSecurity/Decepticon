@@ -67,7 +67,7 @@ sensitive engagements, turn sharing off before starting.
 | `DO_NOT_TRACK=1` | standard kill switch — forces `off` |
 | `BENCHMARK_MODE=1` | forces `off` — benchmark prompts are harness-generated, not user activity |
 | `DECEPTICON_TELEMETRY_ENDPOINT=<url>` | gateway URL for usage telemetry. An unset or empty URL stops telemetry delivery. |
-| `decepticon-cli telemetry status` | show resolved mode / endpoint / anonymous id |
+| `decepticon-cli telemetry status` | show the resolved mode and endpoint, plus the installation ID when sharing is active |
 | `decepticon-cli telemetry preview` | show sample structural events without sending them |
 | `decepticon-cli telemetry off` | save an opt-out that overrides the environment |
 | `decepticon-cli telemetry on` | clear the opt-out and save a `basic` preference, just like `enable basic` |
@@ -178,9 +178,12 @@ clients omit `source` and `event_type`. The tally never includes the content
 that was dropped, and exists so silent over-dropping is visible rather than
 mistaken for an idle install.
 
-Every batch carries a non-identifying envelope: a random `install_id` (a UUID
-minted on first use — never machine- or IP-derived), the Decepticon version, and
-the host OS family (`linux`/`darwin`/`windows`). The launcher records that
+Each batch includes a random `install_id` (a UUID generated on first use). Batches
+with the same ID can be linked across sessions. The ID is independent of
+your IP address and hardware. Keep it private, including in screenshots.
+
+The batch also includes the Decepticon version and the host OS family
+(`linux`/`darwin`/`windows`). The launcher records that
 family in `DECEPTICON_HOST_OS` so a Linux container does not report every
 install as `linux`. The Python client can also include the CPU architecture
 (`client.arch`) and Python version (`client.py`). Both fields are absent
