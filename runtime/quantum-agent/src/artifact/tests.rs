@@ -401,6 +401,42 @@ async fn commit_materialize_writes_snapshot_view_and_registry() {
 }
 
 #[tokio::test]
+async fn partial_snapshot_retry_recovers_after_interrupted_write() {
+    let root = tempfile::tempdir().unwrap();
+    let snapshot = run_file(
+        root.path(),
+        &format!("plan/artifacts/{}/000001.json", finding_uuid()),
+    );
+    std::fs::create_dir_all(snapshot.parent().unwrap()).unwrap();
+    std::fs::write(&snapshot, b"{\n  \"sc").unwrap();
+    let backend = filesystem_backend(root.path());
+    let mut cx = BackendCx::new(&workspace_state(), None, None);
+    let published = materialize(&committed_finding(), &backend, &mut cx)
+        .await
+        .unwrap();
+    assert!(published.materialized);
+    assert_eq!(
+        std::fs::read(&snapshot).unwrap(),
+        dump_indent2(&get_artifact(&published, finding_uuid()).unwrap().revisions[0]).unwrap()
+    );
+}
+
+#[tokio::test]
+async fn empty_registry_retry_recovers_after_interrupted_write() {
+    let root = tempfile::tempdir().unwrap();
+    let path = run_file(root.path(), REGISTRY_PATH);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, b"").unwrap();
+    let backend = filesystem_backend(root.path());
+    let mut cx = BackendCx::new(&workspace_state(), None, None);
+    let published = materialize(&committed_finding(), &backend, &mut cx)
+        .await
+        .unwrap();
+    assert!(published.materialized);
+    assert!(!std::fs::read(&path).unwrap().is_empty());
+}
+
+#[tokio::test]
 async fn matching_snapshot_retry_succeeds_and_changed_bytes_fail_closed() {
     let root = tempfile::tempdir().unwrap();
     let backend = filesystem_backend(root.path());

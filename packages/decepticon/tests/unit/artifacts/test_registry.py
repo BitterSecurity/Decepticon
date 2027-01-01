@@ -427,6 +427,28 @@ def test_tool_checkpoint_keeps_identity_after_backend_failure(tmp_path: Path) ->
     assert list_artifacts(published)[0].document_uuid == list_artifacts(registry)[0].document_uuid
 
 
+def test_partial_snapshot_retry_recovers_after_interrupted_write(tmp_path: Path) -> None:
+    registry = committed(initial())
+    artifact = list_artifacts(registry)[0]
+    snapshot = tmp_path / f"plan/artifacts/{artifact.document_uuid}/000001.json"
+    snapshot.parent.mkdir(parents=True)
+    snapshot.write_bytes(b'{\n  "sc')
+    published = materialize(registry, FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+    assert published.materialized
+    expected = artifact.revisions[0].model_dump_json(indent=2).encode()
+    assert snapshot.read_bytes() == expected
+
+
+def test_empty_registry_retry_recovers_after_interrupted_write(tmp_path: Path) -> None:
+    registry = committed(initial())
+    path = tmp_path / "plan/artifact-registry.json"
+    path.parent.mkdir()
+    path.write_bytes(b"")
+    published = materialize(registry, FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
+    assert published.materialized
+    assert path.read_bytes()
+
+
 def test_snapshot_collision_rejected_when_existing_bytes_differ(tmp_path: Path) -> None:
     # Given a previously materialized immutable snapshot changed externally.
     registry = committed(initial())
