@@ -606,7 +606,7 @@ func promptScopeSuggestions(recommendations []string) (accepted []string, additi
 				Placeholder("admin.decepticon.red, 10.0.0.0/24").
 				Value(&additional),
 		).Title("Scope suggestions"),
-	).WithTheme(huh.ThemeFunc(ui.DecepticonTheme))
+	).WithTheme(ui.FormTheme())
 	if err := form.Run(); err != nil {
 		return nil, "", fmt.Errorf("scope suggestions cancelled: %w", err)
 	}
@@ -652,7 +652,7 @@ func promptNewEngagement(home string) (string, scopeLists, error) {
 					return err
 				}),
 		).Title("New engagement"),
-	).WithTheme(huh.ThemeFunc(ui.DecepticonTheme))
+	).WithTheme(ui.FormTheme())
 	if err := form.Run(); err != nil {
 		return "", scopeLists{}, fmt.Errorf("engagement setup cancelled: %w", err)
 	}
@@ -719,7 +719,7 @@ func promptNewEngagement(home string) (string, scopeLists, error) {
 				Negative("Cancel").
 				Value(&confirmed),
 		),
-	).WithTheme(huh.ThemeFunc(ui.DecepticonTheme))
+	).WithTheme(ui.FormTheme())
 	if err := preview.Run(); err != nil {
 		return "", scopeLists{}, fmt.Errorf("engagement setup cancelled: %w", err)
 	}
