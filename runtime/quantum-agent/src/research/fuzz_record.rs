@@ -19,6 +19,7 @@ use crate::research::kg_compat::{
 const TOOL: &str = "fuzz_record_crash";
 const MAX_STACK_FRAMES: usize = 15;
 const LABEL_SUMMARY_CHARS: usize = 80;
+const PYTHON_MAX_INT_DIGITS: usize = 4300;
 const DOC: &str = "Parse an ASan/UBSan log, extract the crash, and persist it as a vuln.\n\nWHEN TO USE: Immediately after a fuzzer reports a crash. Paste the\nlast ~1K lines of sanitizer output as ``log``. The parser extracts\nthe crash kind (heap-buffer-overflow, double-free, etc.), severity,\nfile:line, and the first 15 stack frames, then writes a Vulnerability\n+ CodeLocation pair into the graph.\n\nArgs:\n    log: Raw sanitizer output from the fuzzer run.\n    engine: Fuzzer engine that produced the crash.\n\nReturns:\n    JSON record of the parsed crash or an error if no crash signature\n    was recognised.";
 
 const PY_SPACE: &str = r"[\s\x1c-\x1f]";
@@ -104,9 +105,26 @@ fn normalize_line(digits: &str) -> Option<String> {
     })
 }
 
-fn parse_location(log: &str) -> Option<(String, String)> {
-    let found = LOC_HINT.captures(log)?;
-    Some((found["file"].to_owned(), normalize_line(&found["line"])?))
+fn python_int_digit_limit(digits: &str) -> Result<(), Fail> {
+    let count = digits.chars().count();
+    if count > PYTHON_MAX_INT_DIGITS {
+        Err(Fail::Py(
+            "ValueError",
+            format!(
+                "Exceeds the limit ({PYTHON_MAX_INT_DIGITS} digits) for integer string conversion: value has {count} digits; use sys.set_int_max_str_digits() to increase the limit"
+            ),
+        ))
+    } else {
+        Ok(())
+    }
+}
+
+fn parse_location(log: &str) -> Result<Option<(String, String)>, Fail> {
+    let Some(found) = LOC_HINT.captures(log) else {
+        return Ok(None);
+    };
+    python_int_digit_limit(&found["line"])?;
+    Ok(normalize_line(&found["line"]).map(|line| (found["file"].to_owned(), line)))
 }
 
 fn json_line(line: &Option<String>) -> Value {
@@ -124,11 +142,11 @@ fn stack_frames(log: &str) -> Vec<String> {
         .collect()
 }
 
-fn parse_asan(log: &str) -> Option<Crash> {
+fn parse_asan(log: &str) -> Result<Option<Crash>, Fail> {
     if let Some(found) = ASAN_SUMMARY.captures(log) {
         let kind = found["kind"].to_lowercase();
-        let location = parse_location(log);
-        return Some(Crash {
+        let location = parse_location(log)?;
+        return Ok(Some(Crash {
             sanitizer: "ASan",
             severity: severity_for(&kind),
             summary: first_line(found["summary"].trim()).to_owned(),
@@ -136,11 +154,13 @@ fn parse_asan(log: &str) -> Option<Crash> {
             file: location.as_ref().map(|(file, _)| file.clone()),
             line: location.map(|(_, line)| line),
             kind,
-        });
+        }));
     }
-    let found = UBSAN_LINE.captures(log)?;
-    let location = parse_location(log);
-    Some(Crash {
+    let Some(found) = UBSAN_LINE.captures(log) else {
+        return Ok(None);
+    };
+    let location = parse_location(log)?;
+    Ok(Some(Crash {
         sanitizer: "UBSan",
         kind: "undefined-behaviour".to_owned(),
         summary: found["summary"].to_owned(),
@@ -148,7 +168,7 @@ fn parse_asan(log: &str) -> Option<Crash> {
         stack: stack_frames(log),
         file: location.as_ref().map(|(file, _)| file.clone()),
         line: location.map(|(_, line)| line),
-    })
+    }))
 }
 
 fn python_none(value: Option<&str>) -> String {
@@ -238,7 +258,7 @@ async fn fuzz_record_crash(
             &json!({"error": format!("unknown engine: {engine}")}),
         ));
     };
-    let Some(crash) = parse_asan(log) else {
+    let Some(crash) = parse_asan(log)? else {
         return Ok(super::python_json(
             &json!({"error": "no ASan/UBSan signature found in log"}),
         ));
@@ -377,6 +397,10 @@ mod tests {
         serde_json::from_str(raw).expect("crash json")
     }
 
+    fn crash(log: &str) -> Crash {
+        parse_asan(log).expect("parse").expect("crash")
+    }
+
     async fn record(graph: &dyn EnrichmentGraph, log: &str, engine: &str) -> String {
         fuzz_record_crash(graph, "legacy", log, engine)
             .await
@@ -385,7 +409,7 @@ mod tests {
 
     #[test]
     fn symbolic_asan_log_skips_non_hex_frames() {
-        let crash = parse_asan(SYMBOLIC_LOG).expect("crash");
+        let crash = crash(SYMBOLIC_LOG);
         assert_eq!(crash.kind, "heap-buffer-overflow");
         assert_eq!(crash.severity, "critical");
         assert_eq!(crash.file.as_deref(), Some("src/codec.c"));
@@ -395,7 +419,7 @@ mod tests {
 
     #[test]
     fn hex_asan_log_keeps_two_frames() {
-        let crash = parse_asan(HEX_LOG).expect("crash");
+        let crash = crash(HEX_LOG);
         assert_eq!(crash.stack.len(), 2);
         assert_eq!(crash.file.as_deref(), Some("/src/parser.c"));
         assert_eq!(crash.line.as_deref(), Some("42"));
@@ -403,7 +427,7 @@ mod tests {
 
     #[test]
     fn ubsan_log_is_medium_undefined_behaviour() {
-        let crash = parse_asan(UBSAN_LOG).expect("crash");
+        let crash = crash(UBSAN_LOG);
         assert_eq!(crash.sanitizer, "UBSan");
         assert_eq!(crash.kind, "undefined-behaviour");
         assert_eq!(crash.severity, "medium");
@@ -413,16 +437,23 @@ mod tests {
 
     #[test]
     fn clean_log_has_no_signature() {
-        assert!(parse_asan("just some normal output").is_none());
-        assert!(parse_asan("nothing interesting here").is_none());
+        assert!(
+            parse_asan("just some normal output")
+                .expect("parse")
+                .is_none()
+        );
+        assert!(
+            parse_asan("nothing interesting here")
+                .expect("parse")
+                .is_none()
+        );
     }
 
     #[test]
     fn unknown_kind_defaults_to_high() {
-        let crash = parse_asan(
+        let crash = crash(
             "==1==ERROR: AddressSanitizer: weird-thing\n    #0 0x123 in foo /src/a.c:1\nSUMMARY: AddressSanitizer: weird-thing /src/a.c:1",
-        )
-        .expect("crash");
+        );
         assert_eq!(crash.severity, "high");
         assert_eq!(crash.stack, vec!["foo /src/a.c:1"]);
     }
@@ -436,7 +467,7 @@ mod tests {
             ));
         }
         log.push_str("SUMMARY: AddressSanitizer: double-free /src/a.c:1\n");
-        let crash = parse_asan(&log).expect("crash");
+        let crash = crash(&log);
         assert_eq!(crash.stack.len(), 15);
         assert_eq!(crash.stack[0], "f0 /src/a.c:0");
         assert_eq!(crash.stack[14], "f14 /src/a.c:14");
@@ -502,24 +533,45 @@ mod tests {
 
     #[test]
     fn python_whitespace_and_digits_match_recorded_parser() {
-        let vt = parse_asan(
+        let vt = crash(
             "AddressSanitizer:\u{000b}heap-buffer-overflow\nSUMMARY: AddressSanitizer: heap-buffer-overflow",
-        )
-        .expect("vt asan");
+        );
         assert_eq!(vt.kind, "heap-buffer-overflow");
-        let ubsan = parse_asan("runtime error:\u{000b}boom x.c:1").expect("vt ubsan");
+        let ubsan = crash("runtime error:\u{000b}boom x.c:1");
         assert_eq!(ubsan.summary, "boom x.c:1");
         assert_eq!(ubsan.file.as_deref(), Some("x.c"));
-        let arabic = parse_asan("a.c:٤٢: runtime error: q").expect("arabic digits");
+        let arabic = crash("a.c:٤٢: runtime error: q");
         assert_eq!(arabic.line.as_deref(), Some("42"));
-        let us = parse_asan("AddressSanitizer:\u{001f}heap-use-after-free\nSUMMARY: z")
-            .expect("unit separator");
+        let us = crash("AddressSanitizer:\u{001f}heap-use-after-free\nSUMMARY: z");
         assert_eq!(us.kind, "heap-use-after-free");
     }
 
     #[test]
+    fn python_int_digit_limit_matches_cpython() {
+        let ok = crash(&format!("a.c:{}: runtime error: q", "9".repeat(4300)));
+        assert_eq!(ok.line.as_deref().map(str::len), Some(4300));
+        match parse_asan(&format!("a.c:{}: runtime error: q", "9".repeat(4301))) {
+            Err(Fail::Py(kind, message)) => {
+                assert_eq!(kind, "ValueError");
+                assert_eq!(
+                    message,
+                    "Exceeds the limit (4300 digits) for integer string conversion: value has 4301 digits; use sys.set_int_max_str_digits() to increase the limit"
+                );
+            }
+            other => panic!("expected ValueError, got {other:?}"),
+        }
+        match parse_asan(&format!("a.c:000{}: runtime error: q", "9".repeat(4300))) {
+            Err(Fail::Py(kind, message)) => {
+                assert_eq!(kind, "ValueError");
+                assert!(message.contains("value has 4303 digits"), "{message}");
+            }
+            other => panic!("expected ValueError, got {other:?}"),
+        }
+    }
+
+    #[test]
     fn crlf_asan_summary_and_frames_drop_carriage_returns() {
-        let crash = parse_asan(&HEX_LOG.replace('\n', "\r\n")).expect("crash");
+        let crash = crash(&HEX_LOG.replace('\n', "\r\n"));
         assert_eq!(
             crash.summary,
             "SUMMARY: AddressSanitizer: heap-buffer-overflow /src/parser.c:42:18 in parse_http"
