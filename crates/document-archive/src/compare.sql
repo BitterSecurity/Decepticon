@@ -10,6 +10,8 @@ WHERE revision = :'revision'
 \if :{?source_id}
     AND source_id = :'source_id'::uuid
 \endif
+    -- COPY may have lost a complete row. Check the independent manifest before COMMIT.
+    AND document_count = :'expected_count'::bigint
     AND document_count = (SELECT count(*) FROM pg_temp.source_documents)
     AND NOT EXISTS (
         SELECT 1 FROM pg_temp.source_documents AS src
