@@ -15,16 +15,16 @@ from openshell._proto import openshell_pb2 as pb
 
 
 def main() -> None:
-    data = Path(os.environ["OPENSHELL_DATA_DIR"])
+    data = Path(os.environ["OPENSHELL_CLIENT_TLS_DIR"])
     source = os.environ["GITHUB_SHA"]
     image = os.environ.get("OPENSHELL_TEST_IMAGE", "alpine:3.20")
     client = SandboxClient(
         "127.0.0.1:8080",
         timeout=30,
         tls=TlsConfig(
-            data / "tls/ca.crt",
-            data / "tls/client/tls.crt",
-            data / "tls/client/tls.key",
+            data / "ca.crt",
+            data / "tls.crt",
+            data / "tls.key",
         ),
     )
     name = "dcpt-liveqa-" + uuid.uuid4().hex[:10]
