@@ -15,7 +15,7 @@ Keep proposed and unmerged changes out of released sections.
 
 ## [Unreleased]
 
-- Proposed v2.2.3 Python step-budget hotfix for [#1213](https://github.com/BitterSecurity/Decepticon/issues/1213): use LangGraph `remaining_steps` so a hook-heavy or tool-looping run strips tools and returns a final answer before `GraphRecursionError`, and give `finding_reporter` a recursion margin above its step budget. Backports the Python side of #1516 onto 2.2.x; Rust Quantum is unchanged. No release or deployment.
+- Proposed v2.2.3 Python step-budget hotfix for [#1213](https://github.com/BitterSecurity/Decepticon/issues/1213) ([PR #2326](https://github.com/BitterSecurity/Decepticon/pull/2326)): use LangGraph `remaining_steps` so a hook-heavy or tool-looping run strips tools and returns a final answer before `GraphRecursionError`, and give `finding_reporter` a recursion margin above its step budget. Backports the Python side of #1516 onto 2.2.x; Rust Quantum is unchanged. No release or deployment.
 
 - Proposed keeping cancellation error bodies out of the terminal and clarifying that background activity may continue ([PR #2306](https://github.com/BitterSecurity/Decepticon/pull/2306)).
 
