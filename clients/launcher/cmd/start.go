@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/huh/v2"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/cmd/infracontrol"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/compose"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
@@ -28,6 +29,7 @@ import (
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/ui"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/updater"
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 )
 
 const emptyCredentialFileName = ".empty-credential"
@@ -420,6 +422,43 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	}
 	if err := os.Setenv("DECEPTICON_RUNTIME_ENGAGEMENT", runtimeEngagement); err != nil {
 		return fmt.Errorf("set runtime engagement: %w", err)
+	}
+	if err := os.Setenv("DECEPTICON_TRUSTED_STATE_ROOT", engagement.TrustedStateRoot(home)); err != nil {
+		return fmt.Errorf("set trusted state env: %w", err)
+	}
+	if err := os.Setenv("DECEPTICON_TRUSTED_ENGAGEMENT", choice.Engagement); err != nil {
+		return fmt.Errorf("set trusted engagement: %w", err)
+	}
+	legacyDigest, err := engagement.LegacyRoeDigest(home, choice.Engagement, choice.WorkspacePath)
+	if err != nil {
+		return fmt.Errorf("inspect legacy engagement scope: %w", err)
+	}
+	if legacyDigest != "" {
+		if !term.IsTerminal(int(os.Stdin.Fd())) {
+			return fmt.Errorf("existing workspace scope needs explicit operator approval")
+		}
+		confirmed := false
+		if err := ui.RunField(huh.NewConfirm().
+			Title("Trust this existing workspace scope?").
+			Description(fmt.Sprintf("Review %s before continuing. Its SHA-256 is %s. A sandbox may have changed this legacy file before trusted state was installed.", filepath.Join(choice.WorkspacePath, "plan", "roe.json"), legacyDigest)).
+			Affirmative("Trust these bytes").
+			Negative("Cancel").
+			Value(&confirmed)); err != nil || !confirmed {
+			return fmt.Errorf("existing workspace scope needs explicit operator approval")
+		}
+		if err := engagement.ApproveLegacyRoe(home, choice.Engagement, choice.WorkspacePath, legacyDigest); err != nil {
+			return fmt.Errorf("approve existing workspace scope: %w", err)
+		}
+	}
+	if err := engagement.SyncTrustedRoe(home, choice.Engagement, choice.WorkspacePath); err != nil {
+		return fmt.Errorf("sync trusted engagement state: %w", err)
+	}
+	unboundApprovals := filepath.Join(engagement.TrustedStateRoot(home), "unbound", "approvals")
+	if err := os.MkdirAll(unboundApprovals, 0o777); err != nil {
+		return fmt.Errorf("create unbound trusted approvals: %w", err)
+	}
+	if err := os.Chmod(unboundApprovals, 0o777); err != nil {
+		return fmt.Errorf("chmod unbound trusted approvals: %w", err)
 	}
 	if err := opsinternal.RecordEngagementWorkspace(choice.Engagement, choice.WorkspacePath); err != nil {
 		return fmt.Errorf("record engagement workspace for opscontrol: %w", err)

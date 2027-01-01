@@ -112,13 +112,16 @@ NETWORK_TARGET_EXTRACTORS: dict[str, Callable[[dict[str, Any]], list[str]]] = {
 def _load_rules_for_workspace(workspace_path: str | None) -> MachineEnforcement:
     if not workspace_path:
         return MachineEnforcement(configured=False)
-    roe_path = Path(workspace_path) / "plan" / "roe.json"
-    if not roe_path.exists():
-        return MachineEnforcement(configured=False)
+    from decepticon_core.utils.trusted_state import TrustedStateError, read_roe_bytes
+
     try:
-        data = json.loads(roe_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        log.warning("roe: failed to read %s: %s; refusing gated tools", roe_path, exc)
+        data = json.loads(read_roe_bytes(workspace_path).decode("utf-8"))
+    except FileNotFoundError:
+        return MachineEnforcement(configured=False)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, TrustedStateError) as exc:
+        log.warning(
+            "roe: failed to read approved RoE for %s: %s; refusing gated tools", workspace_path, exc
+        )
         return MachineEnforcement(configured=False)
     block = data.get("machine_enforcement") if isinstance(data, dict) else None
     if not isinstance(block, dict):

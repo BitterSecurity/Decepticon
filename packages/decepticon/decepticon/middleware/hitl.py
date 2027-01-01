@@ -334,15 +334,25 @@ class HITLApprovalMiddleware(AgentMiddleware):
             "DECEPTICON_WORKSPACE_PATH", "/workspace"
         )
         workspace = str(workspace)
-        cached = self._transport_cache.get(workspace)
+        from decepticon_core.utils.trusted_state import trusted_approvals_dir
+
+        trusted = trusted_approvals_dir(workspace)
+        if trusted is not None:
+            approvals = trusted
+            # 2.2.x web runs as nextjs; the sandbox never mounts this directory.
+            approvals.mkdir(parents=True, exist_ok=True, mode=0o777)
+            approvals.chmod(0o777)
+        else:
+            approvals = Path(workspace) / "approvals"
+        cache_key = f"{workspace}\0{approvals}"
+        cached = self._transport_cache.get(cache_key)
         if cached is not None:
             return cached
-        approvals = Path(workspace) / "approvals"
         transport = FileBackedApprovalTransport(
             approvals / "requests.jsonl",
             approvals / "decisions.jsonl",
         )
-        self._transport_cache[workspace] = transport
+        self._transport_cache[cache_key] = transport
         return transport
 
     def _match_rule(self, tool_name: str, technique_tag: str | None) -> ApprovalPolicyRule | None:

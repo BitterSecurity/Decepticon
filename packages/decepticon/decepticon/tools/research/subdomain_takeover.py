@@ -220,14 +220,19 @@ def _load_roe_rules() -> MachineEnforcement:
     Falls back to a permissive default (mode=``log``) when there is no
     plan directory or the file cannot be parsed.
     """
-    plan_root = Path(os.getenv("DECEPTICON_PLAN_DIR", "plan"))
-    roe_path = plan_root / "roe.json"
-    if not roe_path.is_file():
-        return MachineEnforcement.from_dict({"mode": "log", "scope": []})
+    workspace = os.getenv("DECEPTICON_WORKSPACE_PATH")
+    if not workspace:
+        plan_root = Path(os.getenv("DECEPTICON_PLAN_DIR", "plan"))
+        workspace = str(plan_root.parent if plan_root.name == "plan" else Path.cwd())
+    from decepticon_core.utils.trusted_state import TrustedStateError, read_roe_bytes
+
     try:
-        block = json.loads(roe_path.read_text()).get("machine_enforcement", {})
-    except Exception:
+        data = json.loads(read_roe_bytes(workspace).decode("utf-8"))
+        block = data.get("machine_enforcement", {}) if isinstance(data, dict) else {}
+    except FileNotFoundError:
         return MachineEnforcement.from_dict({"mode": "log", "scope": []})
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, TrustedStateError):
+        return MachineEnforcement(configured=False)
     return MachineEnforcement.from_dict(block)
 
 

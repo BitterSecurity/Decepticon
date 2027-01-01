@@ -138,15 +138,15 @@ AI_KEY_PATTERNS: list[tuple[re.Pattern[str], str, str]] = [
 def _load_roe_rules() -> MachineEnforcement:
     """Load engagement RoE machine-enforcement block."""
     workspace = os.getenv("DECEPTICON_WORKSPACE_PATH", str(Path.cwd()))
-    roe_path = Path(workspace) / "plan" / "roe.json"
-    if not roe_path.exists():
-        return MachineEnforcement.from_dict({})
+    from decepticon_core.utils.trusted_state import TrustedStateError, read_roe_bytes
+
     try:
-        with open(roe_path) as fh:
-            data = json.load(fh)
-        block = data.get("machine_enforcement", {})
-    except (json.JSONDecodeError, OSError):
+        data = json.loads(read_roe_bytes(workspace).decode("utf-8"))
+        block = data.get("machine_enforcement", {}) if isinstance(data, dict) else {}
+    except FileNotFoundError:
         return MachineEnforcement.from_dict({})
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, TrustedStateError):
+        return MachineEnforcement(configured=False)
     return MachineEnforcement.from_dict(block)
 
 

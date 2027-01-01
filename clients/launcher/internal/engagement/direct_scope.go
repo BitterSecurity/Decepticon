@@ -70,5 +70,11 @@ func createDirectEngagement(home, slug string, lists scopeLists, now time.Time) 
 	if err := os.WriteFile(filepath.Join(root, "plan", "roe.json"), raw, 0o600); err != nil {
 		return Choice{}, fmt.Errorf("write direct scope: %w", err)
 	}
+	if err := writeTrustedRoe(home, slug, raw, false); err != nil {
+		return Choice{}, fmt.Errorf("write trusted scope: %w", err)
+	}
+	if err := ensureTrustedApprovalsDir(home, slug); err != nil {
+		return Choice{}, fmt.Errorf("create trusted approvals: %w", err)
+	}
 	return choiceForEngagement(home, slug), nil
 }

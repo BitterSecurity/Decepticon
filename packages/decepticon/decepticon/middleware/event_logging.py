@@ -259,13 +259,13 @@ def _roe_literal_targets(workspace: str) -> list[str]:
     skipped (the detectors handle the concrete hosts under them).
     """
     import json
-    from pathlib import Path
 
     from decepticon_core.types.roe import MachineEnforcement
+    from decepticon_core.utils.trusted_state import TrustedStateError, read_roe_bytes
 
     try:
-        data = json.loads((Path(workspace) / "plan" / "roe.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        data = json.loads(read_roe_bytes(workspace).decode("utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError, TrustedStateError):
         return []
     block = data.get("machine_enforcement") if isinstance(data, dict) else None
     rules = MachineEnforcement.from_dict(block)
@@ -299,9 +299,11 @@ def _engagement_identity_terms(workspace: str) -> list[str]:
 
     ws = Path(workspace)
     terms: list[str] = [ws.name]
+    from decepticon_core.utils.trusted_state import TrustedStateError, read_roe_bytes
+
     try:
-        data = json.loads((ws / "plan" / "roe.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        data = json.loads(read_roe_bytes(workspace).decode("utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError, TrustedStateError):
         data = {}
     if isinstance(data, dict):
         terms.extend(

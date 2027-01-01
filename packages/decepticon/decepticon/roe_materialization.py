@@ -71,14 +71,22 @@ def materialize_engagement_roe(
     fragments = split_scope_targets(targets)
     network = expand_targets(fragments, fetch=fetch)
     roe = build_engagement_roe(engagement_name, network, out_of_scope or [])
-    plan = engagement_workspace(engagement_name) / "plan"
+    workspace_path = engagement_workspace(engagement_name)
+    plan = workspace_path / "plan"
     plan.mkdir(parents=True, exist_ok=True)
     destination = plan / "roe.json"
     if destination.is_symlink():
         raise ValueError("plan/roe.json must not be a symlink.")
     if destination.exists():
+        from decepticon_core.utils.trusted_state import read_roe_bytes, trusted_state_enabled
+
+        if trusted_state_enabled():
+            read_roe_bytes(str(workspace_path))
         return  # never overwrite an existing (possibly reviewed) authorization
     payload = json.dumps(roe, indent=2, ensure_ascii=False).encode("utf-8")
+    from decepticon_core.utils.trusted_state import publish_trusted_roe
+
+    publish_trusted_roe(str(workspace_path), payload)
     with tempfile.NamedTemporaryFile(dir=plan, prefix=".roe-", delete=False) as staged:
         staged_path = Path(staged.name)
         try:

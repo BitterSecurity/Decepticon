@@ -365,6 +365,8 @@ services:
     env_file: .env
     environment:
       - DECEPTICON_RUNTIME_ENGAGEMENT=${DECEPTICON_RUNTIME_ENGAGEMENT:-}
+      - DECEPTICON_TRUSTED_ENGAGEMENT=${DECEPTICON_TRUSTED_ENGAGEMENT:-${DECEPTICON_RUNTIME_ENGAGEMENT:-}}
+      - DECEPTICON_TRUSTED_STATE_ROOT=/run/decepticon/trusted
       - DECEPTICON_LLM__PROXY_URL=http://litellm:4000
       - DECEPTICON_LLM__PROXY_API_KEY=${LITELLM_MASTER_KEY:-sk-decepticon-master}
       # HTTPSandbox transport target. ``sandbox`` is the compose service
@@ -411,6 +413,14 @@ services:
       # also makes the agent and the host CLI agree on one id.
       - ${DECEPTICON_HOME:-~/.decepticon}/telemetry:/root/.decepticon/telemetry
       - ${DECEPTICON_ENGAGEMENT_WORKSPACE:-${DECEPTICON_HOME:-~/.decepticon}/workspace}:/workspace
+      # Host-only trusted authorization state (RoE + HITL approvals); never
+      # mounted into the sandbox.
+      - ${DECEPTICON_TRUSTED_STATE_ROOT:-${DECEPTICON_HOME:-~/.decepticon}/trusted}:/run/decepticon/trusted:ro
+      - type: bind
+        source: ${DECEPTICON_TRUSTED_STATE_ROOT:-${DECEPTICON_HOME:-~/.decepticon}/trusted}/${DECEPTICON_TRUSTED_ENGAGEMENT:-${DECEPTICON_RUNTIME_ENGAGEMENT:-unbound}}/approvals
+        target: /run/decepticon/trusted/${DECEPTICON_TRUSTED_ENGAGEMENT:-${DECEPTICON_RUNTIME_ENGAGEMENT:-unbound}}/approvals
+        bind:
+          create_host_path: true
     # Wait for litellm to be healthy: langgraph has retry logic but the launcher
     # uses `compose up --wait` and needs healthy as the single readiness signal.
     depends_on:
@@ -461,6 +471,8 @@ services:
     env_file: .env
     environment:
       - DECEPTICON_RUNTIME_ENGAGEMENT=${DECEPTICON_RUNTIME_ENGAGEMENT:-}
+      - DECEPTICON_TRUSTED_ENGAGEMENT=${DECEPTICON_TRUSTED_ENGAGEMENT:-${DECEPTICON_RUNTIME_ENGAGEMENT:-}}
+      - DECEPTICON_TRUSTED_STATE_ROOT=/run/decepticon/trusted
       - NEXT_PUBLIC_DECEPTICON_EDITION=oss
       - LANGGRAPH_API_URL=http://langgraph:2024
       - NEXT_PUBLIC_LANGGRAPH_API_URL=http://localhost:${LANGGRAPH_PORT:-2024}
@@ -475,6 +487,18 @@ services:
       - BLUE_MONITOR_URL=http://blue-monitor:8085
     volumes:
       - ${DECEPTICON_HOME:-~/.decepticon}/workspace:/workspace
+      # Operator UI writes HITL decisions into the bound engagement's
+      # disposable approvals directory. The trusted policy root stays
+      # host-private: web never receives a mount of that tree, writable
+      # or otherwise. Ancestors are 0700 to the host UID, so UID 1001
+      # can reach approvals only through this nested bind. The sandbox
+      # never receives this mount. If the bind is missing, the UI fails
+      # closed instead of writing workspace copies.
+      - type: bind
+        source: ${DECEPTICON_TRUSTED_STATE_ROOT:-${DECEPTICON_HOME:-~/.decepticon}/trusted}/${DECEPTICON_TRUSTED_ENGAGEMENT:-${DECEPTICON_RUNTIME_ENGAGEMENT:-unbound}}/approvals
+        target: /run/decepticon/trusted/${DECEPTICON_TRUSTED_ENGAGEMENT:-${DECEPTICON_RUNTIME_ENGAGEMENT:-unbound}}/approvals
+        bind:
+          create_host_path: true
       - web_state:/var/lib/decepticon-web
     depends_on:
       langgraph:
@@ -529,6 +553,8 @@ services:
     # override this service's volumes via a compose overlay.
     environment:
       - DECEPTICON_RUNTIME_ENGAGEMENT=${DECEPTICON_RUNTIME_ENGAGEMENT:-}
+      - DECEPTICON_TRUSTED_ENGAGEMENT=${DECEPTICON_TRUSTED_ENGAGEMENT:-${DECEPTICON_RUNTIME_ENGAGEMENT:-}}
+      - DECEPTICON_TRUSTED_STATE_ROOT=/decepticon-home/trusted
       - DECEPTICON_API_URL=http://langgraph:2024
       - BLUE_SENSOR_URL=http://blue-receiver:8082
       - BLUE_MONITOR_URL=http://blue-monitor:8085
