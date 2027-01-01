@@ -9,7 +9,7 @@ running stacks, so this document makes no performance claim about them.
 ## Environment and method
 
 - Observation date: 2027-01-01 UTC.
-- Fresh Debian 13 Cloud guest, 5 reported CPUs, approximately 18.4 GB RAM,
+- Fresh Debian 13 Cloud guest, 5 reported CPUs, approximately 17.6 GiB RAM,
   rootless Docker 29.9.2 with the `vfs` storage driver, 32 GB filesystem and
   approximately 30 GB initially available. No source image was built.
 - v3 installer: `https://decepticon.red/install`, SHA-256
