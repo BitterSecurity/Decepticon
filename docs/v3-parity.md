@@ -17,4 +17,9 @@ Source Compose starting Quantum is not A5 completion. Merged Rust preview work i
 | Default Compose switched to Rust in the same wave that removes the old orchestrator, with rollback | Open |
 | Reproducible measurements, supported-platform results, and signed release artifacts | Open |
 
+The migration and rollback row includes the [shared workspace publication
+contract](architecture/rust-quantum-migration-design.md#shared-workspace-publication-during-migration).
+A successful save alone cannot demonstrate that both revisions are readable
+after a concurrent write or an interrupted retry.
+
 Do not tag v3.0.0, and do not tell users the runtime cutover has shipped, until every row is met on the release SHA.

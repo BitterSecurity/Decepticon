@@ -98,16 +98,132 @@ async fn snapshot(
         Some(error) => Err(MaterializationError::new(relative, error)),
         None => {
             let existing = response.content.as_deref().unwrap_or(&[]);
-            if existing != content.as_slice() {
+            if existing == content.as_slice() {
+                Ok(())
+            } else if content.starts_with(existing) && snapshot_prefix_matches(existing, &content) {
+                // Recover a truncated leftover only when it is a prefix of this revision.
+                upload(backend, cx, relative, content).await
+            } else {
                 Err(MaterializationError::new(
                     relative,
                     "Immutable snapshot differs",
                 ))
-            } else {
-                Ok(())
             }
         }
     }
+}
+
+fn snapshot_prefix_matches(existing: &[u8], content: &[u8]) -> bool {
+    if existing.is_empty() {
+        return true;
+    }
+    let Ok(parsed) = serde_json::from_slice::<Value>(existing) else {
+        return true;
+    };
+    let Ok(expected) = serde_json::from_slice::<Value>(content) else {
+        return false;
+    };
+    ["document_uuid", "revision"].iter().all(|key| {
+        parsed
+            .get(*key)
+            .is_none_or(|value| expected.get(*key) == Some(value))
+    })
+}
+
+fn relative_publication_path(path: &str) -> Option<String> {
+    let mut text = path.replace('\\', "/");
+    if let Some(stripped) = text.strip_prefix('/') {
+        text = stripped.to_string();
+    }
+    if let Some(stripped) = text.strip_prefix("workspace/") {
+        text = stripped.to_string();
+    }
+    for marker in [
+        "plan/artifacts/",
+        "findings/",
+        "plan/hypotheses/",
+        "plan/attack-plans/",
+        "report/",
+    ] {
+        if let Some(index) = text.find(marker) {
+            return Some(text[index..].to_string());
+        }
+    }
+    None
+}
+
+fn checkpoint_publication_paths(registry: &ArtifactRegistry) -> Vec<String> {
+    let mut paths = Vec::new();
+    for artifact in registry.artifacts.values() {
+        for revision in &artifact.revisions {
+            paths.push(format!(
+                "plan/artifacts/{}/{:06}.json",
+                artifact.document_uuid, revision.revision
+            ));
+            if artifact.draft.kind != ArtifactKind::InfoEntry {
+                paths.push(revision.relative_path.clone());
+            }
+        }
+        paths.extend(artifact.aliases.iter().cloned());
+    }
+    if registry.artifacts.values().any(|artifact| {
+        artifact.draft.kind == ArtifactKind::InfoEntry && !artifact.revisions.is_empty()
+    }) {
+        paths.push(INFO_PATH.to_string());
+    }
+    paths
+}
+
+async fn glob_publication_files(
+    backend: &BackendRef,
+    cx: &mut BackendCx,
+    pattern: &str,
+    path: &str,
+) -> Result<Vec<String>, MaterializationError> {
+    let listed = || MaterializationError::new(REGISTRY_PATH, "Cannot list existing artifacts");
+    let result = backend
+        .glob(cx, pattern, Some(path))
+        .await
+        .map_err(|_| listed())?;
+    if result.truncated {
+        return Err(listed());
+    }
+    if let Some(error) = result.error.as_deref() {
+        let detail = error.to_ascii_lowercase();
+        if detail.contains("not found") || detail.contains("path_not_found") {
+            return Ok(Vec::new());
+        }
+        return Err(listed());
+    }
+    Ok(result
+        .matches
+        .into_iter()
+        .filter(|item| !item.is_dir)
+        .filter_map(|item| relative_publication_path(&item.path))
+        .collect())
+}
+
+async fn require_unproven_registry_recovery(
+    registry: &ArtifactRegistry,
+    backend: &BackendRef,
+    cx: &mut BackendCx,
+) -> Result<(), MaterializationError> {
+    let mut existing = glob_publication_files(backend, cx, "**/*.json", "/plan/artifacts").await?;
+    existing.extend(glob_publication_files(backend, cx, "**/*.md", "/findings").await?);
+    existing.extend(glob_publication_files(backend, cx, "**/*.md", "/plan").await?);
+    existing.extend(glob_publication_files(backend, cx, "**/*.md", "/report").await?);
+    let covered = checkpoint_publication_paths(registry);
+    let info_prefix = format!("plan/artifacts/{}/", registry.information_log_uuid);
+    if existing
+        .iter()
+        .any(|path| !covered.iter().any(|item| item == path) && !path.starts_with(&info_prefix))
+    {
+        return Err(MaterializationError::new(
+            REGISTRY_PATH,
+            "Cannot read existing registry",
+        ));
+    }
+    Ok(())
 }
 
 fn posix_dirname(path: &str) -> &str {
@@ -152,13 +268,17 @@ async fn require_compatible_registry(
         return Err(invalid());
     }
     match response.error.as_deref() {
-        Some("file_not_found") => return Ok(()),
+        Some("file_not_found") => {
+            return require_unproven_registry_recovery(registry, backend, cx).await;
+        }
         Some(_) => return Err(invalid()),
         None => {}
     }
-    let previous: ArtifactRegistry =
-        serde_json::from_slice(response.content.as_deref().ok_or_else(invalid)?)
-            .map_err(|_| invalid())?;
+    let bytes = response.content.as_deref().unwrap_or(&[]);
+    if bytes.is_empty() {
+        return require_unproven_registry_recovery(registry, backend, cx).await;
+    }
+    let previous: ArtifactRegistry = serde_json::from_slice(bytes).map_err(|_| invalid())?;
     previous.validate().map_err(|_| invalid())?;
     let compatible = previous.information_log_uuid == registry.information_log_uuid
         && previous

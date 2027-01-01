@@ -30,6 +30,7 @@ it("requires the OAuth opt-in and excludes placeholder keys", () => {
 it("preserves locally configured Ollama and custom endpoint IDs", () => {
   const groups = configuredModelGroups(models, { OLLAMA_API_BASE: "http://localhost:11434", OLLAMA_MODEL: "qwen3-coder:30b",
     CUSTOM_OPENAI_API_BASE: "http://localhost:9000/v1", CUSTOM_OPENAI_API_KEY: "x".repeat(30),
+    CUSTOM_OPENAI_MODEL: "my-model",
     DECEPTICON_LITELLM_MODELS: "custom/my-model" });
   expect(groups.Local).toEqual(["ollama_chat/qwen3-coder:30b"]);
   expect(groups["Configured custom / local"]).toContain("custom/my-model");
@@ -85,8 +86,10 @@ it("applies the same semantics to Ollama and llama.cpp", () => {
 it("blocks custom, Ollama Cloud, and compat placeholders", () => {
   const custom = { CUSTOM_OPENAI_API_BASE: "http://localhost:9000/v1", CUSTOM_OPENAI_API_KEY: "x".repeat(30),
     DECEPTICON_LITELLM_MODELS: "custom/my-model" };
-  expect(isConfiguredModel("custom/my-model", custom)).toBe(true);
+  expect(isConfiguredModel("custom/my-model", custom)).toBe(false);
+  expect(isConfiguredModel("custom/my-model", { ...custom, CUSTOM_OPENAI_MODEL: "" })).toBe(false);
   expect(isConfiguredModel("custom/my-model", { ...custom, CUSTOM_OPENAI_MODEL: "your-custom-model-here" })).toBe(false);
+  expect(isConfiguredModel("custom/my-model", { ...custom, CUSTOM_OPENAI_MODEL: "CUSTOM/custom/your-model" })).toBe(false);
   expect(isConfiguredModel("custom/my-model", { ...custom, CUSTOM_OPENAI_MODEL: "my-model" })).toBe(true);
   expect(isConfiguredModel("custom/my-model", { ...custom, CUSTOM_OPENAI_API_BASE: "http://example.com/v1" })).toBe(false);
 
@@ -114,6 +117,7 @@ it("never offers placeholder dynamic model ids", () => {
   const groups = configuredModelGroups(models, {
     DECEPTICON_LITELLM_MODELS: "lm_studio/your-model-here,custom/real-model",
     CUSTOM_OPENAI_API_BASE: "http://localhost:9000/v1", CUSTOM_OPENAI_API_KEY: "x".repeat(30),
+    CUSTOM_OPENAI_MODEL: "real-model",
     VLLM_API_BASE: "http://localhost:8000/v1", VLLM_MODEL: "your-vllm-model-here",
   });
   expect(groups["Configured custom / local"]).toEqual(["custom/real-model"]);

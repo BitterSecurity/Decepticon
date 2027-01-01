@@ -401,6 +401,99 @@ async fn commit_materialize_writes_snapshot_view_and_registry() {
 }
 
 #[tokio::test]
+async fn partial_snapshot_retry_recovers_after_interrupted_write() {
+    let root = tempfile::tempdir().unwrap();
+    let snapshot = run_file(
+        root.path(),
+        &format!("plan/artifacts/{}/000001.json", finding_uuid()),
+    );
+    std::fs::create_dir_all(snapshot.parent().unwrap()).unwrap();
+    std::fs::write(&snapshot, b"{\n  \"sc").unwrap();
+    let backend = filesystem_backend(root.path());
+    let mut cx = BackendCx::new(&workspace_state(), None, None);
+    let published = materialize(&committed_finding(), &backend, &mut cx)
+        .await
+        .unwrap();
+    assert!(published.materialized);
+    assert_eq!(
+        std::fs::read(&snapshot).unwrap(),
+        dump_indent2(&get_artifact(&published, finding_uuid()).unwrap().revisions[0]).unwrap()
+    );
+}
+
+#[tokio::test]
+async fn empty_registry_retry_recovers_after_interrupted_write() {
+    let root = tempfile::tempdir().unwrap();
+    let path = run_file(root.path(), REGISTRY_PATH);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, b"").unwrap();
+    let backend = filesystem_backend(root.path());
+    let mut cx = BackendCx::new(&workspace_state(), None, None);
+    let published = materialize(&committed_finding(), &backend, &mut cx)
+        .await
+        .unwrap();
+    assert!(published.materialized);
+    assert!(!std::fs::read(&path).unwrap().is_empty());
+}
+
+fn committed_named(slug: &str, key: &str) -> ArtifactRegistry {
+    let cases = cases();
+    let mut draft: ArtifactDraft = field(&cases, "draft");
+    draft.slug = slug.into();
+    draft.title = slug.into();
+    let created = create(
+        &ArtifactRegistry::default(),
+        draft,
+        &format!("create-{key}"),
+    )
+    .unwrap();
+    let artifact = list_artifacts(&created, None)[0];
+    commit(
+        &created,
+        &CommitRequest {
+            document_uuid: artifact.document_uuid,
+            expected_revision: artifact.revision(),
+            operation_key: format!("commit-{key}"),
+            reason: "handoff".into(),
+        },
+        &field(&cases, "actor"),
+    )
+    .unwrap()
+}
+
+#[tokio::test]
+async fn empty_registry_cannot_hide_a_prior_committed_document() {
+    let root = tempfile::tempdir().unwrap();
+    let backend = filesystem_backend(root.path());
+    let first = committed_named("thread-a-finding", "a");
+    let second = committed_named("thread-b-finding", "b");
+    let mut cx = BackendCx::new(&workspace_state(), None, None);
+    materialize(&first, &backend, &mut cx).await.unwrap();
+    let path = run_file(root.path(), REGISTRY_PATH);
+    std::fs::write(&path, b"").unwrap();
+    let error = materialize(&second, &backend, &mut cx).await.unwrap_err();
+    assert!(error.detail.contains("registry"));
+    let restored = materialize(&first, &backend, &mut cx).await.unwrap();
+    assert_eq!(
+        restored.artifacts.keys().cloned().collect::<Vec<_>>(),
+        first.artifacts.keys().cloned().collect::<Vec<_>>()
+    );
+}
+
+#[tokio::test]
+async fn missing_registry_cannot_hide_a_prior_committed_document() {
+    let root = tempfile::tempdir().unwrap();
+    let backend = filesystem_backend(root.path());
+    let first = committed_named("thread-a-finding", "a");
+    let second = committed_named("thread-b-finding", "b");
+    let mut cx = BackendCx::new(&workspace_state(), None, None);
+    materialize(&first, &backend, &mut cx).await.unwrap();
+    std::fs::remove_file(run_file(root.path(), REGISTRY_PATH)).unwrap();
+    assert!(materialize(&second, &backend, &mut cx).await.is_err());
+    materialize(&first, &backend, &mut cx).await.unwrap();
+}
+
+#[tokio::test]
 async fn matching_snapshot_retry_succeeds_and_changed_bytes_fail_closed() {
     let root = tempfile::tempdir().unwrap();
     let backend = filesystem_backend(root.path());

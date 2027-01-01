@@ -17,16 +17,21 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed documenting the end of general support for the legacy OSS web dashboard and the remaining security coverage for 2.2.x ([PR #2331](https://github.com/BitterSecurity/Decepticon/pull/2331)).
+- Merged the policy ending general support for the legacy OSS web dashboard and defining remaining 2.2.x security coverage ([PR #2331](https://github.com/BitterSecurity/Decepticon/pull/2331)).
+- Changelog sync review for the legacy OSS web dashboard policy ([PR #2336](https://github.com/BitterSecurity/Decepticon/pull/2336)).
 
 - fix\(installer\): verify literal paths and report checksum failure stages on 2.2.x ([PR #2290](https://github.com/BitterSecurity/Decepticon/pull/2290)).
+- Proposed recovering truncated artifact snapshots and empty registry leftovers only when existing files belong to the retrying checkpoint, and rejecting recovery that would drop a prior committed document ([PR #2310](https://github.com/BitterSecurity/Decepticon/pull/2310)).
 - fix\(runtime\): remove unused Python LangGraph image and fix launcher health ([PR #2303](https://github.com/BitterSecurity/Decepticon/pull/2303)).
 - fix\(quantum\): pin the standard roster to STANDARD\_GRAPH\_IDS ([PR #2307](https://github.com/BitterSecurity/Decepticon/pull/2307)).
+- Proposed waiting for the server before confirming cancellation and treating unconfirmed responses as errors ([PR #2311](https://github.com/BitterSecurity/Decepticon/pull/2311)).
 - feat\(quantum\): port unattached exploit\_search ToolRef ([PR #2299](https://github.com/BitterSecurity/Decepticon/pull/2299)).
 - fix\(privacy\): suppress cancellation error bodies and clarify pending activity on 2.2.x ([PR #2306](https://github.com/BitterSecurity/Decepticon/pull/2306)).
 - Merged keeping cancellation error bodies out of the terminal and clarifying that background activity may continue ([PR #2305](https://github.com/BitterSecurity/Decepticon/pull/2305)).
+- Proposed withholding pending calls when a provider refuses a response or a stream ends before confirmation ([PR #2333](https://github.com/BitterSecurity/Decepticon/pull/2333)).
 
 - fix\(config\): reject template endpoints and keys on 2.2.x ([PR #2298](https://github.com/BitterSecurity/Decepticon/pull/2298)).
+- Proposed requiring an explicit custom OpenAI model and rejecting empty or template names after removing provider prefixes ([PR #2309](https://github.com/BitterSecurity/Decepticon/pull/2309)).
 - fix\(launcher\): keep Auth Methods readable on dark terminals in 2.2.x ([PR #2296](https://github.com/BitterSecurity/Decepticon/pull/2296)).
 - feat\(quantum\): port unattached fuzz\_record\_crash ToolRef ([PR #2275](https://github.com/BitterSecurity/Decepticon/pull/2275)).
 - fix\(cli\): stop reporting unconfirmed cancellation as complete on 2.2.x ([PR #2286](https://github.com/BitterSecurity/Decepticon/pull/2286)).
@@ -36,9 +41,11 @@ dated version section and add a comparison link.
 
 - Merged adding direct demo links for mobile clients that hide embedded video players in all three READMEs ([PR #2278](https://github.com/BitterSecurity/Decepticon/pull/2278)).
 - Merged grouping both videos under one Demo heading in all three READMEs ([PR #2267](https://github.com/BitterSecurity/Decepticon/pull/2267)).
-- Changelog sync review for platform checks, setup and telemetry ([PR #2283](https://github.com/BitterSecurity/Decepticon/pull/2283)).
 - Proposed requiring host-owned RoE and HITL state for launcher-bound Rust sessions and rejecting missing authority or mismatched workspace labels. Time-window parity and historical Work recovery remain separate gates ([PR #2140](https://github.com/BitterSecurity/Decepticon/pull/2140); [issues #2115](https://github.com/BitterSecurity/Decepticon/issues/2115), [#2044](https://github.com/BitterSecurity/Decepticon/issues/2044)).
+- Changelog sync review for platform checks, setup and telemetry ([PR #2283](https://github.com/BitterSecurity/Decepticon/pull/2283)).
+- Proposed refusing to infer an idle workspace from incomplete or invalid thread search responses ([PR #2339](https://github.com/BitterSecurity/Decepticon/pull/2339)).
 - Changelog sync review for cancellation and validation fixes ([PR #2288](https://github.com/BitterSecurity/Decepticon/pull/2288)).
+- Proposed localized Urdu and Roman Urdu scope summaries and escaped unsafe terminal text in the picker ([PR #2337](https://github.com/BitterSecurity/Decepticon/pull/2337)).
 - Changelog sync review for OSS safety and interface fixes ([PR #2304](https://github.com/BitterSecurity/Decepticon/pull/2304)).
 - Changelog sync review for cancellation privacy ([PR #2308](https://github.com/BitterSecurity/Decepticon/pull/2308)).
 - Changelog sync review for desktop, installer, and runtime records ([PR #2323](https://github.com/BitterSecurity/Decepticon/pull/2323)).
@@ -71,7 +78,9 @@ dated version section and add a comparison link.
 - Merged comparing release image names across build matrices, candidate records and the stable channel, and correcting the OpenShell gateway inventory in the release checklist ([PR #2254](https://github.com/BitterSecurity/Decepticon/pull/2254)).
 - Merged counting Python telemetry export failures locally without logging private exception messages ([PR #2280](https://github.com/BitterSecurity/Decepticon/pull/2280)).
 - Merged removing the host daemon socket and Docker clients from the CLI service ([PR #2292](https://github.com/BitterSecurity/Decepticon/pull/2292)).
+- Proposed documenting shared workspace publication and recovery checks for migration ([PR #2341](https://github.com/BitterSecurity/Decepticon/pull/2341)).
 - Merged rejecting conflicting or discarded scope exclusions before either saved copy can change ([PR #2287](https://github.com/BitterSecurity/Decepticon/pull/2287)).
+- Proposed preserving independent Python registry entries across local writers and rejecting view collisions before publication ([PR #2340](https://github.com/BitterSecurity/Decepticon/pull/2340)).
 - Merged rejecting stale registry replacements before altering published files ([PR #2297](https://github.com/BitterSecurity/Decepticon/pull/2297)).
 - Merged serving the OpenShell gateway over TLS with client-certificate authentication, handing the client bundle to the server only, and removing the `DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED` opt-in ([PR #2246](https://github.com/BitterSecurity/Decepticon/pull/2246); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).
 - Merged admission of Podman-backed OpenShell sandboxes from the qualified 0.1.15 gateway and driver build, measured on native rootless Podman ([PR #2248](https://github.com/BitterSecurity/Decepticon/pull/2248); [issue #2201](https://github.com/BitterSecurity/Decepticon/issues/2201)).

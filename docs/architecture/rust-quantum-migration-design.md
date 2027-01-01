@@ -125,6 +125,23 @@ binary, image, client path, and persisted state before changing the default.
   Disclose external-service differences and the measurement boundary. These
   measurements are not a default-switch gate and not a completion gate.
 
+### Shared workspace publication during migration
+
+Multiple threads may share a workspace. A thread owns its checkpoint, not
+the workspace. Independent document IDs must remain listed after concurrent
+saves and reopen. Reject a stale revision of the same document or a conflicting
+view or alias path before replacing any existing content. A retry may repair
+an incomplete publication only when the surviving files prove it belongs to
+that checkpoint. Preserve ambiguous files for recovery.
+
+For [#1436](https://github.com/BitterSecurity/Decepticon/issues/1436), test
+independent processes against the same storage and compare both IDs and the
+bytes of each revision after restart. A cooperative local file lock cannot
+establish cross-instance revision checks or protect against untrusted writers.
+For [#1396](https://github.com/BitterSecurity/Decepticon/issues/1396), also
+test disk exhaustion and interruption between snapshot and registry writes
+on the actual backend. Keep the migration gate open until these checks pass.
+
 ## 3. Track B — desktop product
 
 Product vision: bring the usage experience of a general-purpose AI personal

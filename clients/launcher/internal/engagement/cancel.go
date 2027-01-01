@@ -62,11 +62,12 @@ func FindActiveRun(ctx context.Context, client *http.Client, baseURL, threadID s
 	return nil, nil
 }
 
-// CancelRun requests cancellation. Acceptance does not prove termination.
-// Keep untrusted server responses out of terminal output and logs.
+// CancelRun waits for the server to finish cancellation. HTTP 202 is only an
+// acknowledgement and does not prove termination. Keep untrusted server
+// responses out of terminal output and logs.
 func CancelRun(ctx context.Context, client *http.Client, baseURL, threadID, runID string) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		fmt.Sprintf("%s/threads/%s/runs/%s/cancel", strings.TrimRight(baseURL, "/"), threadID, runID), nil)
+		fmt.Sprintf("%s/threads/%s/runs/%s/cancel?wait=1", strings.TrimRight(baseURL, "/"), threadID, runID), nil)
 	if err != nil {
 		return err
 	}
@@ -76,11 +77,11 @@ func CancelRun(ctx context.Context, client *http.Client, baseURL, threadID, runI
 		return fmt.Errorf("run cancel: %w", err)
 	}
 	defer resp.Body.Close()
-	// The API answers 202 Accepted (the cancellation is queued) as well as
-	// 200/204 — all three mean the cancel was accepted.
 	switch resp.StatusCode {
-	case http.StatusAccepted, http.StatusOK, http.StatusNoContent:
+	case http.StatusOK, http.StatusNoContent:
 		return nil
+	case http.StatusAccepted:
+		return fmt.Errorf("run cancel accepted but termination is unconfirmed")
 	}
 	return fmt.Errorf("run cancel returned HTTP %d", resp.StatusCode)
 }

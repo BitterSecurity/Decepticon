@@ -441,7 +441,12 @@ class TestClaudeCompletionParsing:
         assert tool_calls[0]["function"]["name"] == ""
         assert captured["choices"][0]["finish_reason"] == "tool_calls"
 
-    def test_refusal_surfaces_as_content_filter_with_stop_details(self, monkeypatch) -> None:
+    @pytest.mark.parametrize(
+        "content", [[], [{"type": "tool_use", "id": "fixture", "name": "mock"}]]
+    )
+    def test_refusal_surfaces_as_content_filter_with_stop_details(
+        self, monkeypatch, content
+    ) -> None:
         captured: dict[str, Any] = {}
 
         class _DummyModelResponse:
@@ -453,7 +458,7 @@ class TestClaudeCompletionParsing:
         resp = _FakeResp(
             200,
             payload={
-                "content": [],
+                "content": content,
                 "usage": {"input_tokens": 2, "output_tokens": 0},
                 "stop_reason": "refusal",
                 "stop_details": stop_details,
@@ -465,6 +470,7 @@ class TestClaudeCompletionParsing:
         )
         choice = captured["choices"][0]
         assert choice["finish_reason"] == "content_filter"
+        assert "tool_calls" not in choice["message"]
         assert choice["provider_specific_fields"] == {"stop_details": stop_details}
 
 

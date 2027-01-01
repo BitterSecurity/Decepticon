@@ -547,23 +547,20 @@ def _vllm_model_from_env(source: Mapping[str, str]) -> str | None:
     return f"hosted_vllm/{model}"
 
 
-_CUSTOM_OPENAI_DEFAULT_MODEL = "gpt-4o-mini"
-
-
 def _custom_openai_model_from_env(source: Mapping[str, str]) -> str | None:
     base = _clean_model(source.get("CUSTOM_OPENAI_API_BASE"))
     if base is None or not _configured_credential(source.get("CUSTOM_OPENAI_API_KEY")):
         return None
     raw = (source.get("CUSTOM_OPENAI_MODEL") or "").strip()
-    # An unset model keeps the same default the Python and Rust resolvers
-    # already request. An explicit placeholder still registers nothing.
-    model = _CUSTOM_OPENAI_DEFAULT_MODEL if not raw else _clean_model(raw)
+    # A custom endpoint must name the model it serves. An empty value
+    # registers nothing instead of inventing a vendor default.
+    model = _clean_model(raw) if raw else None
     if model is None:
         return None
     slug = model
     while slug.lower().startswith("custom/"):
         slug = slug[7:]
-    if not slug:
+    if _is_placeholder_value(slug):
         return None
     return f"custom/{slug}"
 
