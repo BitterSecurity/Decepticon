@@ -52,7 +52,7 @@
 
 <p align="center">
 <a href="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-demo-1-compact.webp"><img align="top" src="assets/readme/decepticon-demo-1.webp" width="50%" alt="Watch video 1"></picture></a
-><a href="https://cdn.jsdelivr.net/gh/BitterSecurity/Decepticon@c1bb5990f5224f4063ed77367588e7a83b6f5330/web-demo.mp4"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-demo-2-compact.webp"><img align="top" src="assets/readme/decepticon-demo-2.webp" width="50%" alt="Watch video 2"></picture></a>
+><a href="https://github.com/user-attachments/assets/364cf96a-ca44-45ab-bea3-e8e51a72ef88"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-demo-2-compact.webp"><img align="top" src="assets/readme/decepticon-demo-2.webp" width="50%" alt="Watch video 2"></picture></a>
 </p>
 
 <div align="center">
@@ -60,7 +60,7 @@
 </div>
 
 <div align="center">
-  <video src="https://github.com/user-attachments/assets/7a9b233c-fd72-4633-a408-03953c345a15" width="800" controls></video>
+  <video src="https://github.com/user-attachments/assets/364cf96a-ca44-45ab-bea3-e8e51a72ef88" width="800" controls></video>
 </div>
 
 <p align="center">

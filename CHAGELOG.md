@@ -17,7 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed restoring the inline web demo and original dragon mascot across all three READMEs while retaining the mobile video links ([PR #2284](https://github.com/BitterSecurity/Decepticon/pull/2284)).
+- Proposed embedding the trimmed web demo and restoring the original magnifying-glass mascot across all three READMEs while retaining the mobile video links ([PR #2284](https://github.com/BitterSecurity/Decepticon/pull/2284)).
 
 - Merged refreshing all three READMEs with live statistics, localized demo and benchmark links, and a trimmed web demo ([PR #2282](https://github.com/BitterSecurity/Decepticon/pull/2282)).
 
