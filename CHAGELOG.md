@@ -38,6 +38,7 @@ dated version section and add a comparison link.
 - Changelog sync review for cancellation and validation fixes ([PR #2288](https://github.com/BitterSecurity/Decepticon/pull/2288)).
 - Changelog sync review for OSS safety and interface fixes ([PR #2304](https://github.com/BitterSecurity/Decepticon/pull/2304)).
 - Changelog sync review for cancellation privacy ([PR #2308](https://github.com/BitterSecurity/Decepticon/pull/2308)).
+- Changelog sync review for desktop, installer, and runtime records ([PR #2323](https://github.com/BitterSecurity/Decepticon/pull/2323)).
 - Merged warning about both legacy sandbox names without network policy enforcement ([PR #2300](https://github.com/BitterSecurity/Decepticon/pull/2300)).
 - Changelog sync review for backup, cancellation and README changes ([PR #2266](https://github.com/BitterSecurity/Decepticon/pull/2266)).
 - Merged replacing the duplicate CLI player with the earlier SaaS web demo and restoring localized guide artwork in all three READMEs ([PR #2265](https://github.com/BitterSecurity/Decepticon/pull/2265)).
