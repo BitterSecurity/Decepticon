@@ -104,6 +104,33 @@ def test_custom_endpoint_with_stock_model_is_not_configured(monkeypatch) -> None
     assert dynamic.collect_requested_models(env) == set()
 
 
+def test_custom_endpoint_without_model_names_the_missing_setting(monkeypatch) -> None:
+    env = {
+        "CUSTOM_OPENAI_API_BASE": "https://gateway.internal.corp/v1",
+        "CUSTOM_OPENAI_API_KEY": REAL_KEY,
+    }
+    _set(monkeypatch, env)
+    assert AuthMethod.CUSTOM_OPENAI_API not in _resolve_credentials().methods
+    assert resolve_chain(Tier.HIGH, Credentials(methods=[AuthMethod.CUSTOM_OPENAI_API])) == []
+    assert dynamic.collect_requested_models(env) == set()
+    with pytest.raises(NoModelProviderError, match="CUSTOM_OPENAI_MODEL"):
+        _reraise_with_actionable_message(_http_error(401), _default_model())
+
+
+def test_custom_endpoint_with_explicit_legacy_model_stays_configured(monkeypatch) -> None:
+    env = {
+        "CUSTOM_OPENAI_API_BASE": "https://gateway.internal.corp/v1",
+        "CUSTOM_OPENAI_API_KEY": REAL_KEY,
+        "CUSTOM_OPENAI_MODEL": "gpt-4o-mini",
+    }
+    _set(monkeypatch, env)
+    assert _resolve_credentials().methods == [AuthMethod.CUSTOM_OPENAI_API]
+    assert resolve_chain(Tier.HIGH, Credentials(methods=[AuthMethod.CUSTOM_OPENAI_API])) == [
+        "custom/gpt-4o-mini"
+    ]
+    assert "custom/gpt-4o-mini" in dynamic.collect_requested_models(env)
+
+
 @pytest.mark.parametrize(
     ("method", "env"),
     [

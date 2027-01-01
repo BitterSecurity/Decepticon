@@ -30,9 +30,22 @@ it("requires the OAuth opt-in and excludes placeholder keys", () => {
 it("preserves locally configured Ollama and custom endpoint IDs", () => {
   const groups = configuredModelGroups(models, { OLLAMA_API_BASE: "http://localhost:11434", OLLAMA_MODEL: "qwen3-coder:30b",
     CUSTOM_OPENAI_API_BASE: "http://localhost:9000/v1", CUSTOM_OPENAI_API_KEY: "x".repeat(30),
+    CUSTOM_OPENAI_MODEL: "my-model",
     DECEPTICON_LITELLM_MODELS: "custom/my-model" });
   expect(groups.Local).toEqual(["ollama_chat/qwen3-coder:30b"]);
   expect(groups["Configured custom / local"]).toContain("custom/my-model");
+});
+
+it("rejects a custom endpoint that has a base URL and key but no model", () => {
+  const custom = {
+    CUSTOM_OPENAI_API_BASE: "http://localhost:9000/v1",
+    CUSTOM_OPENAI_API_KEY: "x".repeat(30),
+    DECEPTICON_LITELLM_MODELS: "custom/my-model",
+  };
+  expect(isConfiguredModel("custom/my-model", custom)).toBe(false);
+  expect(isConfiguredModel("custom/my-model", { ...custom, CUSTOM_OPENAI_MODEL: "" })).toBe(false);
+  expect(isConfiguredModel("custom/my-model", { ...custom, CUSTOM_OPENAI_MODEL: "my-model" })).toBe(true);
+  expect(isConfiguredModel("custom/gpt-4o-mini", { ...custom, CUSTOM_OPENAI_MODEL: "gpt-4o-mini", DECEPTICON_LITELLM_MODELS: "custom/gpt-4o-mini" })).toBe(true);
 });
 
 it("reads the mounted Compose config without returning keys in model choices", () => {

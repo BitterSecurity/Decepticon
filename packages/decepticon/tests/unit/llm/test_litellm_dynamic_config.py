@@ -148,6 +148,24 @@ def test_build_model_entry_supports_custom_openai_compatible_endpoint() -> None:
     }
 
 
+_CUSTOM_OPENAI_ENV = {
+    "CUSTOM_OPENAI_API_BASE": "https://gateway.internal.corp/v1",
+    "CUSTOM_OPENAI_API_KEY": "gateway-key-without-vendor-prefix-xx",
+}
+
+
+def test_collect_requested_models_rejects_an_empty_custom_openai_model() -> None:
+    env = {**_CUSTOM_OPENAI_ENV, "CUSTOM_OPENAI_MODEL": ""}
+    assert collect_requested_models(env) == set()
+
+
+def test_collect_requested_models_keeps_an_explicit_legacy_custom_model() -> None:
+    env = {**_CUSTOM_OPENAI_ENV, "CUSTOM_OPENAI_MODEL": "gpt-4o-mini"}
+    assert collect_requested_models(env) == {"custom/gpt-4o-mini"}
+    params = build_model_entry("custom/gpt-4o-mini")["litellm_params"]
+    assert params["model"] == "openai/gpt-4o-mini"
+
+
 def test_build_model_entry_routes_ollama_chat_to_api_base(monkeypatch) -> None:
     """When OLLAMA_API_BASE is set, the route references it via os.environ."""
     monkeypatch.setenv("OLLAMA_API_BASE", "http://host.docker.internal:11434")
