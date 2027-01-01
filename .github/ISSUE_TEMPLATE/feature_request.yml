@@ -5,6 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
+        **This form is public.** For vulnerabilities use [private reporting](https://github.com/BitterSecurity/Decepticon/security/policy).
         Use synthetic examples. Do not share secrets, private workspaces or target details.
         Planning to contribute? Read the [first-time contributor policy](https://github.com/BitterSecurity/Decepticon/blob/main/CONTRIBUTING.md#first-time-contributors) before starting work.
 
