@@ -61,6 +61,8 @@ it("retrieves scoped history beyond twenty and refuses foreign or legacy resumes
     expect(entries).toHaveLength(105);
     expect(requests.map(request => request.offset)).toEqual([0, 100]);
     expect(requests.every(request => JSON.stringify(request.metadata) === JSON.stringify({ engagement_name: "A" }))).toBe(true);
+    await expect(listThreads({ assistantId: "decepticon" })).rejects.toThrow("Session list scope mismatch");
+    expect(await listThreads({ assistantId: "soundwave" })).toHaveLength(105);
     const metadata = { engagement_name: "A", title: "기록 🔒" };
     extra = [{ thread_id: "one", metadata }, { thread_id: "two", metadata }];
     expect((await listThreads()).slice(-2).map(row => row.threadId)).toEqual(["one", "two"]);
@@ -260,6 +262,63 @@ it("rejects a different session before returning data or updating legacy metadat
       legacy = true;
       await expect(claimLegacyThread("saved")).rejects.toThrow("Invalid saved");
       expect(writes).toBe(0);
+    }
+  } finally {
+    vi.unstubAllEnvs();
+    server.closeAllConnections();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+});
+
+it.each([
+  ["foreign workspace", { workspace_path: "/other" }, {}],
+  ["malformed workspace", { workspace_path: ["/workspace"] }, {}],
+  ["malformed engagement", { engagement_name: false }, {}],
+  ["coerced checkpoint path", {}, { workspace_path: ["/workspace"] }],
+  ["malformed checkpoint engagement", {}, { engagement_name: false }],
+  ["malformed checkpoint workspace", {}, { workspace_path: 0 }],
+  ["matching", { workspace_path: "/workspace" }, { workspace_path: "/workspace" }],
+] as const)("protects legacy metadata during adoption: %s", async (name, fields, values) => {
+  const title = "대화 📚".repeat(60);
+  let metadata: Record<string, unknown> = { assistantId: "soundwave", title, ...fields };
+  const writes: Record<string, unknown>[] = [];
+  let reads = 0;
+  const server = createServer(async (request, response) => {
+    response.setHeader("Content-Type", "application/json");
+    if (request.url?.endsWith("/state")) {
+      reads++;
+      response.end(JSON.stringify({ values }));
+      return;
+    }
+    if (request.method === "PATCH") {
+      let body = "";
+      for await (const chunk of request) body += chunk;
+      const patch = JSON.parse(body).metadata;
+      writes.push(patch);
+      metadata = { ...metadata, ...patch };
+    }
+    response.end(JSON.stringify({ thread_id: "legacy", metadata, updated_at: "2026-12-30" }));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new TypeError("Expected TCP port");
+  vi.resetModules();
+  vi.stubEnv("DECEPTICON_API_URL", `http://127.0.0.1:${address.port}`);
+  vi.stubEnv("DECEPTICON_ENGAGEMENT", "A");
+  vi.stubEnv("DECEPTICON_RUNTIME_WORKSPACE_PATH", "/workspace");
+  try {
+    const { claimLegacyThread } = await import("./threadStore.js");
+    if (name === "matching") {
+      const adopted = await claimLegacyThread("legacy");
+      expect(adopted.title).toBe(title);
+      expect(writes).toEqual([{ engagement_name: "A", workspace_path: "/workspace", assistantId: "soundwave" }]);
+      expect(await claimLegacyThread("legacy")).toEqual(adopted);
+      expect(writes).toHaveLength(1);
+    } else {
+      await expect(claimLegacyThread("legacy")).rejects.toThrow(/workspace|engagement|scope/i);
+      expect(writes).toHaveLength(0);
+      if (Object.keys(fields).length) expect(reads).toBe(0);
     }
   } finally {
     vi.unstubAllEnvs();

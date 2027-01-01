@@ -1456,6 +1456,19 @@ describe("useAgent — engagement handoff lifecycle", () => {
     await act(async () => { stream.end(); });
   });
 
+  it("refuses a saved session reassigned between listing and opening", async () => {
+    const store = await import("../utils/threadStore.js");
+    const { result } = renderHook(() => useAgent({ resumeThread: true }));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    const listed = { threadId: "saved", assistantId: "decepticon", lastUsed: "today", title: "saved", legacyMetadata: false };
+    vi.mocked(store.listThreads).mockResolvedValueOnce([listed]);
+    vi.mocked(store.validateThread).mockResolvedValueOnce({ ...listed, assistantId: "soundwave" });
+    await act(async () => { expect(await result.current.selectAssistant("decepticon")).toBe(false); });
+    expect(mockState.client!.threads.getState).not.toHaveBeenCalled();
+    expect(result.current.assistantId).toBe("soundwave");
+    expect(result.current.threadId).toBeNull();
+  });
+
   it("keeps the original paused session recoverable when a mode lookup fails", async () => {
     const stream = createControllableStream();
     const client = mockState.client;
