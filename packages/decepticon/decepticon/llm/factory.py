@@ -56,6 +56,7 @@ from decepticon_core.types.llm import (
     Tier,
     is_template_placeholder,
     resolve_chain,
+    valid_custom_model,
 )
 from decepticon_core.utils.logging import get_logger
 
@@ -1691,7 +1692,7 @@ def _rejected_credential_details() -> list[str]:
         custom_base
         and not is_template_placeholder(custom_base)
         and _is_real_key(custom_key)
-        and (not custom_model or is_template_placeholder(custom_model))
+        and not valid_custom_model(custom_model)
     ):
         details.append(
             "CUSTOM_OPENAI_MODEL is missing. Set it to a model id your custom "

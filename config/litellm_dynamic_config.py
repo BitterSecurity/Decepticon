@@ -533,6 +533,12 @@ def _endpoint_models_from_env(source: Mapping[str, str]) -> set[str]:
             if not default_model:
                 continue
             model = default_model
+        if prefix == "custom/":
+            slug = model
+            while slug.lower().startswith(prefix):
+                slug = slug[len(prefix) :].strip()
+            if not slug or _is_template_placeholder(slug):
+                continue
         models.add(model if model.lower().startswith(prefix) else f"{prefix}{model}")
     return models
 

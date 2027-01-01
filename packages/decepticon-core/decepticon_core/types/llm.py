@@ -779,6 +779,14 @@ def _resolve_llamacpp_model() -> str | None:
     return _qualify_model("llamacpp/", model)
 
 
+def valid_custom_model(value: str) -> bool:
+    """Require a non-template model name after any provider prefixes."""
+    slug = value.strip()
+    while slug.lower().startswith("custom/"):
+        slug = slug[7:].strip()
+    return bool(slug) and not is_template_placeholder(slug)
+
+
 def _resolve_custom_openai_model() -> str | None:
     """Return the LiteLLM model id for the user's custom endpoint, or None.
 
@@ -794,9 +802,7 @@ def _resolve_custom_openai_model() -> str | None:
     model = os.getenv("CUSTOM_OPENAI_MODEL", "").strip()
     if not base and not model:
         return None
-    if is_template_placeholder(base) or is_template_placeholder(model):
-        return None
-    if not model:
+    if is_template_placeholder(base) or not valid_custom_model(model):
         return None
     return _qualify_model("custom/", model)
 

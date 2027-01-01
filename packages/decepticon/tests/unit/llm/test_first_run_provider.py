@@ -105,7 +105,9 @@ def test_custom_endpoint_with_stock_model_is_not_configured(monkeypatch) -> None
 
 
 @pytest.mark.parametrize("model", [None, "custom/", "CUSTOM/custom/", "custom/your-model"])
-def test_custom_endpoint_without_model_names_the_missing_setting(monkeypatch, model: str | None) -> None:
+def test_custom_endpoint_without_model_names_the_missing_setting(
+    monkeypatch, model: str | None
+) -> None:
     env = {
         "CUSTOM_OPENAI_API_BASE": "https://gateway.internal.corp/v1",
         "CUSTOM_OPENAI_API_KEY": REAL_KEY,

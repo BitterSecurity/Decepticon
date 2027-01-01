@@ -257,6 +257,14 @@ func IsPlaceholder(val string) bool {
 	return lower == "" || strings.HasPrefix(lower, "your-") || strings.HasSuffix(lower, PlaceholderSuffix)
 }
 
+func validCustomModel(value string) bool {
+	slug := strings.TrimSpace(value)
+	for strings.HasPrefix(strings.ToLower(slug), "custom/") {
+		slug = strings.TrimSpace(slug[len("custom/"):])
+	}
+	return !IsPlaceholder(slug)
+}
+
 // keyFormatRules maps an API key env var to its expected prefix and human-readable hint.
 // Format checks are intentionally lenient — providers occasionally evolve key shapes
 // (OpenAI shipped sk-proj-* in 2024, Anthropic sk-ant-api03-* etc.). The check only
@@ -335,7 +343,7 @@ func ValidateAPIKeys(env map[string]string) error {
 			invalidReasons[name] = "also needs " + companion
 			continue
 		}
-		if name == "CUSTOM_OPENAI_API_KEY" && IsPlaceholder(env["CUSTOM_OPENAI_MODEL"]) {
+		if name == "CUSTOM_OPENAI_API_KEY" && !validCustomModel(env["CUSTOM_OPENAI_MODEL"]) {
 			invalidReasons[name] = "also needs CUSTOM_OPENAI_MODEL"
 			continue
 		}

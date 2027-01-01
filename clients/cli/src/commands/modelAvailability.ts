@@ -72,7 +72,12 @@ export function isConfiguredModel(id: string, env: Environment): boolean {
   if (id.startsWith("bedrock/")) return has(env, "AWS_PROFILE") || (has(env, "AWS_ACCESS_KEY_ID") && has(env, "AWS_SECRET_ACCESS_KEY"));
   if (id.startsWith("vertex_ai/")) return has(env, "GOOGLE_APPLICATION_CREDENTIALS") || has(env, "VERTEXAI_PROJECT");
   if (dynamicModelIds(env).includes(id)) {
-    if (id.startsWith("custom/")) return has(env, "CUSTOM_OPENAI_API_BASE") && has(env, "CUSTOM_OPENAI_API_KEY") && has(env, "CUSTOM_OPENAI_MODEL");
+    if (id.startsWith("custom/")) {
+      let slug = env.CUSTOM_OPENAI_MODEL?.trim() ?? "";
+      while (slug.toLowerCase().startsWith("custom/")) slug = slug.slice(7).trim();
+      return has(env, "CUSTOM_OPENAI_API_BASE") && has(env, "CUSTOM_OPENAI_API_KEY")
+        && present(slug, "CUSTOM_OPENAI_MODEL") && !slug.toLowerCase().endsWith("-here");
+    }
     if (id.startsWith("compat/")) return has(env, "OPENAI_COMPAT_GATEWAY_API_BASE") && has(env, "OPENAI_COMPAT_GATEWAY_API_KEY");
     if (id.startsWith("ollama_cloud/")) return has(env, "OLLAMA_CLOUD_API_KEY") || has(env, "OLLAMA_API_KEY");
     if (id.startsWith("ollama_chat/")) return has(env, "OLLAMA_API_BASE") || has(env, "OLLAMA_MODEL");
