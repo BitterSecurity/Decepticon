@@ -26,6 +26,7 @@ import { AgentNode } from "./agent-node";
 import { SessionNode } from "./session-node";
 import { GraphEdgeComponent } from "./graph-edge";
 import "@/styles/canvas-graph.css";
+import { t } from "@/lib/i18n";
 
 interface AgentGraphCanvasProps {
   agents: AgentConfig[];
@@ -229,7 +230,7 @@ export function AgentGraphCanvas({
         <button
           className="canvas-toolbar-btn"
           onClick={handleFit}
-          title="Fit to view"
+          title={t("Fit to view")}
         >
           <Maximize2 className="h-4 w-4" />
         </button>
@@ -245,8 +246,8 @@ export function AgentGraphCanvas({
             >
               <span className="canvas-waiting-bar-prefix">
                 {node.runtimeState === "waiting_for_permission"
-                  ? `${node.waitingToolName ?? "PERMISSION"}: `
-                  : "Waiting: "}
+                  ? `${node.waitingToolName ?? t("PERMISSION")}: `
+                  : `${t("Waiting:")} `}
               </span>
               {node.label}
             </button>

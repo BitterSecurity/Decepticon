@@ -6,6 +6,7 @@ import { EngagementProvider } from "@/lib/engagement-context";
 import { useRunObserver } from "@/hooks/useRunObserver";
 import { WebTerminal } from "@/components/terminal/web-terminal";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 type RunMode = "plan" | "red" | "blue";
 const MODE_ASSISTANTS: Record<RunMode, "soundwave" | "decepticon" | "blue_cell"> = {
@@ -84,7 +85,7 @@ export default function EngagementLayout({
   async function switchMode(next: RunMode) {
     if (next === mode) return;
     if (isRunning) {
-      setModeNotice("Wait for the current agent run to finish before switching modes.");
+      setModeNotice(t("Wait for the current agent run to finish before switching modes."));
       return;
     }
     try {
@@ -92,7 +93,7 @@ export default function EngagementLayout({
         const response = await fetch(`/api/engagements/${engagementId}/plan-docs`);
         const docs = response.ok ? await response.json() as { scopeReady?: boolean } : {};
         if (!docs.scopeReady) {
-          setModeNotice("No enforced engagement scope: create the engagement with targets, or import plan/roe.json with /scope import <file> --confirm.");
+          setModeNotice(t("No enforced engagement scope: create the engagement with targets, or import plan/roe.json with /scope import <file> --confirm."));
           return;
         }
         setScopeReady(true);
@@ -100,7 +101,7 @@ export default function EngagementLayout({
       if (next === "blue") {
         const response = await fetch("/api/blue/status");
         if (!response.ok) {
-          setModeNotice("Blue needs a connected local sensor. Start it from the host CLI with /blue up.");
+          setModeNotice(t("Blue needs a connected local sensor. Start it from the host CLI with /blue up."));
           return;
         }
       }
@@ -109,7 +110,7 @@ export default function EngagementLayout({
       setVisitedModes((current) => current.includes(next) ? current : [...current, next]);
       window.history.replaceState(null, "", `${pathname}?mode=${next}`);
     } catch (error) {
-      setModeNotice(error instanceof Error ? error.message : "Mode switch failed");
+      setModeNotice(error instanceof Error ? error.message : t("Mode switch failed"));
     }
   }
 
@@ -140,16 +141,16 @@ export default function EngagementLayout({
         <div className="flex flex-1 min-w-0 flex-col overflow-hidden">
           {isLivePath && (
             <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.08] px-4 py-2">
-              <div className="flex rounded-lg border border-border p-0.5" role="group" aria-label="Run mode">
+              <div className="flex rounded-lg border border-border p-0.5" role="group" aria-label={t("Run mode")}>
                 {(["plan", "red", "blue"] as const).map((candidate) => (
                   <button key={candidate} type="button" onClick={() => void switchMode(candidate)} aria-pressed={mode === candidate} className={cn("rounded-md px-3 py-1 text-sm capitalize", mode === candidate ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
-                    {candidate}
+                    {t(candidate)}
                   </button>
                 ))}
               </div>
-              <span className="text-xs text-muted-foreground">{mode === "plan" ? "Soundwave planning" : mode === "red" ? "Authorized testing" : "Defensive investigation"}</span>
+              <span className="text-xs text-muted-foreground">{mode === "plan" ? t("Soundwave planning") : mode === "red" ? t("Authorized testing") : t("Defensive investigation")}</span>
               {modeNotice && <span role="status" className="text-xs text-amber-800 dark:text-amber-400">{modeNotice}</span>}
-              {!scopeReady && mode === "plan" && <span className="text-xs text-muted-foreground">No enforced scope — declare targets to enable Red</span>}
+              {!scopeReady && mode === "plan" && <span className="text-xs text-muted-foreground">{t("No enforced scope — declare targets to enable Red")}</span>}
             </div>
           )}
           <div className="min-h-0 flex-1 overflow-auto">{children}</div>

@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FileWarning, Network, Play, ArrowRight, ClipboardList, Download, Clock } from "lucide-react";
+import { t, severityLabel } from "@/lib/i18n";
 
 interface Objective {
   id: string;
@@ -111,25 +112,25 @@ export default function EngagementOverviewPage() {
 
   const stats = [
     {
-      label: "Objectives",
+      label: t("Objectives"),
       value: totalObj,
-      subValue: `${completedCount} completed`,
+      subValue: t("{count} completed", { count: completedCount }),
       icon: ClipboardList,
       href: "plan",
       color: "text-emerald-800 dark:text-emerald-400",
     },
     {
-      label: "Findings",
+      label: t("Findings"),
       value: findings.length,
-      subValue: `${criticalFindings} critical`,
+      subValue: t("{count} critical", { count: criticalFindings }),
       icon: FileWarning,
       href: "findings",
       color: "text-red-800 dark:text-red-400",
     },
     {
-      label: "Attack Graph",
+      label: t("Attack Graph"),
       value: graphNodeCount,
-      subValue: "nodes discovered",
+      subValue: t("nodes discovered"),
       icon: Network,
       href: "graph",
       color: "text-cyan-800 dark:text-cyan-400",
@@ -166,7 +167,7 @@ export default function EngagementOverviewPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              Progress
+              {t("Progress")}
             </CardTitle>
             <Play className="h-4 w-4 text-amber-800 dark:text-amber-400" />
           </CardHeader>
@@ -180,7 +181,7 @@ export default function EngagementOverviewPage() {
                 />
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
-                {completedCount}/{totalObj} objectives resolved
+                {t("{completed}/{total} objectives resolved", { completed: completedCount, total: totalObj })}
               </p>
             </div>
           </CardContent>
@@ -190,30 +191,30 @@ export default function EngagementOverviewPage() {
       {/* Quick actions */}
       <div className="flex gap-2">
         <Link href={`/engagements/${id}/timeline`} className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs transition-colors hover:bg-accent">
-          <Clock className="h-3 w-3" /> Timeline
+          <Clock className="h-3 w-3" /> {t("Timeline")}
         </Link>
         <a href={`/api/engagements/${id}/export?format=json`} className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs transition-colors hover:bg-accent">
-          <Download className="h-3 w-3" /> Export JSON
+          <Download className="h-3 w-3" /> {t("Export JSON")}
         </a>
         <a href={`/api/engagements/${id}/export?format=markdown`} className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs transition-colors hover:bg-accent">
-          <Download className="h-3 w-3" /> Export Markdown
+          <Download className="h-3 w-3" /> {t("Export Markdown")}
         </a>
       </div>
 
       {/* Recent findings */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="text-base">Recent Findings</CardTitle>
+          <CardTitle className="text-base">{t("Recent Findings")}</CardTitle>
           {findings.length > 0 && (
             <Link href={`/engagements/${id}/findings`} className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1">
-              View all <ArrowRight className="h-3 w-3" />
+              {t("View all")} <ArrowRight className="h-3 w-3" />
             </Link>
           )}
         </CardHeader>
         <CardContent>
           {findings.length === 0 ? (
             <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
-              No findings yet — run the engagement to discover vulnerabilities
+              {t("No findings yet — run the engagement to discover vulnerabilities")}
             </div>
           ) : (
             <div className="space-y-2">
@@ -224,7 +225,7 @@ export default function EngagementOverviewPage() {
                     <span className="text-xs text-muted-foreground">{f.id}</span>
                   </div>
                   <Badge className={`shrink-0 text-xs ${severityBadge[f.severity] ?? "bg-zinc-500/20"}`}>
-                    {f.severity}
+                    {severityLabel(f.severity)}
                   </Badge>
                 </div>
               ))}

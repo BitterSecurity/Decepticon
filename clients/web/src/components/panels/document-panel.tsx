@@ -7,6 +7,7 @@ import { Separator } from "@/components/ui/separator";
 import { FileText, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { DocumentRef } from "@/lib/chat/types";
+import { t } from "@/lib/i18n";
 
 interface DocumentPanelProps {
   open: boolean;
@@ -111,7 +112,7 @@ available databases [3]:
 export function DocumentPanel({ open, onClose, document }: DocumentPanelProps) {
   if (!document) return null;
 
-  const content = mockDocuments[document.type] ?? `# ${document.title}\n\nNo content available.`;
+  const content = mockDocuments[document.type] ?? `# ${document.title}\n\n${t("No content available.")}`;
 
   return (
     <>

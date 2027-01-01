@@ -47,7 +47,7 @@ test("settings collections reject API error objects before render", async () => 
       "Engagements",
       isEngagementSummary,
     ),
-    /Engagements request failed \(HTTP 500\)/,
+    /行动请求失败（HTTP 500）/,
   );
   await assert.rejects(
     readCollectionResponse(
@@ -61,18 +61,18 @@ test("settings collections reject API error objects before render", async () => 
       "Agents",
       isAgentConfig,
     ),
-    /Agents request failed \(HTTP 502\)/,
+    /智能体请求失败（HTTP 502）/,
   );
 });
 
 test("settings collections reject successful non-array and malformed payloads", async () => {
   await assert.rejects(
     readCollectionResponse(response({ engagements: [] }), "Engagements", isEngagementSummary),
-    /invalid response/,
+    /无效响应/,
   );
   await assert.rejects(
     readCollectionResponse(response([{ id: "missing-fields" }]), "Agents", isAgentConfig),
-    /invalid records/,
+    /无效记录/,
   );
 });
 
@@ -89,6 +89,6 @@ test("settings collections reject invalid JSON", async () => {
       "Agents",
       isAgentConfig,
     ),
-    /invalid JSON/,
+    /无效的 JSON/,
   );
 });

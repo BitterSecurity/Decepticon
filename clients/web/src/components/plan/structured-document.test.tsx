@@ -9,7 +9,7 @@ test("planning document renders nested fields, arrays, zero and false", () => {
     contact_details: [{ name: "Case owner", phone: "555-0100" }],
     retain_days: 0, enabled: false, absent: null,
   }} />);
-  for (const expected of ["Contact Details", "Case owner", "555-0100", "Retain Days", "0", "false", "Not specified"])
+  for (const expected of ["联系信息", "Case owner", "555-0100", "保留天数", "0", "false", "未指定"])
     assert.ok(html.includes(expected), expected);
 });
 

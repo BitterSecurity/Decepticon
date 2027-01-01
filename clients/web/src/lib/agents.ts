@@ -1,3 +1,5 @@
+import { t } from "./i18n";
+
 /* ── Agent Display Config & Dynamic Registry ──────────────────────────
  *
  * "Which agents exist" is determined by the backend (LangGraph Platform).
@@ -45,14 +47,14 @@ export interface KillChainGroup extends KillChainPhase {
 // ── Kill chain phase ordering ──
 
 export const KILL_CHAIN_PHASES: KillChainPhase[] = [
-  { role: "Orchestrator", label: "Orchestrator" },
-  { role: "Planning", label: "Planning" },
-  { role: "Reconnaissance", label: "Reconnaissance" },
-  { role: "Exploitation", label: "Exploitation" },
-  { role: "Post-Exploitation", label: "Post-Exploitation" },
-  { role: "Analysis", label: "Analysis" },
-  { role: "Domain Specialist", label: "Domain Specialists" },
-  { role: "Vulnerability Research", label: "Vulnerability Research" },
+  { role: "Orchestrator", label: t("Orchestrator") },
+  { role: "Planning", label: t("Planning") },
+  { role: "Reconnaissance", label: t("Reconnaissance") },
+  { role: "Exploitation", label: t("Exploitation") },
+  { role: "Post-Exploitation", label: t("Post-Exploitation") },
+  { role: "Analysis", label: t("Analysis") },
+  { role: "Domain Specialist", label: t("Domain Specialist") },
+  { role: "Vulnerability Research", label: t("Vulnerability Research") },
 ];
 
 // ── Display config (frontend-only visual metadata) ──
@@ -60,104 +62,104 @@ export const KILL_CHAIN_PHASES: KillChainPhase[] = [
 export const AGENT_DISPLAY_CONFIG: Record<string, AgentDisplayMeta> = {
   decepticon: {
     name: "Decepticon",
-    description: "Main orchestrator — commands the full kill chain",
+    description: t("Main orchestrator — commands the full kill chain"),
     role: "Orchestrator",
     color: "#ef4444",
     imagePath: "/agents/decepticon.png",
   },
   soundwave: {
     name: "Soundwave",
-    description: "Socratic interview — generates the engagement plan",
+    description: t("Socratic interview — generates the engagement plan"),
     role: "Planning",
     color: "#8b5cf6",
   },
   autohunt: {
     name: "Autohunt",
-    description: "Autonomous bootstrap — plans one declared authorized target",
+    description: t("Autonomous bootstrap — plans one declared authorized target"),
     role: "Planning",
     color: "#8b5cf6",
   },
   recon: {
     name: "Recon",
-    description: "Reconnaissance — port scanning, service enumeration",
+    description: t("Reconnaissance — port scanning, service enumeration"),
     role: "Reconnaissance",
     color: "#3b82f6",
   },
   scanner: {
     name: "Scanner",
-    description: "Vulnerability scanning — CVE detection, fingerprinting",
+    description: t("Vulnerability scanning — CVE detection, fingerprinting"),
     role: "Reconnaissance",
     color: "#6366f1",
   },
   exploit: {
     name: "Exploit",
-    description: "Initial access — exploit development and execution",
+    description: t("Initial access — exploit development and execution"),
     role: "Exploitation",
     color: "#f59e0b",
   },
   exploiter: {
     name: "Exploiter",
-    description: "PoC development — proof-of-concept exploit crafting",
+    description: t("PoC development — proof-of-concept exploit crafting"),
     role: "Exploitation",
     color: "#d97706",
   },
   postexploit: {
     name: "Post-Exploit",
-    description: "Persistence, lateral movement, privilege escalation",
+    description: t("Persistence, lateral movement, privilege escalation"),
     role: "Post-Exploitation",
     color: "#10b981",
   },
   vulnresearch: {
     name: "Vulnresearch",
-    description: "Vulnerability research orchestrator — five-stage pipeline",
+    description: t("Vulnerability research orchestrator — five-stage pipeline"),
     role: "Vulnerability Research",
     color: "#dc2626",
   },
   analyst: {
     name: "Analyst",
-    description: "Deep vulnerability analysis — SSRF, SQLi, XSS chains",
+    description: t("Deep vulnerability analysis — SSRF, SQLi, XSS chains"),
     role: "Analysis",
     color: "#f97316",
   },
   ad_operator: {
     name: "AD Operator",
-    description: "Active Directory — BloodHound, Kerberos, ADCS attacks",
+    description: t("Active Directory — BloodHound, Kerberos, ADCS attacks"),
     role: "Domain Specialist",
     color: "#7c3aed",
   },
   cloud_hunter: {
     name: "Cloud Hunter",
-    description: "Cloud security — AWS IAM, K8s, Terraform, metadata",
+    description: t("Cloud security — AWS IAM, K8s, Terraform, metadata"),
     role: "Domain Specialist",
     color: "#0ea5e9",
   },
   contract_auditor: {
     name: "Contract Auditor",
-    description: "Smart contract security — Solidity, Slither, Foundry",
+    description: t("Smart contract security — Solidity, Slither, Foundry"),
     role: "Domain Specialist",
     color: "#a855f7",
   },
   reverser: {
     name: "Reverser",
-    description: "Binary analysis — strings, packers, ROP, symbols",
+    description: t("Binary analysis — strings, packers, ROP, symbols"),
     role: "Domain Specialist",
     color: "#ec4899",
   },
   detector: {
     name: "Detector",
-    description: "Vulnerability detection — pattern matching, triage",
+    description: t("Vulnerability detection — pattern matching, triage"),
     role: "Vulnerability Research",
     color: "#84cc16",
   },
   verifier: {
     name: "Verifier",
-    description: "Vulnerability verification — confirms exploitability",
+    description: t("Vulnerability verification — confirms exploitability"),
     role: "Vulnerability Research",
     color: "#64748b",
   },
   patcher: {
     name: "Patcher",
-    description: "Patch proposal — generates and tests fixes",
+    description: t("Patch proposal — generates and tests fixes"),
     role: "Vulnerability Research",
     color: "#78716c",
   },
@@ -206,7 +208,7 @@ export function groupByKillChain(agents: AgentConfig[]): KillChainGroup[] {
   if (uncategorized.length > 0) {
     groups.push({
       role: "Uncategorized",
-      label: "Uncategorized",
+      label: t("Uncategorized"),
       agents: uncategorized,
     });
   }

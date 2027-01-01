@@ -22,7 +22,7 @@ test("health details normalize LangGraph and Neo4j JSON for Settings cards", () 
       langgraph_version: "0.4.10",
       langchain_core_version: "0.3.80",
     }),
-    "API ready (v0.5.29)",
+    "API 就绪（v0.5.29）",
   );
   assert.equal(
     serviceHealthDetail("neo4j", {
@@ -30,12 +30,12 @@ test("health details normalize LangGraph and Neo4j JSON for Settings cards", () 
       neo4j_version: "5.26.12",
       neo4j_edition: "community",
     }),
-    "Database ready (v5.26.12, community)",
+    "数据库就绪（v5.26.12, community）",
   );
 });
 
 test("health details never expose raw or malformed JSON in Settings cards", () => {
-  assert.equal(serviceHealthDetail("langgraph", { arbitrary: { nested: true } }), "API ready");
-  assert.equal(serviceHealthDetail("neo4j", null), "Database ready");
-  assert.equal(serviceHealthDetail("unknown", { secret: "not-for-the-card" }), "Connected");
+  assert.equal(serviceHealthDetail("langgraph", { arbitrary: { nested: true } }), "API 就绪");
+  assert.equal(serviceHealthDetail("neo4j", null), "数据库就绪");
+  assert.equal(serviceHealthDetail("unknown", { secret: "not-for-the-card" }), "已连接");
 });

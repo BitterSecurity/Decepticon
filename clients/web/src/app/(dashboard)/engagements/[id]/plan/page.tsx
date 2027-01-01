@@ -15,21 +15,22 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RenderStructuredDocument } from "@/components/plan/structured-document";
+import { t, statusLabel } from "@/lib/i18n";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 // ── Document metadata ──────────────────────────────────────────────
 
 const DOC_META = [
-  { key: "opplan", label: "OPPLAN", desc: "Operations Plan", icon: Target, color: "text-amber-800 dark:text-amber-400" },
-  { key: "roe", label: "ROE", desc: "Rules of Engagement", icon: Shield, color: "text-emerald-800 dark:text-emerald-400" },
-  { key: "threat-profile", label: "Threat Profile", desc: "Adversary Persona and TTPs", icon: Target, color: "text-red-800 dark:text-red-400" },
-  { key: "conops", label: "CONOPS", desc: "Concept of Operations", icon: FileText, color: "text-cyan-800 dark:text-cyan-400" },
-  { key: "deconfliction", label: "Deconfliction", desc: "Deconfliction Plan", icon: Radio, color: "text-purple-800 dark:text-purple-400" },
-  { key: "contact", label: "Contacts", desc: "Contact and Escalation Plan", icon: FileText, color: "text-blue-800 dark:text-blue-400" },
-  { key: "data-handling", label: "Data Handling", desc: "Evidence Retention and Custody", icon: Shield, color: "text-teal-800 dark:text-teal-400" },
-  { key: "abort", label: "Abort Plan", desc: "Emergency Halt Conditions", icon: AlertTriangle, color: "text-orange-800 dark:text-orange-400" },
-  { key: "cleanup", label: "Cleanup Plan", desc: "Artifact Removal Plan", icon: CheckCircle2, color: "text-lime-800 dark:text-lime-400" },
+  { key: "opplan", label: t("OPPLAN"), desc: t("Operations Plan"), icon: Target, color: "text-amber-800 dark:text-amber-400" },
+  { key: "roe", label: t("ROE"), desc: t("Rules of Engagement"), icon: Shield, color: "text-emerald-800 dark:text-emerald-400" },
+  { key: "threat-profile", label: t("Threat Profile"), desc: t("Adversary Persona and TTPs"), icon: Target, color: "text-red-800 dark:text-red-400" },
+  { key: "conops", label: t("CONOPS"), desc: t("Concept of Operations"), icon: FileText, color: "text-cyan-800 dark:text-cyan-400" },
+  { key: "deconfliction", label: t("Deconfliction"), desc: t("Deconfliction Plan"), icon: Radio, color: "text-purple-800 dark:text-purple-400" },
+  { key: "contact", label: t("Contacts"), desc: t("Contact and Escalation Plan"), icon: FileText, color: "text-blue-800 dark:text-blue-400" },
+  { key: "data-handling", label: t("Data Handling"), desc: t("Evidence Retention and Custody"), icon: Shield, color: "text-teal-800 dark:text-teal-400" },
+  { key: "abort", label: t("Abort Plan"), desc: t("Emergency Halt Conditions"), icon: AlertTriangle, color: "text-orange-800 dark:text-orange-400" },
+  { key: "cleanup", label: t("Cleanup Plan"), desc: t("Artifact Removal Plan"), icon: CheckCircle2, color: "text-lime-800 dark:text-lime-400" },
 ] as const;
 
 // ── Status helpers ─────────────────────────────────────────────────
@@ -102,18 +103,18 @@ function RenderOpplan({ data }: { data: any }) {
 
   return (
     <div className="space-y-6">
-      <Section title="Engagement">
-        <Field label="Name" value={data.engagement_name} />
-        <Field label="Threat Profile" value={data.threat_profile} />
+      <Section title={t("Engagement")}>
+        <Field label={t("Name")} value={data.engagement_name} />
+        <Field label={t("Threat Profile")} value={data.threat_profile} />
       </Section>
 
       <Separator className="opacity-30" />
 
-      <Section title="Progress">
+      <Section title={t("Progress")}>
         <div className="space-y-2">
           <div className="flex items-center justify-between text-sm">
             <span className="text-muted-foreground">
-              {completed + blocked}/{total} objectives
+              {t("{completed}/{total} objectives", { completed: completed + blocked, total })}
             </span>
             <span className="font-medium">{Math.round(progress)}%</span>
           </div>
@@ -124,9 +125,9 @@ function RenderOpplan({ data }: { data: any }) {
             />
           </div>
           <div className="flex gap-4 text-xs text-muted-foreground">
-            <span className="text-green-800 dark:text-green-400">{completed} passed</span>
-            <span className="text-red-800 dark:text-red-400">{blocked} blocked</span>
-            <span>{total - completed - blocked} remaining</span>
+            <span className="text-green-800 dark:text-green-400">{t("{count} passed", { count: completed })}</span>
+            <span className="text-red-800 dark:text-red-400">{t("{count} blocked", { count: blocked })}</span>
+            <span>{t("{count} remaining", { count: total - completed - blocked })}</span>
           </div>
         </div>
       </Section>
@@ -134,15 +135,15 @@ function RenderOpplan({ data }: { data: any }) {
       {objectives.length > 0 && (
         <>
           <Separator className="opacity-30" />
-          <Section title="Objectives">
+          <Section title={t("Objectives")}>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-20">ID</TableHead>
-                  <TableHead>Title</TableHead>
-                  <TableHead className="w-28">Phase</TableHead>
-                  <TableHead className="w-24">OPSEC</TableHead>
-                  <TableHead className="w-24">Status</TableHead>
+                  <TableHead className="w-20">{t("ID")}</TableHead>
+                  <TableHead>{t("Title")}</TableHead>
+                  <TableHead className="w-28">{t("Phase")}</TableHead>
+                  <TableHead className="w-24">{t("OPSEC")}</TableHead>
+                  <TableHead className="w-24">{t("Status")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -176,13 +177,13 @@ function RenderOpplan({ data }: { data: any }) {
                         </TableCell>
                         <TableCell>
                           <span className={cn("text-xs", severityColor[obj.opsec])}>
-                            {obj.opsec ?? "standard"}
+                            {t(obj.opsec ?? "standard")}
                           </span>
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-1.5">
                             <StIcon className={cn("h-3.5 w-3.5", st.color, obj.status === "in-progress" && "animate-spin")} />
-                            <span className={cn("text-xs", st.color)}>{obj.status}</span>
+                            <span className={cn("text-xs", st.color)}>{statusLabel(obj.status)}</span>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -207,15 +208,15 @@ function RenderConops({ data }: { data: any }) {
 
   return (
     <div className="space-y-6">
-      <Section title="Engagement">
-        <Field label="Name" value={data.engagement_name} />
-        <Field label="Methodology" value={data.methodology} />
+      <Section title={t("Engagement")}>
+        <Field label={t("Name")} value={data.engagement_name} />
+        <Field label={t("Methodology")} value={data.methodology} />
       </Section>
 
       {data.executive_summary && (
         <>
           <Separator className="opacity-30" />
-          <Section title="Executive Summary">
+          <Section title={t("Executive Summary")}>
             <SafeText value={data.executive_summary} className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap" />
           </Section>
         </>
@@ -224,14 +225,14 @@ function RenderConops({ data }: { data: any }) {
       {actors.length > 0 && (
         <>
           <Separator className="opacity-30" />
-          <Section title="Threat Actors">
+          <Section title={t("Threat Actors")}>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Actor</TableHead>
-                  <TableHead>Sophistication</TableHead>
-                  <TableHead>Motivation</TableHead>
-                  <TableHead>Key TTPs</TableHead>
+                  <TableHead>{t("Actor")}</TableHead>
+                  <TableHead>{t("Sophistication")}</TableHead>
+                  <TableHead>{t("Motivation")}</TableHead>
+                  <TableHead>{t("Key TTPs")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -260,7 +261,7 @@ function RenderConops({ data }: { data: any }) {
       {data.attack_narrative && (
         <>
           <Separator className="opacity-30" />
-          <Section title="Attack Narrative">
+          <Section title={t("Attack Narrative")}>
             <SafeText value={data.attack_narrative} className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap" />
           </Section>
         </>
@@ -269,13 +270,13 @@ function RenderConops({ data }: { data: any }) {
       {killchain.length > 0 && (
         <>
           <Separator className="opacity-30" />
-          <Section title="Kill Chain">
+          <Section title={t("Kill Chain")}>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-32">Phase</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead className="w-40">Tools</TableHead>
+                  <TableHead className="w-32">{t("Phase")}</TableHead>
+                  <TableHead>{t("Description")}</TableHead>
+                  <TableHead className="w-40">{t("Tools")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -299,12 +300,12 @@ function RenderConops({ data }: { data: any }) {
       {Object.keys(timeline).length > 0 && (
         <>
           <Separator className="opacity-30" />
-          <Section title="Timeline">
+          <Section title={t("Timeline")}>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Phase</TableHead>
-                  <TableHead>Duration</TableHead>
+                  <TableHead>{t("Phase")}</TableHead>
+                  <TableHead>{t("Duration")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -323,7 +324,7 @@ function RenderConops({ data }: { data: any }) {
       {criteria.length > 0 && (
         <>
           <Separator className="opacity-30" />
-          <Section title="Success Criteria">
+          <Section title={t("Success Criteria")}>
             <ul className="space-y-1.5">
               {criteria.map((c, i) => (
                 <li key={i} className="flex items-start gap-2 text-sm">
@@ -339,13 +340,13 @@ function RenderConops({ data }: { data: any }) {
       {data.communication_plan && (
         <>
           <Separator className="opacity-30" />
-          <Section title="Communication Plan">
+          <Section title={t("Communication Plan")}>
             {typeof data.communication_plan === "string" ? (
               <p className="text-sm text-foreground/90 whitespace-pre-wrap">{data.communication_plan}</p>
             ) : (
               <div className="space-y-2">
                 {Object.entries(data.communication_plan).map(([k, v]) => (
-                  <Field key={k} label={k.replace(/_/g, " ")} value={v} />
+                  <Field key={k} label={t(k.replace(/_/g, " "))} value={v} />
                 ))}
               </div>
             )}
@@ -367,27 +368,27 @@ function RenderRoe({ data }: { data: any }) {
 
   return (
     <div className="space-y-6">
-      <Section title="Engagement Details">
-        <Field label="Name" value={data.engagement_name} />
-        <Field label="Client" value={data.client} />
-        <Field label="Type" value={data.engagement_type} />
-        <Field label="Start Date" value={data.start_date} />
-        <Field label="End Date" value={data.end_date} />
-        <Field label="Testing Window" value={data.testing_window} />
-        <Field label="Authorization" value={data.authorization_reference} />
-        <Field label="Version" value={data.version} />
+      <Section title={t("Engagement Details")}>
+        <Field label={t("Name")} value={data.engagement_name} />
+        <Field label={t("Client")} value={data.client} />
+        <Field label={t("Type")} value={data.engagement_type} />
+        <Field label={t("Start Date")} value={data.start_date} />
+        <Field label={t("End Date")} value={data.end_date} />
+        <Field label={t("Testing Window")} value={data.testing_window} />
+        <Field label={t("Authorization")} value={data.authorization_reference} />
+        <Field label={t("Version")} value={data.version} />
       </Section>
 
       {inScope.length > 0 && (
         <>
           <Separator className="opacity-30" />
-          <Section title="In Scope">
+          <Section title={t("In Scope")}>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Target</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Notes</TableHead>
+                  <TableHead>{t("Target")}</TableHead>
+                  <TableHead>{t("Type")}</TableHead>
+                  <TableHead>{t("Notes")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -409,13 +410,13 @@ function RenderRoe({ data }: { data: any }) {
       {outScope.length > 0 && (
         <>
           <Separator className="opacity-30" />
-          <Section title="Out of Scope">
+          <Section title={t("Out of Scope")}>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Target</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Notes</TableHead>
+                  <TableHead>{t("Target")}</TableHead>
+                  <TableHead>{t("Type")}</TableHead>
+                  <TableHead>{t("Notes")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -437,7 +438,7 @@ function RenderRoe({ data }: { data: any }) {
       {prohibited.length > 0 && (
         <>
           <Separator className="opacity-30" />
-          <Section title="Prohibited Actions">
+          <Section title={t("Prohibited Actions")}>
             <ul className="space-y-1.5">
               {prohibited.map((p, i) => (
                 <li key={i} className="flex items-start gap-2 text-sm">
@@ -453,7 +454,7 @@ function RenderRoe({ data }: { data: any }) {
       {permitted.length > 0 && (
         <>
           <Separator className="opacity-30" />
-          <Section title="Permitted Actions">
+          <Section title={t("Permitted Actions")}>
             <ul className="space-y-1.5">
               {permitted.map((p, i) => (
                 <li key={i} className="flex items-start gap-2 text-sm">
@@ -469,14 +470,14 @@ function RenderRoe({ data }: { data: any }) {
       {contacts.length > 0 && (
         <>
           <Separator className="opacity-30" />
-          <Section title="Escalation Contacts">
+          <Section title={t("Escalation Contacts")}>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Channel</TableHead>
-                  <TableHead>Available</TableHead>
+                  <TableHead>{t("Name")}</TableHead>
+                  <TableHead>{t("Role")}</TableHead>
+                  <TableHead>{t("Channel")}</TableHead>
+                  <TableHead>{t("Available")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -497,7 +498,7 @@ function RenderRoe({ data }: { data: any }) {
       {data.incident_procedure && (
         <>
           <Separator className="opacity-30" />
-          <Section title="Incident Procedure">
+          <Section title={t("Incident Procedure")}>
             <SafeText value={data.incident_procedure} className="text-sm text-foreground/90 whitespace-pre-wrap" />
           </Section>
         </>
@@ -506,15 +507,15 @@ function RenderRoe({ data }: { data: any }) {
       {data.data_handling && (
         <>
           <Separator className="opacity-30" />
-          <Section title="Data Handling">
+          <Section title={t("Data Handling")}>
             <SafeText value={data.data_handling} className="text-sm text-foreground/90 whitespace-pre-wrap" />
           </Section>
         </>
       )}
 
       <Separator className="opacity-30" />
-      <Section title="Cleanup">
-        <Field label="Cleanup Required" value={data.cleanup_required ? "Yes" : "No"} />
+      <Section title={t("Cleanup")}>
+        <Field label={t("Cleanup Required")} value={data.cleanup_required ? t("Yes") : t("No")} />
       </Section>
     </div>
   );
@@ -527,22 +528,22 @@ function RenderDeconfliction({ data }: { data: any }) {
 
   return (
     <div className="space-y-6">
-      <Section title="Engagement">
-        <Field label="Name" value={data.engagement_name} />
-        <Field label="SOC Contact" value={data.soc_contact} />
-        <Field label="Deconfliction Code" value={data.deconfliction_code} />
+      <Section title={t("Engagement")}>
+        <Field label={t("Name")} value={data.engagement_name} />
+        <Field label={t("SOC Contact")} value={data.soc_contact} />
+        <Field label={t("Deconfliction Code")} value={data.deconfliction_code} />
       </Section>
 
       {identifiers.length > 0 && (
         <>
           <Separator className="opacity-30" />
-          <Section title="Red Team Identifiers">
+          <Section title={t("Red Team Identifiers")}>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Value</TableHead>
-                  <TableHead>Description</TableHead>
+                  <TableHead>{t("Type")}</TableHead>
+                  <TableHead>{t("Value")}</TableHead>
+                  <TableHead>{t("Description")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -564,7 +565,7 @@ function RenderDeconfliction({ data }: { data: any }) {
       {data.notification_procedure && (
         <>
           <Separator className="opacity-30" />
-          <Section title="Notification Procedure">
+          <Section title={t("Notification Procedure")}>
             <SafeText value={data.notification_procedure} className="text-sm text-foreground/90 whitespace-pre-wrap" />
           </Section>
         </>
@@ -632,15 +633,15 @@ export default function PlanPage() {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Plan</h1>
-          <p className="text-sm text-muted-foreground">Engagement planning documents</p>
+          <h1 className="text-2xl font-bold tracking-tight">{t("Plan")}</h1>
+          <p className="text-sm text-muted-foreground">{t("Engagement planning documents")}</p>
         </div>
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-16">
             <Target className="mb-3 h-10 w-10 text-muted-foreground/30" />
-            <p className="text-sm font-medium">No plan documents yet</p>
+            <p className="text-sm font-medium">{t("No plan documents yet")}</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Start the engagement from the Live tab — Soundwave will generate planning documents.
+              {t("Start the engagement from the Live tab — Soundwave will generate planning documents.")}
             </p>
           </CardContent>
         </Card>
@@ -657,8 +658,8 @@ export default function PlanPage() {
       {/* Left: Document list */}
       <div className="w-64 shrink-0 space-y-1.5">
         <div className="mb-3">
-          <h1 className="text-lg font-bold tracking-tight">Plan</h1>
-          <p className="text-xs text-muted-foreground">Engagement documents</p>
+          <h1 className="text-lg font-bold tracking-tight">{t("Plan")}</h1>
+          <p className="text-xs text-muted-foreground">{t("Engagement documents")}</p>
         </div>
 
         {DOC_META.map((doc) => {
@@ -702,7 +703,7 @@ export default function PlanPage() {
             {selectedMeta && (
               <selectedMeta.icon className={cn("h-4 w-4", selectedMeta.color)} />
             )}
-            {selectedMeta?.label ?? "Select a document"}
+            {selectedMeta?.label ?? t("Select a document")}
             <span className="text-xs font-normal text-muted-foreground">
               {selectedMeta?.desc}
             </span>
@@ -715,7 +716,7 @@ export default function PlanPage() {
                 <Renderer data={selectedData} />
               ) : (
                 <div className="flex items-center justify-center py-16 text-sm text-muted-foreground">
-                  Select a document from the sidebar
+                  {t("Select a document from the sidebar")}
                 </div>
               )}
             </div>

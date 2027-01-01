@@ -1,4 +1,5 @@
 import type { AgentConfig } from "./agents";
+import { t } from "./i18n";
 
 export interface EngagementSummary {
   id: string;
@@ -40,21 +41,21 @@ export async function readCollectionResponse<T>(
   isItem: (value: unknown) => value is T,
 ): Promise<T[]> {
   if (!response.ok) {
-    throw new Error(`${label} request failed (HTTP ${response.status})`);
+    throw new Error(t(`${label} request failed (HTTP {status})`, { status: response.status }));
   }
 
   let payload: unknown;
   try {
     payload = await response.json();
   } catch {
-    throw new Error(`${label} returned invalid JSON`);
+    throw new Error(t(`${label} returned invalid JSON`));
   }
 
   if (!Array.isArray(payload)) {
-    throw new Error(`${label} returned an invalid response`);
+    throw new Error(t(`${label} returned an invalid response`));
   }
   if (!payload.every(isItem)) {
-    throw new Error(`${label} returned invalid records`);
+    throw new Error(t(`${label} returned invalid records`));
   }
   return payload;
 }

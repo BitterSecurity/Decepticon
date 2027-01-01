@@ -1,11 +1,13 @@
 import React from "react";
+import { t } from "@/lib/i18n";
 
 function labelForKey(key: string): string {
-  return key
+  const humanized = key
     .split(/[_-]/)
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" ");
+  return t(humanized);
 }
 
 function itemKey(value: unknown, index: number): string {
@@ -21,10 +23,10 @@ function itemKey(value: unknown, index: number): string {
 
 function StructuredValue({ value }: { value: unknown }) {
   if (value === null || value === undefined || value === "") {
-    return <span className="text-muted-foreground">Not specified</span>;
+    return <span className="text-muted-foreground">{t("Not specified")}</span>;
   }
   if (Array.isArray(value)) {
-    if (value.length === 0) return <span className="text-muted-foreground">None</span>;
+    if (value.length === 0) return <span className="text-muted-foreground">{t("None")}</span>;
     return (
       <div className="space-y-2">
         {value.map((item, index) => (

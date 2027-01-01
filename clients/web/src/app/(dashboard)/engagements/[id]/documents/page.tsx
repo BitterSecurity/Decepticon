@@ -9,6 +9,7 @@ import {
   Folder, Loader2, File, ChevronRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 interface FileEntry {
   name: string;
@@ -23,11 +24,11 @@ interface FolderGroup {
 }
 
 const FOLDER_META: Record<string, { icon: typeof Folder; color: string; label: string }> = {
-  recon: { icon: Radar, color: "text-cyan-800 dark:text-cyan-400", label: "Recon" },
-  exploit: { icon: Zap, color: "text-amber-800 dark:text-amber-400", label: "Exploit" },
-  "post-exploit": { icon: Key, color: "text-purple-800 dark:text-purple-400", label: "Post-Exploit" },
-  findings: { icon: AlertTriangle, color: "text-red-800 dark:text-red-400", label: "Findings" },
-  report: { icon: FileText, color: "text-emerald-800 dark:text-emerald-400", label: "Report" },
+  recon: { icon: Radar, color: "text-cyan-800 dark:text-cyan-400", label: t("Recon") },
+  exploit: { icon: Zap, color: "text-amber-800 dark:text-amber-400", label: t("Exploit") },
+  "post-exploit": { icon: Key, color: "text-purple-800 dark:text-purple-400", label: t("Post-Exploit") },
+  findings: { icon: AlertTriangle, color: "text-red-800 dark:text-red-400", label: t("Findings") },
+  report: { icon: FileText, color: "text-emerald-800 dark:text-emerald-400", label: t("Report") },
 };
 
 /** Folders managed by the Plan page — excluded from Documents. */
@@ -154,15 +155,15 @@ export default function DocumentsPage() {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Documents</h1>
-          <p className="text-sm text-muted-foreground">Engagement workspace files</p>
+          <h1 className="text-2xl font-bold tracking-tight">{t("Documents")}</h1>
+          <p className="text-sm text-muted-foreground">{t("Engagement workspace files")}</p>
         </div>
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-16">
             <FileText className="mb-3 h-10 w-10 text-muted-foreground/30" />
-            <p className="text-sm font-medium">No workspace files found</p>
+            <p className="text-sm font-medium">{t("No workspace files found")}</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Start an engagement from the Live tab to generate documents
+              {t("Start an engagement from the Live tab to generate documents")}
             </p>
           </CardContent>
         </Card>
@@ -177,9 +178,9 @@ export default function DocumentsPage() {
       {/* Left: Folder tree */}
       <div className="w-64 shrink-0 overflow-hidden flex flex-col">
         <div className="mb-3">
-          <h1 className="text-lg font-bold tracking-tight">Documents</h1>
+          <h1 className="text-lg font-bold tracking-tight">{t("Documents")}</h1>
           <p className="text-xs text-muted-foreground">
-            {totalFiles} files in {folders.length} folders
+            {t("{totalFiles} files in {folders} folders", { totalFiles, folders: folders.length })}
           </p>
         </div>
 
@@ -251,7 +252,7 @@ export default function DocumentsPage() {
         <CardHeader className="border-b border-border/50 pb-3">
           <CardTitle className="flex items-center gap-2 text-sm font-mono">
             <FileText className="h-4 w-4" />
-            {selectedFile?.path ?? "Select a file"}
+            {selectedFile?.path ?? t("Select a file")}
           </CardTitle>
         </CardHeader>
         <CardContent className="p-0">
@@ -267,7 +268,7 @@ export default function DocumentsPage() {
                 </pre>
               ) : (
                 <div className="flex items-center justify-center py-16 text-sm text-muted-foreground">
-                  Select a file from the sidebar
+                  {t("Select a file from the sidebar")}
                 </div>
               )}
             </div>

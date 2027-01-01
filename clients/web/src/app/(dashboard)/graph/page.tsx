@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Network, Loader2 } from "lucide-react";
 import { AttackGraphCanvas } from "@/components/graph/attack-graph-canvas";
+import { t, statusLabel } from "@/lib/i18n";
 
 interface Engagement {
   id: string;
@@ -58,9 +59,9 @@ export default function GraphPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Attack Graph</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{t("Attack Graph")}</h1>
           <p className="text-sm text-muted-foreground">
-            Visualize attack paths and knowledge graph from Neo4j
+            {t("Visualize attack paths and knowledge graph from Neo4j")}
           </p>
         </div>
 
@@ -72,7 +73,7 @@ export default function GraphPage() {
           >
             {engagements.map((eng) => (
               <option key={eng.id} value={eng.id}>
-                {eng.name} ({eng.status})
+                {eng.name} ({statusLabel(eng.status)})
               </option>
             ))}
           </select>
@@ -86,8 +87,8 @@ export default function GraphPage() {
           <CardContent className="flex items-center justify-center py-24">
             <div className="text-center text-sm text-muted-foreground">
               <Network className="mx-auto mb-3 h-8 w-8 opacity-50" />
-              <p>No engagements found.</p>
-              <p className="mt-1 text-xs">Create an engagement to start building an attack graph.</p>
+              <p>{t("No engagements found.")}</p>
+              <p className="mt-1 text-xs">{t("Create an engagement to start building an attack graph.")}</p>
             </div>
           </CardContent>
         </Card>

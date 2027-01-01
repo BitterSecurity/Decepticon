@@ -1,3 +1,5 @@
+import { t } from "./i18n";
+
 export function liteLlmModelCount(payload: unknown): number {
   if (typeof payload !== "object" || payload === null) return 0;
   const data = (payload as Record<string, unknown>).data;
@@ -32,18 +34,18 @@ export function serviceHealthDetail(service: string, payload: unknown): string {
 
   if (service === "langgraph") {
     const apiVersion = version(textField(data, "langgraph_api_version"));
-    if (apiVersion) return `API ready (${apiVersion})`;
+    if (apiVersion) return t("API ready ({version})", { version: apiVersion });
 
     const graphVersion = version(textField(data, "langgraph_version", "version"));
-    return graphVersion ? `API ready (LangGraph ${graphVersion})` : "API ready";
+    return graphVersion ? t("API ready ({version})", { version: `LangGraph ${graphVersion}` }) : t("API ready");
   }
 
   if (service === "neo4j") {
     const neo4jVersion = version(textField(data, "neo4j_version", "version"));
     const edition = textField(data, "neo4j_edition", "edition");
     const qualifiers = [neo4jVersion, edition].filter((value): value is string => value !== null);
-    return qualifiers.length > 0 ? `Database ready (${qualifiers.join(", ")})` : "Database ready";
+    return qualifiers.length > 0 ? t("Database ready ({versions})", { versions: qualifiers.join(", ") }) : t("Database ready");
   }
 
-  return "Connected";
+  return t("Connected");
 }

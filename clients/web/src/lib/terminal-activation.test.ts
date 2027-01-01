@@ -6,6 +6,7 @@ import vm from "node:vm";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import ts from "typescript";
+import { t } from "./i18n";
 
 const require = createRequire(import.meta.url);
 const { JSDOM } = require("jsdom") as {
@@ -40,6 +41,7 @@ test("Live activation is lazy, survives tab history, and retains only visited mo
     "@/hooks/useRunObserver": { useRunObserver: () => ({ events: [], isRunning: running, activeRunId: null }) },
     "@/components/terminal/web-terminal": { WebTerminal: Terminal },
     "@/lib/utils": { cn: (...values: string[]) => values.join(" ") },
+    "@/lib/i18n": { t },
   };
   const source = readFileSync(new URL("../app/(dashboard)/engagements/[id]/layout.tsx", import.meta.url), "utf8");
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
@@ -63,7 +65,8 @@ test("Live activation is lazy, survives tab history, and retains only visited mo
     await render();
   };
   const switchMode = async (mode: string): Promise<void> => {
-    const button = [...dom.window.document.querySelectorAll("button")].find(button => button.textContent === mode);
+    const label = mode === "plan" ? "规划" : mode === "red" ? "红队" : "蓝队";
+    const button = [...dom.window.document.querySelectorAll("button")].find(button => button.textContent === label);
     assert.ok(button);
     await act(async () => { button.click(); });
   };

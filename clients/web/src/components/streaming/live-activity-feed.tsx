@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { SubagentCustomEvent } from "@decepticon/streaming";
 import { AGENT_DISPLAY_CONFIG } from "@/lib/agents";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -58,12 +59,12 @@ function getAgentName(agentId: string): string {
 
 function formatRelativeTime(ms: number): string {
   const seconds = Math.floor(ms / 1000);
-  if (seconds < 1) return "now";
-  if (seconds < 60) return `${seconds}s ago`;
+  if (seconds < 1) return t("now");
+  if (seconds < 60) return t("{seconds}s ago", { seconds });
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60) return t("{minutes}m ago", { minutes });
   const hours = Math.floor(minutes / 60);
-  return `${hours}h ago`;
+  return t("{hours}h ago", { hours });
 }
 
 function summarizeArgs(args?: Record<string, unknown>): string {
@@ -114,7 +115,7 @@ function EventRow({ event, relativeTime }: EventRowProps) {
       icon = <Bot className="h-3.5 w-3.5 shrink-0 text-emerald-400" />;
       detail = (
         <span className="text-emerald-400/90">
-          {name} started
+          {t("{name} started", { name })}
           {event.content ? <span className="text-zinc-500"> — {event.content}</span> : null}
         </span>
       );
@@ -125,8 +126,8 @@ function EventRow({ event, relativeTime }: EventRowProps) {
       icon = <CheckCircle className={cn("h-3.5 w-3.5 shrink-0", isError ? "text-red-400" : "text-zinc-500")} />;
       detail = (
         <span className={isError ? "text-red-400" : "text-zinc-500"}>
-          {name} completed{event.elapsed != null ? ` (${event.elapsed.toFixed(1)}s)` : ""}
-          {isError ? " — error" : ""}
+          {t("{name} completed", { name })}{event.elapsed != null ? ` (${event.elapsed.toFixed(1)}s)` : ""}
+          {isError ? ` — ${t("error")}` : ""}
         </span>
       );
       if (isError) rowClass = "bg-red-500/5";
@@ -147,7 +148,7 @@ function EventRow({ event, relativeTime }: EventRowProps) {
       icon = <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-zinc-600" />;
       detail = (
         <span className="text-zinc-500">
-          {name} ← <span className="font-mono">{event.tool}</span> done
+          {name} ← <span className="font-mono">{event.tool}</span> {t("done")}
         </span>
       );
       break;
@@ -166,7 +167,7 @@ function EventRow({ event, relativeTime }: EventRowProps) {
               onClick={(e) => { e.stopPropagation(); setExpanded(!expanded); }}
               className="ml-1 text-[10px] text-zinc-600 hover:text-zinc-400"
             >
-              {expanded ? "collapse" : "expand"}
+              {expanded ? t("collapse") : t("expand")}
             </button>
           )}
         </span>
@@ -177,7 +178,7 @@ function EventRow({ event, relativeTime }: EventRowProps) {
       icon = <HelpCircle className="h-3.5 w-3.5 shrink-0 animate-pulse text-amber-400" />;
       detail = (
         <span className="text-amber-300 animate-pulse">
-          {name} waiting: {event.question ?? event.content ?? "awaiting input"}
+          {name} {t("waiting")}：{event.question ?? event.content ?? t("awaiting input")}
         </span>
       );
       rowClass = "bg-amber-500/5";
@@ -186,12 +187,12 @@ function EventRow({ event, relativeTime }: EventRowProps) {
     case "background_complete": {
       const exit = event.exit_code;
       const ok = exit === 0 || exit == null;
-      const label = event.command ?? event.session ?? "background task";
+      const label = event.command ?? event.session ?? t("background task");
       icon = <Terminal className={cn("h-3.5 w-3.5 shrink-0", ok ? "text-emerald-400" : "text-red-400")} />;
       detail = (
         <span className={ok ? "text-zinc-300" : "text-red-300"}>
           {name} <span className="font-mono">{label}</span>
-          {exit != null ? ` exited ${exit}` : " finished"}
+          {exit != null ? ` ${t("exited {code}", { code: exit })}` : ` ${t("finished")}`}
         </span>
       );
       if (!ok) rowClass = "bg-red-500/5";
@@ -200,14 +201,14 @@ function EventRow({ event, relativeTime }: EventRowProps) {
     case "engagement_ready": {
       icon = <Rocket className="h-3.5 w-3.5 shrink-0 text-violet-400" />;
       detail = (
-        <span className="text-violet-300">Engagement planning complete — Decepticon will continue</span>
+        <span className="text-violet-300">{t("Engagement planning complete — Decepticon will continue")}</span>
       );
       rowClass = "bg-violet-500/5";
       break;
     }
     case "planning_draft_ready": {
       icon = <Rocket className="h-3.5 w-3.5 shrink-0 text-violet-400" />;
-      detail = <span className="text-violet-300">Planning draft ready for review in Interview</span>;
+      detail = <span className="text-violet-300">{t("Planning draft ready for review in Interview")}</span>;
       rowClass = "bg-violet-500/5";
       break;
     }
@@ -294,7 +295,7 @@ function IdleState({ engagementId }: { engagementId: string }) {
       {/* Header */}
       <div className="flex items-center gap-2 border-b border-white/[0.08] px-3 py-2">
         <Activity className="h-3.5 w-3.5 text-zinc-500" />
-        <span className="text-[11px] font-medium text-zinc-400">Engagement Status</span>
+        <span className="text-[11px] font-medium text-zinc-400">{t("Engagement Status")}</span>
       </div>
 
       <ScrollArea className="flex-1">
@@ -305,7 +306,7 @@ function IdleState({ engagementId }: { engagementId: string }) {
               <div className="mb-2 flex items-center gap-1.5">
                 <Target className="h-3 w-3 text-zinc-500" />
                 <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                  Objectives
+                  {t("Objectives")}
                 </span>
                 <span className="ml-auto text-[10px] text-zinc-600">
                   {completed}/{objectives.length}
@@ -343,9 +344,9 @@ function IdleState({ engagementId }: { engagementId: string }) {
 
               {/* Summary */}
               <div className="mt-2 flex gap-3 text-[10px] text-zinc-600">
-                {inProgress > 0 && <span className="text-amber-400">{inProgress} running</span>}
-                {blocked > 0 && <span className="text-red-400">{blocked} blocked</span>}
-                {completed > 0 && <span className="text-emerald-400">{completed} done</span>}
+                {inProgress > 0 && <span className="text-amber-400">{t("{count} running", { count: inProgress })}</span>}
+                {blocked > 0 && <span className="text-red-400">{t("{count} blocked", { count: blocked })}</span>}
+                {completed > 0 && <span className="text-emerald-400">{t("{count} done", { count: completed })}</span>}
               </div>
             </div>
           )}
@@ -356,7 +357,7 @@ function IdleState({ engagementId }: { engagementId: string }) {
               <div className="mb-2 flex items-center gap-1.5">
                 <FolderOpen className="h-3 w-3 text-zinc-500" />
                 <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                  Workspace Files
+                  {t("Workspace Files")}
                 </span>
                 <span className="ml-auto text-[10px] text-zinc-600">{files.length}</span>
               </div>
@@ -369,7 +370,7 @@ function IdleState({ engagementId }: { engagementId: string }) {
                   </div>
                 ))}
                 {files.length > 15 && (
-                  <span className="block px-2 text-[10px] text-zinc-700">+{files.length - 15} more</span>
+                  <span className="block px-2 text-[10px] text-zinc-700">{t("+{count} more", { count: files.length - 15 })}</span>
                 )}
               </div>
             </div>
@@ -379,9 +380,9 @@ function IdleState({ engagementId }: { engagementId: string }) {
           {objectives.length === 0 && files.length === 0 && (
             <div className="flex flex-col items-center justify-center py-8 text-center">
               <Activity className="mb-2 h-6 w-6 text-zinc-700" />
-              <p className="text-xs text-zinc-500">No activity yet</p>
+              <p className="text-xs text-zinc-500">{t("No activity yet")}</p>
               <p className="mt-1 text-[10px] text-zinc-700">
-                Use the terminal to start the engagement
+                {t("Use the terminal to start the engagement")}
               </p>
             </div>
           )}
@@ -434,7 +435,7 @@ export function LiveActivityFeed({ events, engagementId, className }: LiveActivi
     <div className={cn("flex flex-col overflow-hidden rounded-lg border border-white/[0.08] bg-zinc-900", className)}>
       {/* Header */}
       <div className="flex items-center justify-between border-b border-white/[0.08] px-3 py-1.5">
-        <span className="text-[11px] font-medium text-zinc-400">Activity Feed</span>
+        <span className="text-[11px] font-medium text-zinc-400">{t("Activity Feed")}</span>
         <Badge variant="secondary" className="h-4 text-[10px]">
           {events.length}
         </Badge>

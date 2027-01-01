@@ -13,6 +13,7 @@ import {
   Target,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 // ── Types ───────────────────────────────────────────────────────
 
@@ -40,17 +41,17 @@ const statusConfig: Record<
   completed: {
     icon: CheckCircle2,
     color: "text-green-400",
-    label: "Passed",
+    label: t("Passed"),
   },
   blocked: {
     icon: XCircle,
     color: "text-red-400",
-    label: "Blocked",
+    label: t("Blocked"),
   },
   "in-progress": {
     icon: Loader2,
     color: "text-amber-400",
-    label: "Running",
+    label: t("Running"),
   },
   "in_progress": {
     icon: Loader2,
@@ -60,12 +61,12 @@ const statusConfig: Record<
   pending: {
     icon: Clock,
     color: "text-muted-foreground",
-    label: "Pending",
+    label: t("Pending"),
   },
   cancelled: {
     icon: XCircle,
     color: "text-zinc-600",
-    label: "Cancelled",
+    label: t("Cancelled"),
   },
 };
 
@@ -219,7 +220,7 @@ export function OpplanLiveOverlay({
       >
         <div className="flex items-center gap-2 px-3 py-2.5">
           <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
-          <span className="text-xs text-zinc-500">Loading OPPLAN…</span>
+          <span className="text-xs text-zinc-500">{t("Loading OPPLAN…")}</span>
         </div>
       </div>
     );
@@ -237,7 +238,7 @@ export function OpplanLiveOverlay({
       >
         <div className="flex items-center gap-2 px-3 py-2.5">
           <Target className="h-3.5 w-3.5 text-zinc-600" />
-          <span className="text-xs text-zinc-500">No OPPLAN objectives</span>
+          <span className="text-xs text-zinc-500">{t("No OPPLAN objectives")}</span>
         </div>
       </div>
     );
@@ -280,7 +281,7 @@ export function OpplanLiveOverlay({
           <span className="font-medium text-zinc-200">
             {resolved}/{total}
           </span>{" "}
-          objectives
+          {t("objectives")}
         </span>
         <span className="text-[10px] text-zinc-600">
           {Math.round(progress)}%

@@ -12,6 +12,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Crosshair, FileWarning, Shield, AlertTriangle, ArrowRight } from "lucide-react";
+import { t, severityLabel, statusLabel } from "@/lib/i18n";
 
 interface Engagement {
   id: string;
@@ -32,7 +33,7 @@ interface Finding {
 const metricDefs = [
   {
     key: "active",
-    title: "Active Engagements",
+    title: t("Active Engagements"),
     icon: Crosshair,
     gradient: "from-violet-500/20 to-purple-500/20",
     iconColor: "text-violet-800 dark:text-violet-400",
@@ -40,7 +41,7 @@ const metricDefs = [
   },
   {
     key: "findings",
-    title: "Total Findings",
+    title: t("Total Findings"),
     icon: FileWarning,
     gradient: "from-amber-500/20 to-orange-500/20",
     iconColor: "text-amber-800 dark:text-amber-400",
@@ -48,7 +49,7 @@ const metricDefs = [
   },
   {
     key: "critical",
-    title: "Critical Vulnerabilities",
+    title: t("Critical Vulnerabilities"),
     icon: AlertTriangle,
     gradient: "from-red-500/20 to-rose-500/20",
     iconColor: "text-red-800 dark:text-red-400",
@@ -56,7 +57,7 @@ const metricDefs = [
   },
   {
     key: "verified",
-    title: "Defenses Verified",
+    title: t("Defenses Verified"),
     icon: Shield,
     gradient: "from-emerald-500/20 to-green-500/20",
     iconColor: "text-emerald-800 dark:text-emerald-400",
@@ -122,7 +123,7 @@ export default function DashboardPage() {
         if (!active) return;
         setAllFindings(results.flat());
       } catch {
-        if (active) setError("Failed to load dashboard data");
+        if (active) setError(t("Failed to load dashboard data"));
 
       } finally {
         if (active) setLoading(false);
@@ -161,8 +162,8 @@ export default function DashboardPage() {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
-          <p className="text-sm text-muted-foreground">Overview of your security testing operations</p>
+          <h1 className="text-2xl font-bold tracking-tight">{t("Dashboard")}</h1>
+          <p className="text-sm text-muted-foreground">{t("Overview of your security testing operations")}</p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
@@ -177,8 +178,8 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
-        <p className="text-sm text-muted-foreground">Overview of your security testing operations</p>
+        <h1 className="text-2xl font-bold tracking-tight">{t("Dashboard")}</h1>
+        <p className="text-sm text-muted-foreground">{t("Overview of your security testing operations")}</p>
       </div>
       {error && (
         <div className="rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-800 dark:text-red-400">
@@ -214,8 +215,8 @@ export default function DashboardPage() {
       {/* Severity Distribution */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Severity Distribution</CardTitle>
-          <CardDescription>Findings breakdown by severity level</CardDescription>
+          <CardTitle className="text-base">{t("Severity Distribution")}</CardTitle>
+          <CardDescription>{t("Findings breakdown by severity level")}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-3">
@@ -227,7 +228,7 @@ export default function DashboardPage() {
                 <div key={sev} className="flex items-center gap-3">
                   <div className="flex w-20 items-center gap-2">
                     <div className={`h-2.5 w-2.5 rounded-full ${colors.color}`} />
-                    <span className="text-sm capitalize text-muted-foreground">{sev === "informational" ? "Info" : sev}</span>
+                    <span className="text-sm capitalize text-muted-foreground">{sev === "informational" ? t("Info") : severityLabel(sev)}</span>
                   </div>
                   <div className="flex-1">
                     <div className="h-2 overflow-hidden rounded-full bg-secondary">
@@ -252,17 +253,17 @@ export default function DashboardPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
-              <CardTitle className="text-base">Recent Engagements</CardTitle>
-              <CardDescription>Your latest red team operations</CardDescription>
+              <CardTitle className="text-base">{t("Recent Engagements")}</CardTitle>
+              <CardDescription>{t("Your latest red team operations")}</CardDescription>
             </div>
             <Link href="/engagements" className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1">
-              View all <ArrowRight className="h-3 w-3" />
+              {t("View all")} <ArrowRight className="h-3 w-3" />
             </Link>
           </CardHeader>
           <CardContent>
             {recentEngagements.length === 0 ? (
               <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
-                No engagements yet
+                {t("No engagements yet")}
               </div>
             ) : (
               <div className="space-y-2">
@@ -273,7 +274,7 @@ export default function DashboardPage() {
                       <p className="text-xs text-muted-foreground">{new Date(eng.createdAt).toLocaleDateString()}</p>
                     </div>
                     <Badge className={`text-xs ${statusBadge[eng.status] ?? "bg-zinc-500/20 text-zinc-800 dark:text-zinc-300"}`}>
-                      {eng.status}
+                      {statusLabel(eng.status)}
                     </Badge>
                   </Link>
                 ))}
@@ -284,13 +285,13 @@ export default function DashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Latest Findings</CardTitle>
-            <CardDescription>Recently discovered vulnerabilities</CardDescription>
+            <CardTitle className="text-base">{t("Latest Findings")}</CardTitle>
+            <CardDescription>{t("Recently discovered vulnerabilities")}</CardDescription>
           </CardHeader>
           <CardContent>
             {latestFindings.length === 0 ? (
               <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
-                No findings yet
+                {t("No findings yet")}
               </div>
             ) : (
               <div className="space-y-2">
@@ -301,7 +302,7 @@ export default function DashboardPage() {
                       <p className="text-xs text-muted-foreground">{f.engagementName}</p>
                     </div>
                     <Badge className={`shrink-0 text-xs ${severityBadge[f.severity] ?? "bg-zinc-500/20 text-zinc-800 dark:text-zinc-300"}`}>
-                      {f.severity}
+                      {severityLabel(f.severity)}
                     </Badge>
                   </div>
                 ))}

@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Network } from "lucide-react";
 import { GraphNode } from "./graph-node";
+import { t, nodeTypeLabel } from "@/lib/i18n";
 
 const nodeTypes = { custom: GraphNode };
 
@@ -79,9 +80,9 @@ export function AttackGraphCanvas({ engagementId, mockNodes, mockEdges }: Attack
         <CardContent className="flex items-center justify-center py-24">
           <div className="text-center text-sm text-muted-foreground">
             <Network className="mx-auto mb-3 h-8 w-8 opacity-50" />
-            <p>No graph data available.</p>
+            <p>{t("No graph data available.")}</p>
             <p className="mt-1 text-xs">
-              Run an engagement to populate the knowledge graph.
+              {t("Run an engagement to populate the knowledge graph.")}
             </p>
           </div>
         </CardContent>
@@ -126,7 +127,7 @@ export function AttackGraphCanvas({ engagementId, mockNodes, mockEdges }: Attack
           />
           <Panel position="top-left">
             <Badge variant="secondary">
-              {nodes.length} nodes / {edges.length} edges
+              {t("{nodes} nodes / {edges} edges", { nodes: nodes.length, edges: edges.length })}
             </Badge>
           </Panel>
         </ReactFlow>
@@ -138,10 +139,10 @@ export function AttackGraphCanvas({ engagementId, mockNodes, mockEdges }: Attack
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <CardTitle className="text-sm">
-                {String(selectedNode.data?.label ?? "Node")}
+                {String(selectedNode.data?.label ?? t("Node"))}
               </CardTitle>
               <Badge variant="outline" className="text-xs">
-                {String(selectedNode.data?.nodeType ?? "Unknown")}
+                {nodeTypeLabel(String(selectedNode.data?.nodeType ?? t("Unknown")))}
               </Badge>
             </div>
           </CardHeader>

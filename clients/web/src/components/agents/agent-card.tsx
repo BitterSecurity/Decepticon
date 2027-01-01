@@ -3,6 +3,7 @@
 import type { AgentConfig } from "@/lib/agents";
 import { cn } from "@/lib/utils";
 import { AgentAvatar } from "./agent-avatar";
+import { roleLabel } from "@/lib/i18n";
 
 interface AgentCardProps {
   agent: AgentConfig;
@@ -47,7 +48,7 @@ export function AgentCard({ agent, selected, onClick }: AgentCardProps) {
           className="mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-medium"
           style={{ backgroundColor: `${agent.color}15`, color: agent.color }}
         >
-          {agent.role}
+          {roleLabel(agent.role)}
         </span>
       </div>
 

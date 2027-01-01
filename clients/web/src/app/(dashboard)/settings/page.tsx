@@ -27,6 +27,7 @@ import {
   isEngagementSummary,
   readCollectionResponse,
 } from "@/lib/settings-data";
+import { t, statusLabel, roleLabel } from "@/lib/i18n";
 
 interface ServiceStatus {
   name: string;
@@ -51,10 +52,10 @@ const SERVICE_NAME_MAP: Record<string, string> = {
 export default function SettingsPage(): React.ReactNode {
   const config = useBrowserConfig();
   const [services, setServices] = useState<ServiceStatus[]>([
-    { name: "LangGraph API", status: "loading", detail: "Checking...", icon: Activity },
-    { name: "LiteLLM Proxy", status: "loading", detail: "Checking...", icon: Server },
-    { name: "Neo4j", status: "loading", detail: "Checking...", icon: Network },
-    { name: "PostgreSQL", status: "ok", detail: "Connected", icon: Database },
+    { name: "LangGraph API", status: "loading", detail: t("Checking..."), icon: Activity },
+    { name: "LiteLLM Proxy", status: "loading", detail: t("Checking..."), icon: Server },
+    { name: "Neo4j", status: "loading", detail: t("Checking..."), icon: Network },
+    { name: "PostgreSQL", status: "ok", detail: t("Connected"), icon: Database },
     { name: "Sandbox", status: "ok", detail: "decepticon-sandbox", icon: Box },
   ]);
   const [agents, setAgents] = useState<AgentConfig[]>([]);
@@ -70,7 +71,7 @@ export default function SettingsPage(): React.ReactNode {
     fetch("/api/health", { signal: AbortSignal.timeout(10000) })
       .then(async (res) => {
         if (!active) return;
-        if (!res.ok) throw new Error("Health API failed");
+        if (!res.ok) throw new Error(t("Health API failed"));
         const data = await res.json();
         if (!active) return;
         setServices((prev) =>
@@ -86,7 +87,7 @@ export default function SettingsPage(): React.ReactNode {
       .catch(() => {
         if (!active) return;
         setServices((prev) =>
-          prev.map((s) => s.status === "loading" ? { ...s, status: "error" as const, detail: "Unreachable" } : s)
+          prev.map((s) => s.status === "loading" ? { ...s, status: "error" as const, detail: t("Unreachable") } : s)
         );
       });
     return () => { active = false; };
@@ -103,7 +104,7 @@ export default function SettingsPage(): React.ReactNode {
       .catch((error: unknown) => {
         if (active) {
           setAgents([]);
-          setAgentsError(error instanceof Error ? error.message : "Agents request failed");
+          setAgentsError(error instanceof Error ? error.message : t("Agents request failed"));
         }
       })
       .finally(() => { if (active) setLoadingAgents(false); });
@@ -121,7 +122,7 @@ export default function SettingsPage(): React.ReactNode {
       .catch((error: unknown) => {
         if (active) {
           setEngagements([]);
-          setEngagementsError(error instanceof Error ? error.message : "Engagements request failed");
+          setEngagementsError(error instanceof Error ? error.message : t("Engagements request failed"));
         }
       })
       .finally(() => { if (active) setLoadingEngagements(false); });
@@ -139,8 +140,8 @@ export default function SettingsPage(): React.ReactNode {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
-        <p className="text-sm text-muted-foreground">System status and configuration</p>
+        <h1 className="text-2xl font-bold tracking-tight">{t("Settings")}</h1>
+        <p className="text-sm text-muted-foreground">{t("System status and configuration")}</p>
       </div>
 
       {/* System Health */}
@@ -148,9 +149,9 @@ export default function SettingsPage(): React.ReactNode {
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
             <Server className="h-4 w-4" />
-            System Health
+            {t("System Health")}
           </CardTitle>
-          <CardDescription>Infrastructure component status</CardDescription>
+          <CardDescription>{t("Infrastructure component status")}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -171,7 +172,7 @@ export default function SettingsPage(): React.ReactNode {
       {/* Engagement Stats */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Engagement Statistics</CardTitle>
+          <CardTitle className="text-base">{t("Engagement Statistics")}</CardTitle>
         </CardHeader>
         <CardContent>
           {loadingEngagements ? (
@@ -185,11 +186,11 @@ export default function SettingsPage(): React.ReactNode {
           ) : (
             <div className="grid grid-cols-5 gap-4 text-center">
               {([
-                ["Total", statusCounts.total, "text-foreground"],
-                ["Running", statusCounts.running, "text-amber-800 dark:text-amber-400"],
-                ["Completed", statusCounts.completed, "text-emerald-800 dark:text-emerald-400"],
-                ["Planning", statusCounts.planning, "text-violet-800 dark:text-violet-400"],
-                ["Draft", statusCounts.draft, "text-zinc-800 dark:text-zinc-400"],
+                [t("Total"), statusCounts.total, "text-foreground"],
+                [statusLabel("running"), statusCounts.running, "text-amber-800 dark:text-amber-400"],
+                [statusLabel("completed"), statusCounts.completed, "text-emerald-800 dark:text-emerald-400"],
+                [statusLabel("planning"), statusCounts.planning, "text-violet-800 dark:text-violet-400"],
+                [statusLabel("draft"), statusCounts.draft, "text-zinc-800 dark:text-zinc-400"],
               ] as const).map(([label, count, color]) => (
                 <div key={label}>
                   <p className={cn("text-2xl font-bold", color)}>{count}</p>
@@ -206,9 +207,9 @@ export default function SettingsPage(): React.ReactNode {
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
             <Bot className="h-4 w-4" />
-            Agent Registry
+            {t("Agent Registry")}
           </CardTitle>
-          <CardDescription>{agents.length} agents registered</CardDescription>
+          <CardDescription>{t("{count} agents registered", { count: agents.length })}</CardDescription>
         </CardHeader>
         <CardContent>
           {loadingAgents ? (
@@ -229,10 +230,10 @@ export default function SettingsPage(): React.ReactNode {
                   />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium">{agent.name}</p>
-                    <p className="text-xs text-muted-foreground truncate">{agent.description}</p>
+                    <p className="text-xs text-muted-foreground truncate">{t(agent.description)}</p>
                   </div>
                   <Badge variant="outline" className="shrink-0 text-[10px]">
-                    {agent.role}
+                    {roleLabel(agent.role)}
                   </Badge>
                 </div>
               ))}
@@ -244,16 +245,16 @@ export default function SettingsPage(): React.ReactNode {
       {/* Configuration */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Configuration</CardTitle>
-          <CardDescription>Read-only system configuration</CardDescription>
+          <CardTitle className="text-base">{t("Configuration")}</CardTitle>
+          <CardDescription>{t("Read-only system configuration")}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-2 text-sm">
             {[
-              ["Edition", "Open Source (OSS)"],
-              ["LangGraph API (browser)", config.langGraphApiUrl],
-              ["Model Profile", "eco (per-agent tier)"],
-              ["C2 Framework", "Sliver"],
+              [t("Edition"), t("Open Source (OSS)")],
+              [t("LangGraph API (browser)"), config.langGraphApiUrl],
+              [t("Model Profile"), t("eco (per-agent tier)")],
+              [t("C2 Framework"), "Sliver"],
             ].map(([label, value]) => (
               <div key={label} className="flex items-center justify-between rounded-lg border border-border/50 px-3 py-2">
                 <span className="text-muted-foreground">{label}</span>

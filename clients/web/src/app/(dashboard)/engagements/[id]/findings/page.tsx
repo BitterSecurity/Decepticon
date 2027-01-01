@@ -22,6 +22,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { FileWarning, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { t, severityLabel, statusLabel } from "@/lib/i18n";
 interface Finding {
   id: string;
   title: string;
@@ -115,7 +116,7 @@ export default function FindingsPage() {
           onClick={() => setSelectedFinding(null)}
         >
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to findings
+          {t("Back to findings")}
         </Button>
 
         <div className="space-y-1">
@@ -130,7 +131,7 @@ export default function FindingsPage() {
               variant="outline"
               className={severityColors[selectedFinding.severity] ?? ""}
             >
-              {selectedFinding.severity}
+              {severityLabel(selectedFinding.severity)}
             </Badge>
             {selectedFinding.cvssScore != null && (
               <Badge variant="outline" className="font-mono text-xs">
@@ -139,7 +140,7 @@ export default function FindingsPage() {
             )}
             {selectedFinding.resultKind && selectedFinding.resultKind !== "vulnerability" && (
               <Badge variant="outline" className="text-xs capitalize">
-                {selectedFinding.resultKind.replace(/_/g, " ")}
+                {t(selectedFinding.resultKind.replace(/_/g, " "))}
               </Badge>
             )}
             {selectedFinding.verificationStatus && (
@@ -147,7 +148,7 @@ export default function FindingsPage() {
                 variant="outline"
                 className={verificationColors[selectedFinding.verificationStatus] ?? ""}
               >
-                {selectedFinding.verificationStatus.replace(/_/g, " ")}
+                {statusLabel(selectedFinding.verificationStatus)}
               </Badge>
             )}
             {selectedFinding.reportStatus && (
@@ -155,7 +156,7 @@ export default function FindingsPage() {
                 variant={selectedFinding.reportStatus === "complete" ? "secondary" : "outline"}
                 className="text-xs capitalize"
               >
-                report: {selectedFinding.reportStatus}
+                {t("report: {status}", { status: statusLabel(selectedFinding.reportStatus) })}
               </Badge>
             )}
             {selectedFinding.cwe?.map((c) => (
@@ -169,7 +170,7 @@ export default function FindingsPage() {
 
         {selectedFinding.cvssVector && (
           <div className="rounded-lg border border-border/50 bg-muted/30 px-4 py-2">
-            <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">CVSS Vector</span>
+            <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{t("CVSS Vector")}</span>
             <p className="mt-0.5 font-mono text-xs text-muted-foreground">{selectedFinding.cvssVector}</p>
           </div>
         )}
@@ -177,7 +178,7 @@ export default function FindingsPage() {
         {selectedFinding.verificationRationale && (
           <div className="rounded-lg border border-border/50 bg-muted/30 px-4 py-2">
             <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-              Verification Rationale
+              {t("Verification Rationale")}
             </span>
             <p className="mt-0.5 whitespace-pre-wrap text-xs text-muted-foreground">
               {selectedFinding.verificationRationale}
@@ -188,33 +189,33 @@ export default function FindingsPage() {
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Description</CardTitle>
+              <CardTitle className="text-base">{t("Description")}</CardTitle>
             </CardHeader>
             <CardContent>
               <p className="whitespace-pre-wrap text-sm text-muted-foreground">
-                {selectedFinding.description}
+                {t(selectedFinding.description)}
               </p>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Attack Vector</CardTitle>
+              <CardTitle className="text-base">{t("Attack Vector")}</CardTitle>
             </CardHeader>
             <CardContent>
               <p className="whitespace-pre-wrap text-sm text-muted-foreground">
-                {selectedFinding.attackVector}
+                {t(selectedFinding.attackVector)}
               </p>
             </CardContent>
           </Card>
 
           <Card className="lg:col-span-2">
             <CardHeader>
-              <CardTitle className="text-base">Evidence</CardTitle>
+              <CardTitle className="text-base">{t("Evidence")}</CardTitle>
             </CardHeader>
             <CardContent>
               <pre className="overflow-auto whitespace-pre-wrap rounded-lg bg-muted p-4 font-mono text-xs text-muted-foreground">
-                {selectedFinding.evidence}
+                {t(selectedFinding.evidence)}
               </pre>
             </CardContent>
           </Card>
@@ -222,7 +223,7 @@ export default function FindingsPage() {
           {selectedFinding.affectedAssets.length > 0 && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Affected Assets</CardTitle>
+                <CardTitle className="text-base">{t("Affected Assets")}</CardTitle>
               </CardHeader>
               <CardContent>
                 <ul className="space-y-1">
@@ -242,7 +243,7 @@ export default function FindingsPage() {
           {selectedFinding.remediation && (
             <Card className="lg:col-span-2">
               <CardHeader>
-                <CardTitle className="text-base">Remediation</CardTitle>
+                <CardTitle className="text-base">{t("Remediation")}</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="whitespace-pre-wrap text-sm text-muted-foreground">
@@ -260,23 +261,23 @@ export default function FindingsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Findings</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{t("Findings")}</h1>
           <p className="text-sm text-muted-foreground">
-            Vulnerabilities discovered in this engagement
+            {t("Vulnerabilities discovered in this engagement")}
           </p>
         </div>
         <Select value={filterSeverity} onValueChange={(v) => setFilterSeverity(v ?? "all")}>
           <SelectTrigger className="w-40">
-            <SelectValue placeholder="Filter severity" />
+            <SelectValue placeholder={t("Filter severity")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All severities</SelectItem>
-            <SelectItem value="critical">Critical</SelectItem>
-            <SelectItem value="high">High</SelectItem>
-            <SelectItem value="medium">Medium</SelectItem>
-            <SelectItem value="low">Low</SelectItem>
-            <SelectItem value="informational">Informational</SelectItem>
-            <SelectItem value="unspecified">Unspecified</SelectItem>
+            <SelectItem value="all">{t("All severities")}</SelectItem>
+            <SelectItem value="critical">{t("Critical")}</SelectItem>
+            <SelectItem value="high">{t("High")}</SelectItem>
+            <SelectItem value="medium">{t("Medium")}</SelectItem>
+            <SelectItem value="low">{t("Low")}</SelectItem>
+            <SelectItem value="informational">{t("Informational")}</SelectItem>
+            <SelectItem value="unspecified">{t("Unspecified")}</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -293,18 +294,18 @@ export default function FindingsPage() {
             <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
               <div className="text-center">
                 <FileWarning className="mx-auto mb-3 h-8 w-8 opacity-50" />
-                <p>No findings yet.</p>
+                <p>{t("No findings yet.")}</p>
               </div>
             </div>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>ID</TableHead>
-                  <TableHead>Title</TableHead>
-                  <TableHead>Severity</TableHead>
-                  <TableHead>CVSS</TableHead>
-                  <TableHead>Assets</TableHead>
+                  <TableHead>{t("ID")}</TableHead>
+                  <TableHead>{t("Title")}</TableHead>
+                  <TableHead>{t("Severity")}</TableHead>
+                  <TableHead>{t("CVSS")}</TableHead>
+                  <TableHead>{t("Assets")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -325,7 +326,7 @@ export default function FindingsPage() {
                         variant="outline"
                         className={severityColors[finding.severity] ?? ""}
                       >
-                        {finding.severity}
+                        {severityLabel(finding.severity)}
                       </Badge>
                     </TableCell>
                     <TableCell className="font-mono text-xs text-muted-foreground">

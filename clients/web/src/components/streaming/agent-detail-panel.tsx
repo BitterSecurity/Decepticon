@@ -17,6 +17,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { X, Wrench, MessageSquare, Clock } from "lucide-react";
 import ReactMarkdown from "react-markdown";
+import { t } from "@/lib/i18n";
 
 // ── Types ──────────────────────────────────────────────────────────
 
@@ -61,26 +62,26 @@ const STATUS_META: Record<
   { label: string; dotClass: string }
 > = {
   idle: {
-    label: "Idle",
+    label: t("Idle"),
     dotClass: "bg-zinc-500",
   },
   processing: {
-    label: "Processing",
+    label: t("Processing"),
     dotClass: "bg-amber-400 animate-pulse",
   },
   completed: {
-    label: "Completed",
+    label: t("Completed"),
     dotClass: "bg-emerald-400",
   },
 };
 
 function formatElapsed(ms: number): string {
-  if (ms < 1000) return "just now";
+  if (ms < 1000) return t("just now");
   const seconds = Math.floor(ms / 1000);
-  if (seconds < 60) return `${seconds}s ago`;
+  if (seconds < 60) return t("{seconds}s ago", { seconds });
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  return `${Math.floor(minutes / 60)}h ago`;
+  if (minutes < 60) return t("{minutes}m ago", { minutes });
+  return t("{hours}h ago", { hours: Math.floor(minutes / 60) });
 }
 
 function truncate(text: string, max: number): string {
@@ -168,7 +169,7 @@ export function AgentDetailPanel({
           type="button"
           onClick={onClose}
           className="rounded-md p-1 text-zinc-500 transition-colors hover:bg-white/[0.06] hover:text-zinc-300"
-          aria-label="Close agent detail panel"
+          aria-label={t("Close agent detail panel")}
         >
           <X className="h-4 w-4" />
         </button>
@@ -182,7 +183,7 @@ export function AgentDetailPanel({
         <span className="text-xs text-zinc-400">{statusMeta.label}</span>
         {agentEvents.length > 0 && (
           <span className="ml-auto text-[10px] text-zinc-600">
-            {agentEvents.length} event{agentEvents.length !== 1 ? "s" : ""}
+            {agentEvents.length === 1 ? t("{count} event", { count: agentEvents.length }) : t("{count} events", { count: agentEvents.length })}
           </span>
         )}
       </div>
@@ -191,7 +192,7 @@ export function AgentDetailPanel({
       <div className="flex-1 min-h-0 flex flex-col">
         <div className="px-4 pt-3 pb-1.5">
           <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-600">
-            Recent Activity
+            {t("Recent Activity")}
           </span>
         </div>
 
@@ -200,14 +201,14 @@ export function AgentDetailPanel({
             {recentEvents.length === 0 ? (
               agent.id === "decepticon" ? (
                 <div className="py-4 text-center text-xs text-zinc-500 space-y-2">
-                  <p className="font-medium text-zinc-400">Orchestrator</p>
-                  <p>Decepticon coordinates sub-agents via task() delegation.</p>
-                  <p>Activity appears on the sub-agent nodes, not here.</p>
-                  <p className="text-zinc-600 mt-2">Click a sub-agent node in the graph to see its activity.</p>
+                  <p className="font-medium text-zinc-400">{t("Orchestrator")}</p>
+                  <p>{t("Decepticon coordinates sub-agents via task() delegation.")}</p>
+                  <p>{t("Activity appears on the sub-agent nodes, not here.")}</p>
+                  <p className="text-zinc-600 mt-2">{t("Click a sub-agent node in the graph to see its activity.")}</p>
                 </div>
               ) : (
                 <p className="py-6 text-center text-xs text-zinc-600">
-                  No activity yet
+                  {t("No activity yet")}
                 </p>
               )
             ) : (
@@ -228,7 +229,7 @@ export function AgentDetailPanel({
             <Separator className="bg-white/[0.08]" />
             <div className="px-4 pt-3 pb-1.5">
               <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-600">
-                Latest Message
+                {t("Latest Message")}
               </span>
             </div>
             <ScrollArea className="max-h-[200px]">
@@ -263,7 +264,7 @@ function ActivityRow({
           />
           <div className="min-w-0 flex-1">
             <code className="text-[11px] font-mono text-white/80">
-              {event.tool ?? "unknown"}
+              {event.tool ?? t("unknown")}
             </code>
             {event.content && (
               <p className="mt-0.5 text-[10px] text-zinc-500 truncate">
@@ -286,9 +287,9 @@ function ActivityRow({
           <Wrench className="mt-0.5 h-3 w-3 shrink-0 text-emerald-400/70" />
           <div className="min-w-0 flex-1">
             <span className="text-[11px] text-zinc-400">
-              Result:{" "}
+              {t("Result:")}{" "}
               <code className="font-mono text-white/60">
-                {event.tool ?? "tool"}
+                {event.tool ?? t("tool")}
               </code>
             </span>
             {event.content && (
@@ -326,7 +327,7 @@ function ActivityRow({
             className="h-1.5 w-1.5 rounded-full shrink-0"
             style={{ backgroundColor: agentColor }}
           />
-          <span className="text-[11px] text-zinc-500">Started</span>
+          <span className="text-[11px] text-zinc-500">{t("Started")}</span>
         </div>
       );
 
@@ -335,7 +336,7 @@ function ActivityRow({
         <div className="flex items-center gap-2 rounded-md px-2 py-1.5">
           <span className="h-1.5 w-1.5 rounded-full shrink-0 bg-emerald-400" />
           <span className="text-[11px] text-zinc-500">
-            Completed
+            {t("Completed")}
             {event.status ? ` — ${event.status}` : ""}
           </span>
           {elapsed != null && (
@@ -352,7 +353,7 @@ function ActivityRow({
         <div className="flex items-start gap-2 rounded-md bg-amber-400/5 px-2 py-1.5 ring-1 ring-amber-400/10">
           <MessageSquare className="mt-0.5 h-3 w-3 shrink-0 text-amber-400" />
           <p className="min-w-0 flex-1 text-[11px] text-amber-300/80 truncate">
-            {truncate(event.question ?? event.content ?? "Awaiting input", 100)}
+            {truncate(event.question ?? event.content ?? t("Awaiting input"), 100)}
           </p>
         </div>
       );

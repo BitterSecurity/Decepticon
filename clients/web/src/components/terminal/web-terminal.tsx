@@ -18,6 +18,7 @@ import { useEffect, useRef, useCallback, useState } from "react";
 import { cn } from "@/lib/utils";
 import { terminalWebSocketUrl } from "@/lib/browser-config";
 import { useBrowserConfig } from "@/lib/browser-config-context";
+import { t } from "@/lib/i18n";
 
 const MAX_RECONNECT_DELAY = 4000;
 const INITIAL_RECONNECT_DELAY = 1000;
@@ -210,7 +211,7 @@ export function WebTerminal({
       if (ev.code === 1000) {
         // Clean close — process exited normally
         setConnState("disconnected");
-        term.writeln("\r\n\x1b[90m[Session ended. Press Enter to start a new session.]\x1b[0m");
+        term.writeln(`\r\n\x1b[90m[${t("Session ended. Press Enter to start a new session.")}]\x1b[0m`);
         const disposable = term.onData(() => {
           disposable.dispose();
           reconnectAttemptRef.current = 0;
@@ -250,7 +251,7 @@ export function WebTerminal({
       setConnState("error");
       const term = termRef.current;
       if (term) {
-        term.writeln("\r\n\x1b[31m[Connection failed. Press Enter to retry.]\x1b[0m");
+        term.writeln(`\r\n\x1b[31m[${t("Connection failed. Press Enter to retry.")}]\x1b[0m`);
         reconnectMsgShownRef.current = false;
         const disposable = term.onData(() => {
           disposable.dispose();
@@ -445,11 +446,11 @@ export function WebTerminal({
   };
 
   const statusLabel: Record<ConnectionState, string> = {
-    connecting: "Connecting...",
-    connected: "Connected",
-    reconnecting: "Reconnecting...",
-    disconnected: "Disconnected",
-    error: "Connection Error",
+    connecting: t("Connecting..."),
+    connected: t("Connected"),
+    reconnecting: t("Reconnecting..."),
+    disconnected: t("Disconnected"),
+    error: t("Connection Error"),
   };
 
   return (

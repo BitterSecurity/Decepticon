@@ -109,7 +109,7 @@ test(`xterm loading respects initialization lifetime: ${scenario}`, async () => 
       });
       assert.equal(timers.size, 0, "obsolete callbacks must not schedule reconnects");
       assert.deepEqual(threadIds, [], "obsolete data must not replace the current session");
-      assert.match(dom.window.document.body.textContent ?? "", /Connected/);
+      assert.match(dom.window.document.body.textContent ?? "", /已连接/);
       await act(async () => { sockets[1].onclose?.({ code: 1006 }); });
       assert.equal(timers.size, 1, "the current socket still reconnects after an actual failure");
     }

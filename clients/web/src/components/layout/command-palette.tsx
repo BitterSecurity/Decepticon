@@ -16,6 +16,7 @@ import {
   Search,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 interface CommandItem {
   id: string;
@@ -39,20 +40,20 @@ export function CommandPalette() {
 
   const commands: CommandItem[] = [
     // Global
-    { id: "home", label: "Go to Dashboard", shortcut: "G D", icon: LayoutDashboard, action: () => router.push("/"), section: "Navigation" },
-    { id: "engagements", label: "Go to Engagements", shortcut: "G E", icon: Crosshair, action: () => router.push("/engagements"), section: "Navigation" },
-    { id: "settings", label: "Go to Settings", icon: Settings, action: () => router.push("/settings"), section: "Navigation" },
-    { id: "graph", label: "Go to Attack Graph", icon: Network, action: () => router.push("/graph"), section: "Navigation" },
+    { id: "home", label: t("Go to Dashboard"), shortcut: "G D", icon: LayoutDashboard, action: () => router.push("/"), section: t("Navigation") },
+    { id: "engagements", label: t("Go to Engagements"), shortcut: "G E", icon: Crosshair, action: () => router.push("/engagements"), section: t("Navigation") },
+    { id: "settings", label: t("Go to Settings"), icon: Settings, action: () => router.push("/settings"), section: t("Navigation") },
+    { id: "graph", label: t("Go to Attack Graph"), icon: Network, action: () => router.push("/graph"), section: t("Navigation") },
     // Engagement-scoped (only when in an engagement)
     ...(engId ? [
-      { id: "live", label: "Go to Live Terminal", shortcut: "G L", icon: Radio, action: () => router.push(`/engagements/${engId}/live`), section: "Engagement" },
-      { id: "plan", label: "Go to Plan", shortcut: "G P", icon: ClipboardList, action: () => router.push(`/engagements/${engId}/plan`), section: "Engagement" },
-      { id: "timeline", label: "Go to Timeline", icon: Clock, action: () => router.push(`/engagements/${engId}/timeline`), section: "Engagement" },
-      { id: "docs", label: "Go to Documents", icon: FolderOpen, action: () => router.push(`/engagements/${engId}/documents`), section: "Engagement" },
-      { id: "findings", label: "Go to Findings", shortcut: "G F", icon: FileWarning, action: () => router.push(`/engagements/${engId}/findings`), section: "Engagement" },
-      { id: "eng-graph", label: "Go to Engagement Graph", icon: Network, action: () => router.push(`/engagements/${engId}/graph`), section: "Engagement" },
-      { id: "export-json", label: "Export Engagement (JSON)", icon: Download, action: () => window.open(`/api/engagements/${engId}/export?format=json`), section: "Actions" },
-      { id: "export-md", label: "Export Engagement (Markdown)", icon: Download, action: () => window.open(`/api/engagements/${engId}/export?format=markdown`), section: "Actions" },
+      { id: "live", label: t("Go to Live Terminal"), shortcut: "G L", icon: Radio, action: () => router.push(`/engagements/${engId}/live`), section: t("Engagement") },
+      { id: "plan", label: t("Go to Plan"), shortcut: "G P", icon: ClipboardList, action: () => router.push(`/engagements/${engId}/plan`), section: t("Engagement") },
+      { id: "timeline", label: t("Go to Timeline"), icon: Clock, action: () => router.push(`/engagements/${engId}/timeline`), section: t("Engagement") },
+      { id: "docs", label: t("Go to Documents"), icon: FolderOpen, action: () => router.push(`/engagements/${engId}/documents`), section: t("Engagement") },
+      { id: "findings", label: t("Go to Findings"), shortcut: "G F", icon: FileWarning, action: () => router.push(`/engagements/${engId}/findings`), section: t("Engagement") },
+      { id: "eng-graph", label: t("Go to Engagement Graph"), icon: Network, action: () => router.push(`/engagements/${engId}/graph`), section: t("Engagement") },
+      { id: "export-json", label: t("Export Engagement (JSON)"), icon: Download, action: () => window.open(`/api/engagements/${engId}/export?format=json`), section: t("Actions") },
+      { id: "export-md", label: t("Export Engagement (Markdown)"), icon: Download, action: () => window.open(`/api/engagements/${engId}/export?format=markdown`), section: t("Actions") },
     ] : []),
   ];
 
@@ -124,7 +125,7 @@ export function CommandPalette() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Type a command..."
+            placeholder={t("Type a command...")}
             className="flex-1 bg-transparent text-sm text-white outline-none placeholder:text-zinc-500"
             autoFocus
           />
@@ -134,7 +135,7 @@ export function CommandPalette() {
         {/* Results */}
         <div className="max-h-[340px] overflow-auto p-2">
           {filtered.length === 0 ? (
-            <p className="py-8 text-center text-sm text-zinc-500">No commands found</p>
+            <p className="py-8 text-center text-sm text-zinc-500">{t("No commands found")}</p>
           ) : (
             Array.from(sections.entries()).map(([section, items]) => (
               <div key={section} className="mb-1">
@@ -172,9 +173,9 @@ export function CommandPalette() {
 
         {/* Footer */}
         <div className="border-t border-white/[0.06] px-4 py-2 text-[10px] text-zinc-600">
-          <span className="mr-3">↑↓ navigate</span>
-          <span className="mr-3">↵ select</span>
-          <span>esc close</span>
+          <span className="mr-3">{t("↑↓ navigate")}</span>
+          <span className="mr-3">{t("↵ select")}</span>
+          <span>{t("esc close")}</span>
         </div>
       </div>
     </>

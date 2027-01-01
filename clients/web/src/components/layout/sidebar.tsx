@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/tooltip";
 import { Separator } from "@/components/ui/separator";
 import { useState, useEffect } from "react";
+import { t } from "@/lib/i18n";
 
 interface NavItem {
   href: string;
@@ -36,21 +37,21 @@ interface NavItem {
 }
 
 const globalNav: NavItem[] = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/engagements", label: "Engagements", icon: Crosshair },
+  { href: "/", label: t("Dashboard"), icon: LayoutDashboard },
+  { href: "/engagements", label: t("Engagements"), icon: Crosshair },
 ];
 
 const engagementNav: NavItem[] = [
-  { href: "/live", label: "Live", icon: Radio, engagementScoped: true },
-  { href: "/plan", label: "Plan", icon: ClipboardList, engagementScoped: true },
-  { href: "/timeline", label: "Timeline", icon: Clock, engagementScoped: true },
-  { href: "/documents", label: "Documents", icon: FolderOpen, engagementScoped: true },
-  { href: "/findings", label: "Findings", icon: FileWarning, engagementScoped: true },
-  { href: "/graph", label: "Attack Graph", icon: Network, engagementScoped: true },
+  { href: "/live", label: t("Live"), icon: Radio, engagementScoped: true },
+  { href: "/plan", label: t("Plan"), icon: ClipboardList, engagementScoped: true },
+  { href: "/timeline", label: t("Timeline"), icon: Clock, engagementScoped: true },
+  { href: "/documents", label: t("Documents"), icon: FolderOpen, engagementScoped: true },
+  { href: "/findings", label: t("Findings"), icon: FileWarning, engagementScoped: true },
+  { href: "/graph", label: t("Attack Graph"), icon: Network, engagementScoped: true },
 ];
 
 const bottomNav: NavItem[] = [
-  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/settings", label: t("Settings"), icon: Settings },
 ];
 
 interface Engagement {
@@ -133,7 +134,7 @@ export function Sidebar() {
           <TooltipTrigger>{link}</TooltipTrigger>
           <TooltipContent side="right">
             {item.label}
-            {disabled && " (select engagement first)"}
+            {disabled && ` ${t("(select engagement first)")}`}
           </TooltipContent>
         </Tooltip>
       );
@@ -175,7 +176,7 @@ export function Sidebar() {
           {!collapsed && (
             <div className="mb-1 px-3">
               <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/50">
-                Engagement
+                {t("Engagement")}
               </span>
             </div>
           )}
@@ -194,7 +195,7 @@ export function Sidebar() {
                 )}
               >
                 <span className="truncate">
-                  {activeEng ? activeEng.name : "Select engagement..."}
+                  {activeEng ? activeEng.name : t("Select engagement...")}
                 </span>
                 <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 transition-transform", engDropdownOpen && "rotate-180")} />
               </button>
@@ -202,7 +203,7 @@ export function Sidebar() {
               {engDropdownOpen && (
                 <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-48 overflow-auto rounded-lg border border-border bg-popover p-1 shadow-lg">
                   {engagements.length === 0 ? (
-                    <p className="px-2.5 py-1.5 text-xs text-muted-foreground">No engagements</p>
+                    <p className="px-2.5 py-1.5 text-xs text-muted-foreground">{t("No engagements")}</p>
                   ) : (
                     engagements.map((eng) => (
                       <Link
@@ -246,6 +247,7 @@ export function Sidebar() {
           size="sm"
           className="w-full justify-center text-muted-foreground hover:text-foreground"
           onClick={() => setCollapsed(!collapsed)}
+          aria-label={collapsed ? t("Expand sidebar") : t("Collapse sidebar")}
         >
           {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
         </Button>

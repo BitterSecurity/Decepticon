@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Plus, Globe, Server } from "lucide-react";
+import { t, statusLabel } from "@/lib/i18n";
 interface Engagement {
   id: string;
   name: string;
@@ -75,24 +76,24 @@ export default function EngagementsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Engagements</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{t("Engagements")}</h1>
           <p className="text-sm text-muted-foreground">
-            Manage your red team testing operations
+            {t("Manage your red team testing operations")}
           </p>
         </div>
         <Link href="/engagements/new">
           <Button>
             <Plus className="mr-2 h-4 w-4" />
-            New Engagement
+            {t("New Engagement")}
           </Button>
         </Link>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">All Engagements</CardTitle>
+          <CardTitle className="text-base">{t("All Engagements")}</CardTitle>
           <CardDescription>
-            A list of all your security testing engagements
+            {t("A list of all your security testing engagements")}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -104,17 +105,16 @@ export default function EngagementsPage() {
             </div>
           ) : engagements.length === 0 ? (
             <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
-              No engagements yet. Click &quot;New Engagement&quot; to create
-              one.
+              {t("No engagements yet. Click \"New Engagement\" to create one.")}
             </div>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Target</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Created</TableHead>
+                  <TableHead>{t("Name")}</TableHead>
+                  <TableHead>{t("Target")}</TableHead>
+                  <TableHead>{t("Status")}</TableHead>
+                  <TableHead>{t("Created")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -143,7 +143,7 @@ export default function EngagementsPage() {
                           variant="outline"
                           className={statusColors[eng.status] ?? ""}
                         >
-                          {eng.status}
+                          {statusLabel(eng.status)}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">

@@ -11,6 +11,7 @@
 
 import type { GraphNode } from "@/lib/graph/types";
 import { isWaitingState } from "@/lib/graph/types";
+import { t } from "@/lib/i18n";
 
 const AMBER = "#f59e0b";
 
@@ -49,9 +50,9 @@ export function AgentNode({ node, x, y, selected, onDragStart }: AgentNodeProps)
   const initial = node.label.charAt(0).toUpperCase();
 
   const pillText = runtimeState === "waiting_for_permission"
-    ? (node.waitingToolName?.slice(0, 14) ?? "PERMISSION")
+    ? (node.waitingToolName?.slice(0, 14) ?? t("PERMISSION"))
     : runtimeState === "waiting_for_user"
-      ? "WAITING"
+      ? t("WAITING")
       : null;
   const pillWidth = pillText ? pillText.length * 5.5 + 14 : 0;
 

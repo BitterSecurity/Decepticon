@@ -11,6 +11,7 @@ import {
   FileWarning,
   Route,
 } from "lucide-react";
+import { nodeTypeLabel } from "@/lib/i18n";
 
 const nodeConfig: Record<
   string,
@@ -48,7 +49,7 @@ export function GraphNode({ data }: NodeProps) {
             {String(data.label ?? "")}
           </div>
           <div className="text-[10px] text-muted-foreground">
-            {String(data.nodeType ?? "")}
+            {nodeTypeLabel(String(data.nodeType ?? ""))}
           </div>
         </div>
       </div>
