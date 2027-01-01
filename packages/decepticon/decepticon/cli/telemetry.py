@@ -2,7 +2,8 @@
 
 Subcommands:
 
-* ``status``          show the resolved consent mode, endpoint, and anonymous id
+* ``status``          show the mode and endpoint, plus the installation ID when
+                      sharing is active. Keep this output private.
 * ``preview``         show a local sample of structural events only
                       (basic telemetry can also include your objectives and messages)
 * ``enable``          give explicit consent for basic; prints the full
@@ -92,6 +93,9 @@ _SAMPLE_EVENTS = [
 
 
 def _status(cfg: TelemetryConfig) -> int:
+    sys.stderr.write(
+        "Keep this output private. It can include your telemetry endpoint and installation ID.\n"
+    )
     print("Decepticon telemetry")
     print(f"  mode:      {cfg.mode.value}")
     print(f"  enabled:   {cfg.enabled}  (needs mode != off AND an endpoint)")
