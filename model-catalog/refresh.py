@@ -101,13 +101,17 @@ def same_number(left: object, right: object) -> bool:
     )
 
 
-def apply_upstream(catalog: dict[str, Any], upstream: dict[str, Any]) -> tuple[dict[str, Any], dict[str, int]]:
+def apply_upstream(
+    catalog: dict[str, Any], upstream: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, int]]:
     require(isinstance(upstream, dict), "LiteLLM map is not an object")
     updated = copy.deepcopy(catalog)
     stats = {"matched": 0, "cost_updates": 0, "limit_updates": 0, "skipped_provider_prices": 0}
     for model in updated["models"]:
         identity = model["id"]
-        require(not identity.startswith("grok-sub/"), "Public catalog cannot refresh grok-sub routes")
+        require(
+            not identity.startswith("grok-sub/"), "Public catalog cannot refresh grok-sub routes"
+        )
         key = direct_upstream_key(identity, upstream)
         if key is None:
             continue
