@@ -91,8 +91,12 @@ def make_tree(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def run_refresh(root: Path, map_path: Path | None = None) -> subprocess.CompletedProcess[str]:
+def run_refresh(
+    root: Path, map_path: Path | None = None, *, require_map: bool = False
+) -> subprocess.CompletedProcess[str]:
     command = [sys.executable, str(root / "model-catalog/refresh.py"), "--root", str(root)]
+    if require_map:
+        command.append("--require-map")
     if map_path is not None:
         command.extend(["--map", str(map_path)])
     return subprocess.run(command, capture_output=True, text=True)
@@ -191,6 +195,9 @@ def test_unreachable_or_invalid_map_keeps_last_known_catalog(tmp_path: Path) -> 
     broken = run_refresh(root, invalid)
     assert broken.returncode == 0, broken.stderr
     assert "keeping last known catalog" in broken.stdout
+    strict = run_refresh(root, invalid, require_map=True)
+    assert strict.returncode == 1
+    assert "keeping last known catalog" in strict.stdout
     for path, content in before.items():
         assert path.read_bytes() == content
 
@@ -247,6 +254,47 @@ def test_refresh_cli_does_not_print_environment_secrets(
     combined = result.stdout + result.stderr
     assert "sk-secret-fixture-value" not in combined
     assert "OPENAI_API_KEY" not in combined
+
+
+@pytest.mark.parametrize(
+    ("step", "stubs", "message"),
+    [
+        ("fetch", "gh() { return 1; }", "LiteLLM revision lookup failed"),
+        ("fetch", "gh() { printf '%040d' 1; }; curl() { return 1; }", "LiteLLM download failed"),
+        (
+            "review",
+            """
+            git() { if [[ $1 == diff ]]; then return 1; fi; return 0; }
+            gh() { if [[ $2 == list ]]; then return 0; fi; return 1; }
+            """,
+            "Catalog branch pushed but PR creation failed",
+        ),
+    ],
+)
+def test_review_workflow_reports_failure(
+    tmp_path: Path, step: str, stubs: str, message: str
+) -> None:
+    workflow = yaml.safe_load((ROOT / ".github/workflows/model-catalog.yml").read_text())
+    steps = workflow["jobs"]["review-upstream"]["steps"]
+    script = next(item["run"] for item in steps if item.get("id") == step)
+    result = subprocess.run(
+        ["/bin/bash", "-c", stubs + "\n" + script],
+        cwd=tmp_path,
+        env={
+            "PATH": str(tmp_path),
+            "GITHUB_OUTPUT": "outputs",
+            "RUNNER_TEMP": ".",
+            "GITHUB_STEP_SUMMARY": "summary",
+        },
+        text=True,
+        capture_output=True,
+    )
+    assert result.returncode != 0
+    assert f"::error::{message}" in result.stdout
+    if step == "fetch":
+        assert (tmp_path / "outputs").read_text() == "fetched=false\n"
+    else:
+        assert "automation/litellm-catalog-review" in (tmp_path / "summary").read_text()
 
 
 if __name__ == "__main__":

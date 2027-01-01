@@ -36,20 +36,21 @@ jobs:
           set -euo pipefail
           echo 'fetched=false' >> "$GITHUB_OUTPUT"
           if ! commit=$(gh api 'repos/BerriAI/litellm/commits?path=model_prices_and_context_window.json&per_page=1' --jq '.[0].sha'); then
-            echo 'LiteLLM unreachable; keeping last known catalog'
-            exit 0
+            echo '::error::LiteLLM revision lookup failed. Keeping the last known catalog.'
+            exit 1
           fi
           [[ $commit =~ ^[0-9a-f]{40}$ ]]
           if ! curl --fail --silent --show-error --location --retry 3 --max-time 120 \
             "https://raw.githubusercontent.com/BerriAI/litellm/$commit/model_prices_and_context_window.json" \
             -o "$RUNNER_TEMP/litellm-model-map.json"; then
-            echo 'LiteLLM unreachable; keeping last known catalog'
-            exit 0
+            echo '::error::LiteLLM download failed. Keeping the last known catalog.'
+            exit 1
           fi
-          uv run model-catalog/refresh.py --map "$RUNNER_TEMP/litellm-model-map.json"
+          uv run model-catalog/refresh.py --require-map --map "$RUNNER_TEMP/litellm-model-map.json"
           python3 model-catalog/audit_upstream.py --map "$RUNNER_TEMP/litellm-model-map.json" --commit "$commit"
           echo 'fetched=true' >> "$GITHUB_OUTPUT"
       - name: Open review PR on catalog or review changes
+        id: review
         if: steps.fetch.outputs.fetched == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -69,9 +70,13 @@ jobs:
           git push --force-with-lease origin "HEAD:refs/heads/$branch"
           number=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')
           if [[ -z $number ]]; then
-            url=$(gh pr create --base main --head "$branch" \
+            if ! url=$(gh pr create --base main --head "$branch" \
               --title 'chore(model-catalog): refresh LiteLLM catalog metadata' \
-              --body 'Automated LiteLLM catalog refresh. Matched public cost fields may change. Mode, routing, overlay admission, provider-priced records and grok-sub routes stay under review. Inspect provider sources, routing compatibility, prices and release status before merge. Follow AGENTS.md changelog and measured verification rules before merge.')
+              --body 'Automated LiteLLM catalog refresh. Matched public cost fields may change. Mode, routing, overlay admission, provider-priced records and grok-sub routes stay under review. Inspect provider sources, routing compatibility, prices and release status before merge. Follow AGENTS.md changelog and measured verification rules before merge.'); then
+              echo '::error::Catalog branch pushed but PR creation failed. Check the workflow permissions and repository policy.'
+              echo "No PR was confirmed. Inspect the pushed branch $branch and check for an existing PR before retrying." >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
             number=${url##*/}
           fi
           python3 -c 'import pathlib,sys; p=pathlib.Path("CHAGELOG.md"); s=p.read_text(); entry=f"- Proposed LiteLLM catalog refresh for curated model routes ([PR #{sys.argv[1]}](https://github.com/BitterSecurity/Decepticon/pull/{sys.argv[1]})).\n"; marker="## [Unreleased]\n\n"; p.write_text(s.replace(marker, marker+entry, 1)) if entry not in s else None' "$number"
