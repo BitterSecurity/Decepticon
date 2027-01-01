@@ -345,3 +345,12 @@ class TestAuditFindings:
         monkeypatch.setenv("ANTHROPIC_OAUTH_TOKEN", "your-claude-oauth-token-here")
         monkeypatch.setenv("CLAUDE_CODE_CREDENTIALS_PATH", str(tmp_path / "missing.json"))
         assert _method_is_configured(AuthMethod.ANTHROPIC_OAUTH) is False
+
+
+@pytest.mark.parametrize("model", ["custom/", "CUSTOM/custom/", "custom/your-model"])
+def test_custom_endpoint_rejects_empty_or_template_slug(monkeypatch, model: str) -> None:
+    monkeypatch.setenv("CUSTOM_OPENAI_API_BASE", "https://llm.internal.corp/v1")
+    monkeypatch.setenv("CUSTOM_OPENAI_API_KEY", "sk-" + "b" * 40)
+    monkeypatch.setenv("CUSTOM_OPENAI_MODEL", model)
+    assert not _method_is_configured(AuthMethod.CUSTOM_OPENAI_API)
+    assert resolve_chain(Tier.HIGH, Credentials(methods=[AuthMethod.CUSTOM_OPENAI_API])) == []

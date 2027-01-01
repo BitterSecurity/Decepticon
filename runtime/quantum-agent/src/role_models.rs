@@ -912,6 +912,7 @@ mod tests {
             assert!(!is_placeholder(value), "{value:?} should be real");
         }
         assert!(is_placeholder_model("lm_studio/none", &["lm_studio/"]));
+        assert!(is_placeholder_model("CUSTOM/custom/your-model", &["custom/"]));
         assert!(is_placeholder_model_id("ollama_chat/null"));
         assert!(!is_placeholder_model_id("compat/shared/model"));
     }

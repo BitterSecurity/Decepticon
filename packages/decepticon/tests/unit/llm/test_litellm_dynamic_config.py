@@ -994,6 +994,7 @@ def test_collect_requested_models_registers_onboarded_custom_openai_endpoint() -
     [
         {"CUSTOM_OPENAI_API_BASE": ""},
         {"CUSTOM_OPENAI_MODEL": "none"},
+        {"CUSTOM_OPENAI_MODEL": "custom/custom/your-model"},
         {"CUSTOM_OPENAI_API_KEY": ""},
         {"CUSTOM_OPENAI_API_KEY": "your-custom-key-here"},
     ],

@@ -89,6 +89,7 @@ it("blocks custom, Ollama Cloud, and compat placeholders", () => {
   expect(isConfiguredModel("custom/my-model", custom)).toBe(false);
   expect(isConfiguredModel("custom/my-model", { ...custom, CUSTOM_OPENAI_MODEL: "" })).toBe(false);
   expect(isConfiguredModel("custom/my-model", { ...custom, CUSTOM_OPENAI_MODEL: "your-custom-model-here" })).toBe(false);
+  expect(isConfiguredModel("custom/my-model", { ...custom, CUSTOM_OPENAI_MODEL: "CUSTOM/custom/your-model" })).toBe(false);
   expect(isConfiguredModel("custom/my-model", { ...custom, CUSTOM_OPENAI_MODEL: "my-model" })).toBe(true);
   expect(isConfiguredModel("custom/my-model", { ...custom, CUSTOM_OPENAI_API_BASE: "http://example.com/v1" })).toBe(false);
 
