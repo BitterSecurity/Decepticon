@@ -256,7 +256,7 @@ async function assertAssistantReady(assistant: string, apiUrl: string): Promise<
       throw new DOMException("AutoBot is unavailable as an observation assistant. Check the server and retry.", "NotAllowedError");
     }
     if (!(await blueMonitorReady())) {
-      throw new DOMException("Blue sensor is unavailable. Use /blue up 127.0.0.1:3000 before sending in Blue mode.", "NotAllowedError");
+      throw new DOMException("Blue sensor is unavailable. Use /blue status for host startup instructions.", "NotAllowedError");
     }
   }
   if (assistant === "autobot" && !(await assistantGraphRegistered(assistant, apiUrl))) {

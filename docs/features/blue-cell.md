@@ -20,26 +20,37 @@ sensor stack stays with AutoBot.
 
 ## Sensor and CLI integration
 
-The client `/blue` commands consume the AutoBot sensor and monitor APIs.
-For example, inside the terminal:
+The terminal reads AutoBot's sensor and monitor APIs over HTTP. It does not
+start containers. Follow the [AutoBot sensor setup](https://github.com/BitterSecurity/AutoBot/tree/main/examples/local-sensor)
+on the host. Review the Compose file, its build inputs and environment before
+running it. Keep them outside client-writable workspaces. Compose has the
+privileges of your local container engine.
+
+After starting the core network, use absolute paths on the host. Repeat
+`--file` for reviewed overlays in the same order on every invocation. Configure
+the local upstream and optional host log path according to AutoBot's guide.
+The launcher uses a separate project with the core project name plus `-blue`.
+
+```sh
+decepticon blue start --file /opt/autobot/examples/local-sensor/compose.runtime.yaml
+decepticon blue status --file /opt/autobot/examples/local-sensor/compose.runtime.yaml
+decepticon blue stop --file /opt/autobot/examples/local-sensor/compose.runtime.yaml
+```
+
+While the stack is running, use the following in the terminal client.
 
 ```text
-/blue up 127.0.0.1:3000 --logs /absolute/host/log-directory
 /blue status
 /blue verify
 /blue sources
 /blue incidents
 /blue analyze
-/blue stop
 ```
 
-The upstream is a local service; the optional log directory is a Docker-host
-path. Sensor Compose files default to `/app/blue-sensor/compose.runtime.yaml`,
-selected by `BLUE_SENSOR_COMPOSE_FILE`; supporting overlays must also exist.
-The current CLI image copies only a relocation README there. `/blue up` cannot
-start the old bundled example without separately provisioning AutoBot's sensor
-files. Follow [AutoBot's sensor setup](https://github.com/BitterSecurity/AutoBot/tree/main/examples/local-sensor)
-for the matching revision and configure the client paths accordingly.
+If the engine or Compose provider is unsupported, manage AutoBot separately
+and set `BLUE_SENSOR_URL` and `BLUE_MONITOR_URL` for the client. The terminal
+reports receiver measurements. It cannot verify host mount paths. The old
+`/blue up` and `/blue stop` commands now display host instructions.
 
 `/blue engagement create --label <label> --target 127.0.0.1:3000` previews a
 Blue-owned configuration; `--confirm` materializes it. The Python configuration
