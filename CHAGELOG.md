@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed adding direct demo links for mobile clients that hide embedded video players in all three READMEs ([PR #2278](https://github.com/BitterSecurity/Decepticon/pull/2278)).
 - Proposed grouping both videos under one Demo heading in all three READMEs ([PR #2267](https://github.com/BitterSecurity/Decepticon/pull/2267)).
 - Changelog sync review for backup, cancellation and README changes ([PR #2266](https://github.com/BitterSecurity/Decepticon/pull/2266)).
 - Merged replacing the duplicate CLI player with the earlier SaaS web demo and restoring localized guide artwork in all three READMEs ([PR #2265](https://github.com/BitterSecurity/Decepticon/pull/2265)).

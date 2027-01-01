@@ -45,6 +45,8 @@
 
 ## Demo
 
+[▶ Watch video 1](https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96)　·　[▶ Watch video 2](https://github.com/user-attachments/assets/7a9b233c-fd72-4633-a408-03953c345a15)
+
 <div align="center">
   <video src="https://github.com/user-attachments/assets/b3fd40d8-e859-4a39-97f4-bd825694ad96" width="800" controls></video>
 </div>
