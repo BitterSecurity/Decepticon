@@ -91,10 +91,11 @@ def _write_sync_graph(directory: Path) -> None:
                 "DELAY = float(os.environ.get('ISSUE_2272_DELAY', '0.05'))",
                 "class State(TypedDict):",
                 "    n: int",
+                "    second: bool",
                 "def work(state: State) -> State:",
-                "    COUNTER.parent.mkdir(parents=True, exist_ok=True)",
+                "    counter = COUNTER.with_name('second.txt') if state['second'] else COUNTER",
                 "    for i in range(TICKS):",
-                "        COUNTER.write_text(str(i + 1), encoding='utf-8')",
+                "        counter.write_text(str(i + 1), encoding='utf-8')",
                 "        time.sleep(DELAY)",
                 "    return {'n': TICKS}",
                 "graph = StateGraph(State).add_node('work', work).add_edge(START, 'work').compile()",
@@ -192,7 +193,7 @@ class LangGraphServer:
         self.log_file.close()
         self.process = None
 
-    def start_run(self) -> tuple[str, str]:
+    def start_run(self, *, second: bool = False) -> tuple[str, str]:
         status, thread = _http("POST", f"{self.base}/threads", {})
         assert status == 200, thread
         assert isinstance(thread, dict)
@@ -200,7 +201,7 @@ class LangGraphServer:
         status, run = _http(
             "POST",
             f"{self.base}/threads/{thread_id}/runs",
-            {"assistant_id": "counter", "input": {"n": 0}},
+            {"assistant_id": "counter", "input": {"n": 0, "second": second}},
         )
         assert status == 200, run
         assert isinstance(run, dict)
@@ -297,18 +298,15 @@ def test_thread_reuse_does_not_interrupt_later_run(sync_server: LangGraphServer)
             f"run A cancel confirmed while leftover continued: {ack} -> {after_cancel}"
         )
 
-    thread_b, run_b = sync_server.start_run()
-    started_b = _read_counter(sync_server.counter)
-    time.sleep(1.0)
-    after_b = _read_counter(sync_server.counter)
+    # A may keep writing after a 202. Only progress from B counts here.
+    counter_b = sync_server.directory / "second.txt"
+    assert not counter_b.exists()
+    thread_b, run_b = sync_server.start_run(second=True)
+    assert _wait_counter(counter_b, TICKS) == TICKS
     run_http, run_payload = _http("GET", f"{sync_server.base}/threads/{thread_b}/runs/{run_b}")
-    assert after_b > started_b, (
-        f"run B made no progress after A stop path: {started_b} -> {after_b}"
-    )
-    if run_http == 200 and isinstance(run_payload, dict):
-        assert run_payload.get("status") in {"pending", "running", "success"}
-    elif run_http == 404:
-        raise AssertionError("run B disappeared after run A's stop path")
+    assert run_http == 200
+    assert isinstance(run_payload, dict)
+    assert run_payload.get("status") in {"running", "success"}
 
 
 def test_cancel_wait_returns_within_deadline(sync_server: LangGraphServer) -> None:
