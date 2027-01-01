@@ -25,6 +25,7 @@ dated version section and add a comparison link.
 - Changelog sync review for archive confirmation, telemetry tooling and completed run migration ([PR #2367](https://github.com/BitterSecurity/Decepticon/pull/2367)).
 - Merged a requirement for a matching post-commit receipt before reporting a verified document archive ([PR #2365](https://github.com/BitterSecurity/Decepticon/pull/2365)).
 - Changelog sync review for repository layout, contributor documentation, storage and launcher protections ([PR #2364](https://github.com/BitterSecurity/Decepticon/pull/2364)).
+- Proposed updating eight public cost estimates from the January 1 LiteLLM snapshot and flagging the Codestral deprecation date for review ([PR #2374](https://github.com/BitterSecurity/Decepticon/pull/2374)).
 - Legacy branch record only. The host authorization change in [PR #2320](https://github.com/BitterSecurity/Decepticon/pull/2320) merged into `release/2.2.x`. The v3 launcher change is recorded separately below.
 - Merged private launcher directory protections and terminal selection contrast tests ([PR #2362](https://github.com/BitterSecurity/Decepticon/pull/2362)).
 - Merged a repository cleanup that excludes local work files and groups development overlays, migration goals and verification settings ([PR #2360](https://github.com/BitterSecurity/Decepticon/pull/2360)).

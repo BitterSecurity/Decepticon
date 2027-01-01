@@ -190,9 +190,9 @@
         "model": "gemini/gemini-3.6-flash"
       },
       "info": {
-        "input_cost_per_token": 7.5e-07,
-        "output_cost_per_token": 3.75e-06,
-        "cache_read_input_token_cost": 7.5e-08
+        "input_cost_per_token": 1.5e-06,
+        "output_cost_per_token": 7.5e-06,
+        "cache_read_input_token_cost": 1.5e-07
       },
       "ui": {
         "id": "gemini/gemini-3.6-flash",
@@ -2756,9 +2756,9 @@
         ]
       },
       "info": {
-        "input_cost_per_token": 7.5e-07,
-        "output_cost_per_token": 3.75e-06,
-        "cache_read_input_token_cost": 7.5e-08
+        "input_cost_per_token": 1.5e-06,
+        "output_cost_per_token": 7.5e-06,
+        "cache_read_input_token_cost": 1.5e-07
       },
       "ui": {
         "id": "gemini/gemini-3.8-flash",
@@ -3000,8 +3000,8 @@
         "model": "mistral/mistral-large-latest"
       },
       "info": {
-        "input_cost_per_token": 5e-07,
-        "output_cost_per_token": 1.5e-06
+        "input_cost_per_token": 7e-07,
+        "output_cost_per_token": 2.1e-06
       }
     },
     {

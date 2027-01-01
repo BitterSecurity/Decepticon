@@ -89,9 +89,9 @@
     "gemini/gemini-3.6-flash": {
       "upstream_key": "gemini/gemini-3.6-flash",
       "fields": {
-        "input_cost_per_token": 7.5e-07,
-        "output_cost_per_token": 3.75e-06,
-        "cache_read_input_token_cost": 7.5e-08,
+        "input_cost_per_token": 1.5e-06,
+        "output_cost_per_token": 7.5e-06,
+        "cache_read_input_token_cost": 1.5e-07,
         "max_input_tokens": 1048576,
         "max_output_tokens": 65536,
         "mode": "chat"
@@ -800,9 +800,9 @@
     "gemini/gemini-3.8-flash": {
       "upstream_key": "gemini/gemini-3.8-flash",
       "fields": {
-        "input_cost_per_token": 7.5e-07,
-        "output_cost_per_token": 3.75e-06,
-        "cache_read_input_token_cost": 7.5e-08,
+        "input_cost_per_token": 1.5e-06,
+        "output_cost_per_token": 7.5e-06,
+        "cache_read_input_token_cost": 1.5e-07,
         "max_input_tokens": 1048576,
         "max_output_tokens": 65536,
         "mode": "chat"
@@ -958,16 +958,6 @@
         "max_input_tokens": 1048576,
         "max_output_tokens": 262144,
         "mode": "chat"
-      },
-      "review_differences": {
-        "input_cost_per_token": {
-          "catalog": 5e-07,
-          "upstream": 7e-07
-        },
-        "output_cost_per_token": {
-          "catalog": 1.5e-06,
-          "upstream": 2.1e-06
-        }
       }
     },
     "mistral/codestral-latest": {
@@ -1235,11 +1225,11 @@
     "deepseek/deepseek-v4-flash": "2026-09-10",
     "deepseek/deepseek-chat": "2026-07-24",
     "deepseek/deepseek-reasoner": "2026-07-24",
+    "mistral/codestral-latest": "2026-12-31",
     "cerebras/llama3.1-8b": "2026-05-27",
     "gemini/gemini-4-argon": "2026-12-15"
   },
   "upcoming_deprecations": {
-    "mistral/codestral-latest": "2026-12-31",
     "anthropic/claude-opus-4-5": "2027-01-22"
   },
   "unlisted_upstream_keys": [
@@ -1537,8 +1527,8 @@
   ],
   "upstream_source": {
     "repository": "BerriAI/litellm",
-    "commit": "2bf0b12890a7575e12f68eee7929be246f99a05e",
+    "commit": "799bd405ad70c08090be1f5c863d24f887cee73d",
     "path": "model_prices_and_context_window.json",
-    "sha256": "9ad832f77e94c63de6b776f927f04277b23ea3cb7873d8d0f954b9defd2432af"
+    "sha256": "e18eaae05a8ccf5fb8a4475b21d97c9e7f88354e5c225f06e0001fd3ed8d9bfb"
   }
 }
