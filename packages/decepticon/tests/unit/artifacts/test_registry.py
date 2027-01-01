@@ -734,7 +734,5 @@ def test_missing_workspace_lock_support_fails_closed(
 
     monkeypatch.setattr(storage, "_lock_exclusive", None)
     with pytest.raises(MaterializationError, match="lock"):
-        materialize(
-            committed(initial()), FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
-        )
+        materialize(committed(initial()), FilesystemBackend(root_dir=tmp_path, virtual_mode=True))
     assert not (tmp_path / "plan/artifact-registry.json").exists()
