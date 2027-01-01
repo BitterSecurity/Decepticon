@@ -11,13 +11,13 @@ report. In source `main` on 2026-12-30, the default Compose service named
 interactive client lives under `clients/tui`, and the separate public-web
 image check has been removed. Published v2.2.2 still uses Python LangGraph.
 Use [the distribution contract](oss-distribution-contract.md) for the target
-install and client boundary, and [the release gate](../../GOAL.md) for what
+install and client boundary, and [the release gate](GOAL.md) for what
 remains unverified.
 
 The migration design names this stage
 [A1 System map](rust-quantum-migration-design.md): inventory entry points,
 call relationships, and the current versus target owner of each
-component. [GOAL.md](../../GOAL.md) Stage 0 requires the same
+component. [GOAL.md](GOAL.md) Stage 0 requires the same
 current/target ownership table. Data protection belongs with this stage:
 the preservation inventory records what must stay readable. This map
 does not start A2 or later stages, and it does not perform the A4
@@ -133,7 +133,7 @@ runtime alive.
 | `decepticon remove` | Go launcher | Same | Operator uninstall | required |
 | Default Compose `docker-compose.yml` | Python/LangGraph services | Same file with Quantum as default `langgraph` service at A5 | Launcher, Make, Compose | required |
 | `docker-compose.quantum.yml` | Opt-in Quantum preview | Becomes the default image wiring | Preview operators | preview until A5 |
-| `docker-compose.dev.yml`, `.watch.yml` | Development overlays | Development overlays | Contributors | out-of-product development |
+| `config/compose/dev.yml`, `config/compose/watch.yml` | Development overlays | Development overlays | Contributors | out-of-product development |
 | `docker-compose.havoc.yml` | Optional C2 overlay | Same optional overlay | `ops_start("c2-havoc")` when that workload is selected | required when C2 Havoc is used |
 | Per-platform packages / GHCR images | Current image set in the Stage 0 install_set | Same operational images except the agent-server image | Installer pull, launcher | required |
 

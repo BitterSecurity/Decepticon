@@ -13,13 +13,13 @@
 
 COMPOSE       := docker compose
 # Dev override is now opt-in via an explicit ``-f`` chain — the file was
-# renamed from ``docker-compose.override.yml`` to ``docker-compose.dev.yml``
+# renamed from ``docker-compose.override.yml`` to ``config/compose/dev.yml``
 # so it no longer auto-merges into every ``docker compose`` invocation.
 # The launcher-driven OSS stack uses ``$(COMPOSE)`` (base only); local-dev
 # targets that need the skills bind mount + workspace overlays chain
 # ``$(COMPOSE_DEV)``. Closes #214.
-COMPOSE_DEV   := docker compose -f docker-compose.yml -f docker-compose.dev.yml
-COMPOSE_WATCH := docker compose -f docker-compose.yml -f docker-compose.dev.yml -f docker-compose.watch.yml
+COMPOSE_DEV   := docker compose -f docker-compose.yml -f config/compose/dev.yml
+COMPOSE_WATCH := docker compose -f docker-compose.yml -f config/compose/dev.yml -f config/compose/watch.yml
 PROFILES_ALL  := --profile cli --profile c2-sliver
 
 # Dogfood: isolated $DECEPTICON_HOME so the launcher can onboard, write .env,

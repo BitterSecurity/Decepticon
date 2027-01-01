@@ -92,6 +92,9 @@ skills/_corpus/
 .gstack/
 .claude/
 .agents/
+# Local task notes and verification overrides. Shared copies live under docs/ and config/.
+/GOAL.md
+/service-harness.toml
 
 # Project-specific Claude Code instructions (private)
 CLAUDE.md
