@@ -8,7 +8,9 @@ use std::path::{Path, PathBuf};
 
 use base64::Engine;
 use quantum_agent_api::meta::MetaStore;
-use quantum_agent_api::model::{Assistant, AssistantVersion, Cron, Thread, ThreadStatus};
+use quantum_agent_api::model::{
+    Assistant, AssistantVersion, Cron, Run, RunStatus, Thread, ThreadStatus,
+};
 use quantum_agent_api::pg::PgMeta;
 use quantum_agent_checkpoint::base::id::new_ckpt_id;
 use quantum_agent_checkpoint::base::{
@@ -236,6 +238,7 @@ struct DecodedStore {
     assistants: Vec<DecodedAssistant>,
     items: Vec<DecodedItem>,
     crons: Vec<Cron>,
+    runs: Vec<Run>,
 }
 
 #[derive(Deserialize)]
@@ -1120,6 +1123,18 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
                 }
             }
         }
+        for expected in &decoded.runs {
+            let actual = meta
+                .run_of_thread(&expected.thread_id, &expected.run_id)
+                .await
+                .map_err(io::Error::other)?
+                .ok_or_else(|| io::Error::other("migrated terminal run is missing"))?;
+            if serde_json::to_value(&actual).map_err(io::Error::other)?
+                != serde_json::to_value(expected).map_err(io::Error::other)?
+            {
+                return Err(io::Error::other("migrated terminal run differs from SOURCE"));
+            }
+        }
         for thread in &decoded.threads {
             if matches!(classify(thread), ThreadDisposition::Unsupported { .. }) {
                 return Err(io::Error::other("SOURCE has an unsupported thread"));
@@ -1890,7 +1905,7 @@ impl WorkDir {
 }
 
 fn decode_copy(work: &WorkDir) -> io::Result<DecodedStore> {
-    let items = preflight_auxiliary_files(&work.source)?;
+    let (items, retry_counts) = preflight_auxiliary_files(&work.source)?;
     let storage = load_pickle(&work.source.join(".langgraph_checkpoint.1.pckl"))?;
     let writes = load_pickle(&work.source.join(".langgraph_checkpoint.2.pckl"))?;
     let blobs = load_pickle(&work.source.join(".langgraph_checkpoint.3.pckl"))?;
@@ -1952,15 +1967,19 @@ fn decode_copy(work: &WorkDir) -> io::Result<DecodedStore> {
     if blobs_map.keys().any(|key| !consumed_blobs.contains(key)) {
         return Err(decode_error("checkpoint blob has no matching version"));
     }
+    let runs = decode_runs(ops, &thread_ids, &assistants, &retry_counts)?;
     Ok(DecodedStore {
         threads,
         assistants,
         items,
         crons,
+        runs,
     })
 }
 
-fn preflight_auxiliary_files(source: &Path) -> io::Result<Vec<DecodedItem>> {
+fn preflight_auxiliary_files(
+    source: &Path,
+) -> io::Result<(Vec<DecodedItem>, BTreeMap<uuid::Uuid, u32>)> {
     const CHECKPOINT_FILES: &[&str] = &[
         ".langgraph_checkpoint.1.pckl",
         ".langgraph_checkpoint.2.pckl",
@@ -1990,17 +2009,179 @@ fn preflight_auxiliary_files(source: &Path) -> io::Result<Vec<DecodedItem>> {
         ));
     }
     let mut items = Vec::new();
+    let mut retry_counts = BTreeMap::new();
     for name in AUXILIARY_FILES {
         let value = load_pickle(&source.join(name))?;
         if *name == "store.pckl" {
             items = decode_store_items(&value)?;
+        } else if *name == ".langgraph_retry_counter.pckl" {
+            retry_counts = decode_run_retry_counts(&value)?;
         } else if !matches!(value, PickleValue::Dict(ref entries) if entries.is_empty()) {
             return Err(decode_error(format!(
                 "{name} contains unmapped data; migration refused before target writes"
             )));
         }
     }
-    Ok(items)
+    Ok((items, retry_counts))
+}
+
+/// A v2 counter records claims already made. For a successful finished run,
+/// that number is also its last attempt. Other statuses need a separate
+/// recovery mapping, and a deleted run's counter has no target row.
+fn decode_run_retry_counts(value: &PickleValue) -> io::Result<BTreeMap<uuid::Uuid, u32>> {
+    let entries = pickle_dict(value)
+        .ok_or_else(|| decode_error("retry counter is not a dict; migration refused"))?;
+    let mut counts = BTreeMap::new();
+    for (key, value) in entries {
+        let HashableValue::Uuid(bits) = key else {
+            return Err(decode_error(
+                "retry counter key is not a UUID; migration refused",
+            ));
+        };
+        let count = pickle_i64(value)
+            .and_then(|count| u32::try_from(count).ok())
+            .filter(|count| *count > 0)
+            .ok_or_else(|| decode_error("retry counter value is invalid; migration refused"))?;
+        counts.insert(uuid::Uuid::from_u128(*bits), count);
+    }
+    Ok(counts)
+}
+
+fn run_timestamp(value: Option<&PickleValue>) -> io::Result<String> {
+    let Some(PickleValue::String(text)) = value else {
+        return Err(decode_error("terminal run timestamp is malformed"));
+    };
+    quantum_agent_api::crons::parse_iso(text)
+        .ok_or_else(|| decode_error("terminal run timestamp is malformed"))?;
+    Ok(text.clone())
+}
+
+fn decode_runs(
+    ops: &BTreeMap<HashableValue, PickleValue>,
+    thread_ids: &BTreeSet<String>,
+    assistants: &[DecodedAssistant],
+    retry_counts: &BTreeMap<uuid::Uuid, u32>,
+) -> io::Result<Vec<Run>> {
+    let rows = match dict_get(ops, "runs") {
+        Some(PickleValue::List(rows)) => rows,
+        _ => return Err(decode_error("ops runs is not a list")),
+    };
+    let default_ids = V2_2_2_DEFAULT_GRAPH_IDS
+        .iter()
+        .map(|graph_id| v2_2_2_default_assistant_id(graph_id))
+        .collect::<BTreeSet<_>>();
+    let mut seen = BTreeSet::new();
+    let mut runs = Vec::with_capacity(rows.len());
+    for record in rows {
+        let row =
+            pickle_dict(record).ok_or_else(|| decode_error("terminal run row is not a dict"))?;
+        const FIELDS: &[&str] = &[
+            "run_id",
+            "thread_id",
+            "assistant_id",
+            "created_at",
+            "updated_at",
+            "status",
+            "metadata",
+            "kwargs",
+            "multitask_strategy",
+        ];
+        if row.len() != FIELDS.len()
+            || row.keys().any(|key| match key {
+                HashableValue::String(name) => !FIELDS.contains(&name.as_str()),
+                _ => true,
+            })
+        {
+            return Err(decode_error("terminal run has unknown or missing fields"));
+        }
+        let run_id = run_uuid(dict_get(row, "run_id").expect("checked field roster"))
+            .map_err(|_| decode_error("terminal run ID is malformed"))?;
+        if !seen.insert(run_id) {
+            return Err(decode_error("duplicate terminal run ID"));
+        }
+        let thread_id = run_uuid(dict_get(row, "thread_id").expect("checked field roster"))
+            .map_err(|_| decode_error("terminal run thread ID is malformed"))?
+            .to_string();
+        if !thread_ids.contains(&thread_id) {
+            return Err(decode_error("terminal run thread is missing from SOURCE"));
+        }
+        let assistant_id = run_uuid(dict_get(row, "assistant_id").expect("checked field roster"))
+            .map_err(|_| decode_error("terminal run assistant ID is malformed"))?
+            .to_string();
+        if !default_ids.contains(&assistant_id)
+            && !assistants
+                .iter()
+                .any(|assistant| assistant.id == assistant_id)
+        {
+            return Err(decode_error(
+                "terminal run assistant is missing from SOURCE",
+            ));
+        }
+        let status = match dict_get(row, "status") {
+            Some(PickleValue::String(status)) => RunStatus::parse(status),
+            _ => None,
+        }
+        .filter(|status| *status == RunStatus::Success)
+        .ok_or_else(|| {
+            decode_error("non-success or unknown run needs a separate recovery mapping")
+        })?;
+        let attempt = *retry_counts
+            .get(&run_id)
+            .ok_or_else(|| decode_error("terminal run has no saved claim counter"))?;
+        let metadata = dict_get(row, "metadata").expect("checked field roster");
+        let kwargs = dict_get(row, "kwargs").expect("checked field roster");
+        let kwargs = terminal_run_kwargs(kwargs)?;
+        if !plain_json_pickle(metadata) || !plain_json_pickle(&kwargs) {
+            return Err(decode_error(
+                "terminal run metadata or kwargs is not plain JSON",
+            ));
+        }
+        let Value::Object(metadata) = jsonable(metadata)? else {
+            return Err(decode_error("terminal run metadata is not an object"));
+        };
+        let kwargs = jsonable(&kwargs)?;
+        if !kwargs.is_object()
+            || !jsonb_strings_compatible(&Value::Object(metadata.clone()))
+            || !jsonb_strings_compatible(&kwargs)
+        {
+            return Err(decode_error(
+                "terminal run JSON is not representable in target",
+            ));
+        }
+        let multitask_strategy = match dict_get(row, "multitask_strategy") {
+            Some(PickleValue::String(value))
+                if matches!(
+                    value.as_str(),
+                    "reject" | "rollback" | "interrupt" | "enqueue"
+                ) =>
+            {
+                value.clone()
+            }
+            _ => return Err(decode_error("terminal run multitask strategy is invalid")),
+        };
+        runs.push(Run {
+            run_id: run_id.to_string(),
+            thread_id,
+            assistant_id,
+            metadata,
+            status,
+            kwargs,
+            multitask_strategy,
+            created_at: run_timestamp(dict_get(row, "created_at"))?,
+            updated_at: run_timestamp(dict_get(row, "updated_at"))?,
+            cancel_reason: None,
+            cancel_action: None,
+            attempt,
+            drains: 0,
+            resume: false,
+        });
+    }
+    if seen.len() != retry_counts.len() {
+        return Err(decode_error(
+            "orphan retry counter needs a separate preservation mapping",
+        ));
+    }
+    Ok(runs)
 }
 
 fn decode_store_items(value: &PickleValue) -> io::Result<Vec<DecodedItem>> {
@@ -2129,7 +2310,6 @@ fn item_jsonb_representable(value: &Value) -> bool {
 }
 
 /// Decode every visible v2.2.2 assistant row before touching the target.
-/// Run records still require another migration unit and are refused before writes.
 fn decode_assistants(
     ops: &BTreeMap<HashableValue, PickleValue>,
 ) -> io::Result<Vec<DecodedAssistant>> {
@@ -2148,11 +2328,6 @@ fn decode_assistants(
     {
         return Err(decode_error(
             "unknown or missing ops collection; migration refused before target writes",
-        ));
-    }
-    if !matches!(dict_get(ops, "runs"), Some(PickleValue::List(items)) if items.is_empty()) {
-        return Err(decode_error(
-            "ops runs is not an empty list; migration refused before target writes",
         ));
     }
     let assistants = match dict_get(ops, "assistants") {
@@ -2505,6 +2680,34 @@ fn assistant_fields(record: &PickleValue, current: bool) -> io::Result<Value> {
         ));
     }
     Ok(fields)
+}
+
+// langgraph_api 0.10.0 stream.py attaches this process-local callback to the
+// run's mutable config when executing a local graph. In the 0.30.0 in-memory
+// store the same kwargs object is retained after the run succeeds. A completed
+// run cannot call it again, and a function pointer has no JSON representation.
+// Drop only the exact framework hook at its exact framework path; all other
+// non-JSON values still fail the terminal-run preflight.
+fn terminal_run_kwargs(value: &PickleValue) -> io::Result<PickleValue> {
+    let mut kwargs = value.clone();
+    let PickleValue::Dict(kwargs_map) = &mut kwargs else {
+        return Err(decode_error("terminal run kwargs is not an object"));
+    };
+    if let Some(PickleValue::Dict(config_map)) =
+        kwargs_map.get_mut(&HashableValue::String("config".into()))
+        && let Some(PickleValue::Dict(configurable_map)) =
+            config_map.get_mut(&HashableValue::String("configurable".into()))
+    {
+        let hook = HashableValue::String("__pregel_node_finished".into());
+        if matches!(
+            configurable_map.get(&hook),
+            Some(PickleValue::Global(module, name))
+                if module == "langgraph_api.metadata" && name == "incr_nodes"
+        ) {
+            configurable_map.remove(&hook);
+        }
+    }
+    Ok(kwargs)
 }
 
 fn plain_json_pickle(value: &PickleValue) -> bool {
@@ -3854,6 +4057,9 @@ async fn write_target_async(target: &TargetDb, decoded: &DecodedStore) -> io::Re
             }
         }
     }
+    for run in &decoded.runs {
+        meta.run_put(run.clone()).await.map_err(io::Error::other)?;
+    }
     write_crons(&target.uri, &decoded.crons).await?;
     Ok(())
 }
@@ -4622,14 +4828,216 @@ mod tests {
         DecodedAssistant, DecodedAssistantVersion, HashableValue, OPS, PickleValue, SourceFile,
         V2_2_2_DEFAULT_GRAPH_IDS, assistant_baseline, assistant_baseline_matches,
         assistant_version_catalog, bridge_checkpoint_id, catalog_row, decode_assistants,
-        decode_store_items, hex, jsonable, pickle_int, preserves_source_version_order, read_intent,
-        read_receipt, require_empty_target, require_jsonb_assistant, source_manifest_sha256,
-        unpickle, v2_2_2_default_assistant_id, verify_intent, write_intent, write_receipt,
+        decode_run_retry_counts, decode_runs, decode_store_items, hex, jsonable, pickle_int,
+        preserves_source_version_order, read_intent, read_receipt, require_empty_target,
+        require_jsonb_assistant, source_manifest_sha256, unpickle, v2_2_2_default_assistant_id,
+        verify_intent, write_intent, write_receipt,
     };
     #[cfg(unix)]
     use super::{WorkDir, copy_store};
     use sha2::{Digest, Sha256};
-    use std::collections::BTreeMap;
+    use std::collections::{BTreeMap, BTreeSet};
+
+    fn run_fixture(status: &str) -> (PickleValue, uuid::Uuid, uuid::Uuid) {
+        let run_id = uuid::Uuid::parse_str("11111111-1111-4111-8111-111111111111").unwrap();
+        let thread_id = uuid::Uuid::parse_str("22222222-2222-4222-8222-222222222222").unwrap();
+        let assistant_id =
+            uuid::Uuid::parse_str(&v2_2_2_default_assistant_id("decepticon")).unwrap();
+        let field = |name: &str| HashableValue::String(name.to_owned());
+        let row = BTreeMap::from([
+            (field("run_id"), PickleValue::Uuid(run_id.as_u128())),
+            (field("thread_id"), PickleValue::Uuid(thread_id.as_u128())),
+            (
+                field("assistant_id"),
+                PickleValue::Uuid(assistant_id.as_u128()),
+            ),
+            (
+                field("created_at"),
+                PickleValue::String("2026-12-29T00:00:00+00:00".into()),
+            ),
+            (
+                field("updated_at"),
+                PickleValue::String("2026-12-29T00:00:01+00:00".into()),
+            ),
+            (field("status"), PickleValue::String(status.into())),
+            (field("metadata"), PickleValue::Dict(BTreeMap::new())),
+            (
+                field("kwargs"),
+                PickleValue::Dict(BTreeMap::from([(
+                    field("input"),
+                    PickleValue::String("synthetic-input".into()),
+                )])),
+            ),
+            (
+                field("multitask_strategy"),
+                PickleValue::String("reject".into()),
+            ),
+        ]);
+        (PickleValue::Dict(row), run_id, thread_id)
+    }
+
+    #[test]
+    fn terminal_run_preserves_claim_count_and_readback_fields() {
+        let (row, run_id, thread_id) = run_fixture("success");
+        let counters = PickleValue::Dict(BTreeMap::from([(
+            HashableValue::Uuid(run_id.as_u128()),
+            PickleValue::I64(2),
+        )]));
+        let counts = decode_run_retry_counts(&counters).unwrap();
+        let ops = BTreeMap::from([(
+            HashableValue::String("runs".into()),
+            PickleValue::List(vec![row]),
+        )]);
+        let runs =
+            decode_runs(&ops, &BTreeSet::from([thread_id.to_string()]), &[], &counts).unwrap();
+        assert_eq!(runs.len(), 1);
+        assert_eq!(runs[0].run_id, run_id.to_string());
+        assert_eq!(runs[0].status.as_str(), "success");
+        assert_eq!(runs[0].attempt, 2);
+        assert_eq!(runs[0].drains, 0);
+        assert!(!runs[0].resume);
+        assert_eq!(runs[0].kwargs["input"], "synthetic-input");
+    }
+
+    #[test]
+    fn completed_run_drops_only_the_pinned_langgraph_node_counter_hook() {
+        let field = |name: &str| HashableValue::String(name.to_owned());
+        let hook = PickleValue::Global("langgraph_api.metadata".into(), "incr_nodes".into());
+        let (mut row, run_id, thread_id) = run_fixture("success");
+        let PickleValue::Dict(ref mut row_map) = row else {
+            unreachable!()
+        };
+        row_map.insert(
+            field("kwargs"),
+            PickleValue::Dict(BTreeMap::from([
+                (
+                    field("input"),
+                    PickleValue::String("synthetic-input".into()),
+                ),
+                (
+                    field("config"),
+                    PickleValue::Dict(BTreeMap::from([(
+                        field("configurable"),
+                        PickleValue::Dict(BTreeMap::from([
+                            (field("__pregel_node_finished"), hook.clone()),
+                            (
+                                field("thread_id"),
+                                PickleValue::String(thread_id.to_string()),
+                            ),
+                        ])),
+                    )])),
+                ),
+            ])),
+        );
+        let decode = |row| {
+            let ops = BTreeMap::from([(field("runs"), PickleValue::List(vec![row]))]);
+            decode_runs(
+                &ops,
+                &BTreeSet::from([thread_id.to_string()]),
+                &[],
+                &BTreeMap::from([(run_id, 1)]),
+            )
+        };
+        let runs = decode(row.clone()).unwrap();
+        assert!(
+            runs[0].kwargs["config"]["configurable"]
+                .get("__pregel_node_finished")
+                .is_none()
+        );
+        assert_eq!(
+            runs[0].kwargs["config"]["configurable"]["thread_id"],
+            thread_id.to_string()
+        );
+
+        let with_configurable = |key: &str, value: PickleValue| {
+            let mut altered = row.clone();
+            let PickleValue::Dict(ref mut row_map) = altered else {
+                unreachable!()
+            };
+            let PickleValue::Dict(kwargs) = row_map.get_mut(&field("kwargs")).unwrap() else {
+                unreachable!()
+            };
+            let PickleValue::Dict(config) = kwargs.get_mut(&field("config")).unwrap() else {
+                unreachable!()
+            };
+            let PickleValue::Dict(configurable) = config.get_mut(&field("configurable")).unwrap()
+            else {
+                unreachable!()
+            };
+            configurable.insert(field(key), value);
+            altered
+        };
+        assert!(
+            decode(with_configurable(
+                "__pregel_node_finished",
+                PickleValue::Global("untrusted.module".into(), "incr_nodes".into()),
+            ))
+            .is_err()
+        );
+        assert!(decode(with_configurable("other", hook.clone())).is_err());
+    }
+
+    #[test]
+    fn active_run_and_orphan_counter_refuse_before_target_writes() {
+        let (pending, run_id, thread_id) = run_fixture("pending");
+        let ops = BTreeMap::from([(
+            HashableValue::String("runs".into()),
+            PickleValue::List(vec![pending]),
+        )]);
+        let threads = BTreeSet::from([thread_id.to_string()]);
+        let counts = BTreeMap::from([(run_id, 1)]);
+        assert!(decode_runs(&ops, &threads, &[], &counts).is_err());
+
+        let (finished, _, _) = run_fixture("success");
+        let ops = BTreeMap::from([(
+            HashableValue::String("runs".into()),
+            PickleValue::List(vec![finished]),
+        )]);
+        assert!(decode_runs(&ops, &threads, &[], &BTreeMap::new()).is_err());
+        let orphan = uuid::Uuid::parse_str("33333333-3333-4333-8333-333333333333").unwrap();
+        let counts = BTreeMap::from([(run_id, 1), (orphan, 1)]);
+        assert!(decode_runs(&ops, &threads, &[], &counts).is_err());
+    }
+
+    #[test]
+    fn malformed_run_and_counter_do_not_become_completed_runs() {
+        let (row, run_id, thread_id) = run_fixture("success");
+        let threads = BTreeSet::from([thread_id.to_string()]);
+        let counts = BTreeMap::from([(run_id, 1)]);
+        let decode = |row| {
+            let ops = BTreeMap::from([(
+                HashableValue::String("runs".into()),
+                PickleValue::List(vec![row]),
+            )]);
+            decode_runs(&ops, &threads, &[], &counts)
+        };
+        let PickleValue::Dict(mut fields) = row else {
+            unreachable!()
+        };
+        fields.insert(
+            HashableValue::String("unexpected".into()),
+            PickleValue::Bool(true),
+        );
+        assert!(decode(PickleValue::Dict(fields.clone())).is_err());
+        fields.remove(&HashableValue::String("unexpected".into()));
+        fields.insert(
+            HashableValue::String("metadata".into()),
+            PickleValue::Dict(BTreeMap::from([(
+                HashableValue::String("secret".into()),
+                PickleValue::Bytes(b"not-json".to_vec()),
+            )])),
+        );
+        assert!(decode(PickleValue::Dict(fields)).is_err());
+        for invalid in [PickleValue::I64(0), PickleValue::I64(-1)] {
+            assert!(
+                decode_run_retry_counts(&PickleValue::Dict(BTreeMap::from([(
+                    HashableValue::Uuid(run_id.as_u128()),
+                    invalid,
+                )])))
+                .is_err()
+            );
+        }
+    }
 
     #[test]
     fn receipt_baseline_keeps_only_keys_ordinals_and_digests() {
