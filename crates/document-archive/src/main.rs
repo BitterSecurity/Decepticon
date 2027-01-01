@@ -1,4 +1,5 @@
 //! Offline backup of committed Markdown originals. Never interpret the body.
+mod copy;
 mod manifest;
 mod postgres;
 mod provenance;
@@ -25,7 +26,13 @@ fn main() -> io::Result<()> {
         return Err(io::Error::other("set PGDATABASE explicitly"));
     }
     let revision = source::revision()?;
-    let count = postgres::run(&revision, store, source_id.as_ref())?;
+    let tree = source::tree(&revision)?;
+    let documents = manifest::documents(&tree, &source::inventory(&revision)?, revision.len())?;
+    let count = documents.len();
+    let rows = documents
+        .iter()
+        .map(|doc| source::blob(doc.oid).map(|body| (doc.path, body)));
+    postgres::run(&revision, store, source_id.as_ref(), rows)?;
     if source_id.is_some() {
         println!("Source ID matched");
     }

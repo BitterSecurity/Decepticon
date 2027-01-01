@@ -138,6 +138,34 @@ reject_substitution() {
 }
 reject_substitution writer store
 [[ $(psql -XAtc 'SELECT count(*) FROM document_archive.snapshots') == 1 ]]
+
+# Simulate EOF during COPY and loss of one complete row with the SQL tail intact.
+# A client-side receipt failure is too late if the partial revision committed.
+mkdir "$tmp/interrupted"
+REAL_PSQL=$(command -v psql)
+export REAL_PSQL
+cat > "$tmp/interrupted/psql" <<'STUB'
+#!/bin/sh
+awk '/^[0-9a-f]+\t/ && ++rows == 2 {
+    if (ENVIRON["FAULT"] == "eof") exit
+    next
+} { print }' | "$REAL_PSQL" "$@"
+STUB
+chmod +x "$tmp/interrupted/psql"
+for fault in eof missing; do
+    if FAULT="$fault" PATH="$tmp/interrupted:$PATH" archive writer store >"$tmp/failure" 2>&1; then
+        echo "Accepted incomplete COPY: $fault" >&2
+        exit 1
+    fi
+    if grep -q '^Verified ' "$tmp/failure"; then exit 1; fi
+    remaining=$(psql -XAtc "SELECT count(*) FROM document_archive.originals WHERE revision = '$(git rev-parse HEAD)'")
+    if [[ $remaining != 0 ]]; then
+        echo "Partial COPY committed $remaining originals: $fault" >&2
+        exit 1
+    fi
+    [[ $(psql -XAtc 'SELECT count(*) FROM document_archive.snapshots') == 1 ]]
+done
+
 psql -X -v ON_ERROR_STOP=1 -c 'REVOKE INSERT ON document_archive.originals FROM archive_writer'
 reject archive writer store
 [[ $(psql -XAtc 'SELECT count(*) FROM document_archive.snapshots') == 1 ]]
@@ -197,8 +225,6 @@ UPDATE document_archive.snapshots SET source_id = '$source_b' WHERE source_id = 
 COMMIT;
 SQL
 mkdir "$tmp/interleave"
-REAL_PSQL=$(command -v psql)
-export REAL_PSQL
 export REPLACE_SQL="$tmp/replace.sql"
 cat > "$tmp/interleave/psql" <<'STUB'
 #!/bin/sh
