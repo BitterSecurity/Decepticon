@@ -76,16 +76,13 @@ jobs:
       - name: Measure the boundary
         run: |
           set -euo pipefail
-          # OpenShell asks the first nameserver in the host's resolv.conf. Only
-          # the systemd stub answers from /etc/hosts, and not every runner uses it.
-          cat /etc/resolv.conf
           echo "172.31.250.10 probe-target.test" | sudo tee -a /etc/hosts
-          sudo ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
-          for _ in $(seq 1 10); do
-            [ "$(dig +short @127.0.0.53 probe-target.test)" = 172.31.250.10 ] && break
-            sleep 1
-          done
-          [ "$(dig +short @127.0.0.53 probe-target.test)" = 172.31.250.10 ]
+          # OpenShell asks the host's first nameserver, not /etc/hosts, and that
+          # has answered NXDOMAIN right after this edit. Wait until it agrees.
+          dns=$(awk '/^nameserver/ {print $2; exit}' /etc/resolv.conf)
+          resolved() { [ "$(dig +short "@$dns" probe-target.test)" = 172.31.250.10 ]; }
+          for _ in $(seq 1 30); do resolved && break; sleep 1; done
+          resolved
           docker pull -q docker.io/library/python:3.12-slim-bookworm
           uv run --locked python tests/ci/verify_openshell_probe_boundary.py --report probe-boundary.json
       - name: Show gateway logs on failure
