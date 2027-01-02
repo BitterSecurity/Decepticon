@@ -17,6 +17,8 @@ merged entries into a dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review: docs\(changelog\): sync privacy contract tests ([PR #2512](https://github.com/BitterSecurity/Decepticon/pull/2512)).
+- test\(privacy\): share offline consent cases across Python and Rust ([PR #2509](https://github.com/BitterSecurity/Decepticon/pull/2509)).
 - Changelog sync review: docs\(changelog\): sync development metadata and recent merges ([PR #2508](https://github.com/BitterSecurity/Decepticon/pull/2508)).
 - chore\(metadata\): sync Python and TUI development versions from VERSION ([PR #2502](https://github.com/BitterSecurity/Decepticon/pull/2502)).
 - fix\(bash\): save long output in Work runs ([PR #2498](https://github.com/BitterSecurity/Decepticon/pull/2498)).
