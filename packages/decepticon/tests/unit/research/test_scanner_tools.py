@@ -161,6 +161,50 @@ class TestScanShard:
         assert "error" in json.loads(raw)
 
 
+def _scan(root: Path, **options: int) -> list[dict]:
+    return json.loads(scan_shard.invoke({"root": str(root), **options}))["hits"]
+
+
+class TestCFamily:
+    # Shared with the Rust scanner, which must agree on every case.
+    CASES = json.loads(
+        (
+            Path(__file__).resolve().parents[5]
+            / "sandbox/tools/scanner/fixtures/c_family_cases.json"
+        ).read_text(encoding="utf-8")
+    )
+
+    @pytest.mark.parametrize("case", CASES, ids=lambda case: case["name"])
+    def test_calls_are_judged_by_their_arguments(self, tmp_path: Path, case: dict) -> None:
+        (tmp_path / "case.cc").write_text(case["code"], encoding="utf-8")
+        hits = sorted(_scan(tmp_path), key=lambda hit: hit["line"])
+        assert [[h["line"], h["sink_kind"], h["score"]] for h in hits] == case["hits"]
+
+    def test_checks_apply_only_to_c_files_and_do_not_add_density(self, tmp_path: Path) -> None:
+        (tmp_path / "a.php").write_text("strcpy($d, $s);\n")
+        (tmp_path / "b.hxx").write_text("strcpy(a, b);\nstrcpy(c, d);\n")
+        hits = _scan(tmp_path)
+        assert [(Path(h["path"]).name, h["score"]) for h in hits] == [("b.hxx", 0.75)] * 2
+
+    def test_comments_silencing_an_analyzer_are_low_score_leads(self, tmp_path: Path) -> None:
+        (tmp_path / "a.py").write_text(
+            "os.system(x)  # nosemgrep: rule\ny = 1  # nosec B602\nnosecurity = 1\n"
+        )
+        (tmp_path / "b.c").write_text("// NOLINTNEXTLINE(x)\n/* Flawfinder: ignore */\n")
+        assert [(h["sink_kind"], h["line"], h["score"]) for h in _scan(tmp_path)] == [
+            ("os_exec", 1, 0.85),
+            ("suppressed_finding", 1, 0.3),
+            ("suppressed_finding", 2, 0.3),
+            ("suppressed_finding", 1, 0.3),
+            ("suppressed_finding", 2, 0.3),
+        ]
+
+    def test_hit_cap_keeps_the_best_hits_of_the_whole_shard(self, tmp_path: Path) -> None:
+        (tmp_path / "a.c").write_text("memcpy(d, s, n);\n" * 50)
+        (tmp_path / "z.c").write_text("gets(d);\n")
+        assert [h["score"] for h in _scan(tmp_path, max_hits=2)] == [0.95, 0.4]
+
+
 class TestRankCandidates:
     def test_dedupe_and_topk(self, tmp_path: Path) -> None:
         _seed_tree(tmp_path)

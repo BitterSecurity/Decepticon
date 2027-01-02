@@ -8,7 +8,7 @@ a Vulnerability/Finding pair in the knowledge graph.
 
 Example flow
 ------------
-    analyst agent: runs ``semgrep --sarif --config auto /workspace/src > out.sarif``
+    analyst agent: runs ``semgrep scan --metrics=off --disable-nosem --sarif``
     then calls ingest_sarif_file("out.sarif") → graph gets ~N vuln nodes
 
 Severity mapping

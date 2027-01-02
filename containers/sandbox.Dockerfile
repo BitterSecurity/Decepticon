@@ -274,7 +274,7 @@ RUN test -x /usr/local/bin/decepticon-sandbox-web \
 # GitHub-release pull (no apt package) or a pip install:
 #   chisel       (GitHub release: jpillora/chisel)
 #   ligolo-ng    (GitHub release: nicocha30/ligolo-ng)
-#   afl++ / aflplusplus / honggfuzz (apt names + dep weight uncertain)
+#   honggfuzz    (apt name + dep weight uncertain)
 #   plaso        (pip: ``plaso``; pulls in pyparsing + heavy deps)
 #   volatility3  (pip: ``volatility3``; same as operator's host install)
 # Operators who need these today can ``pip install volatility3 plaso``
@@ -409,6 +409,57 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked,id=sandbox-apt-cache
 ENV GHIDRA_INSTALL_DIR=/opt/ghidra \
     GHIDRA_MCP_URL=http://127.0.0.1:8089 \
     JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+
+# ── Source audit: Semgrep + clang sanitizers + AFL++ + gdb (opt-in) ──
+#
+# What the analyst and reverser skills need to scan and fuzz C/C++ source.
+# Gated because it adds about 1.6 GB. Enable with:
+#   docker build --build-arg INSTALL_SOURCE_AUDIT=true ...
+#
+# Kali builds AFL++ against its own clang, which may not be the default one.
+# ASan and libFuzzer need the runtime of the clang in use, so both versions
+# are installed. The closing checks compile, link and scan for real: a missing
+# piece fails the build here instead of an engagement later.
+ARG INSTALL_SOURCE_AUDIT=false
+ARG SEMGREP_VERSION=1.190.0
+COPY sandbox/tools/semgrep/ /usr/local/share/decepticon/semgrep/
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked,id=sandbox-apt-cache \
+    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked,id=sandbox-apt-lists \
+    if [ "$INSTALL_SOURCE_AUDIT" = "true" ]; then \
+        set -e; \
+        apt-get update; \
+        afl_clang="$(apt-cache depends afl++ | sed -n 's/.*Depends: clang-\([0-9][0-9]*\)$/\1/p')"; \
+        [ -n "$afl_clang" ] || { echo "Cannot tell which clang AFL++ uses" >&2; exit 1; }; \
+        apt-get install -y --no-install-recommends --no-install-suggests \
+            afl++ clang llvm libclang-rt-dev "libclang-rt-${afl_clang}-dev" \
+            cmake gdb make python3-venv; \
+        python3 -m venv /opt/semgrep; \
+        /opt/semgrep/bin/pip install --no-cache-dir "semgrep==${SEMGREP_VERSION}"; \
+        printf '%s\n' '#!/bin/sh' \
+            '# Client code stays private: no usage metrics, no version check.' \
+            'export SEMGREP_SEND_METRICS=off SEMGREP_ENABLE_VERSION_CHECK=0' \
+            'export PATH="$PATH:/opt/semgrep/bin"' \
+            '# Semgrep crashes if it cannot write its settings under HOME.' \
+            '[ -w "${HOME:-/nonexistent}" ] || export HOME="$(mktemp -d)"' \
+            'exec /opt/semgrep/bin/semgrep "$@"' > /usr/local/bin/semgrep; \
+        chmod 0755 /usr/local/bin/semgrep; \
+        check="$(mktemp -d)"; \
+        chmod 0755 "$check"; \
+        printf '%s\n' '#include <stddef.h>' '#include <stdint.h>' \
+            'int LLVMFuzzerTestOneInput(const uint8_t *d, size_t n) { return n > 9 && d[9]; }' \
+            > "$check/fuzz.c"; \
+        printf '%s\n' 'void f(char *p) { free(p); p[0] = 0; } // nosemgrep' > "$check/uaf.c"; \
+        clang -fsanitize=fuzzer,address,undefined "$check/fuzz.c" -o "$check/libfuzzer"; \
+        ASAN_OPTIONS=detect_leaks=0 "$check/libfuzzer" -runs=10; \
+        AFL_USE_ASAN=1 afl-clang-fast -fsanitize=fuzzer "$check/fuzz.c" -o "$check/afl"; \
+        setpriv --reuid=1000 --regid=1000 --clear-groups env HOME=/nonexistent \
+            semgrep scan --disable-nosem --json \
+            --config /usr/local/share/decepticon/semgrep "$check/uaf.c" \
+            | grep -q 'decepticon.use-after-free'; \
+        rm -rf "$check"; \
+    else \
+        echo "INSTALL_SOURCE_AUDIT=false — skipping Semgrep + clang + AFL++ + gdb" ; \
+    fi
 
 # Sandbox runtime: decepticon_sandbox (kernel / server / web / browser).
 # Agent-side code (backends, agents, middleware, tools) stays in the langgraph

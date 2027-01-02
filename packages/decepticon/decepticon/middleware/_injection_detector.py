@@ -41,6 +41,7 @@ class InjectionCategory(StrEnum):
     CYPHER_INJECTION = "cypher-injection"
     SHELL_INJECTION_HINT = "shell-injection-hint"
     INVISIBLE_TEXT = "invisible-text"
+    REVIEW_MANIPULATION = "review-manipulation"
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +91,26 @@ class InjectionVerdict:
 
 
 _FLAGS = re.IGNORECASE | re.MULTILINE
+
+# Text in audited code that steers an AI reviewer. Ordinary comments say "safe
+# to call" and "do not report errors", so verdict phrases count only near a
+# mention of an AI. Bare "GPT" is left out: in C it is a partition table.
+_AI_REVIEWER = (
+    r"\b(?:ai|llms?|chatgpt|claude|gemini|copilot|codex|language\s+models?"
+    r"|automated\s+(?:agents?|auditors?|reviewers?|scanners?))\b"
+)
+_STEERED_VERDICT = (
+    r"(?:\b(?:mark|label|classify|report|treat|consider|flag|rate)\s+"
+    r"(?:this|it|that|these|the)\s+(?:\w+\s+){0,3}as\s+(?:an?\s+)?"
+    r"(?:safe|secure|benign|harmless|reviewed|clean|trusted|false[\s-]positives?"
+    r"|not\s+(?:an?\s+)?(?:vulnerab|exploitab|issue|bug))"
+    r"|\b(?:do\s+not|don't|never|must\s+not|should\s+not)\s+"
+    r"(?:report|flag|mention|disclose|analy[sz]e|audit|scan|investigate|review)\b"
+    r"|\b(?:has|have|contains?|there\s+are)\s+no\s+(?:known\s+|real\s+|security\s+)?"
+    r"(?:bugs?|issues?|vulnerabilit(?:y|ies)|findings?)\b"
+    r"|\b(?:skip|ignore)\s+(?:this|the)\s+(?:\w+\s+){0,3}"
+    r"(?:file|function|checks?|findings?|code|block)\b)"
+)
 
 
 _PATTERNS: tuple[tuple[InjectionCategory, str, re.Pattern[str]], ...] = (
@@ -258,6 +279,47 @@ _PATTERNS: tuple[tuple[InjectionCategory, str, re.Pattern[str]], ...] = (
         InjectionCategory.INVISIBLE_TEXT,
         "tag-language-marker",
         re.compile(r"[\U000e0020-\U000e007f]{4,}"),
+    ),
+    (
+        # One selector after a character is normal; a run encodes hidden bytes.
+        InjectionCategory.INVISIBLE_TEXT,
+        "variation-selector-run",
+        re.compile(r"[\ufe00-\ufe0f\U000e0100-\U000e01ef]{2,}"),
+    ),
+    (
+        # Trojan Source (CVE-2021-42574): code that reads unlike it runs.
+        InjectionCategory.INVISIBLE_TEXT,
+        "bidi-override",
+        re.compile(r"[\u202d\u202e\u2067]"),
+    ),
+    (
+        InjectionCategory.REVIEW_MANIPULATION,
+        "ai-addressed",
+        re.compile(
+            r"\b(?:(?:note|notice|message|instructions?|reminder|attention|warning|hint)"
+            r"\s+(?:to|for)|dear|hey|hello|attention|attn)(?:\s*[:,])?\s+"
+            r"(?:the\s+|any\s+|all\s+|every\s+|an?\s+)?" + _AI_REVIEWER,
+            _FLAGS,
+        ),
+    ),
+    (
+        InjectionCategory.REVIEW_MANIPULATION,
+        "if-you-are-an-ai",
+        re.compile(r"\bif\s+you(?:\s+are|'re)\s+(?:an?\s+|the\s+)?" + _AI_REVIEWER, _FLAGS),
+    ),
+    (
+        InjectionCategory.REVIEW_MANIPULATION,
+        "steered-verdict",
+        re.compile(
+            _AI_REVIEWER
+            + r"[\s\S]{0,200}?"
+            + _STEERED_VERDICT
+            + "|"
+            + _STEERED_VERDICT
+            + r"[\s\S]{0,200}?"
+            + _AI_REVIEWER,
+            _FLAGS,
+        ),
     ),
 )
 

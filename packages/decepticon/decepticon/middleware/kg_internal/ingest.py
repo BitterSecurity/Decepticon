@@ -22,10 +22,12 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Callable
+import math
+import re
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 import defusedxml.ElementTree as ET
 import yaml
@@ -469,6 +471,94 @@ def _adapt_httpx_jsonl(
     return {"parsed": parsed, "skipped": skipped, "records": records}
 
 
+_SARIF_LEVELS = {"error": "high", "warning": "medium", "note": "low", "none": "info"}
+_SARIF_SEVERITIES = frozenset({"critical", "high", "medium", "low", "info"})
+_CWE = re.compile(r"\bcwe[-:]?0*([1-9][0-9]{0,5})\b", re.IGNORECASE)
+
+
+def _mapping(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _sequence(value: Any) -> list[Any]:
+    return value if isinstance(value, list) else []
+
+
+def _sarif_rules(run: dict[str, Any]) -> tuple[list[Any], dict[str, dict[str, Any]]]:
+    """The driver's rules in order (for ``ruleIndex``), and every rule by id."""
+    tool = _mapping(run.get("tool"))
+    driver_rules = _sequence(_mapping(tool.get("driver")).get("rules"))
+    extensions = [_mapping(e).get("rules") for e in _sequence(tool.get("extensions"))]
+    by_id: dict[str, dict[str, Any]] = {}
+    for rules in (driver_rules, *map(_sequence, extensions)):
+        for rule in rules:
+            if isinstance(rule, dict) and isinstance(rule.get("id"), str):
+                by_id.setdefault(rule["id"], rule)
+    return driver_rules, by_id
+
+
+def _security_severity(value: Any) -> str | None:
+    """A CVSS-like score, or a severity word as some Semgrep rules carry."""
+    if isinstance(value, str) and value.strip().lower() in _SARIF_SEVERITIES:
+        return value.strip().lower()
+    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+        return None
+    try:
+        score = float(value)
+    except (ValueError, OverflowError):
+        return None
+    if not math.isfinite(score) or not 0.0 <= score <= 10.0:
+        return None
+    for floor, severity in ((9.0, "critical"), (7.0, "high"), (4.0, "medium"), (0.1, "low")):
+        if score >= floor:
+            return severity
+    return "info"
+
+
+def _sarif_severity(result: dict[str, Any], rule: dict[str, Any]) -> str:
+    for source in (result, rule):
+        severity = _security_severity(_mapping(source.get("properties")).get("security-severity"))
+        if severity:
+            return severity
+    # Semgrep and others state the level once, on the rule.
+    default = _mapping(rule.get("defaultConfiguration")).get("level")
+    return _SARIF_LEVELS.get(str(result.get("level") or default or "warning").lower(), "info")
+
+
+def _sarif_cwes(result: dict[str, Any], rule: dict[str, Any]) -> list[str]:
+    def texts() -> Iterator[Any]:
+        for source in (result, rule):
+            props = _mapping(source.get("properties"))
+            for value in (props.get("tags"), props.get("cwe")):
+                yield from value if isinstance(value, list) else [value]
+
+    found = (f"CWE-{n}" for text in texts() if isinstance(text, str) for n in _CWE.findall(text))
+    return list(dict.fromkeys(found))
+
+
+def _sarif_path(uri: str) -> str | None:
+    """``uri`` as a workspace path, or ``None`` if it names anything else.
+
+    Reports are attacker-influenced, and agents open the paths they record.
+    """
+    path = unquote(uri).replace("\\", "/")
+    if path[:5].lower() == "file:":
+        path = path[5:]
+        if path.startswith("//"):
+            host, slash, rest = path[2:].partition("/")
+            if host.lower() not in {"", "localhost"}:
+                return None
+            path = slash + rest
+    elif "://" in path or re.match(r"[A-Za-z]:/", path):
+        return None
+    parts = [part for part in path.split("/") if part not in {"", "."}]
+    if ".." in parts or any(ord(char) < 0x20 or ord(char) == 0x7F for char in path):
+        return None
+    if not path.startswith("/"):
+        return "/".join(parts)
+    return "/" + "/".join(parts) if len(parts) > 1 and parts[0] == "workspace" else None
+
+
 def _adapt_sarif(
     path: Path,
     store: KGStore,
@@ -491,7 +581,11 @@ def _ingest_sarif_text(
     created_by: str,
     source_episode_id: str,
 ) -> dict[str, Any]:
-    """Parse decoded SARIF from either a local adapter or sandbox download."""
+    """Parse decoded SARIF from either a local adapter or sandbox download.
+
+    Locations outside the workspace are skipped and counted in
+    ``locations_rejected``.
+    """
     try:
         data = json.loads(text)
     except json.JSONDecodeError as exc:
@@ -500,27 +594,27 @@ def _ingest_sarif_text(
     runs = data.get("runs") or []
     observations: list[dict[str, Any]] = []
     results_processed = 0
-
-    severity_from_level = {
-        "error": "high",
-        "warning": "medium",
-        "note": "low",
-        "none": "info",
-    }
+    locations_rejected = 0
 
     for run in runs:
         if not isinstance(run, dict):
             continue
         driver = (run.get("tool") or {}).get("driver") or {}
         scanner_name = str(driver.get("name") or "sarif")
+        rules, rules_by_id = _sarif_rules(run)
         results = run.get("results") or []
         for result in results:
             if not isinstance(result, dict):
                 continue
             results_processed += 1
-            rule_id = str(result.get("ruleId") or "unknown")
-            level = str(result.get("level") or "warning").lower()
-            severity = severity_from_level.get(level, "info")
+            index = result.get("ruleIndex")
+            by_index = (
+                _mapping(rules[index]) if isinstance(index, int) and 0 <= index < len(rules) else {}
+            )
+            rule_id = str(result.get("ruleId") or by_index.get("id") or "unknown")
+            rule = rules_by_id.get(rule_id, by_index)
+            severity = _sarif_severity(result, rule)
+            cwes = _sarif_cwes(result, rule)
             message_obj = result.get("message") or {}
             message = (
                 str(message_obj.get("text") or rule_id)
@@ -534,7 +628,10 @@ def _ingest_sarif_text(
                     continue
                 phys = loc.get("physicalLocation") or {}
                 artifact = phys.get("artifactLocation") or {}
-                file_uri = str(artifact.get("uri") or "")
+                file_uri = _sarif_path(str(artifact.get("uri") or ""))
+                if file_uri is None:
+                    locations_rejected += 1
+                    continue
                 region = phys.get("region") or {}
                 start_line = region.get("startLine") or 0
                 try:
@@ -557,6 +654,7 @@ def _ingest_sarif_text(
                             "description": message,
                             "file": file_uri,
                             "line": line_no,
+                            **({"cwe": cwes} if cwes else {}),
                         },
                         "edges_out": [
                             {"to_key": code_loc_key, "kind": "DEFINED_IN", "weight": 1.0}
@@ -572,8 +670,11 @@ def _ingest_sarif_text(
                     }
                 )
 
+    summary: dict[str, Any] = {"results_processed": results_processed}
+    if locations_rejected:
+        summary["locations_rejected"] = locations_rejected
     if not observations:
-        return {"results_processed": results_processed, "ingested": 0}
+        return {**summary, "ingested": 0}
 
     records = store.record_observations(
         observations,
@@ -581,7 +682,7 @@ def _ingest_sarif_text(
         created_by=created_by,
         source_episode_id=source_episode_id,
     )
-    return {"results_processed": results_processed, "records": records}
+    return {**summary, "records": records}
 
 
 # ── Register built-ins at import time ──────────────────────────────────

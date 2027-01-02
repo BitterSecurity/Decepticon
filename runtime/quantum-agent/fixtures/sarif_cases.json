@@ -1,0 +1,92 @@
+[
+  {
+    "name": "semgrep puts the level and CWE on the rule",
+    "rules": [
+      {
+        "id": "uaf",
+        "defaultConfiguration": { "level": "error" },
+        "properties": { "tags": ["CWE-416: Use After Free", "security"] }
+      }
+    ],
+    "result": { "ruleId": "uaf" },
+    "uri": "src/a.c",
+    "expected": { "rule": "uaf", "severity": "high", "cwe": ["CWE-416"], "file": "src/a.c" }
+  },
+  {
+    "name": "security-severity outranks the level",
+    "rules": [
+      {
+        "id": "cpp/overflow",
+        "properties": { "security-severity": "9.3", "tags": ["external/cwe/cwe-120", "external/cwe/cwe-0787"] }
+      }
+    ],
+    "result": { "ruleId": "cpp/overflow", "level": "warning" },
+    "uri": "src/a.c",
+    "expected": { "rule": "cpp/overflow", "severity": "critical", "cwe": ["CWE-120", "CWE-787"], "file": "src/a.c" }
+  },
+  {
+    "name": "the result outranks its rule",
+    "rules": [{ "id": "r", "properties": { "security-severity": 9.9 }, "defaultConfiguration": { "level": "error" } }],
+    "result": { "ruleId": "r", "level": "error", "properties": { "security-severity": "3.1", "cwe": "CWE-89" } },
+    "uri": "a.py",
+    "expected": { "rule": "r", "severity": "low", "cwe": ["CWE-89"], "file": "a.py" }
+  },
+  {
+    "name": "a worded security-severity",
+    "rules": [{ "id": "r", "properties": { "security-severity": "CRITICAL" } }],
+    "result": { "ruleId": "r" },
+    "uri": "a.py",
+    "expected": { "rule": "r", "severity": "critical", "file": "a.py" }
+  },
+  {
+    "name": "an unusable security-severity falls back to the level",
+    "rules": [{ "id": "r", "properties": { "security-severity": "nan" } }],
+    "result": { "ruleId": "r", "level": "note", "properties": { "security-severity": 42 } },
+    "uri": "a.py",
+    "expected": { "rule": "r", "severity": "low", "file": "a.py" }
+  },
+  {
+    "name": "a rule found by index names the result",
+    "rules": [{ "id": "first" }, { "id": "second", "defaultConfiguration": { "level": "error" } }],
+    "result": { "ruleIndex": 1 },
+    "uri": "a.py",
+    "expected": { "rule": "second", "severity": "high", "file": "a.py" }
+  },
+  {
+    "name": "no rule and no level",
+    "rules": [],
+    "result": { "ruleId": "r", "ruleIndex": 7 },
+    "uri": "a.py",
+    "expected": { "rule": "r", "severity": "medium", "file": "a.py" }
+  },
+  {
+    "name": "windows separators and dot segments",
+    "rules": [],
+    "result": { "ruleId": "r" },
+    "uri": ".\\src\\my%20file.c",
+    "expected": { "rule": "r", "severity": "medium", "file": "src/my file.c" }
+  },
+  {
+    "name": "a file URI in the workspace",
+    "rules": [],
+    "result": { "ruleId": "r" },
+    "uri": "file:///workspace/eng/src/a.c",
+    "expected": { "rule": "r", "severity": "medium", "file": "/workspace/eng/src/a.c" }
+  },
+  {
+    "name": "an image reference is not a URL",
+    "rules": [],
+    "result": { "ruleId": "r" },
+    "uri": "library/alpine:3.18",
+    "expected": { "rule": "r", "severity": "medium", "file": "library/alpine:3.18" }
+  },
+  { "name": "climbs out", "rules": [], "result": { "ruleId": "r" }, "uri": "../../etc/passwd", "expected": null },
+  { "name": "climbs out encoded", "rules": [], "result": { "ruleId": "r" }, "uri": "src/%2e%2e/%2E%2E/x", "expected": null },
+  { "name": "climbs out of the workspace", "rules": [], "result": { "ruleId": "r" }, "uri": "/workspace/../etc/passwd", "expected": null },
+  { "name": "absolute outside the workspace", "rules": [], "result": { "ruleId": "r" }, "uri": "/etc/passwd", "expected": null },
+  { "name": "workspace prefix only", "rules": [], "result": { "ruleId": "r" }, "uri": "/workspaces/a.c", "expected": null },
+  { "name": "file URI on another host", "rules": [], "result": { "ruleId": "r" }, "uri": "file://evil/workspace/a.c", "expected": null },
+  { "name": "remote URL", "rules": [], "result": { "ruleId": "r" }, "uri": "https://evil.example/a.c", "expected": null },
+  { "name": "drive letter", "rules": [], "result": { "ruleId": "r" }, "uri": "C:\\src\\a.c", "expected": null },
+  { "name": "control character", "rules": [], "result": { "ruleId": "r" }, "uri": "a%0Ab.c", "expected": null }
+]

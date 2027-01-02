@@ -43,7 +43,8 @@ After confirming a vulnerability, classify its root cause pattern:
 For semgrep (when installed):
 ```bash
 # Generic: user input reaching dangerous sink without sanitization
-semgrep --config auto --severity ERROR /workspace/target/src/ --sarif -o /workspace/exhaustion.sarif
+semgrep scan --metrics=off --disable-nosem --config p/default --severity ERROR \
+  --sarif -o /workspace/exhaustion.sarif /workspace/target/src/
 kg_ingest_sarif("/workspace/exhaustion.sarif", "pattern-exhaustion")
 ```
 

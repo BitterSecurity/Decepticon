@@ -878,7 +878,7 @@ def kg_ingest_sarif(path: str, scanner_hint: str = "") -> str:
     source-level bugs.
 
     EXAMPLES:
-        semgrep --sarif --config=auto /workspace/src > /workspace/semgrep.sarif
+        semgrep scan --metrics=off --disable-nosem --config p/default --sarif -o /workspace/semgrep.sarif /workspace/src
         bandit -r /workspace/src -f sarif -o /workspace/bandit.sarif
         gitleaks detect --source /workspace/src --report-format sarif --report-path /workspace/gitleaks.sarif
 

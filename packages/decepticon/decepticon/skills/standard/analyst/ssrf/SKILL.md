@@ -28,7 +28,7 @@ Look for any parameter that gets fed into an HTTP client:
 Grep patterns to run via bash:
 
 ```bash
-semgrep --config p/ssrf /workspace/src --sarif -o /workspace/sem-ssrf.sarif
+semgrep scan --metrics=off --disable-nosem --config p/owasp-top-ten --sarif -o /workspace/sem-ssrf.sarif /workspace/src
 grep -rE 'requests\.get\(|httpx\.|urllib.*urlopen|fetch\(|axios\.|http\.Get\(|URL\(' /workspace/src
 ```
 

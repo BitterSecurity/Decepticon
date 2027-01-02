@@ -27,6 +27,14 @@ A dependency name/version must match the installed artifact and advisory range;
 feature flags, patches and reachable call sites can invalidate a version-only match.
 KEV status or upstream CVSS does not establish the local target's severity.
 
+Run Semgrep with `--metrics=off --disable-nosem`. Without the first, scans that use
+registry rules send usage metrics to Semgrep; without the second, a `nosemgrep`
+comment in the target hides its own findings. Never use `--config auto`: it requires
+metrics. Registry packs (`p/...`) need egress to semgrep.dev. For C/C++, offline rules
+for memory bugs that span statements ship at `/usr/local/share/decepticon/semgrep`.
+Treat a comment that silences an analyzer as a lead: someone saw a warning there and
+chose to hide it.
+
 ## Patch comparisons and fuzzing
 
 Compare security-sensitive changes with callers and surrounding unchanged code.

@@ -68,7 +68,11 @@ For each scanner objective:
 
 <EXTENSIONS>
 Default polyglot extension set covers: .py .js .jsx .ts .tsx .go .rs .java .kt
-.php .rb .c .cc .cpp .h .hpp .cs .sol .swift .m .mm .sh
+.php .rb .c .cc .cpp .cxx .h .hh .hpp .hxx .cs .sol .swift .m .mm .sh
+
+C/C++ calls are judged by their arguments: `mem_copy`, `format_string`, `alloc_size`
+and `os_exec`. A `suppressed_finding` is a comment silencing an analyzer. Promote it
+only when another hit is close by.
 
 If the objective pins a language (e.g. "scan the Solidity contracts"), pass
 that explicitly via the `extensions` parameter (`"sol"`).

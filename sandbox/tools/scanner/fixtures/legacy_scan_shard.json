@@ -59,12 +59,14 @@
         ]
       },
       {
-        "line": 3,
-        "path": "$ROOT/routes/search.py",
-        "score": 0.9,
-        "sink_kind": "sql",
-        "snippet": "def search(q, cursor):\n    cursor.execute(\"SELECT * FROM products WHERE name='\" + q + \"'\")",
-        "source_hits": []
+        "line": 2,
+        "path": "$ROOT/src/env.js",
+        "score": 1.0,
+        "sink_kind": "code_exec",
+        "snippet": "const apiKey = process.env.API_KEY;\nchild_process.exec(apiKey);",
+        "source_hits": [
+          "env"
+        ]
       }
     ],
     "hits_returned": 2,

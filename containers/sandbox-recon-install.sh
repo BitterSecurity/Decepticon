@@ -18,10 +18,6 @@ pip3 install --break-system-packages --no-cache-dir \
 pip3 install --break-system-packages --no-cache-dir \
     "detect-secrets>=1.4" 2>/dev/null || true
 
-# Install semgrep for SAST
-pip3 install --break-system-packages --no-cache-dir \
-    "semgrep>=1.50" 2>/dev/null || true
-
 # wafw00f — WAF detection
 pip3 install --break-system-packages --no-cache-dir \
     "wafw00f>=2.2" 2>/dev/null || true

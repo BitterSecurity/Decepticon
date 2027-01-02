@@ -35,7 +35,7 @@ ysoserial.net, marshalsec, phpggc) still make this a top-tier finding.
 
 ```bash
 grep -rE 'pickle\.loads?\(|yaml\.load\([^)]*Loader=(FullLoader|Loader)?\)|torch\.load\(' /workspace/src
-semgrep --config p/insecure-transport --config p/python /workspace/src -o /workspace/sem-deser.sarif
+semgrep scan --metrics=off --disable-nosem --config p/python --sarif -o /workspace/sem-deser.sarif /workspace/src
 ```
 
 ### Java

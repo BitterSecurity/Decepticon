@@ -196,8 +196,8 @@
     "group": "plugins",
     "bash": true,
     "date": "2026-12-02T12:34:00+00:00",
-    "sha256": "f50ff382ca3c68f4041165ffe81308c15dc4e85082c3cee3651463ee99628c8b",
-    "chars": 24631
+    "sha256": "dbb533b9945d39eaa84d240c80378758eb9595035081fbffd0302406e8fdbf74",
+    "chars": 24851
   },
   {
     "role": "verifier",

@@ -3,17 +3,21 @@
 //! Callers own artifact access, engagement authorization, and the atomic
 //! `kg_record` write. No scanner command or graph connection is opened here.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::str::FromStr;
+use std::sync::LazyLock;
 
 use indexmap::IndexMap;
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
+use regex::Regex;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use url::Url;
+
+use crate::web::oauth::unquote;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ScannerKind {
@@ -896,45 +900,183 @@ fn httpx(text: &str) -> ParsedScan {
     }
 }
 
+/// Every rule of a SARIF run by id, the driver's first.
+fn sarif_rules(run: &Value) -> HashMap<&str, &Value> {
+    let tool = &run["tool"];
+    let extensions = tool["extensions"].as_array().into_iter().flatten();
+    let mut by_id = HashMap::new();
+    for rule in std::iter::once(&tool["driver"])
+        .chain(extensions)
+        .flat_map(|component| component["rules"].as_array().into_iter().flatten())
+    {
+        if let Some(id) = rule["id"].as_str() {
+            by_id.entry(id).or_insert(rule);
+        }
+    }
+    by_id
+}
+
+/// A CVSS-like score, or a severity word as some Semgrep rules carry.
+fn security_severity(value: &Value) -> Option<&'static str> {
+    let score = match value {
+        Value::String(text) => {
+            let text = text.trim().to_ascii_lowercase();
+            if let Some(word) = ["critical", "high", "medium", "low", "info"]
+                .into_iter()
+                .find(|word| *word == text)
+            {
+                return Some(word);
+            }
+            text.parse().ok()?
+        }
+        _ => value.as_f64()?,
+    };
+    match score {
+        9.0..=10.0 => Some("critical"),
+        7.0..9.0 => Some("high"),
+        4.0..7.0 => Some("medium"),
+        0.1..4.0 => Some("low"),
+        0.0..0.1 => Some("info"),
+        _ => None,
+    }
+}
+
+fn sarif_severity(result: &Value, rule: &Value) -> &'static str {
+    if let Some(severity) = [result, rule]
+        .into_iter()
+        .find_map(|source| security_severity(&source["properties"]["security-severity"]))
+    {
+        return severity;
+    }
+    // Semgrep and others state the level once, on the rule.
+    let default = fallback(field(&rule["defaultConfiguration"], "level"), "warning");
+    match fallback(field(result, "level"), &default)
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "error" => "high",
+        "warning" => "medium",
+        "note" => "low",
+        _ => "info",
+    }
+}
+
+fn sarif_cwes(result: &Value, rule: &Value) -> Vec<String> {
+    static CWE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?i)\bcwe[-:]?0*([1-9][0-9]{0,5})\b").expect("valid CWE pattern")
+    });
+    let mut found = Vec::new();
+    for source in [result, rule] {
+        let props = &source["properties"];
+        for value in [&props["tags"], &props["cwe"]] {
+            let texts = value
+                .as_array()
+                .map_or(std::slice::from_ref(value), Vec::as_slice);
+            for text in texts.iter().filter_map(Value::as_str) {
+                for cwe in CWE.captures_iter(text) {
+                    let cwe = format!("CWE-{}", &cwe[1]);
+                    if !found.contains(&cwe) {
+                        found.push(cwe);
+                    }
+                }
+            }
+        }
+    }
+    found
+}
+
+/// `uri` as a workspace path, or `None` if it names anything else. Reports
+/// are attacker-influenced, and agents open the paths they record.
+fn sarif_path(uri: &str) -> Option<String> {
+    let decoded = unquote(uri).replace('\\', "/");
+    let bytes = decoded.as_bytes();
+    let is_file = bytes
+        .get(..5)
+        .is_some_and(|scheme| scheme.eq_ignore_ascii_case(b"file:"));
+    let has_drive = bytes.len() > 2 && bytes[0].is_ascii_alphabetic() && &bytes[1..3] == b":/";
+    let path = if is_file {
+        let rest = &decoded[5..];
+        match rest.strip_prefix("//") {
+            Some(authority) => {
+                let host = authority.find('/').unwrap_or(authority.len());
+                if host > 0 && !authority[..host].eq_ignore_ascii_case("localhost") {
+                    return None;
+                }
+                &authority[host..]
+            }
+            None => rest,
+        }
+    } else if has_drive || decoded.contains("://") {
+        return None;
+    } else {
+        &decoded
+    };
+    let parts: Vec<&str> = path
+        .split('/')
+        .filter(|part| !part.is_empty() && *part != ".")
+        .collect();
+    if parts.contains(&"..") || path.bytes().any(|byte| byte.is_ascii_control()) {
+        return None;
+    }
+    if !path.starts_with('/') {
+        return Some(parts.join("/"));
+    }
+    (parts.len() > 1 && parts[0] == "workspace").then(|| format!("/{}", parts.join("/")))
+}
+
+/// Locations outside the workspace are skipped and counted in
+/// `locations_rejected`.
 fn sarif(text: &str) -> Result<ParsedScan, String> {
     let data: Value = serde_json::from_str(text).map_err(|e| format!("sarif parse failed: {e}"))?;
     let mut observations = Vec::new();
     let mut results_processed = 0;
+    let mut locations_rejected = 0;
     for run in data["runs"].as_array().into_iter().flatten() {
         if !run.is_object() {
             continue;
         }
         let scanner = fallback(field(&run["tool"]["driver"], "name"), "sarif");
+        let rules = sarif_rules(run);
         for result in run["results"].as_array().into_iter().flatten() {
             if !result.is_object() {
                 continue;
             }
             results_processed += 1;
-            let rule = fallback(field(result, "ruleId"), "unknown");
-            let level = fallback(field(result, "level"), "warning").to_ascii_lowercase();
-            let severity = match level.as_str() {
-                "error" => "high",
-                "warning" => "medium",
-                "note" => "low",
-                _ => "info",
-            };
+            let by_index = result["ruleIndex"]
+                .as_u64()
+                .and_then(|index| usize::try_from(index).ok())
+                .map_or(&Value::Null, |index| &run["tool"]["driver"]["rules"][index]);
+            let rule = fallback(
+                field(result, "ruleId"),
+                &fallback(field(by_index, "id"), "unknown"),
+            );
+            let definition = rules.get(rule.as_str()).copied().unwrap_or(by_index);
+            let severity = sarif_severity(result, definition);
+            let cwes = sarif_cwes(result, definition);
             let message = fallback(field(&result["message"], "text"), &rule);
             for loc in result["locations"].as_array().into_iter().flatten() {
                 if !loc.is_object() {
                     continue;
                 }
                 let phys = &loc["physicalLocation"];
-                let file = field(&phys["artifactLocation"], "uri");
+                let Some(file) = sarif_path(&field(&phys["artifactLocation"], "uri")) else {
+                    locations_rejected += 1;
+                    continue;
+                };
                 let line = phys["region"]["startLine"]
                     .as_i64()
                     .or_else(|| field(&phys["region"], "startLine").parse().ok())
                     .unwrap_or(0);
                 let code_key = format!("code_loc::{scanner}::{file}::{line}");
                 let vuln_key = format!("vuln::sarif::{scanner}::{rule}::{file}::{line}");
-                observations.push(json!({"kind":"Vulnerability","key":vuln_key,
+                let mut vulnerability = json!({"kind":"Vulnerability","key":vuln_key,
                     "label":format!("[{scanner}:{rule}] {file}:{line}"),
                     "props":{"scanner":scanner,"rule_id":rule,"severity":severity,"description":message,"file":file,"line":line},
-                    "edges_out":[edge(&code_key,"DEFINED_IN",1.0)]}));
+                    "edges_out":[edge(&code_key,"DEFINED_IN",1.0)]});
+                if !cwes.is_empty() {
+                    vulnerability["props"]["cwe"] = json!(cwes);
+                }
+                observations.push(vulnerability);
                 observations.push(
                     json!({"kind":"CodeLocation","key":code_key,"label":format!("{file}:{line}"),
                     "props":{"file":file,"start_line":line}}),
@@ -942,11 +1084,13 @@ fn sarif(text: &str) -> Result<ParsedScan, String> {
             }
         }
     }
-    let summary = if observations.is_empty() {
-        json!({"results_processed":results_processed,"ingested":0})
-    } else {
-        json!({"results_processed":results_processed})
-    };
+    let mut summary = json!({"results_processed":results_processed});
+    if locations_rejected > 0 {
+        summary["locations_rejected"] = json!(locations_rejected);
+    }
+    if observations.is_empty() {
+        summary["ingested"] = json!(0);
+    }
     Ok(ParsedScan {
         observations,
         summary,
@@ -1271,6 +1415,41 @@ mod tests {
             node(&httpx, "Service")["key"],
             "service::target.example:8443"
         );
+    }
+
+    /// Shared with the Python importer, which must agree on every case.
+    #[test]
+    fn sarif_severity_cwe_and_path_match_shared_cases() {
+        let cases: Vec<Value> =
+            serde_json::from_str(include_str!("../../fixtures/sarif_cases.json")).unwrap();
+        for case in cases {
+            let name = &case["name"];
+            let mut finding = case["result"].clone();
+            finding["locations"] =
+                json!([{"physicalLocation":{"artifactLocation":{"uri":case["uri"]}}}]);
+            let report = json!({"runs":[{
+                "tool":{"driver":{"name":"tool","rules":case["rules"]}},
+                "results":[finding]
+            }]});
+            let result = scan(ScannerKind::Sarif, &report.to_string());
+            if case["expected"].is_null() {
+                assert!(result.observations.is_empty(), "{name}");
+                assert_eq!(
+                    result.summary,
+                    json!({"results_processed":1,"locations_rejected":1,"ingested":0}),
+                    "{name}"
+                );
+                continue;
+            }
+            assert_eq!(result.summary, json!({"results_processed":1}), "{name}");
+            let props = &node(&result, "Vulnerability")["props"];
+            let mut actual =
+                json!({"rule":props["rule_id"],"severity":props["severity"],"file":props["file"]});
+            if let Some(cwe) = props.get("cwe") {
+                actual["cwe"] = cwe.clone();
+            }
+            assert_eq!(actual, case["expected"], "{name}");
+        }
     }
 
     #[test]
