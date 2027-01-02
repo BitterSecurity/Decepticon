@@ -1,0 +1,36 @@
+name: Work Thread inventory
+
+on:
+  pull_request:
+    paths:
+      - 'migrations/work-threads/**'
+      - '.github/workflows/work-thread-inventory.yml'
+  push:
+    branches: [refactor/repository-layout]
+    paths:
+      - 'migrations/work-threads/**'
+      - '.github/workflows/work-thread-inventory.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    name: Work Thread inventory (Rust)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CARGO_BUILD_JOBS: '2'
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.100 --profile minimal --component rustfmt,clippy
+      - name: Check formatting
+        run: cargo +1.100 fmt --manifest-path migrations/work-threads/Cargo.toml --all --check
+      - name: Test inventory and source preservation
+        run: cargo +1.100 test --locked --all-targets --manifest-path migrations/work-threads/Cargo.toml
+      - name: Lint inventory
+        run: cargo +1.100 clippy --locked --all-targets --manifest-path migrations/work-threads/Cargo.toml -- -D warnings
