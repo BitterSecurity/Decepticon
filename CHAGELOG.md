@@ -17,7 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed rejecting incomplete Git object identifiers before storing or verifying document archives ([PR #2441](https://github.com/BitterSecurity/Decepticon/pull/2441)).
+- Changelog sync review for document archive validation ([PR #2442](https://github.com/BitterSecurity/Decepticon/pull/2442)).
+- Merged checks that reject incomplete Git object identifiers before storing or verifying document archives ([PR #2441](https://github.com/BitterSecurity/Decepticon/pull/2441)).
 - Changelog sync review for conditional conversation links ([PR #2439](https://github.com/BitterSecurity/Decepticon/pull/2439)).
 - Merged using the reviewed thread ETag when linking a legacy conversation on servers that provide it ([PR #2438](https://github.com/BitterSecurity/Decepticon/pull/2438)).
 - Changelog sync review for legacy conversation selection checks ([PR #2437](https://github.com/BitterSecurity/Decepticon/pull/2437)).
