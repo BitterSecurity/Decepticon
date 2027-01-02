@@ -229,6 +229,14 @@ async fn roe_preflight_reconciles_direct_and_reviewed_documents() {
     );
     assert_eq!(result["out_of_scope"], json!(["admin.example.test"]));
     assert_eq!(result["policy_sha256"].as_str().unwrap().len(), 64);
+    assert_eq!(result["notices"], json!([]));
+
+    let mut wildcard = direct.clone();
+    wildcard["machine_enforcement"]["in_scope"] = json!(["*.corp.example", "10.0.0.0/8"]);
+    let response = client.post(&url).json(&wildcard).send().await.unwrap();
+    assert_eq!(response.status(), reqwest::StatusCode::OK);
+    let result = response.json::<serde_json::Value>().await.unwrap();
+    assert_eq!(result["notices"].as_array().unwrap().len(), 1);
 
     let mut reviewed = direct.clone();
     reviewed["client"] = json!("Synthetic local operator");
