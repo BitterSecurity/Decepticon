@@ -48,10 +48,16 @@ also applies to the agent's own tools:
 - Virtual host discovery sees `403` responses that OpenShell wrote.
 - HTTPS targets whose certificate the proxy does not trust cannot be tested.
 
-The agent can read each of these as a negative result from the target. This
-needs its own issue and decision; ADR-0025 does not change the engagement policy.
+The agent can read each of these as a negative result from the target.
+[#2452](https://github.com/BitterSecurity/Decepticon/issues/2452) tracks this.
+ADR-0025 does not change the engagement policy.
 
 ## Not covered
+
+These results hold for the setup above only. The out-of-scope check covers
+destination addresses. It does not show that a hostname scope keeps out other
+sites on the same address: pass-through does not compare `Host` or the TLS server
+name, and the check that ADR-0025 requires of the probe is not built yet.
 
 Podman, rootless Docker, Kubernetes, IPv6, the Decepticon sandbox image, a
 trusted public certificate, memory under load and a policy change during a run.
