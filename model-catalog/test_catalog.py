@@ -21,10 +21,19 @@ from pathlib import Path
 import pytest
 import yaml
 from audit_upstream import build_report
-from generate import Catalog
+from generate import Catalog, Overlay
 from pydantic import ValidationError
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_legacy_overlay_omits_cli_exclusions() -> None:
+    # v2.2.2 stored only path and groups in this section.
+    cli = {"path": "example", "groups": {}}
+    overlay = Overlay.model_validate({"product": "oss", "outputs": {}, "cli": cli})
+    assert overlay.cli is not None
+    assert overlay.cli.exclude == []
+    assert "exclude" not in cli
 
 
 def test_costs_are_numeric_and_upstream_review_does_not_confuse_resellers() -> None:
