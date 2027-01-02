@@ -302,8 +302,8 @@ _VALUE = (
 )
 # Best-effort masking of credentials written inside free text such as a shell
 # command. Hosts, ports and paths stay visible because the operator needs them
-# to judge the call. Keep in step with ``runtime/quantum-agent/src/hitl.rs``;
-# both run ``runtime/quantum-agent/fixtures/hitl_redaction_cases.json``.
+# to judge the call. Keep in step with ``crates/agent/src/hitl.rs``;
+# both run ``crates/agent/fixtures/hitl_redaction_cases.json``.
 _SECRET_TEXT_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = tuple(
     (re.compile(pattern), replacement.replace("@@", _REDACTED))
     for pattern, replacement in (

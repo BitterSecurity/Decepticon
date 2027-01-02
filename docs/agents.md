@@ -27,7 +27,7 @@ Decepticon combines stable specialist capabilities with selected business workfl
   from the optional package.
 
 Source Quantum registers graphs in
-[runtime/quantum-agent/src/bin/server.rs](../runtime/quantum-agent/src/bin/server.rs).
+[crates/agent/src/bin/server.rs](../crates/agent/src/bin/server.rs).
 The Python [graph registry](../packages/decepticon/decepticon/graph_registry.py)
 remains the published `v2.2.2` catalog. A fixed historical agent count is not a
 discovery API.
@@ -92,7 +92,7 @@ This prevents context window bloat and token accumulation across a long engageme
 
 ## Middleware Stack
 
-Each agent assembles its middleware stack from a fixed set of named **slots** (`MiddlewareSlot`). The enum declaration order is the canonical assembly order. Source Quantum walks `runtime/quantum-agent/src/slots.rs` and `slot_contract.json`. The Python package walks `SLOTS_PER_ROLE` and instantiates only the slots its role opts into. Plugins replace or disable slots by name (`PluginBundle.replaced_middleware` / `disabled_middleware`) on the Python path. Slot definitions and the per-role mapping live in `decepticon_core.contracts.slots`. The langchain-bound factories live in `decepticon.agents.middleware_slots`.
+Each agent assembles its middleware stack from a fixed set of named **slots** (`MiddlewareSlot`). The enum declaration order is the canonical assembly order. Source Quantum walks `crates/agent/src/slots.rs` and `slot_contract.json`. The Python package walks `SLOTS_PER_ROLE` and instantiates only the slots its role opts into. Plugins replace or disable slots by name (`PluginBundle.replaced_middleware` / `disabled_middleware`) on the Python path. Slot definitions and the per-role mapping live in `decepticon_core.contracts.slots`. The langchain-bound factories live in `decepticon.agents.middleware_slots`.
 
 ### Safety stack (every agent)
 
@@ -135,8 +135,8 @@ Bash-executing agents and the orchestrator additionally get:
 ### Assembly and role differences
 
 Source Quantum reads
-[slots.rs](../runtime/quantum-agent/src/slots.rs) and
-[slot_contract.json](../runtime/quantum-agent/slot_contract.json).
+[slots.rs](../crates/agent/src/slots.rs) and
+[slot_contract.json](../crates/agent/slot_contract.json).
 The Python [slot map](../packages/decepticon-core/decepticon_core/contracts/slots.py)
 and [default factories](../packages/decepticon/decepticon/agents/middleware_slots.py)
 remain the published and library assembly contract. Older diagrams omitted KG,

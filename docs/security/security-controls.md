@@ -8,17 +8,17 @@
 
 Every agent assembles its middleware stack by walking named slots in
 declaration order. Source Quantum walks
-`runtime/quantum-agent/src/slots.rs` and `slot_contract.json`. The Python
+`crates/agent/src/slots.rs` and `slot_contract.json`. The Python
 package path instantiates the slots in its `SLOTS_PER_ROLE` set. Five of
 those slots are the runtime security guards, with role-specific slots and
 optional HITL. The safety-critical set is defined in code; plugins cannot
 silently replace those slots.
 
 Source of record for source Quantum:
-[`runtime/quantum-agent/src/slots.rs`](../../runtime/quantum-agent/src/slots.rs),
-[`slot_contract.json`](../../runtime/quantum-agent/slot_contract.json),
-[`hitl.rs`](../../runtime/quantum-agent/src/hitl.rs), and
-[`budget.rs`](../../runtime/quantum-agent/src/budget.rs).
+[`crates/agent/src/slots.rs`](../../crates/agent/src/slots.rs),
+[`slot_contract.json`](../../crates/agent/slot_contract.json),
+[`hitl.rs`](../../crates/agent/src/hitl.rs), and
+[`budget.rs`](../../crates/agent/src/budget.rs).
 The Python package path still uses
 [`contracts/slots.py`](../../packages/decepticon-core/decepticon_core/contracts/slots.py),
 [`middleware/hitl.py`](../../packages/decepticon/decepticon/middleware/hitl.py),
@@ -53,7 +53,7 @@ the safety story.
 ## Environment variables
 
 These runtime-guard knobs are otherwise undocumented. Source Quantum reads the
-budget defaults in `runtime/quantum-agent/src/budget.rs`. The Python package
+budget defaults in `crates/agent/src/budget.rs`. The Python package
 path reads them in `budget.py` and the audit sink.
 
 ### Budget

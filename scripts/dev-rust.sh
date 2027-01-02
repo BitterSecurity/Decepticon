@@ -7,7 +7,7 @@ usage() {
 }
 
 repo_root=$(git rev-parse --show-toplevel 2>/dev/null) || usage
-if [[ ! -f "$repo_root/runtime/quantum-agent/Cargo.toml" ]]; then
+if [[ ! -f "$repo_root/crates/agent/Cargo.toml" ]]; then
     printf 'Run this script from a Decepticon worktree.\n' >&2
     exit 2
 fi
@@ -35,7 +35,7 @@ export CARGO_PROFILE_DEV_DEBUG=${CARGO_PROFILE_DEV_DEBUG:-line-tables-only}
 export CARGO_PROFILE_TEST_DEBUG=${CARGO_PROFILE_TEST_DEBUG:-line-tables-only}
 subcommand=${1:-}
 if [[ $subcommand == +* ]]; then subcommand=${2:-}; fi
-cd "$repo_root/runtime/quantum-agent"
+cd "$repo_root/crates/agent"
 source_root=$PWD
 # Keep the documented --bin invocation and runtime-relative target directory
 # for the offline backup tools. An explicit manifest takes precedence.

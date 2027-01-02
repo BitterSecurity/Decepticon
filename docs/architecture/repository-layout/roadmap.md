@@ -14,7 +14,10 @@ new external package or a data migration.
 Cargo.toml                       virtual workspace and shared product metadata
 Cargo.lock                       resolution for root members
 crates/
-  agent/                         proposed product package boundary
+  agent/                         independent agent workspace (interim stage)
+    Cargo.toml                   unchanged package identity and dependency pins
+    Cargo.lock                   independent dependency resolution
+    src/                         agent implementation and process entry points
   backup/src/bin/
     workspace_backup/
       main.rs                    command coordination and publication
@@ -91,6 +94,7 @@ Additional existing directories keep their current owners. No new service, depen
 | B2 | Review snapshot coverage | Check each claimed schema after restore, including any non-public schema, before broadening coverage. |
 | C2 | Review client directory and package names | Inventory module imports, external consumers, package contents and previous client compatibility. |
 | E1 | Formalize external contracts | Review the API decision record and compatibility policy. Verify an independently versioned consumer. |
+| A1 | Move agent source under `crates/` | Preserve Cargo manifest, lockfile, graph pin, package and binary names. Update every build and test path consumer. Root workspace unification requires separate saved-Run compatibility evidence. |
 
 ## Extension rules
 

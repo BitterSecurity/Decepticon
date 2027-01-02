@@ -53,7 +53,7 @@ has migrated.
   cancellation and authorization behavior.
 - The original target placed conversations, execution and checkpoints in
   PostgreSQL and proposed moving Work records there. Current
-  [WorkStore](../../runtime/quantum-agent/src/work_store.rs) still uses SQLite;
+  [WorkStore](../../crates/agent/src/work_store.rs) still uses SQLite;
   the default Compose also configures a separate SQLite database for the
   OpenShell gateway. PostgreSQL is already used for Quantum and other services.
   Removing WorkStore or consolidating databases requires a record-by-record
@@ -69,13 +69,13 @@ has migrated.
 
 | Boundary | Owner | Rule for migration units |
 |---|---|---|
-| Process startup and authentication defaults | `runtime/quantum-agent/src/bin/server.rs` | Keep the binary as the process entry point. Resolve startup inputs before registering graphs; do not put scope decisions here. |
-| Graph and API route registration | `runtime/quantum-agent/src/bin/server/graphs.rs` | Assemble the selected runtime bundles, role graphs and routes from trusted startup settings. Retain workflow pins and OPPLAN ownership in their domain modules. |
-| OpenShell connection and graph tool wiring | `runtime/quantum-agent/src/bin/server/openshell.rs` | Read deployment settings and assemble admitted tool handles here. Engagement and public-web sandboxes may share the same image, but retain separate instances and network policies. |
-| Sandbox admission, RoE and public-web policy | `runtime/quantum-agent/src/sandbox/` | Verify trusted scope and the live sandbox binding before tool use. Client input and retrieved content cannot select or widen policy. |
-| Agent and workflow execution | `runtime/quantum-agent/src/agent/`, `execution_graph.rs`, `workflow/`, `opplan/` | Quantum Agent owns execution; preserve immutable workflow pins and OPPLAN state across resume. |
-| Engagement and Work records | `runtime/quantum-agent/src/dc_v1.rs`, `work_store/` | `/dc/v1` exposes Thread-backed sessions, while WorkStore owns separate SQLite records. Keep both identities and stored records intact until an explicit mapping and compatibility check pass. |
-| Client adapters | `clients/`, `runtime/quantum-agent/src/mcp/`, `operator_api/` | Translate authorized client requests into the shared backend contract; no client owns a second execution runtime. |
+| Process startup and authentication defaults | `crates/agent/src/bin/server.rs` | Keep the binary as the process entry point. Resolve startup inputs before registering graphs; do not put scope decisions here. |
+| Graph and API route registration | `crates/agent/src/bin/server/graphs.rs` | Assemble the selected runtime bundles, role graphs and routes from trusted startup settings. Retain workflow pins and OPPLAN ownership in their domain modules. |
+| OpenShell connection and graph tool wiring | `crates/agent/src/bin/server/openshell.rs` | Read deployment settings and assemble admitted tool handles here. Engagement and public-web sandboxes may share the same image, but retain separate instances and network policies. |
+| Sandbox admission, RoE and public-web policy | `crates/agent/src/sandbox/` | Verify trusted scope and the live sandbox binding before tool use. Client input and retrieved content cannot select or widen policy. |
+| Agent and workflow execution | `crates/agent/src/agent/`, `execution_graph.rs`, `workflow/`, `opplan/` | Quantum Agent owns execution; preserve immutable workflow pins and OPPLAN state across resume. |
+| Engagement and Work records | `crates/agent/src/dc_v1.rs`, `work_store/` | `/dc/v1` exposes Thread-backed sessions, while WorkStore owns separate SQLite records. Keep both identities and stored records intact until an explicit mapping and compatibility check pass. |
+| Client adapters | `clients/`, `crates/agent/src/mcp/`, `operator_api/` | Translate authorized client requests into the shared backend contract; no client owns a second execution runtime. |
 
 Move one ownership boundary at a time with caller and failure-path tests. A
 source-tree move by itself does not qualify an OSS switch: verify the resulting

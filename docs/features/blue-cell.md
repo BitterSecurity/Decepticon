@@ -1,7 +1,7 @@
 # Blue Cell integration
 
 Source Quantum includes the `autobot` graph in
-`runtime/quantum-agent`. The local sensor stays with
+`crates/agent`. The local sensor stays with
 [BitterSecurity/AutoBot](https://github.com/BitterSecurity/AutoBot). Current
 Decepticon source has no `decepticon.agents.standard.blue_cell` factory and no
 built-in local sensor implementation.

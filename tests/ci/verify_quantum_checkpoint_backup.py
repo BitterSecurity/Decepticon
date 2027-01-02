@@ -35,7 +35,7 @@ def binary() -> Path:
     )
     path = Path(target)
     if not path.is_absolute():
-        path = (ROOT / "runtime/quantum-agent" / path).resolve()
+        path = (ROOT / "crates/agent" / path).resolve()
     return path / "debug/quantum_checkpoint_backup"
 
 

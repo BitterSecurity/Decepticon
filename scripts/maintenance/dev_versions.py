@@ -81,7 +81,7 @@ def changes(root: Path) -> dict[Path, str]:
         if metadata["name"] != "@decepticon/tui" or metadata["version"] != dev:
             raise ValueError(f"{path}: unexpected TUI metadata")
 
-    rust = root / "runtime/quantum-agent"
+    rust = root / "crates/agent"
     cargo = rust / "Cargo.toml"
     cargo_lock = rust / "Cargo.lock"
     manifest = update(cargo, rf'^(version = "){FINAL}-dev(?="$)', dev)

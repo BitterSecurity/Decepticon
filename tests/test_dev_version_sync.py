@@ -27,13 +27,13 @@ def checkout(tmp_path: Path) -> Path:
         "pyproject.toml",
         "uv.lock",
         "packages/decepticon/decepticon/telemetry/config.py",
-        "runtime/quantum-agent/Cargo.toml",
-        "runtime/quantum-agent/Cargo.lock",
-        "runtime/quantum-agent/assets/work_graph_inventory.json",
-        "runtime/quantum-agent/assets/work_graph_manifest.json",
-        "runtime/quantum-agent/assets/work_graph_pin.sha256",
-        "runtime/quantum-agent/src/telemetry/config.rs",
-        "runtime/quantum-agent/src/telemetry/tests.rs",
+        "crates/agent/Cargo.toml",
+        "crates/agent/Cargo.lock",
+        "crates/agent/assets/work_graph_inventory.json",
+        "crates/agent/assets/work_graph_manifest.json",
+        "crates/agent/assets/work_graph_pin.sha256",
+        "crates/agent/src/telemetry/config.rs",
+        "crates/agent/src/telemetry/tests.rs",
         "containers/cli.Dockerfile",
         "containers/quantum-agent.Dockerfile",
         "docker-compose.yml",
@@ -85,7 +85,7 @@ def test_only_development_fields_change(checkout: Path) -> None:
     expected = json.loads(before[npm])
     expected["packages"]["clients/tui"]["version"] = "12.34.56-dev"
     assert json.loads(npm.read_text()) == expected
-    rust = checkout / "runtime/quantum-agent"
+    rust = checkout / "crates/agent"
     cargo = rust / "Cargo.toml"
     cargo_lock = rust / "Cargo.lock"
     assert tomllib.loads(cargo.read_text())["package"]["version"] == "12.34.56-dev"
@@ -140,7 +140,7 @@ def test_stamped_metadata_is_not_rewritten(checkout: Path) -> None:
 
 
 def test_stale_work_graph_inventory_is_not_silently_repaired(checkout: Path) -> None:
-    path = checkout / "runtime/quantum-agent/assets/work_graph_inventory.json"
+    path = checkout / "crates/agent/assets/work_graph_inventory.json"
     path.write_text(
         path.read_text().replace(
             '"path":"Cargo.toml","sha256":"', '"path":"Cargo.toml","sha256":"0'

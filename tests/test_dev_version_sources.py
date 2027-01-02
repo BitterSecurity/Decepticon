@@ -51,11 +51,11 @@ def test_tui_versions_are_dev_of_latest_final() -> None:
 
 
 def test_rust_source_versions_are_dev_of_latest_final() -> None:
-    manifest = tomllib.loads(_text("runtime/quantum-agent/Cargo.toml"))
+    manifest = tomllib.loads(_text("crates/agent/Cargo.toml"))
     assert manifest["package"]["version"] == DEV
     assert re.search(
         rf'name = "decepticon-quantum-runtime"\nversion = "{re.escape(DEV)}"',
-        _text("runtime/quantum-agent/Cargo.lock"),
+        _text("crates/agent/Cargo.lock"),
     )
 
 
@@ -78,13 +78,13 @@ def test_python_fallbacks_match_dev_base() -> None:
 
 
 def test_runtime_fallbacks_and_docker_defaults_match_dev_base() -> None:
-    assert f'DEV_VERSION: &str = "{DEV}"' in _text("runtime/quantum-agent/src/telemetry/config.rs")
+    assert f'DEV_VERSION: &str = "{DEV}"' in _text("crates/agent/src/telemetry/config.rs")
     assert f"ARG VERSION={DEV}" in _text("containers/cli.Dockerfile")
     assert f"ARG VERSION={DEV}" in _text("containers/quantum-agent.Dockerfile")
     assert f"VERSION: ${{VERSION:-{DEV}}}" in _text("docker-compose.yml")
     for path in (
         "packages/decepticon/decepticon/telemetry/config.py",
-        "runtime/quantum-agent/src/telemetry/config.rs",
+        "crates/agent/src/telemetry/config.rs",
         "clients/tui/src/utils/version.ts",
         "containers/cli.Dockerfile",
         "containers/quantum-agent.Dockerfile",
@@ -102,16 +102,12 @@ def test_gateway_schema_allows_dev_version() -> None:
 
 def test_quantum_work_graph_inventory_covers_version_files() -> None:
     """Cargo version bumps must refresh the build.rs inventory digests."""
-    inventory = json.loads(
-        (ROOT / "runtime/quantum-agent/assets/work_graph_inventory.json").read_text()
-    )
+    inventory = json.loads((ROOT / "crates/agent/assets/work_graph_inventory.json").read_text())
     entries = {entry["path"]: entry["sha256"] for entry in inventory["groups"]["quantum_api"]}
     for name in ("Cargo.toml", "Cargo.lock"):
-        digest = hashlib.sha256((ROOT / "runtime/quantum-agent" / name).read_bytes()).hexdigest()
+        digest = hashlib.sha256((ROOT / "crates/agent" / name).read_bytes()).hexdigest()
         assert entries[name] == digest, f"refresh work graph inventory digest for {name}"
-    manifest = json.loads(
-        (ROOT / "runtime/quantum-agent/assets/work_graph_manifest.json").read_text()
-    )
+    manifest = json.loads((ROOT / "crates/agent/assets/work_graph_manifest.json").read_text())
     canonical = json.dumps(manifest, sort_keys=True, separators=(",", ":"))
-    pin = (ROOT / "runtime/quantum-agent/assets/work_graph_pin.sha256").read_text().strip()
+    pin = (ROOT / "crates/agent/assets/work_graph_pin.sha256").read_text().strip()
     assert pin == hashlib.sha256(canonical.encode()).hexdigest(), "refresh work graph pin"

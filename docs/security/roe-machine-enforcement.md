@@ -18,7 +18,7 @@ not register those Python research tools.
 | Control | Enforced by |
 | --- | --- |
 | Network scope (`in_scope`, `out_of_scope`, `forbidden_destinations`, `allow_cloud_metadata`, `allow_sensitive_tlds`) | The engagement sandbox's OpenShell policy, compiled by [`policy_compiler`](../../packages/decepticon/decepticon/middleware/policy_compiler.py) |
-| Execution time (`authorized_windows`, `blackout_windows`) | Source Quantum [`time_window.rs`](../../runtime/quantum-agent/src/time_window.rs). Python package path [`TimeWindowMiddleware`](../../packages/decepticon/decepticon/middleware/time_window.py) |
+| Execution time (`authorized_windows`, `blackout_windows`) | Source Quantum [`time_window.rs`](../../crates/agent/src/time_window.rs). Python package path [`TimeWindowMiddleware`](../../packages/decepticon/decepticon/middleware/time_window.py) |
 
 There is no application-layer target or command check for sandboxed tools. The former RoE guardrail
 middleware (target extraction, `forbidden_command_patterns`, request pacing,
@@ -129,7 +129,7 @@ before every execution; a changed RoE revokes the binding.
 Time-window middleware runs right after the engagement context in the
 orchestrator and every target-acting specialist (the `time-window` slot). It
 checks the current time at the very start of a run and before every model call.
-Source Quantum implements that slot in `runtime/quantum-agent/src/time_window.rs`.
+Source Quantum implements that slot in `crates/agent/src/time_window.rs`.
 The Python package path uses `TimeWindowMiddleware`.
 For an admitted WorkV1 graph, source Quantum fails the run
 with `ROE_CONFIG_MISSING` before a model call if the approved RoE file or its

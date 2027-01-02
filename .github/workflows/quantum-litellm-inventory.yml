@@ -3,7 +3,7 @@ name: Quantum LiteLLM inventory integration
 on:
   pull_request:
     paths:
-      - 'runtime/quantum-agent/**'
+      - 'crates/agent/**'
       - 'config/litellm.yaml'
       - 'config/litellm_dynamic_config.py'
       - 'config/litellm_startup.py'
@@ -35,7 +35,7 @@ jobs:
             --entrypoint python decepticon-litellm:inventory-ci \
             /app/litellm_startup.py --config /app/config.yaml --port 4000
       - name: Query live proxy and resolve Rust roles
-        working-directory: runtime/quantum-agent
+        working-directory: crates/agent
         env:
           DECEPTICON_LIVE_MODEL_BASE_URL: http://127.0.0.1:4000/v1
           DECEPTICON_LIVE_MODEL_KEY: sk-decepticon-inventory-ci

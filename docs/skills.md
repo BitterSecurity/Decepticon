@@ -27,7 +27,7 @@ the common `vulnerability-research` workflow does not rewrite that plugin.
 ## Discovery and publishing
 
 Source Quantum mounts `DecepticonSkillsMiddleware` from
-[runtime/quantum-agent/src/skills.rs](../runtime/quantum-agent/src/skills.rs).
+[crates/agent/src/skills.rs](../crates/agent/src/skills.rs).
 The Python package source configuration is in
 [agents/middleware_slots.py](../packages/decepticon/decepticon/agents/middleware_slots.py).
 Explicit plugin or factory sources may override the default role path. Check

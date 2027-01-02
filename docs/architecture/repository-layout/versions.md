@@ -27,8 +27,9 @@ cannot establish whether a consumer has those changes.
 
 ### Conversation data at the two revisions
 
-The [OSS lockfile](../../../runtime/quantum-agent/Cargo.lock) at
-[d38b9f6d](https://github.com/BitterSecurity/Decepticon/tree/d38b9f6d23fe80b54aeb8b8de95ab9e6fea3ef3b)
+The [OSS lockfile](../../../crates/agent/Cargo.lock) now lives under `crates/agent`.
+At [d38b9f6d](https://github.com/BitterSecurity/Decepticon/tree/d38b9f6d23fe80b54aeb8b8de95ab9e6fea3ef3b),
+its source path was `runtime/quantum-agent/Cargo.lock` and it
 pins `5df85b17`. Its [identity cases](https://github.com/BitterSecurity/QuantumAgent/blob/5df85b1707a9eada56995a9799741969d754faec/crates/quantum-agent-api/tests/thread_ids.rs)
 are unchanged at `a966a888`. The latter revision's [unreleased changes](https://github.com/BitterSecurity/QuantumAgent/blob/a966a888407f3012962a2313ecbbb83d7ff0890e/CHAGELOG.md)
 include ordering tied records, identifying a full final page and rejecting

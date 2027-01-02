@@ -19,9 +19,11 @@ TASK_READONLY_DIRECTORIES = (
     "clients",
     "config",
     "containers",
+    "crates",
     "examples",
+    "migrations",
     "packages",
-    "runtime",
+    "sandbox",
     "scripts",
 )
 TASK_READONLY_FILES = (

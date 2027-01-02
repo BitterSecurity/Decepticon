@@ -428,7 +428,7 @@ revocation defined here.
 - `docs/design/engagement-session-contract.md` assumes existing separate Plan,
   Red and Blue threads. The projected timeline adds a work-level view without
   changing thread/run IDs; its adapter section needs revision at implementation.
-- `runtime/quantum-agent/src/sandbox/public_web.rs` and the public-web ADR
+- `crates/agent/src/sandbox/public_web.rs` and the public-web ADR
   specify a second sandbox. The one-sandbox requirement requires a new policy
   and live egress proof; public web is unavailable in the new flow until then.
 - Quantum API's SQLite metadata integration, the native `/workspace` mapping,

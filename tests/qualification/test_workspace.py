@@ -48,7 +48,11 @@ def check_lock(lock: Path, members: set[tuple[str, str]]) -> None:
 
 def check_layout(root: Path, manifests: set[Path], locks: set[Path]) -> None:
     roots: dict[Path, set[tuple[str, str]]] = {}
-    product = {m for m in manifests if m.is_relative_to(root / "crates")}
+    # The agent keeps its existing independent lockfile during the source move.
+    # Its Work graph inventory includes raw Cargo bytes, so workspace lock
+    # consolidation needs a separate saved-Run compatibility qualification.
+    agent = root / "crates/agent/Cargo.toml"
+    product = {m for m in manifests if m.is_relative_to(root / "crates") and m != agent}
     for manifest in sorted(manifests):
         if manifest.is_symlink() or not manifest.is_file():
             raise ValueError(f"Missing or linked manifest: {manifest}")
@@ -79,7 +83,8 @@ def check_layout(root: Path, manifests: set[Path], locks: set[Path]) -> None:
         if manifest in product and owner != root:
             raise ValueError(f"Detached product crate: {manifest}")
         if owner != root and (
-            owner / "Cargo.toml" not in manifests or owner.is_relative_to(root / "crates")
+            owner / "Cargo.toml" not in manifests
+            or (owner.is_relative_to(root / "crates") and owner != agent.parent)
         ):
             raise ValueError(f"Invalid independent workspace: {owner}")
     expected = {owner / "Cargo.lock" for owner in roots}
@@ -119,6 +124,54 @@ class WorkspaceLayout(unittest.TestCase):
         ):
             with self.assertRaisesRegex(ValueError, "lockfile mismatch"):
                 check_layout(root, manifests, broken)
+
+    def test_agent_is_the_only_independent_product_crate(self):
+        root, manifests, locks = self.fixture()
+        manifest = root / "crates/agent/Cargo.toml"
+        manifest.parent.mkdir()
+        manifest.write_text(
+            '[workspace]\nresolver = "3"\n'
+            '[package]\nname = "agent"\nversion = "0.1.0"\nedition = "2024"\n'
+        )
+        (manifest.parent / "src").mkdir()
+        (manifest.parent / "src/lib.rs").touch()
+        root_manifest = root / "Cargo.toml"
+        root_manifest.write_text(
+            root_manifest.read_text().replace(
+                'exclude = ["tests"]', 'exclude = ["tests", "crates/agent"]'
+            )
+        )
+        subprocess.run(
+            ["cargo", "generate-lockfile", "--offline", "-q"],
+            cwd=manifest.parent,
+            check=True,
+        )
+        manifests.add(manifest)
+        locks.add(manifest.parent / "Cargo.lock")
+        check_layout(root, manifests, locks)
+
+        outsider = root / "crates/other/Cargo.toml"
+        outsider.parent.mkdir()
+        outsider.write_text(
+            '[workspace]\nresolver = "3"\n'
+            '[package]\nname = "other"\nversion = "0.1.0"\nedition = "2024"\n'
+        )
+        (outsider.parent / "src").mkdir()
+        (outsider.parent / "src/lib.rs").touch()
+        root_manifest.write_text(
+            root_manifest.read_text().replace('"crates/agent"]', '"crates/agent", "crates/other"]')
+        )
+        subprocess.run(
+            ["cargo", "generate-lockfile", "--offline", "-q"],
+            cwd=outsider.parent,
+            check=True,
+        )
+        with self.assertRaisesRegex(ValueError, "Product membership mismatch"):
+            check_layout(
+                root,
+                manifests | {outsider},
+                locks | {outsider.parent / "Cargo.lock"},
+            )
 
     def test_invalid_member_locks(self):
         root, manifests, locks = self.fixture()

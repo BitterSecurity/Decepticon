@@ -43,7 +43,7 @@ the obligation list; the map and the contract do not close an obligation.
 - Source: #1456, #1822. The shared LiteLLM handler now reports refusals as
   `finish_reason: content_filter` with `stop_details`. Maintainer decision:
   ordinary invoke and stream match Python.
-- Closed by: `runtime/quantum-agent/tests/content_filter_refusal.rs`
+- Closed by: `crates/agent/tests/content_filter_refusal.rs`
   `ordinary_invoke_and_stream_keep_content_filter_refusal` starts the real
   `server` binary against a loopback OpenAI mock of a Claude OAuth-style
   refusal. The mock returns empty assistant content and
@@ -141,7 +141,7 @@ the obligation list; the map and the contract do not close an obligation.
   (`source`, `value`, `enabled`) from `explain_enabled_bundles()`.
 - Closed by: Rust `/_decepticon/bundles` includes the same `resolution`
   fields. The shared fixture
-  `runtime/quantum-agent/tests/fixtures/plugin_allowlist_parity.json` records
+  `crates/agent/tests/fixtures/plugin_allowlist_parity.json` records
   the Python `source`, `value`, and `enabled` for every case, and both the
   Python loader test and the Rust `explain_runtime_bundles_at` test match
   those fields.

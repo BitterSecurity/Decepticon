@@ -43,7 +43,7 @@ make dogfood
 ## Project Structure
 
 ```
-runtime/quantum-agent/   # Quantum Agent server, work_server, and MCP binary
+crates/agent/   # Quantum Agent server, work_server, and MCP binary
 
 packages/decepticon/decepticon/  # Python package kept for the published path and library use
 ├── agents/          # Agent factory functions (create_*_agent)
@@ -56,14 +56,15 @@ packages/decepticon/decepticon/skills/  # Reusable capability knowledge
 
 clients/
 ├── launcher/        # Installed Go launcher
-├── cli/             # TypeScript/Ink terminal UI
-├── desktop/         # Tauri work shell; not in the OSS installer
+├── tui/             # TypeScript/Ink terminal UI
 └── shared/          # Shared streaming utilities (@decepticon/streaming)
 
 config/              # LiteLLM proxy config (litellm.yaml)
 containers/          # Dockerfile per service. Source Compose builds
                      # containers/quantum-agent.Dockerfile for the langgraph service.
 ```
+
+Desktop is maintained in a separate private repository.
 
 ---
 

@@ -39,7 +39,7 @@ This OSS installation does not establish isolation between two signed-in account
 The [TUI composer](../../../clients/tui/src/state/composerStorage.ts)
 chooses a local file by API URL and engagement. Its [input history](../../../clients/tui/src/components/useComposer.ts)
 holds up to 200 distinct entries alongside an unsent draft. Separately,
-[WorkStore](../../../runtime/quantum-agent/src/work_store.rs) checks a per-work
+[WorkStore](../../../crates/agent/src/work_store.rs) checks a per-work
 draft revision before accepting a replacement.
 
 Opening an unchanged draft must preserve the file bytes. The
@@ -64,7 +64,7 @@ offline use without being sent or assigned to another conversation.
 
 ## Privacy
 
-Preserve the [consent rules](../../../runtime/quantum-agent/src/telemetry/config.rs).
+Preserve the [consent rules](../../../crates/agent/src/telemetry/config.rs).
 Do-not-track, benchmark mode and the opt-out marker take precedence over an
 explicit telemetry mode and saved preferences. Without an explicit mode or saved
 preference the configuration reader falls back to off. Fresh interactive CLI
@@ -106,7 +106,7 @@ rule out other objects such as views or prevent new connections during restore.
    [transcript tests](../../../clients/launcher/internal/engagement/transcript_test.go).
 2. Give each test a temporary home and state directory. Check two server URLs,
    non-ASCII drafts, malformed files and stale edits. Compare original bytes
-   before and after reads. Exercise [consent tests](../../../runtime/quantum-agent/src/telemetry/consent_tests.rs)
+   before and after reads. Exercise [consent tests](../../../crates/agent/src/telemetry/consent_tests.rs)
    without an external collector.
 3. Use disposable source and restore directories and isolated test databases.
    Compare file contents, permissions and table rows after restore. Test

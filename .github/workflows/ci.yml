@@ -98,7 +98,7 @@ jobs:
               - '.github/workflows/ci.yml'
             rust:
               - 'contracts/privacy/**'
-              - 'runtime/quantum-agent/**'
+              - 'crates/agent/**'
               - 'migrations/python-checkpoint/**'
               - 'containers/quantum-agent.Dockerfile'
               - '.github/workflows/ci.yml'
@@ -150,22 +150,22 @@ jobs:
               - '**/.gitmodules'
               - '.github/workflows/desktop-windows-package.yml'
               - 'clients/desktop/**'
-              - 'runtime/quantum-agent/**'
+              - 'crates/agent/**'
               - 'scripts/desktop/**'
               - 'package.json'
               - 'package-lock.json'
               - '.github/workflows/desktop-boundary.yml'
               - '.github/workflows/ci.yml'
             windows-store:
-              - 'runtime/quantum-agent/src/work_store.rs'
-              - 'runtime/quantum-agent/src/work_store/**'
-              - 'runtime/quantum-agent/tests/work_store*'
-              - 'runtime/quantum-agent/Cargo.toml'
-              - 'runtime/quantum-agent/Cargo.lock'
+              - 'crates/agent/src/work_store.rs'
+              - 'crates/agent/src/work_store/**'
+              - 'crates/agent/tests/work_store*'
+              - 'crates/agent/Cargo.toml'
+              - 'crates/agent/Cargo.lock'
               - '.github/workflows/work-store-windows.yml'
               - '.github/workflows/ci.yml'
             windows-attach:
-              - 'runtime/quantum-agent/**'
+              - 'crates/agent/**'
               - '.github/workflows/work-attach-windows.yml'
               - '.github/workflows/ci.yml'
             launcher:
@@ -258,7 +258,7 @@ jobs:
             quantum-agent:
               - 'containers/quantum-agent.Dockerfile'
               - '.dockerignore'
-              - 'runtime/quantum-agent/**'
+              - 'crates/agent/**'
               - 'migrations/python-checkpoint/**'
               - 'packages/decepticon/decepticon/skills/**'
               - '.github/workflows/ci.yml'
@@ -281,10 +281,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      CARGO_TARGET_DIR: ${{ github.workspace }}/runtime/quantum-agent/target
+      CARGO_TARGET_DIR: ${{ github.workspace }}/crates/agent/target
     defaults:
       run:
-        working-directory: runtime/quantum-agent
+        working-directory: crates/agent
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - name: Install pinned Rust toolchain

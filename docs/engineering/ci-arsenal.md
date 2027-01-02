@@ -28,7 +28,7 @@ accepts only success or intentional skip from the jobs it needs:
 | **Python (lint + typecheck + test)** | Ruff lint + format, basedpyright (errors), pytest | yes |
 | **CLI (ubuntu / macOS)** | TypeScript CLI typecheck + tests | yes |
 | **Launcher (ubuntu / macOS / windows)** | `go vet` + `go test` | yes |
-| **Rust** | `runtime/quantum-agent` fmt, check, test, clippy | yes |
+| **Rust** | `crates/agent` fmt, check, test, clippy | yes |
 | **sandbox-scanner** | `sandbox/tools/scanner` fmt, check, test, clippy | yes |
 | **telemetry** | `make quality-telemetry` | yes |
 | **Security (pip-audit)** | Python dependency sweep | yes |

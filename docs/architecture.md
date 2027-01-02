@@ -44,7 +44,7 @@ application authentication and privileges separately.
 ## Agent execution and storage
 
 Source Quantum registers graphs in
-[runtime/quantum-agent/src/bin/server.rs](../runtime/quantum-agent/src/bin/server.rs).
+[crates/agent/src/bin/server.rs](../crates/agent/src/bin/server.rs).
 The Python [graph_registry.py](../packages/decepticon/decepticon/graph_registry.py)
 remains the published `v2.2.2` catalog. Plugin graphs register on Quantum only
 when the plugins bundle is selected and OpenShell admission is present.

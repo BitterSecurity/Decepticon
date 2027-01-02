@@ -16,6 +16,9 @@
 > execution-record event parity is recorded in
 > [desktop-event-parity.md](desktop-event-parity.md).
 
+The paths below belong to the historical migration snapshot. The agent
+source now lives at `crates/agent`; see the [current package map](repository-layout/packages.md).
+
 ## Current State of the Rust Port
 
 Decepticon already has a substantial, CI-verified Rust codebase (pinned to Rust `1.100`, edition `2024`) alongside the legacy Python packages (`packages/decepticon`, `packages/decepticon-core`, `packages/decepticon-sdk`). The default product path is still the Python/LangGraph Compose stack. Exhaustive current/target ownership is in [system-map.md](system-map.md).

@@ -48,7 +48,7 @@ def test_desktop_event_parity_record_is_linked_and_lists_content() -> None:
 
 
 def test_work_readback_exposes_execution_content() -> None:
-    service = (ROOT / "runtime/quantum-agent/src/work_service.rs").read_text(encoding="utf-8")
+    service = (ROOT / "crates/agent/src/work_service.rs").read_text(encoding="utf-8")
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     assert "content: execution_content(&event)" in service
     assert "decepticon.time_window" in service

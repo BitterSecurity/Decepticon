@@ -1,8 +1,9 @@
 [workspace]
 resolver = "3"
 members = ["crates/backup", "crates/privacy", "crates/skillogy"]
-# These builds ship their own lockfiles and build contexts.
-exclude = ["benchmark", "migrations/python-checkpoint", "runtime", "sandbox", "tests"]
+# These builds ship their own lockfiles and build contexts. The agent retains
+# its independent lock while Work graph pin compatibility is qualified.
+exclude = ["benchmark", "migrations/python-checkpoint", "crates/agent", "sandbox", "tests"]
 
 [workspace.package]
 edition = "2024"
