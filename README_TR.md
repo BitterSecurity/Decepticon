@@ -192,7 +192,7 @@ Her Kırmızı angajman, operatörün onayladığı bir hedef ve RoE ile başlar
 <details>
 <summary><strong>Sürüm ve kaynak kodu arasındaki farklar</strong></summary>
 
-> **Kurabilecekleriniz:** [En son kararlı OSS sürümü](https://github.com/BitterSecurity/Decepticon/releases/latest) terminal CLI aracını ve Docker Compose yığınını sunar. `v2.2.2` sürümünde isteğe bağlı bir [web paneli](https://github.com/BitterSecurity/Decepticon/blob/v2.2.2/docs/web-dashboard.md) de bulunur. Bu panel `main` dalından kaldırıldı. Kaynak ağacındaki `main` dalında Compose, Quantum imajını kullanır. Masaüstü uygulaması henüz yayınlanmadı; mobil uygulama yoktur. İkisi de mevcut OSS kurulumunun parçası değildir.
+> **Kurabilecekleriniz:** [En son kararlı OSS sürümü v3.0.0](https://github.com/BitterSecurity/Decepticon/releases/tag/v3.0.0), Quantum Agent ile çalışan terminal CLI aracını ve Docker Compose yığınını sunar. Önceki `v2.2.2` sürümünde isteğe bağlı bir [web paneli](https://github.com/BitterSecurity/Decepticon/blob/v2.2.2/docs/web-dashboard.md) vardı; v3.0.0 sürümünde web paneli ve `/web` komutu yoktur. Masaüstü ve mobil uygulamalar OSS kurulumuna dahil değildir.
 
 </details>
 
