@@ -54,7 +54,8 @@ clients/
     components/                  editing and rendering
     settings/                    local environment file and process overrides
     state/                       local drafts and view state
-      composerStorage.ts         local draft bytes and recovery copies
+      composerStorage.ts         draft encoding and edit conflicts
+      draftFiles.ts              private writes and recovery files
       checkpoints.ts             saved message and revision validation
 contracts/                       shared data examples by subject
 packages/                        Python distribution and compatibility

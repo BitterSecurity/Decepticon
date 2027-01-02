@@ -33,7 +33,11 @@ holds up to 200 distinct entries alongside an unsent draft. Separately,
 [WorkStore](../../../runtime/quantum-agent/src/work_store.rs) checks a per-work
 draft revision before accepting a replacement.
 
-Opening an unchanged draft must preserve the file bytes. The editor compares
+Opening an unchanged draft must preserve the file bytes. The
+[draft writer](../../../clients/tui/src/state/draftFiles.ts) creates a fresh
+private file beside the draft for each save, then renames it into place.
+An interrupted save may leave a temporary file. Later saves never reuse it.
+The editor compares
 the file with its last read or successful save before replacing it. If it
 detects an external change, it leaves the other version in place. On close
 or a switch to another draft, it saves pending text without input history to
