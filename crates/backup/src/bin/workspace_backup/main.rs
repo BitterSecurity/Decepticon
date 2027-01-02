@@ -51,20 +51,16 @@ async fn main() -> std::process::ExitCode {
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod offline {
     mod filesystem;
+    mod inventory;
     mod manifest;
 
     use super::cli::{Command, path_repr};
-    use filesystem::{
-        absolute, create_file, directory, identity, mode, names, open_path, preserve, read_file,
-        stat_at, unchanged,
-    };
-    use manifest::{Entries, child_key, record};
+    use filesystem::{absolute, create_file, directory, identity, mode, names, open_path, stat_at};
     use rustix::fd::OwnedFd;
-    use rustix::fs::{self, AtFlags, FileType, Mode, RenameFlags, Stat};
+    use rustix::fs::{self, AtFlags, FileType, Mode, RenameFlags};
     use rustix::io::Errno;
-    use sha2::{Digest, Sha256};
     use std::ffi::OsStr;
-    use std::io::{self, Read, Write};
+    use std::io::{self, Write};
     use std::path::Path;
     use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -81,176 +77,6 @@ mod offline {
     const MANIFEST: &str = "manifest.json";
     const RESULT: &str = "result";
     const PRIVATE: Mode = Mode::from_bits_truncate(0o700);
-    const MAX_DEPTH: usize = 1024;
-
-    #[derive(Default, PartialEq, Eq)]
-    struct Counts {
-        regular_files: u64,
-        directories: u64,
-        total_bytes: u64,
-    }
-
-    #[derive(PartialEq, Eq)]
-    struct Inventory {
-        manifest: String,
-        counts: Counts,
-    }
-
-    fn digest(
-        source: &OwnedFd,
-        target: Option<&OwnedFd>,
-        name: &OsStr,
-        info: &Stat,
-    ) -> io::Result<String> {
-        let mut input = read_file(source, name, info)?;
-        let mut output = target.map(|dir| create_file(dir, name)).transpose()?;
-        let mut hash = Sha256::new();
-        let mut buffer = vec![0; 128 * 1024];
-        loop {
-            check_interrupted()?;
-            let count = match input.read(&mut buffer) {
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-                result => result?,
-            };
-            if count == 0 {
-                break;
-            }
-            hash.update(&buffer[..count]);
-            if let Some(output) = &mut output {
-                output.write_all(&buffer[..count])?;
-            }
-        }
-        unchanged(info, input, name)?;
-        if let Some(output) = output {
-            preserve(output, info)?;
-        }
-        Ok(format!("{:x}", hash.finalize()))
-    }
-
-    // Python sorts by code point and represents undecodable filename bytes using surrogateescape.
-    fn walk(
-        source: &OwnedFd,
-        target: Option<&OwnedFd>,
-        path: Vec<u32>,
-        before: &Stat,
-        entries: &mut Entries,
-        counts: &mut Counts,
-        depth: usize,
-    ) -> io::Result<()> {
-        if depth > MAX_DEPTH || mode(before).intersects(Mode::SUID | Mode::SGID) {
-            return Err(io::Error::other(
-                "directory is too deep or has set-ID permissions",
-            ));
-        }
-        for name in names(source)? {
-            check_interrupted()?;
-            let info = stat_at(source, &name)?;
-            if info.st_dev != before.st_dev || mode(&info).intersects(Mode::SUID | Mode::SGID) {
-                return Err(io::Error::other(format!(
-                    "unsafe filesystem entry: {name:?}"
-                )));
-            }
-            let key = child_key(&path, &name);
-            match FileType::from_raw_mode(info.st_mode) {
-                FileType::Directory => {
-                    let directory_fd = directory(source, &name)?;
-                    unchanged(&info, &directory_fd, &name)?;
-                    let output = target
-                        .map(|dir| {
-                            fs::mkdirat(dir, name.as_os_str(), PRIVATE)?;
-                            directory(dir, &name)
-                        })
-                        .transpose()?;
-                    walk(
-                        &directory_fd,
-                        output.as_ref(),
-                        key,
-                        &info,
-                        entries,
-                        counts,
-                        depth + 1,
-                    )?;
-                }
-                FileType::RegularFile if info.st_nlink == 1 => {
-                    let sha = digest(source, target, &name, &info)?;
-                    entries.insert(key, record(&info, "file", Some(sha)));
-                    counts.regular_files = counts
-                        .regular_files
-                        .checked_add(1)
-                        .ok_or_else(|| io::Error::other("too many regular files in workspace"))?;
-                    counts.total_bytes = counts
-                        .total_bytes
-                        .checked_add(
-                            u64::try_from(info.st_size)
-                                .map_err(|_| io::Error::other("negative regular file size"))?,
-                        )
-                        .ok_or_else(|| io::Error::other("workspace byte count overflow"))?;
-                }
-                _ => {
-                    return Err(io::Error::other(format!(
-                        "unsupported filesystem entry: {name:?}"
-                    )));
-                }
-            }
-        }
-        unchanged(before, source, ".")?;
-        if let Some(target) = target {
-            preserve(target, before)?;
-        }
-        entries.insert(path, record(before, "directory", None));
-        counts.directories = counts
-            .directories
-            .checked_add(1)
-            .ok_or_else(|| io::Error::other("too many directories in workspace"))?;
-        Ok(())
-    }
-
-    fn inventory(source: &OwnedFd, target: Option<&OwnedFd>) -> io::Result<Inventory> {
-        let mut entries = Entries::new();
-        let mut counts = Counts::default();
-        walk(
-            source,
-            target,
-            vec![u32::from(b'.')],
-            &fs::fstat(source)?,
-            &mut entries,
-            &mut counts,
-            0,
-        )?;
-        let manifest = manifest::encode(entries);
-        Ok(Inventory { manifest, counts })
-    }
-
-    fn bundle_inventory(bundle: &OwnedFd, target: Option<&OwnedFd>) -> io::Result<Inventory> {
-        let before = fs::fstat(bundle)?;
-        let mut children = names(bundle)?;
-        children.sort_unstable();
-        if children != [MANIFEST, WORKSPACE] {
-            return Err(io::Error::other(
-                "backup must contain workspace/ and manifest.json",
-            ));
-        }
-        let workspace = directory(bundle, WORKSPACE)?;
-        let info = stat_at(bundle, MANIFEST)?;
-        if fs::fstat(&workspace)?.st_dev != before.st_dev
-            || info.st_dev != before.st_dev
-            || info.st_nlink != 1
-            || FileType::from_raw_mode(info.st_mode) != FileType::RegularFile
-            || mode(&info).intersects(Mode::SUID | Mode::SGID)
-        {
-            return Err(io::Error::other("unsafe workspace or manifest in backup"));
-        }
-        let manifest = inventory(&workspace, target)?;
-        let file = read_file(bundle, OsStr::new(MANIFEST), &info)?;
-        let mut bytes = Vec::new();
-        (&file)
-            .take(manifest.manifest.len() as u64 + 1)
-            .read_to_end(&mut bytes)?;
-        manifest::verify(&bytes, &manifest.manifest)?;
-        unchanged(&info, file, MANIFEST)?;
-        unchanged(&before, bundle, ".")?;
-        Ok(manifest)
-    }
 
     fn prepare(source: &OwnedFd, result: &OwnedFd, restore: bool) -> io::Result<Option<Mode>> {
         let workspace = if restore {
@@ -261,11 +87,11 @@ mod offline {
         };
         let tree = workspace.as_ref().unwrap_or(result);
         let manifest = if restore {
-            bundle_inventory(source, Some(tree))?
+            inventory::bundle(source, Some(tree))?
         } else {
-            inventory(source, Some(tree))?
+            inventory::workspace(source, Some(tree))?
         };
-        if manifest != inventory(tree, None)? {
+        if manifest != inventory::workspace(tree, None)? {
             return Err(io::Error::other("staged workspace differs from the input"));
         }
         if !restore {
@@ -393,7 +219,7 @@ mod offline {
             Command::Inspect(source) => {
                 let source = absolute(&source)?;
                 let (bundle, _) = open_path(&source)?;
-                let verified = bundle_inventory(&bundle, None)?;
+                let verified = inventory::bundle(&bundle, None)?;
                 println!(
                     "{}",
                     serde_json::json!({
@@ -435,7 +261,8 @@ mod offline {
                                 "original and backup directories overlap",
                             ));
                         }
-                        if bundle_inventory(&bundle, None)? != inventory(&input, None)? {
+                        if inventory::bundle(&bundle, None)? != inventory::workspace(&input, None)?
+                        {
                             return Err(io::Error::other(
                                 "original workspace differs from the backup",
                             ));

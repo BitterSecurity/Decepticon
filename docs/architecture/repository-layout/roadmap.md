@@ -17,6 +17,7 @@ crates/
       cli.rs                     operands and display
       offline/
         filesystem.rs            descriptor-relative access and metadata
+        inventory.rs             tree traversal, byte hashes and bundle verification
         manifest.rs              V1 archive encoding
     quantum_checkpoint_backup/
       main.rs                    backup, inspection and restore
