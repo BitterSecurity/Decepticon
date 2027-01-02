@@ -31,6 +31,7 @@ dated version section and add a comparison link.
 - Merged requiring a verified CycloneDX SBOM asset for each image and candidate version ([PR #2433](https://github.com/BitterSecurity/Decepticon/pull/2433)).
 - Changelog sync review for TUI patch updates ([PR #2432](https://github.com/BitterSecurity/Decepticon/pull/2432)).
 - Merged updating React and React DOM to 19.2.9 and fixing TUI cursor positions around spacing vowel signs with string-width 8.2.2 ([PR #2431](https://github.com/BitterSecurity/Decepticon/pull/2431)).
+- Proposed a live check of how OpenShell handles sandbox requests, and the design for runtime-observed HTTP evidence that depends on it ([PR #2467](https://github.com/BitterSecurity/Decepticon/pull/2467)).
 - Changelog sync review for LiteLLM input checks ([PR #2430](https://github.com/BitterSecurity/Decepticon/pull/2430)).
 - Merged rejecting ambiguous LiteLLM maps before updating catalog prices or replacing the review report ([PR #2429](https://github.com/BitterSecurity/Decepticon/pull/2429)).
 - Changelog sync review for CLI history lookup ([PR #2428](https://github.com/BitterSecurity/Decepticon/pull/2428)).
