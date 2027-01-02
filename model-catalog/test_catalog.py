@@ -27,6 +27,13 @@ from pydantic import ValidationError
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_generator_preserves_catalog_and_overlay_imports() -> None:
+    import schema
+
+    assert Catalog is schema.Catalog
+    assert Overlay is schema.Overlay
+
+
 def test_legacy_overlay_omits_cli_exclusions() -> None:
     # v2.2.2 stored only path and groups in this section.
     cli = {"path": "example", "groups": {}}
