@@ -14,60 +14,6 @@ REPO_ROOT = Path(__file__).parents[5]
 INSTALL_SCRIPT = REPO_ROOT / "scripts" / "install.sh"
 
 
-def test_stable_resolver_reads_release_payload_from_curl(tmp_path: Path) -> None:
-    script_without_main = INSTALL_SCRIPT.read_text(encoding="utf-8").rsplit('\nmain "$@"', 1)[0]
-    releases = [
-        {
-            "tag_name": "v1.2.3",
-            "published_at": "2020-01-01T00:00:00Z",
-            "draft": False,
-            "prerelease": False,
-        },
-        {
-            "tag_name": "v9.0.0",
-            "published_at": "2999-01-01T00:00:00Z",
-            "draft": False,
-            "prerelease": False,
-        },
-        {
-            "tag_name": "v8.0.0",
-            "published_at": "2020-01-01T00:00:00Z",
-            "draft": True,
-            "prerelease": False,
-        },
-        {
-            "tag_name": "v7.0.0-rc.1",
-            "published_at": "2020-01-01T00:00:00Z",
-            "draft": False,
-            "prerelease": True,
-        },
-    ]
-    harness = tmp_path / "resolve-stable.sh"
-    harness.write_text(
-        f"""{script_without_main}
-curl() {{
-    printf '%s' "$RELEASES_JSON"
-}}
-resolve_stable_soaked
-""",
-        encoding="utf-8",
-    )
-    env = os.environ | {
-        "DECEPTICON_STABLE_SOAK_DAYS": "7",
-        "RELEASES_JSON": json.dumps(releases),
-    }
-
-    completed = subprocess.run(
-        ["bash", str(harness)],
-        check=True,
-        capture_output=True,
-        env=env,
-        text=True,
-    )
-
-    assert completed.stdout.strip() == "1.2.3"
-
-
 def run_installer_function(
     tmp_path: Path, commands: str, overrides: dict[str, str]
 ) -> subprocess.CompletedProcess[str]:
@@ -80,33 +26,40 @@ def run_installer_function(
     )
 
 
+MOCK_RELEASE_CURL = r"""
+curl() {
+    local arg url=""
+    for arg in "$@"; do case "$arg" in https://*) url="$arg" ;; esac; done
+    case "$url" in
+        */stable-approval.json) printf '%s' "$POLICY_JSON" ;;
+        */releases/tags/v1.2.3) printf '%s' "$STABLE_RELEASE_JSON" ;;
+        */releases/latest) printf '%s' '{"tag_name":"v1.2.4"}' ;;
+        *) return 22 ;;
+    esac
+}
+"""
+
+
+def stable_fixtures(**overrides: str) -> dict[str, str]:
+    return {
+        "POLICY_JSON": json.dumps({"status": "hold", "version": "1.2.3", "evidence": None}),
+        "STABLE_RELEASE_JSON": json.dumps(
+            {"tag_name": "v1.2.3", "draft": False, "prerelease": False}
+        ),
+    } | overrides
+
+
 @pytest.mark.parametrize("channel", ["stable", "latest", "", "  ", "garbage"])
-def test_resolver_follows_repository_redirects(tmp_path: Path, channel: str) -> None:
+def test_resolver_uses_reviewed_stable_or_latest(tmp_path: Path, channel: str) -> None:
     completed = run_installer_function(
         tmp_path,
-        r"""
-curl() {
-    local follow=false arg url=""
-    for arg in "$@"; do
-        case "$arg" in
-            --location|-*L*) follow=true ;;
-            https://*) url="$arg" ;;
-        esac
-    done
-    if [[ "$follow" == false ]]; then
-        printf '%s' '{"message":"Moved Permanently","url":"https://api.github.com/repositories/123/releases"}'
-    elif [[ "$url" == *releases/latest ]]; then
-        printf '%s' '{"tag_name":"v1.2.4"}'
-    else
-        printf '%s' '[{"tag_name":"v1.2.3","published_at":"2020-01-01T00:00:00Z","draft":false,"prerelease":false}]'
-    fi
-}
+        MOCK_RELEASE_CURL
+        + r"""
 resolve_version
 printf '%s\n' "$DECEPTICON_VERSION" "$RAW_BASE"
 """,
-        {"CHANNEL": channel},
+        stable_fixtures(CHANNEL=channel),
     )
-
     assert completed.returncode == 0, completed.stderr
     version = "1.2.3" if channel == "stable" else "1.2.4"
     assert completed.stdout.splitlines()[-2:] == [
@@ -122,11 +75,10 @@ def test_explicit_version_pins_configs_without_api_lookup(tmp_path: Path, versio
         """
 curl() { echo "Unexpected API lookup" >&2; exit 99; }
 resolve_version
-printf '%s\\n' "$DECEPTICON_VERSION" "$RAW_BASE"
+printf '%s\n' "$DECEPTICON_VERSION" "$RAW_BASE"
 """,
         {"VERSION": version},
     )
-
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.splitlines() == [
         "1.2.3",
@@ -138,49 +90,41 @@ def test_unresolved_version_hint_sets_environment_for_bash(tmp_path: Path) -> No
     completed = run_installer_function(
         tmp_path,
         """
-# Use a supported architecture without consulting the host.
 uname() { if [[ "$1" == -m ]]; then echo x86_64; else echo Linux; fi; }
 DECEPTICON_VERSION=stable
 create_launcher "$TEST_BIN"
 """,
         {"TEST_BIN": str(tmp_path / "bin")},
     )
-
     assert completed.returncode == 1
     assert "curl -fsSL https://decepticon.red/install | VERSION=1.2.3 bash" in completed.stderr
 
 
-@pytest.mark.parametrize("stable_lookup", ["no_python", "api_error"])
-def test_stable_lookup_failure_preserves_latest_fallback(
-    tmp_path: Path, stable_lookup: str
-) -> None:
+@pytest.mark.parametrize("lookup", ["no_python", "api_error", "invalid_policy", "draft"])
+def test_stable_lookup_fails_closed(tmp_path: Path, lookup: str) -> None:
+    fixtures = stable_fixtures(LOOKUP=lookup)
+    if lookup == "invalid_policy":
+        fixtures["POLICY_JSON"] = json.dumps({"status": "hold", "version": None})
+    if lookup == "draft":
+        fixtures["STABLE_RELEASE_JSON"] = json.dumps({"tag_name": "v1.2.3", "draft": True})
+    if lookup == "api_error":
+        fixtures["STABLE_RELEASE_JSON"] = "{}"
     completed = run_installer_function(
         tmp_path,
         r"""
 command() {
-    if [[ "$LOOKUP" == no_python && "$*" == '-v python3' ]]; then
-        return 1
-    fi
+    if [[ "$LOOKUP" == no_python && "$*" == '-v python3' ]]; then return 1; fi
     builtin command "$@"
 }
-curl() {
-    if [[ "$*" == *releases/latest ]]; then
-        printf '%s' '{"tag_name":"v1.2.4"}'
-    else
-        printf '%s' '{"message":"API rate limit exceeded"}'
-    fi
-}
+"""
+        + MOCK_RELEASE_CURL
+        + r"""
 resolve_version
-printf '%s\n' "$DECEPTICON_VERSION" "$RAW_BASE"
 """,
-        {"LOOKUP": stable_lookup},
+        fixtures,
     )
-
-    assert completed.returncode == 0, completed.stderr
-    assert completed.stdout.splitlines()[-2:] == [
-        "1.2.4",
-        "https://raw.githubusercontent.com/BitterSecurity/Decepticon/v1.2.4",
-    ]
+    assert completed.returncode != 0
+    assert "1.2.4" not in completed.stdout
 
 
 # ── Signature verification (Sigstore bundle over manifest) ───────────────

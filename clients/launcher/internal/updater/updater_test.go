@@ -140,87 +140,85 @@ func TestFetchRelease_LatestUsesReleasesLatestEndpoint(t *testing.T) {
 	}
 }
 
-func TestFetchRelease_StableSoaksByPublishedAt(t *testing.T) {
-	// stable = newest FINAL release that has baked for the soak window.
+func TestFetchRelease_StableUsesReviewedVersionEvenOnHold(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/releases/latest" {
-			t.Errorf("stable channel must list /releases, not /releases/latest")
+		switch r.URL.Path {
+		case "/decision":
+			json.NewEncoder(w).Encode(stableDecision{Status: "hold", Version: "2.2.2"})
+		case "/releases/tags/v2.2.2":
+			json.NewEncoder(w).Encode(Release{TagName: "v2.2.2"})
+		default:
+			t.Errorf("unexpected stable request: %s", r.URL.Path)
 		}
-		json.NewEncoder(w).Encode([]Release{
-			{TagName: "v1.3.0", PublishedAt: "2026-06-10T00:00:00Z"},                        // 2d old — too fresh
-			{TagName: "v1.2.0", PublishedAt: "2026-06-01T00:00:00Z"},                        // 11d old — soaked, newest soaked
-			{TagName: "v1.1.0", PublishedAt: "2026-05-01T00:00:00Z"},                        // soaked but lower
-			{TagName: "v1.4.0-rc.1", Prerelease: true, PublishedAt: "2026-05-01T00:00:00Z"}, // prerelease — excluded
-			{TagName: "v2.0.0", Draft: true, PublishedAt: "2026-01-01T00:00:00Z"},           // draft — excluded
-		})
 	}))
 	defer srv.Close()
 	defer withAPIBaseURL(srv.URL)()
-	defer withSoakClock(time.Date(2026, 6, 12, 0, 0, 0, 0, time.UTC), 7*24*time.Hour)()
-
+	defer withStableDecisionURL(srv.URL + "/decision")()
 	rel, err := FetchRelease(ChannelStable)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if rel.TagName != "v1.2.0" {
-		t.Errorf("stable TagName = %q, want v1.2.0 (newest final older than 7d)", rel.TagName)
+	if err != nil || rel.TagName != "v2.2.2" {
+		t.Fatalf("stable release = %+v, %v", rel, err)
 	}
 }
 
-func TestFetchRelease_StableFallsBackToLatestWhenNoneSoaked(t *testing.T) {
-	// Every release is younger than the soak window (brand-new project) —
-	// stable must still resolve, by falling back to the newest final.
-	hits := map[string]int{}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		hits[r.URL.Path]++
-		if r.URL.Path == "/releases/latest" {
-			json.NewEncoder(w).Encode(Release{TagName: "v1.3.0"})
-			return
+func TestFetchRelease_StableFailsClosed(t *testing.T) {
+	for _, decision := range []stableDecision{
+		{Status: "hold"}, {Status: "approved", Version: "../3.0.0"},
+		{Status: "unknown", Version: "2.2.2"},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			json.NewEncoder(w).Encode(decision)
+		}))
+		restore := withStableDecisionURL(srv.URL)
+		_, err := FetchRelease(ChannelStable)
+		restore()
+		srv.Close()
+		if err == nil {
+			t.Errorf("decision %+v should fail", decision)
 		}
-		json.NewEncoder(w).Encode([]Release{
-			{TagName: "v1.3.0", PublishedAt: "2026-06-11T00:00:00Z"}, // 1d old
-		})
+	}
+}
+
+func TestFetchRelease_StableApprovalRequiresFinalAndSoak(t *testing.T) {
+	decision := stableDecision{
+		Status: "approved", Version: "3.0.0",
+		Evidence: "https://github.com/BitterSecurity/Decepticon/actions/runs/123",
+	}
+	release := Release{TagName: "v3.0.0", PublishedAt: time.Now().Add(-6 * 24 * time.Hour).UTC().Format(time.RFC3339)}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/decision":
+			json.NewEncoder(w).Encode(decision)
+		case "/releases/tags/v3.0.0":
+			json.NewEncoder(w).Encode(release)
+		default:
+			t.Errorf("unexpected stable request: %s", r.URL.Path)
+		}
 	}))
 	defer srv.Close()
 	defer withAPIBaseURL(srv.URL)()
-	defer withSoakClock(time.Date(2026, 6, 12, 0, 0, 0, 0, time.UTC), 7*24*time.Hour)()
-
-	rel, err := FetchRelease(ChannelStable)
-	if err != nil {
-		t.Fatal(err)
+	defer withStableDecisionURL(srv.URL + "/decision")()
+	if _, err := FetchRelease(ChannelStable); err == nil {
+		t.Fatal("fresh approved release was selected")
 	}
-	if rel.TagName != "v1.3.0" {
-		t.Errorf("fallback TagName = %q, want v1.3.0", rel.TagName)
+	release.PublishedAt = time.Now().Add(-8 * 24 * time.Hour).UTC().Format(time.RFC3339)
+	release.Prerelease = true
+	if _, err := FetchRelease(ChannelStable); err == nil {
+		t.Fatal("prerelease was selected")
 	}
-	if hits["/releases/latest"] == 0 {
-		t.Errorf("expected a fallback to /releases/latest")
+	release.Prerelease = false
+	if got, err := FetchRelease(ChannelStable); err != nil || got.TagName != "v3.0.0" {
+		t.Fatalf("soaked final = %+v, %v", got, err)
+	}
+	decision.Evidence = "https://example.org/issue/123"
+	if _, err := FetchRelease(ChannelStable); err == nil {
+		t.Fatal("unreviewed evidence was accepted")
 	}
 }
 
-func TestPickSoakedStable(t *testing.T) {
-	now := time.Date(2026, 6, 12, 0, 0, 0, 0, time.UTC)
-	soak := 7 * 24 * time.Hour
-	got := pickSoakedStable([]Release{
-		{TagName: "v1.3.0", PublishedAt: "2026-06-10T00:00:00Z"}, // 2d — too fresh
-		{TagName: "v1.2.0", PublishedAt: "2026-06-01T00:00:00Z"}, // 11d — soaked, highest
-		{TagName: "v1.1.0", PublishedAt: "2026-05-01T00:00:00Z"}, // soaked, lower
-		{TagName: "v1.4.0-rc.1", Prerelease: true, PublishedAt: "2026-04-01T00:00:00Z"},
-		{TagName: "v2.0.0", Draft: true, PublishedAt: "2026-04-01T00:00:00Z"},
-		{TagName: "", PublishedAt: "2026-04-01T00:00:00Z"},
-	}, now, soak)
-	if got == nil || got.TagName != "v1.2.0" {
-		t.Fatalf("pickSoakedStable = %+v, want v1.2.0", got)
-	}
-	// None soaked → nil (caller falls back).
-	none := pickSoakedStable([]Release{
-		{TagName: "v1.3.0", PublishedAt: "2026-06-11T00:00:00Z"},
-	}, now, soak)
-	if none != nil {
-		t.Errorf("pickSoakedStable(all fresh) = %+v, want nil", none)
-	}
-	if pickSoakedStable(nil, now, soak) != nil {
-		t.Errorf("pickSoakedStable(nil) should be nil")
-	}
+func withStableDecisionURL(url string) func() {
+	old := StableDecisionURL
+	StableDecisionURL = url
+	return func() { StableDecisionURL = old }
 }
 
 // withAPIBaseURL points the updater at a test server and returns a
@@ -229,15 +227,6 @@ func withAPIBaseURL(url string) func() {
 	old := APIBaseURL
 	APIBaseURL = url
 	return func() { APIBaseURL = old }
-}
-
-// withSoakClock pins the updater's "now" and soak window for deterministic
-// stable-channel soak math; returns a restore func.
-func withSoakClock(now time.Time, soak time.Duration) func() {
-	oldNow, oldSoak := nowFn, stableSoak
-	nowFn = func() time.Time { return now }
-	stableSoak = soak
-	return func() { nowFn, stableSoak = oldNow, oldSoak }
 }
 
 func TestPromptIfUpdateAvailable_SkipsDevBuilds(t *testing.T) {

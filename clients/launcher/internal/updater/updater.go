@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -45,14 +46,10 @@ var APIBaseURL = "https://api.github.com/repos/" + Repo
 // wslHostIPFn pattern used in cmd/start.go.
 var executableFn = os.Executable
 
-// Channel selects which releases the updater tracks. The model mirrors
-// Claude Code's update channels: both are FINAL-only (pre-releases are
-// never auto-selected); the difference is a bake/soak delay, not
-// pre-release inclusion.
+// Channel selects which final release the updater tracks.
 //
-//   - ChannelStable: the newest FINAL release that has baked on
-//     the latest channel for at least the soak window (default ~1 week) —
-//     a delayed, more-vetted promotion. Maps to GHCR ":stable".
+//   - ChannelStable: the version selected by the reviewed stable decision
+//     on protected main. It is pinned independently of release age.
 //   - ChannelLatest (default): the newest FINAL release, immediately (GitHub
 //     "latest", which excludes pre-releases). Maps to GHCR ":latest".
 //
@@ -64,25 +61,17 @@ const (
 	ChannelLatest Channel = "latest"
 )
 
-// nowFn is injectable so tests can pin "now" for stable soak math.
-var nowFn = time.Now
+// StableDecisionURL points to the same protected decision consumed by the
+// GHCR promotion workflow. Tests override it with an httptest server.
+var StableDecisionURL = "https://raw.githubusercontent.com/" + Repo + "/main/.github/stable-approval.json"
 
-// stableSoak is how long a final release must bake on the latest channel
-// before the stable channel adopts it (Claude-Code-style ~1 week).
-// Override with DECEPTICON_STABLE_SOAK_DAYS. A var so tests can pin it.
-var stableSoak = resolveStableSoak()
+var finalVersionPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
+var stableEvidencePattern = regexp.MustCompile(`^https://github\.com/BitterSecurity/Decepticon/(pull|issues|actions/runs)/[1-9][0-9]*$`)
 
-func resolveStableSoak() time.Duration {
-	const def = 7 * 24 * time.Hour
-	raw := strings.TrimSpace(os.Getenv("DECEPTICON_STABLE_SOAK_DAYS"))
-	if raw == "" {
-		return def
-	}
-	var days float64
-	if _, err := fmt.Sscanf(raw, "%f", &days); err != nil || days < 0 {
-		return def
-	}
-	return time.Duration(days * 24 * float64(time.Hour))
+type stableDecision struct {
+	Status   string `json:"status"`
+	Version  string `json:"version"`
+	Evidence string `json:"evidence"`
 }
 
 // ResolveChannel normalizes a raw "DECEPTICON_CHANNEL" value. Empty or
@@ -115,12 +104,11 @@ type Asset struct {
 //
 //   - latest: the newest FINAL release, immediately (GitHub
 //     /releases/latest, which excludes pre-releases and drafts).
-//   - stable: the newest FINAL release that has baked for at least the
-//     soak window. Falls back to the newest final when nothing has soaked
-//     yet, so stable always resolves to something installable.
+//   - stable: the exact final release selected by the protected stable
+//     decision. An unavailable or invalid decision fails closed.
 func FetchRelease(ch Channel) (*Release, error) {
 	if ch == ChannelStable {
-		return fetchSoakedStable()
+		return fetchStableRelease()
 	}
 	return fetchLatestFinal()
 }
@@ -150,62 +138,55 @@ func fetchLatestFinal() (*Release, error) {
 	return &release, nil
 }
 
-// fetchSoakedStable lists releases and returns the newest FINAL one that
-// has baked for at least the soak window. Falls back to the newest final
-// when nothing has soaked yet (e.g. a brand-new project).
-func fetchSoakedStable() (*Release, error) {
-	releases, err := listReleases()
-	if err != nil {
-		return nil, err
-	}
-	if r := pickSoakedStable(releases, nowFn(), stableSoak); r != nil {
-		return r, nil
-	}
-	return fetchLatestFinal()
-}
-
-func listReleases() ([]Release, error) {
+// fetchStableRelease uses the same reviewed version as GHCR promotion. A hold
+// freezes that version; it never silently selects a newer GitHub release.
+func fetchStableRelease() (*Release, error) {
 	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Get(APIBaseURL + "/releases?per_page=30")
+	resp, err := client.Get(StableDecisionURL)
 	if err != nil {
-		return nil, fmt.Errorf("fetch releases: %w", err)
+		return nil, fmt.Errorf("fetch stable decision: %w", err)
 	}
 	defer resp.Body.Close()
-
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("GitHub API returned %d", resp.StatusCode)
+		return nil, fmt.Errorf("stable decision returned %d", resp.StatusCode)
 	}
-
-	var releases []Release
-	if err := json.NewDecoder(resp.Body).Decode(&releases); err != nil {
-		return nil, fmt.Errorf("decode releases: %w", err)
+	var decision stableDecision
+	decoder := json.NewDecoder(resp.Body)
+	if err := decoder.Decode(&decision); err != nil {
+		return nil, fmt.Errorf("decode stable decision: %w", err)
 	}
-	return releases, nil
-}
-
-// pickSoakedStable returns the highest-precedence FINAL (non-draft, non-
-// prerelease) release published at least `soak` before `now`, or nil when
-// none qualify.
-func pickSoakedStable(releases []Release, now time.Time, soak time.Duration) *Release {
-	cutoff := now.Add(-soak)
-	var best *Release
-	for i := range releases {
-		r := &releases[i]
-		if r.Draft || r.Prerelease || r.TagName == "" {
-			continue
-		}
-		pub, err := time.Parse(time.RFC3339, r.PublishedAt)
-		if err != nil || pub.After(cutoff) {
-			continue // unparseable timestamp, or not yet soaked
-		}
-		if best == nil || compareSemver(
-			strings.TrimPrefix(best.TagName, "v"),
-			strings.TrimPrefix(r.TagName, "v"),
-		) < 0 {
-			best = r
+	var extra any
+	if err := decoder.Decode(&extra); err != io.EOF {
+		return nil, fmt.Errorf("stable decision has trailing data")
+	}
+	if (decision.Status != "hold" && decision.Status != "approved") || !finalVersionPattern.MatchString(decision.Version) {
+		return nil, fmt.Errorf("invalid stable decision")
+	}
+	if decision.Status == "approved" && !stableEvidencePattern.MatchString(decision.Evidence) {
+		return nil, fmt.Errorf("invalid stable qualification evidence")
+	}
+	resp, err = client.Get(APIBaseURL + "/releases/tags/v" + decision.Version)
+	if err != nil {
+		return nil, fmt.Errorf("fetch stable release: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("stable release returned %d", resp.StatusCode)
+	}
+	var release Release
+	if err := json.NewDecoder(resp.Body).Decode(&release); err != nil {
+		return nil, fmt.Errorf("decode stable release: %w", err)
+	}
+	if release.TagName != "v"+decision.Version || release.Draft || release.Prerelease {
+		return nil, fmt.Errorf("stable decision does not name a final release")
+	}
+	if decision.Status == "approved" {
+		published, err := time.Parse(time.RFC3339, release.PublishedAt)
+		if err != nil || time.Since(published) < 7*24*time.Hour {
+			return nil, fmt.Errorf("approved stable release has not completed the seven-day soak")
 		}
 	}
-	return best
+	return &release, nil
 }
 
 // CompareVersions returns true if latest > current using numeric semver comparison.

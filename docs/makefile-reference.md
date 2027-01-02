@@ -84,17 +84,26 @@ CLI tests are part of `make quality-cli`. To run them in isolation: `npm run tes
 
 ---
 
-## Versioning (no manual step)
+## Versioning
 
-There is no `make sync-version` or pre-tag commit. Source-tree version fields carry a `"0.0.0"` sentinel in `pyproject.toml`, and `clients/tui/package.json`. The release workflow stamps the real tag into the images at Docker build time via `--build-arg VERSION=<tag>`. The Go launcher is similarly stamped via GoReleaser ldflags.
+There is no `make sync-version` target. Development version fields in Python,
+TUI, Rust and Compose must agree with the current release base; see the
+post-release source sync in [RELEASE.md](../RELEASE.md). The release workflow
+stamps the tag into images at Docker build time via `--build-arg VERSION=<tag>`.
+The Go launcher is stamped via GoReleaser ldflags.
 
 Release channel policy (see [update-channels.md](./update-channels.md) for the user-facing view):
 
 - `vX.Y.Z` Git tags are the source of truth for releases.
 - GHCR version tags (`X.Y.Z`) are immutable release artifacts and should be used by installed deployments.
-- Two moving channel tags (Claude-Code-style soak model — both **final-only**):
+- Two moving channel tags (both **final-only**):
   - GHCR `latest` → moved to the newest **final** release **immediately**, by the `publish-release` job (after all version-tagged images exist and the GitHub release is undrafted).
-  - GHCR `stable` → moved to the newest final release **baked ≥ the soak window** (default 7 days), by the **scheduled** `promote-stable.yml` workflow — *not* on release. An explicit opt-in; the `${DECEPTICON_VERSION:-latest}` compose fallback uses the newest final release.
+  - GHCR `stable` → moved only to the exact final version named in the protected
+    [stable decision](../.github/stable-approval.json), after review and a
+    minimum seven-day soak. The scheduled and decision-change
+    `promote-stable.yml` workflow leaves the tag unchanged while approval is on
+    hold. Stable is opt-in; the `${DECEPTICON_VERSION:-latest}` Compose fallback
+    uses the newest final release.
 - Pre-releases use SemVer suffixes such as `v1.1.0-rc.1`, stay marked as GitHub pre-releases, and move **neither** channel tag (the channels never auto-select them).
 - Bug fixes ship as new patch releases. Do not rebuild or rewrite an existing version tag.
 

@@ -3,6 +3,8 @@ package cmd
 import (
 	"fmt"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -24,6 +26,28 @@ import (
 const onboardOllamaProbeBudget = 3 * time.Second
 
 var resetFlag bool
+
+const installChannelMarker = ".install-channel"
+
+// The installer records the selected channel before .env exists. Carry it
+// into the first onboarding write, and preserve an existing choice on reset.
+func onboardingChannel(existing map[string]string, home string) (string, error) {
+	if raw := strings.TrimSpace(existing["DECEPTICON_CHANNEL"]); raw != "" {
+		return raw, nil
+	}
+	data, err := os.ReadFile(filepath.Join(home, installChannelMarker))
+	if os.IsNotExist(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("read install channel: %w", err)
+	}
+	channel := strings.TrimSpace(string(data))
+	if channel != "stable" && channel != "latest" {
+		return "", fmt.Errorf("invalid install channel marker")
+	}
+	return channel, nil
+}
 
 var onboardCmd = &cobra.Command{
 	Use:   "onboard",
@@ -1252,8 +1276,18 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 	if problem := config.ProfileCoverageProblem(values, ""); problem != "" {
 		return fmt.Errorf("refusing to write .env: %s", problem)
 	}
+	channel, err := onboardingChannel(existingEnv, config.DecepticonHome())
+	if err != nil {
+		return err
+	}
+	if channel != "" {
+		values["DECEPTICON_CHANNEL"] = channel
+	}
 	if err := config.WriteEnvFromEmbed(config.EnvPath(), values); err != nil {
 		return fmt.Errorf("write .env: %w", err)
+	}
+	if err := os.Remove(filepath.Join(config.DecepticonHome(), installChannelMarker)); err != nil && !os.IsNotExist(err) {
+		ui.Warning("Could not remove install channel marker: " + err.Error())
 	}
 
 	// Record the telemetry policy as acknowledged: this fresh install just

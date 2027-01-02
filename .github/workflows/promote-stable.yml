@@ -1,12 +1,11 @@
-# Moves the GHCR :stable channel tag to the newest FINAL release that has
-# "baked" on the latest channel for at least the soak window (Claude-Code-
-# style soak model — see docs/update-channels.md). The release
-# publication workflow moves :latest after approval; :stable lags by the soak.
-#
-# A reviewed approval on main is required independently of the soak window.
+# Mirrors the reviewed stable decision on protected main to GHCR after the
+# selected final release has completed the soak window. See docs/update-channels.md.
 name: Promote stable channel
 
 on:
+  push:
+    branches: [main]
+    paths: ['.github/stable-approval.json']
   schedule:
     - cron: "17 6 * * *" # daily ~06:17 UTC
   workflow_dispatch:
@@ -29,57 +28,53 @@ concurrency:
 
 jobs:
   promote-stable:
-    name: Promote :stable to the newest soaked final
+    name: Mirror reviewed stable version to GHCR
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read # gh api reads the release list; no checkout in this job
       packages: write # retag :stable in GHCR
     steps:
-      - name: Resolve newest soaked final release
+      - name: Resolve reviewed final release after soak
         id: resolve
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SOAK_DAYS_INPUT: ${{ github.event.inputs.soak_days || '7' }}
         run: |
           set -euo pipefail
-          # SOAK_DAYS_INPUT is operator-supplied on workflow_dispatch, so it
-          # must be validated before it reaches an arithmetic context.
-          # Command substitution executes inside $(( )) via array-subscript
-          # evaluation — `SOAK_DAYS=$'PATH[$(cmd)]'` runs cmd, and `set -euo
-          # pipefail` does not stop it because the command runs before the
-          # arithmetic error. Digits only, no sign, no expression.
           if [[ ! "${SOAK_DAYS_INPUT}" =~ ^[0-9]{1,8}$ ]]; then
             echo "::error::soak_days must be a whole number of days (up to eight digits)."
             exit 1
           fi
-          # Floor at 7. Lengthening the soak is a safe direction; shortening
-          # it would let one dispatch promote an insufficiently soaked image.
           soak_days=$((10#$SOAK_DAYS_INPUT))
           if (( soak_days < 7 )); then
             echo "::notice::soak_days=${soak_days} is below the 7-day floor; using 7."
             soak_days=7
           fi
-          soak_seconds=$(( soak_days * 86400 ))
-          # Newest FINAL (non-draft, non-prerelease) release whose
-          # published_at is at least the soak window in the past, by SemVer.
-          version=$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=30" --jq "
-            [ .[]
-              | select(.draft == false and .prerelease == false)
-              | select((now - (.published_at | fromdateiso8601)) >= ${soak_seconds})
-              | .tag_name | ltrimstr(\"v\")
-            ]
-            | sort_by(split(\".\") | map(tonumber? // 0))
-            | last // \"\"
-          ")
-          if [[ -z "${version}" ]]; then
-            echo "No final release has soaked >= ${soak_days}d yet — nothing to promote."
-            echo "promote=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "Soaked stable target: ${version}"
-            echo "promote=true" >> "$GITHUB_OUTPUT"
-            echo "version=${version}" >> "$GITHUB_OUTPUT"
+          policy=$(gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/.github/stable-approval.json?ref=main")
+          status=$(jq -er '.status | strings' <<<"$policy")
+          if [[ "$status" == hold ]]; then
+            echo 'Reviewed stable decision is on hold; keeping existing GHCR tags.'
+            echo 'promote=false' >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          [[ "$status" == approved ]] || { echo 'Invalid stable decision status.' >&2; exit 1; }
+          version=$(jq -er '.version | strings' <<<"$policy")
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || {
+            echo 'Invalid approved stable version.' >&2; exit 1;
+          }
+          release=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$version")
+          if ! jq -e --arg tag "v$version" --argjson seconds "$((soak_days * 86400))" '
+            .tag_name == $tag and .draft == false and .prerelease == false and
+            ((now - (.published_at | fromdateiso8601)) >= $seconds)
+          ' <<<"$release" >/dev/null; then
+            echo "Reviewed v$version has not completed the soak window."
+            echo 'promote=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "promote=true" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Require reviewed stable approval
         id: approval
@@ -134,6 +129,11 @@ jobs:
             decepticon-rea
             decepticon-openshell-gateway
           )
+          # Check every source before moving any channel tag. A partial image
+          # publication must not leave stable pointing at mixed versions.
+          for img in "${images[@]}"; do
+            docker buildx imagetools inspect "ghcr.io/bittersecurity/${img}:${VERSION}" >/dev/null
+          done
           for img in "${images[@]}"; do
             src="ghcr.io/bittersecurity/${img}:${VERSION}"
             dst="ghcr.io/bittersecurity/${img}:stable"
