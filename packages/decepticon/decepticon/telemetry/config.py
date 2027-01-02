@@ -112,7 +112,7 @@ def persisted_mode(env: dict[str, str] | None = None) -> TelemetryMode | None:
     e = env if env is not None else dict(os.environ)
     try:
         raw = _mode_file(e).read_text(encoding="utf-8")
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return None
     return parse_mode(raw)
 

@@ -69,3 +69,44 @@ fn offline_consent() {
         }
     }
 }
+
+#[test]
+fn invalid_utf8_is_not_saved_consent() {
+    let home = tempfile::tempdir().unwrap();
+    let directory = home.path().join("telemetry");
+    fs::create_dir(&directory).unwrap();
+    let mode = directory.join("mode");
+    fs::write(&mode, b"basic\xff").unwrap();
+    let mut env = HashMap::from([
+        (
+            "DECEPTICON_HOME".to_owned(),
+            home.path().to_str().unwrap().to_owned(),
+        ),
+        (
+            "DECEPTICON_TELEMETRY_ENDPOINT".to_owned(),
+            "https://example.invalid".to_owned(),
+        ),
+    ]);
+
+    let disabled = resolve_config(&env);
+    assert_eq!(disabled.mode, TelemetryMode::Off);
+    assert!(!disabled.enabled());
+    assert_eq!(disabled.install_id, uuid::Uuid::nil().to_string());
+    assert!(disabled.finding_key_secret.is_none());
+    assert_eq!(fs::read_dir(&directory).unwrap().count(), 1);
+    assert_eq!(fs::read(&mode).unwrap(), b"basic\xff");
+
+    // Explicit consent still takes precedence. Withdrawing it preserves local files.
+    env.insert("DECEPTICON_TELEMETRY".into(), "basic".into());
+    assert!(resolve_config(&env).enabled());
+    let identity_files =
+        || ["install_id", "finding_key_secret"].map(|name| fs::read(directory.join(name)).unwrap());
+    let before = identity_files();
+    env.insert("DO_NOT_TRACK".into(), "1".into());
+    let disabled = resolve_config(&env);
+    assert!(!disabled.enabled());
+    assert_eq!(disabled.install_id, uuid::Uuid::nil().to_string());
+    assert!(disabled.finding_key_secret.is_none());
+    assert_eq!(identity_files(), before);
+    assert_eq!(fs::read(mode).unwrap(), b"basic\xff");
+}
