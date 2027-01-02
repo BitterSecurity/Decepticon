@@ -41,6 +41,13 @@ service names or public API. It is an interim source ownership stage under
 | `docker compose -f docker-compose.yml -f config/compose/watch.yml config --quiet` with synthetic required values | Passed |
 | `git diff --check` | Passed |
 
+The three source links in the current [data ownership ADR](../adr/0027-assign-conversation-data-ownership.md)
+and the current package-map links in the historical system map resolve after
+the move. The old path remains in dated audit and verification records as
+revision-specific evidence. The historical system map now points readers to
+the current package map and data ownership decision without rewriting its
+grounding-revision table.
+
 The local Python environment could not collect the package plugin parity,
 HITL or workspace tool tests because `pydantic_settings` and
 `langchain_core` are absent. The local `/usr/bin/go` is not the Go language

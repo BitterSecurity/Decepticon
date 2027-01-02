@@ -42,15 +42,15 @@ OSS can consume it. Record a gap explicitly until those checks pass.
 A source directory move alone cannot retire an existing data store.
 
 The 2027-01-02 source audit found distinct identities in the current product.
-[WorkStore](../../runtime/quantum-agent/src/work_store.rs) creates a `work-UUID`
+[WorkStore](../../crates/agent/src/work_store.rs) creates a `work-UUID`
 `WorkId` and keeps local drafts, intake, approvals and run records in SQLite.
-Its [quantum run](../../runtime/quantum-agent/src/work_store/quantum_run.rs)
+Its [quantum run](../../crates/agent/src/work_store/quantum_run.rs)
 stores a separately created `checkpoint_thread_id` for the checkpoint saver.
 That value is not an API Thread metadata record merely because both use a UUID.
 Retiring WorkStore requires a reviewed mapping for each record type, a read-back
 under the intended authority and preservation of unmatched originals.
 
-The current [OSS authentication adapter](../../runtime/quantum-agent/src/api_auth.rs)
+The current [OSS authentication adapter](../../crates/agent/src/api_auth.rs)
 maps the shared installation token to one `decepticon-operator` identity. It
 does not prove isolation between two accounts. The pinned Quantum Agent
 revision `5df85b17` also lacks a Thread ETag and conditional `If-Match` edit.
