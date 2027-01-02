@@ -132,6 +132,7 @@ benchmark/cybergym/
 .entire/
 .omx/
 .env.bak.*
+.dev-version-sync-*/
 benchmark/results/XBEN-*-24/run-loop*.log
 
 # Git worktrees

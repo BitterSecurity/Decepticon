@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import runpy
 import shutil
 import subprocess
 import sys
@@ -148,3 +150,132 @@ def test_stale_work_graph_inventory_is_not_silently_repaired(checkout: Path) -> 
     result = run(checkout, "--write")
     assert result.returncode == 2 and "stale digest" in result.stderr
     assert snapshot(checkout) == before
+
+
+def test_write_error_restores_all_original_files(
+    checkout: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module = runpy.run_path(str(ROOT / SCRIPT))
+    pending = module["changes"](checkout)
+    before = snapshot(checkout)
+    fail_at = list(pending)[2]
+    real_replace = os.replace
+    failed = False
+
+    def fail_once(source: os.PathLike[str], destination: os.PathLike[str]) -> None:
+        nonlocal failed
+        if destination == fail_at and not failed:
+            failed = True
+            raise OSError("simulated write error")
+        real_replace(source, destination)
+
+    monkeypatch.setattr(os, "replace", fail_once)
+    with pytest.raises(OSError, match="simulated write error"):
+        module["write_changes"](checkout, pending)
+    assert failed
+    assert snapshot(checkout) == before
+    assert not list(checkout.glob(".dev-version-sync-*"))
+
+
+def test_unfinished_transaction_requires_inspection(checkout: Path) -> None:
+    (checkout / ".dev-version-sync-interrupted").mkdir()
+    before = snapshot(checkout)
+    result = run(checkout, "--write")
+    assert result.returncode == 2
+    assert "unfinished" in result.stderr
+    assert snapshot(checkout) == before
+
+
+def test_external_edit_during_write_is_preserved(
+    checkout: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module = runpy.run_path(str(ROOT / SCRIPT))
+    pending = module["changes"](checkout)
+    before = snapshot(checkout)
+    edited = list(pending)[2]
+    first = next(iter(pending))
+    real_replace = os.replace
+    edited_once = False
+
+    def edit_after_first_replace(source: os.PathLike[str], destination: os.PathLike[str]) -> None:
+        nonlocal edited_once
+        real_replace(source, destination)
+        if destination == first and not edited_once:
+            edited_once = True
+            edited.write_bytes(edited.read_bytes() + b"\n# concurrent edit\n")
+
+    monkeypatch.setattr(os, "replace", edit_after_first_replace)
+    with pytest.raises(OSError, match="source changed during version sync"):
+        module["write_changes"](checkout, pending)
+    after = snapshot(checkout)
+    assert after[edited] == before[edited] + b"\n# concurrent edit\n"
+    assert {path: value for path, value in after.items() if path != edited} == {
+        path: value for path, value in before.items() if path != edited
+    }
+
+
+def test_cleanup_error_reports_applied_state(
+    checkout: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    module = runpy.run_path(str(ROOT / SCRIPT))
+    pending = module["changes"](checkout)
+
+    def fail_cleanup(path: Path) -> None:
+        raise OSError(f"cannot remove {path}")
+
+    monkeypatch.setattr(shutil, "rmtree", fail_cleanup)
+    module["write_changes"](checkout, pending)
+    assert module["changes"](checkout) == {}
+    assert "version sync applied" in capsys.readouterr().err
+
+
+def test_external_edit_before_backup_is_preserved(
+    checkout: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module = runpy.run_path(str(ROOT / SCRIPT))
+    pending = module["changes"](checkout)
+    before = snapshot(checkout)
+    edited = list(pending)[2]
+    original_copy = shutil.copy2
+    changed = False
+
+    def edit_before_backup(source: Path, destination: Path) -> Path:
+        nonlocal changed
+        if not changed:
+            changed = True
+            edited.write_bytes(edited.read_bytes() + b"\n# concurrent edit\n")
+        return original_copy(source, destination)
+
+    monkeypatch.setattr(shutil, "copy2", edit_before_backup)
+    with pytest.raises(OSError, match="changed while version sync replacements were staged"):
+        module["write_changes"](checkout, pending)
+    after = snapshot(checkout)
+    assert after[edited] == before[edited] + b"\n# concurrent edit\n"
+    assert {path: value for path, value in after.items() if path != edited} == {
+        path: value for path, value in before.items() if path != edited
+    }
+
+
+def test_external_edit_after_replace_retains_recovery_copy(
+    checkout: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module = runpy.run_path(str(ROOT / SCRIPT))
+    pending = module["changes"](checkout)
+    first, second = list(pending)[:2]
+    original = first.read_bytes()
+    real_replace = os.replace
+
+    def edit_then_fail(source: os.PathLike[str], destination: os.PathLike[str]) -> None:
+        if destination == second:
+            raise OSError("simulated later failure")
+        real_replace(source, destination)
+        if destination == first:
+            first.write_bytes(first.read_bytes() + b"\n# concurrent edit\n")
+
+    monkeypatch.setattr(os, "replace", edit_then_fail)
+    with pytest.raises(OSError, match="rollback incomplete"):
+        module["write_changes"](checkout, pending)
+    assert first.read_bytes() == pending[first].encode("utf-8") + b"\n# concurrent edit\n"
+    transactions = list(checkout.glob(".dev-version-sync-*"))
+    assert len(transactions) == 1
+    assert (transactions[0] / "previous" / first.relative_to(checkout)).read_bytes() == original

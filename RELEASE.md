@@ -37,7 +37,7 @@ must pass the same gates; a preview is not permission to skip verification.
 
 The root `VERSION` file records the latest published final version and is the
 dev-version base: source fields carry `<base>.dev0` (Python) or `<base>-dev`
-(Rust, CLI and desktop), so unstamped builds report e.g. `3.0.0-dev`, never a
+(Rust and terminal UI), so unstamped builds report e.g. `3.0.0-dev`, never a
 bare `0.0.0`. The git tag supplies the exact build-time version for releases
 and stamps over the dev fields; do not make unrelated version-bump commits.
 After a final release is published, open one sync PR. Update `VERSION`, then
@@ -47,6 +47,9 @@ source field and the raw Cargo inventory digests (the
 readiness report flags a stale base). The three PyPI packages
 (`decepticon-core`, `decepticon`, `decepticon-sdk`) ship in lockstep with the OSS
 launcher and versioned images; sibling dependency pins are stamped by CI.
+The updater stages every file before replacing any of them and restores prior
+files after a handled write error. If the process is interrupted, inspect the
+`.dev-version-sync-*` directory's `previous/` files before retrying.
 The Rust Work graph contract validates raw Cargo file digests but normalizes
 the local package version when computing its compatibility revision. A
 metadata-only post-release sync must retain its base graph pin. Changes to

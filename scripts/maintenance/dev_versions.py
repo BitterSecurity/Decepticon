@@ -8,8 +8,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
+import shutil
+import stat
 import sys
+import tempfile
 import tomllib
 from pathlib import Path
 
@@ -136,19 +140,93 @@ def changes(root: Path) -> dict[Path, str]:
     return pending
 
 
+def write_changes(root: Path, pending: dict[Path, str]) -> None:
+    """Stage all replacements and rollback completed renames on a write error.
+
+    A hard interruption can leave the transaction directory behind. Its
+    ``previous`` tree contains the original bytes for manual recovery.
+    """
+    if not pending:
+        return
+    if changes(root) != pending:
+        raise OSError("source files changed since the version sync was planned")
+    transaction = Path(tempfile.mkdtemp(prefix=".dev-version-sync-", dir=root))
+    replaced: list[Path] = []
+    preserve = False
+    completed = False
+    try:
+        for path, content in pending.items():
+            if path.is_symlink() or not path.is_file():
+                raise OSError(f"{path}: expected a regular file")
+            relative = path.relative_to(root)
+            original = transaction / "previous" / relative
+            candidate = transaction / "next" / relative
+            original.parent.mkdir(parents=True, exist_ok=True)
+            candidate.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, original)
+            candidate.write_bytes(content.encode("utf-8"))
+            candidate.chmod(stat.S_IMODE(path.stat().st_mode))
+        if changes(root) != pending:
+            raise OSError("source files changed while version sync replacements were staged")
+        for path in pending:
+            original = transaction / "previous" / path.relative_to(root)
+            if path.read_bytes() != original.read_bytes():
+                raise OSError(f"{path}: source changed during version sync")
+            os.replace(transaction / "next" / path.relative_to(root), path)
+            replaced.append(path)
+        completed = True
+    except OSError as error:
+        failed: list[str] = []
+        for path in reversed(replaced):
+            try:
+                if path.read_bytes() != pending[path].encode("utf-8"):
+                    failed.append(f"{path}: changed after replacement")
+                    continue
+                os.replace(transaction / "previous" / path.relative_to(root), path)
+            except OSError as rollback_error:
+                failed.append(f"{path}: {rollback_error}")
+        if failed:
+            preserve = True
+            raise OSError(
+                f"version sync failed ({error}); rollback incomplete; "
+                f"original files retained in {transaction}: {'; '.join(failed)}"
+            ) from error
+        raise
+    finally:
+        if not preserve:
+            try:
+                shutil.rmtree(transaction)
+            except OSError as cleanup_error:
+                state = "applied" if completed else "not fully applied"
+                print(
+                    f"warning: version sync {state}; inspect leftover {transaction}: {cleanup_error}",
+                    file=sys.stderr,
+                )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true", help="apply the listed metadata changes")
     args = parser.parse_args()
+    if args.write and any(ROOT.glob(".dev-version-sync-*")):
+        print(
+            "error: inspect the unfinished .dev-version-sync-* transaction before retrying",
+            file=sys.stderr,
+        )
+        return 2
     try:
         pending = changes(ROOT)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"error: cannot check development metadata: {exc}", file=sys.stderr)
         return 2
-    for path, text in pending.items():
+    if args.write:
+        try:
+            write_changes(ROOT, pending)
+        except (OSError, ValueError) as exc:
+            print(f"error: cannot write development metadata: {exc}", file=sys.stderr)
+            return 2
+    for path in pending:
         print(path.relative_to(ROOT))
-        if args.write:
-            path.write_bytes(text.encode("utf-8"))
     return int(bool(pending) and not args.write)
 
 
