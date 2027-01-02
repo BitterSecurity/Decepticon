@@ -36,12 +36,21 @@ confers authorization.
 
 ## Selection, purposes and immutable pins
 
-The trusted caller selects a registered execution `workflow_id` and optional
+The trusted caller may select a registered execution `workflow_id` and optional
 `workflow_version` in LangGraph `config.configurable`. The built-in execution
 catalogs are `red-team`, `bug-bounty`, `pentest` and `vulnerability-research`;
-`red-team` is the runtime default. Additional server-owned catalog roots use
-`DECEPTICON_WORKFLOW_DIR`. A chat message, retrieved document or arbitrary path
-must never become a trusted selector.
+new v3 Rust execution conversations have no selected workflow. Additional
+server-owned catalog roots use `DECEPTICON_WORKFLOW_DIR`. A chat message,
+retrieved document or arbitrary path must never become a trusted selector.
+
+Without a selected workflow, the orchestrator can answer questions and perform
+authorized work through the existing scope, approval, OPPLAN and tool gates.
+Workflow stage, role and evidence constraints apply when a workflow is selected;
+an absent workflow does not grant authority. A protected checkpoint pin takes
+precedence when resuming a conversation; older unbound OPPLAN checkpoints retain
+their policy-only compatibility pin. New unselected checkpoints record that
+state so a later OPPLAN does not look like a legacy checkpoint. Explicit Plan
+entry keeps its planning workflow default.
 
 The runtime resolves the catalog, validates its frontmatter and DAG, and stores
 its complete source, ID, version and SHA-256 in protected `workflow_snapshot`

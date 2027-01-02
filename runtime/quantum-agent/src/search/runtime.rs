@@ -579,7 +579,9 @@ fn eligible_workflow(
             serde_json::from_value(Value::Object(config.cloned().unwrap_or_default()))
                 .map_err(|error| search_error(format!("invalid workflow selection: {error}")))?;
         let catalog = WorkflowCatalog::bundled().map_err(search_error)?;
-        let workflow_id = selection.workflow_id.as_deref().unwrap_or("red-team");
+        let Some(workflow_id) = selection.workflow_id.as_deref() else {
+            return Ok(false);
+        };
         Cow::Owned(
             catalog
                 .resolve(workflow_id, selection.workflow_version.as_deref())
@@ -601,10 +603,6 @@ pub(crate) fn session_update(
     if policy.is_some_and(|version| !version.is_null() && !explicit_policy) {
         return Ok(None);
     }
-    if !explicit_policy && !eligible_workflow(state, config, pinned)? {
-        return Ok(None);
-    }
-
     let messages_in_state = state
         .get("messages")
         .and_then(Value::as_array)
@@ -626,6 +624,10 @@ pub(crate) fn session_update(
         .unwrap_or("");
     let autohunt = target_value && !matches!(target_type, "" | "direct_scope");
     let explicit_search = explicit_policy || run_id.is_some() || autohunt;
+    let resumed_search = state.get("search_state").is_some_and(truthy);
+    if !explicit_search && !resumed_search && !eligible_workflow(state, config, pinned)? {
+        return Ok(None);
+    }
     let turn_active = explicit_search
         || (!new_operator_turn
             && (state
@@ -965,7 +967,17 @@ pub(crate) mod unfinished_close {
 
     pub(crate) async fn from_graph(graph: Graph, thread: &str, input: Value) -> Value {
         let graph = Arc::new(graph);
-        checkpoint(&graph, &Saver::memory(), thread, input, RunOpts::default()).await
+        checkpoint(
+            &graph,
+            &Saver::memory(),
+            thread,
+            input,
+            RunOpts {
+                context: Some(json!({"workflow_id":"red-team"})),
+                ..Default::default()
+            },
+        )
+        .await
     }
 }
 

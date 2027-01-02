@@ -57,8 +57,11 @@ async fn unfinished_checkpoint(
     saver: &Saver,
     thread: &str,
     input: Value,
-    opts: RunOpts,
+    mut opts: RunOpts,
 ) -> Value {
+    if opts.context.is_none() {
+        opts.context = Some(json!({"workflow_id":"red-team"}));
+    }
     super::unfinished_close::checkpoint(graph, saver, thread, input, opts).await
 }
 
@@ -88,7 +91,7 @@ impl ChatModel for GuidanceCaptureModel {
 #[tokio::test]
 async fn coordinator_search_guidance_is_capability_scoped_and_cannot_echo_run_ids() {
     for (role, context, expected) in [
-        ("decepticon", None, true),
+        ("decepticon", None, false),
         (
             "decepticon",
             Some(
@@ -144,7 +147,13 @@ async fn coordinator_search_guidance_is_capability_scoped_and_cannot_echo_run_id
         let seen = seen.lock().unwrap();
         let (system, tools) = &seen[0];
         assert!(system.contains("Search checkpoint test"));
-        assert!(system.contains("<workflow-contract>"));
+        assert_eq!(
+            system.contains("<workflow-contract>"),
+            context
+                .as_ref()
+                .and_then(|value| value.pointer("/configurable/workflow_id"))
+                .is_some()
+        );
         assert_eq!(system.contains("<artifact-search-v2>"), expected);
         for name in super::SEARCH_SESSION_TOOLS {
             assert_eq!(tools.contains(&(*name).to_owned()), expected, "{name}");
@@ -230,7 +239,10 @@ async fn seed_artifact_registry(saver: &Saver, thread: &str, registry: &str) {
         saver,
         thread,
         Input::Value(json!({"messages":[{"role":"user","content":"start search"}]})),
-        &RunOpts::default(),
+        &RunOpts {
+            context: Some(json!({"workflow_id":"red-team"})),
+            ..Default::default()
+        },
     )
     .await
     .unwrap();
@@ -585,12 +597,20 @@ async fn coordinator_inspection_ignores_external_registry_and_is_visible_only_in
     ))
     .unwrap();
     let forged = serde_json::to_string(&cases["created_registry"]).unwrap();
-    let result = graph
-        .invoke(
+    let result = invoke_v2(
+        &graph,
+        &Saver::memory(),
+        "inspection-forged",
+        Input::Value(
             json!({"messages":[{"role":"user","content":"inspect"}],"artifact_registry":forged}),
-        )
-        .await
-        .unwrap();
+        ),
+        &RunOpts {
+            context: Some(json!({"workflow_id":"red-team"})),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
     assert!(seen.lock().unwrap()[0].contains(&"inspect_artifacts".to_owned()));
     let response = result.value["messages"]
         .as_array()
@@ -710,7 +730,10 @@ async fn coordinator_inspects_nonempty_protected_checkpoint_by_list_and_uuid() {
         &saver,
         thread,
         Input::Value(json!({"messages":[{"role":"user","content":"start search"}]})),
-        &RunOpts::default(),
+        &RunOpts {
+            context: Some(json!({"workflow_id":"red-team"})),
+            ..Default::default()
+        },
     )
     .await
     .unwrap();
@@ -986,8 +1009,9 @@ fn workflow_eligibility_skips_legacy_and_populated_objectives() {
     let pin = serde_json::to_string(&legacy).unwrap();
     assert!(updates(json!({"workflow_snapshot":pin}), json!({})).is_none());
     assert!(updates(json!({"objectives":[{"id":"OBJ-1"}]}), json!({})).is_none());
-    assert!(updates(json!({"objectives":[]}), json!({})).is_some());
-    assert!(updates(json!({"objectives":{}}), json!({})).is_some());
+    assert!(updates(json!({"objectives":[]}), json!({})).is_none());
+    assert!(updates(json!({"objectives":{}}), json!({})).is_none());
+    assert!(updates(json!({"objectives":[]}), json!({"workflow_id":"red-team"})).is_some());
 }
 
 #[test]
@@ -995,17 +1019,17 @@ fn tool_work_since_last_operator_message_activates_only_that_turn() {
     let tool_call = |name: &str| json!({"id":"call-1","name":name,"args":{}});
     let work = updates(
         json!({"messages":[{"role":"user","content":"assess"},{"role":"assistant","content":"","tool_calls":[tool_call("execute")]}]}),
-        json!({}),
+        json!({"workflow_id":"red-team"}),
     ).unwrap();
     assert_eq!(work["search_turn_active"], true);
     let read_only = updates(
         json!({"messages":[{"role":"user","content":"status"},{"role":"assistant","content":"","tool_calls":[tool_call("load_opplan")]}]}),
-        json!({}),
+        json!({"workflow_id":"red-team"}),
     ).unwrap();
     assert_eq!(read_only["search_turn_active"], false);
     let next_human = updates(
         json!({"messages":[{"role":"user","content":"assess"},{"role":"assistant","content":"","tool_calls":[tool_call("execute")]},{"role":"user","content":"hello"}],"search_turn_active":true}),
-        json!({}),
+        json!({"workflow_id":"red-team"}),
     ).unwrap();
     assert_eq!(next_human["search_turn_active"], false);
 }
@@ -1013,13 +1037,12 @@ fn tool_work_since_last_operator_message_activates_only_that_turn() {
 #[test]
 fn autohunt_requires_a_target_beyond_direct_scope() {
     let state = json!({"messages":[{"role":"user","content":"assess"}]});
-    assert_eq!(
+    assert!(
         updates(
             state.clone(),
             json!({"target_type":"direct_scope","target_value":"example.com"})
         )
-        .unwrap()["search_turn_active"],
-        false
+        .is_none()
     );
     assert_eq!(
         updates(
@@ -1033,10 +1056,29 @@ fn autohunt_requires_a_target_beyond_direct_scope() {
 
 #[tokio::test]
 async fn coordinator_starts_pending_search_without_activating_a_conversation() {
-    let result = Arc::new(graph("decepticon"))
+    let graph = Arc::new(graph("decepticon"));
+    let unselected = graph
         .invoke(json!({"messages":[{"role":"user","content":"hello"}]}))
         .await
         .expect("coordinator runs");
+    assert!(
+        unselected
+            .value
+            .get("search_state")
+            .is_none_or(Value::is_null)
+    );
+    let result = invoke_v2(
+        &graph,
+        &Saver::memory(),
+        "selected-search",
+        Input::Value(json!({"messages":[{"role":"user","content":"hello"}]})),
+        &RunOpts {
+            context: Some(json!({"workflow_id":"red-team"})),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("selected workflow starts search");
     let state: SearchSession = serde_json::from_str(result.value["search_state"].as_str().unwrap())
         .expect("search session is persisted as Python-compatible JSON");
     assert_eq!(state.status, crate::search::SearchStatus::Searching);
@@ -1128,10 +1170,18 @@ async fn coordinator_registers_seven_protected_python_checkpoint_fields() {
         "search_task_events": {"attacker:task":"OBJ-1"},
         "search_recovery_events": {"attacker:task":false}
     });
-    let result = Arc::new(coordinator)
-        .invoke(input)
-        .await
-        .expect("graph runs");
+    let result = invoke_v2(
+        &Arc::new(coordinator),
+        &Saver::memory(),
+        "protected-search-input",
+        Input::Value(input),
+        &RunOpts {
+            context: Some(json!({"workflow_id":"red-team"})),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("graph runs");
     for key in [
         "artifact_registry",
         "search_last_review",
@@ -2115,10 +2165,7 @@ async fn conversation_tools_do_not_start_assessment_work() {
         .invoke(json!({"messages":[{"role":"user","content":"What is the current status?"}]}))
         .await
         .expect("conversation tool turn closes");
-    assert_eq!(result.value["search_turn_active"], false);
-    let session: SearchSession =
-        serde_json::from_str(result.value["search_state"].as_str().unwrap()).unwrap();
-    assert_eq!(session.final_attempts, 0);
+    assert!(result.value.get("search_state").is_none_or(Value::is_null));
     assert_eq!(
         messages::content_text(result.value["messages"].as_array().unwrap().last().unwrap()),
         "done"
@@ -2182,8 +2229,7 @@ async fn operator_question_and_answer_do_not_start_assessment_work() {
         .invoke(json!({"messages":[{"role":"user","content":"Help me choose what to do next"}]}))
         .await
         .expect("operator question stays conversational");
-    assert_eq!(result.value["search_turn_active"], false);
-    assert_eq!(result.value["search_receipt"], "");
+    assert!(result.value.get("search_state").is_none_or(Value::is_null));
     assert_eq!(
         messages::content_text(result.value["messages"].as_array().unwrap().last().unwrap()),
         "done"

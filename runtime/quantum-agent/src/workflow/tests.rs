@@ -72,8 +72,33 @@ fn rejects_tampered_snapshot_and_selection_conflicts() {
             Some(&pin),
             Purpose::Execution
         )
+        .unwrap()
         .unwrap(),
         snapshot
+    );
+}
+
+#[test]
+fn unselected_workflow_has_no_pin() {
+    let catalog = WorkflowCatalog::bundled().unwrap();
+    assert!(
+        resolve_workflow(
+            &catalog,
+            &WorkflowSelection::default(),
+            None,
+            Purpose::Execution
+        )
+        .unwrap()
+        .is_none()
+    );
+    let fallback = WorkflowSelection {
+        workflow_default_id: Some("red-team".into()),
+        ..Default::default()
+    };
+    assert!(
+        resolve_workflow(&catalog, &fallback, None, Purpose::Execution)
+            .unwrap()
+            .is_none()
     );
 }
 
@@ -99,7 +124,9 @@ fn pin_keeps_checkpoint_content_when_catalog_changes() {
         ..WorkflowSelection::default()
     };
     assert_eq!(
-        resolve_workflow(&empty, &selection, Some(&pin), Purpose::Execution).unwrap(),
+        resolve_workflow(&empty, &selection, Some(&pin), Purpose::Execution)
+            .unwrap()
+            .unwrap(),
         original
     );
     assert!(resolve_workflow(&empty, &selection, None, Purpose::Execution).is_err());

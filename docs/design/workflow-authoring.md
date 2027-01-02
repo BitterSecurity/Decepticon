@@ -11,11 +11,13 @@ permission or bypasses tool enforcement.
 ## Catalog and selection
 
 Builtins live in `packages/decepticon/decepticon/workflows/catalog/<id>/WORKFLOW.md`:
-`red-team` (default), `bug-bounty`, `pentest`, and `vulnerability-research`.
+`red-team`, `bug-bounty`, `pentest`, and `vulnerability-research`.
 Operators can register another catalog root with `DECEPTICON_WORKFLOW_DIR`.
 Callers select a registered ID through `config.configurable.workflow_id` and may
 pin `workflow_version`. Do not pass a caller-supplied file path as a workflow ID.
 Duplicate ID/version registrations, unknown IDs, and ambiguous versions fail.
+The v3 Rust runtime leaves new execution conversations unselected when no ID is
+provided. The v2 Python runtime retains its legacy default.
 
 The middleware records the complete content, ID, version and SHA-256 as a
 checkpoint snapshot. Resumes retain that content even when a catalog file changes;
