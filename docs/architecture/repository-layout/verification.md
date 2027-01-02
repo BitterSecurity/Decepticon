@@ -19,6 +19,15 @@ Record the base commit and the exact proposed revision. Check pending changes to
 | Version display | Check an unstamped package, an explicit release, a development version and a standalone client. Check [source parity](../../../tests/test_dev_version_sources.py) separately. |
 | External compatibility | Record the tested consumer release and format version, the evidence and the scope of support. Treat untested combinations as unknown. |
 
+## Offline export compatibility
+
+Use the [workspace V1 example](../../../contracts/backup/README.md) as a fixed
+reference when checking the two current writers. Equality between the two
+writers alone would miss a change shared by both. Check a released reader
+in isolation and record its source revision. The v3.0.0 Python reader and
+the current Python reader may be identical. Count distinct implementations
+separately from the number of releases tested.
+
 ## Local settings compatibility
 
 The [Go reader](../../../clients/launcher/internal/config/environment.go) returns

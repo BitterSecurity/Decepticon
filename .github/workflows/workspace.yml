@@ -6,6 +6,9 @@ on:
       - '**/Cargo.toml'
       - '**/Cargo.lock'
       - 'crates/**'
+      - 'contracts/backup/**'
+      - 'scripts/workspace_backup.py'
+      - 'tests/ci/verify_workspace_backup_rust.py'
       - 'tests/qualification/test_workspace.py'
       - '.github/workflows/workspace.yml'
 
@@ -27,3 +30,9 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo test --locked --workspace --all-targets
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Check the offline workspace V1 example with both readers
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target
+        run: |
+          cargo build --locked --bin workspace_backup
+          python3 -B tests/ci/verify_workspace_backup_rust.py -v RustBackupTests.test_v1_manifest_matches_the_released_example
