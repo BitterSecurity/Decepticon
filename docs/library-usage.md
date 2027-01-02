@@ -1,32 +1,36 @@
-# Decepticon as a Library
+# Decepticon Python library
 
-For agents, skills, business workflows and client adapters, start with the
-[current extension contract](design/extension-contract.md).
+This guide describes the published Python `decepticon`, `decepticon-core` and
+`decepticon-sdk` packages for a host that imports `decepticon` agent factories
+and the core/SDK plugin contracts. For agents, skills, business workflows and
+client adapters, start with the [extension contract](design/extension-contract.md).
 
-Decepticon is built on top of `langchain` / `langgraph` / `deepagents`
-and follows the same composition idiom: opinionated middleware + tools
-+ prompts you can either consume pre-built or compose into something
-of your own. This document covers the three usage paths and the
-override surface plugin authors have access to.
+These Python factories use `langchain`, `langgraph` and `deepagents` and
+compose middleware, tools and prompts. The v3 Docker product runs the Rust
+Quantum server. Its image includes the Markdown skill tree, but does not
+install the Python SDK or discover Python plugin entry points. A Python
+package installation in another host does not register a plugin in that Rust
+server. See the [external interface evidence](architecture/repository-layout/external-interfaces.md)
+before relying on a different client or server version.
 
-If you only run Decepticon via the bundled Docker stack and never
-touch the Python code, none of this applies — keep using `curl | bash`
-and the CLI launcher. This document is for commercial / research
-integrators building on top of the agent code.
+If you use the bundled Docker stack, use the installer, launcher and TUI
+documentation for that product. The examples below apply to a Python host
+that imports the published packages.
 
 ---
 
 ## Three usage paths
 
-### 1. Pre-built agents (OSS default)
+### 1. Pre-built Python agents
 
 The 16 agent factories ship preconfigured. Module-level `graph`
-constants are what LangGraph Platform picks up from `langgraph.json`.
+constants are used by Python LangGraph hosts configured with
+`langgraph.json`; the v3 Rust product does not load that file.
 
 ```python
 from decepticon.agents.standard.recon import create_recon_agent, graph
 
-agent = create_recon_agent()  # default OSS configuration
+agent = create_recon_agent()  # Python package defaults
 # `graph` is the same thing, built once at import time.
 ```
 
@@ -193,11 +197,11 @@ Three plugin-orchestrator escape hatches converge here:
 
 ## Declarative plugin overrides (`PluginBundle`)
 
-Plugin authors who pip-install on top of an existing Decepticon Docker
-image (rather than composing a service from scratch) ship a
-`PluginBundle` under the `decepticon.bundles` entry-point group.
-Factories discover and apply it automatically — no factory kwargs
-needed.
+Plugin authors who install a package into a Python host that imports
+Decepticon's agent factories can ship a `PluginBundle` under the
+`decepticon.bundles` entry-point group. Those Python factories discover
+and apply it automatically, without factory kwargs. This entry-point
+mechanism does not add a graph or tool to the Rust product server.
 
 ```python
 # vendor_pkg/bundles.py
@@ -231,15 +235,15 @@ VENDOR_BUNDLE = PluginBundle(
 vendor = "vendor_pkg.bundles:VENDOR_BUNDLE"
 ```
 
-Activation also honors the existing `DECEPTICON_PLUGINS` env / config
-allowlist via `bundle="vendor"`. Set
+Activation in the Python host also honors its `DECEPTICON_PLUGINS` env /
+config allowlist via `bundle="vendor"`. Set
 `DECEPTICON_PLUGINS=standard,vendor` to opt in.
 
 ### Adding skills via entry-points
 
 Skill packages (the `/skills/<bundle>/` markdown trees consumed by
 `SkillsMiddleware`) plug in through their own entry-point group so
-plugin authors can layer skills onto OSS without overriding the
+plugin authors can layer skills onto the Python host without overriding the
 SKILLS slot factory.
 
 ```python
@@ -326,13 +330,13 @@ The schema / contract types live in **`decepticon-core`** (the contracts package
 
 ## Common patterns
 
-### Add a single vendor tool to the default agent
+### Add a single vendor tool to a Python agent
 
 ```python
 from decepticon.agents.standard.recon import create_recon_agent
 
 # Easiest: ship a PluginBundle (items=(my_tool,)) under decepticon.bundles
-# and the default factory picks it up automatically.
+# and the Python factory picks it up automatically.
 
 # Or pass explicitly — but you have to include the full tool list:
 from decepticon.agents.standard.recon import _STANDARD_TOOLS
@@ -391,7 +395,9 @@ Released packages follow the stable compatibility policy in
 canonical core/SDK imports, qualify upgrades across public contracts and pin
 compatible package versions. Private factory helpers remain implementation details.
 
-Install from PyPI and pin a compatible range in your `pyproject.toml`:
+Install from PyPI and pin a compatible range in your `pyproject.toml`. The
+following example deliberately selects a 2.x Python host; qualify a 3.x
+Python consumer separately before changing the range:
 
 ```toml
 [project]
@@ -401,7 +407,7 @@ dependencies = [
 ]
 ```
 
-The published wheel bundles the `standard`/`shared`/`plugins` skill trees
+The published Python wheel bundles the `standard`/`shared`/`plugins` skill trees
 as package data; benchmark skills are intentionally excluded. Heavy
 optional dependencies (e.g. `neo4j`) live behind extras to keep the base
 install lean.
