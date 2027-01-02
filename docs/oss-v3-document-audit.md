@@ -1,8 +1,9 @@
 # OSS v3.0.0 document audit
 
 This audit covers every tracked Markdown or text file visible in the public
-repository at the PR head before this report was added. The baseline contains
-**1,094** files. The published v3.0.0 tag resolves to
+repository. The starting tree had **1,096** such files; after removing two
+obsolete guides, **1,094** remained before this report was added. The
+published v3.0.0 tag resolves to
 `d2623425816afd98e1b57d1af7d80e6bf6562627`. Release behavior was checked
 against that tag's Compose, launcher, TUI registry, Quantum operator API, and
 MCP bridge. A source file alone is not proof that a published image behaves as
