@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 from decepticon.telemetry.config import (
     TelemetryMode,
@@ -103,8 +104,9 @@ def test_host_os_falls_back_when_unset_or_invalid(monkeypatch) -> None:
 
 
 def test_unstamped_version_is_latest_release_dev_cohort() -> None:
+    base = (Path(__file__).resolve().parents[5] / "VERSION").read_text(encoding="utf-8").strip()
     for raw in ("", "0.0.0", "dev", "latest"):
-        assert resolve_config({"DECEPTICON_VERSION": raw}).version == "2.2.2-dev"
+        assert resolve_config({"DECEPTICON_VERSION": raw}).version == f"{base}-dev"
     # PEP 440 dev metadata and stamped releases normalize/pass through.
     assert resolve_config({"DECEPTICON_VERSION": "2.2.2.dev0"}).version == "2.2.2-dev"
     assert resolve_config({"DECEPTICON_VERSION": "v2.2.2"}).version == "2.2.2"

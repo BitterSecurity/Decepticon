@@ -3,7 +3,7 @@ name = "decepticon"
 # Dev version (<root VERSION>.dev0). Live source Compose builds the Quantum
 # image from containers/quantum-agent.Dockerfile. After each final release,
 # one sync PR bumps VERSION and these fields (RELEASE.md).
-version = "2.2.2.dev0"
+version = "3.0.0.dev0"
 description = "AI-powered autonomous red team testing framework"
 readme = "README.md"
 license = { text = "Apache-2.0" }

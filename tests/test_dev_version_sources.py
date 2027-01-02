@@ -2,7 +2,7 @@
 
 Root ``VERSION`` records the latest published final release. Every
 unstamped/dev source field must derive from it (``<base>.dev0`` for Python,
-``<base>-dev`` elsewhere) so dev builds report e.g. ``2.2.2-dev`` and never
+``<base>-dev`` elsewhere) so dev builds never report
 a bare ``0.0.0``. After a final release, the post-release sync PR updates
 ``VERSION`` and these fields together; this test fails until they agree.
 Release builds stamp the exact git tag over the dev fields.
@@ -44,12 +44,15 @@ def test_python_source_versions_are_dev_of_latest_final() -> None:
         assert re.search(rf'name = "{name}"\nversion = "{re.escape(PY_DEV)}"', lock), name
 
 
-def test_rust_and_js_source_versions_are_dev_of_latest_final() -> None:
-    manifest = tomllib.loads(_text("runtime/quantum-agent/Cargo.toml"))
-    assert manifest["package"]["version"] == DEV
+def test_tui_versions_are_dev_of_latest_final() -> None:
     assert json.loads(_text("clients/tui/package.json"))["version"] == DEV
     lock = json.loads(_text("package-lock.json"))
     assert lock["packages"]["clients/tui"]["version"] == DEV
+
+
+def test_rust_source_versions_are_dev_of_latest_final() -> None:
+    manifest = tomllib.loads(_text("runtime/quantum-agent/Cargo.toml"))
+    assert manifest["package"]["version"] == DEV
     assert re.search(
         rf'name = "decepticon-quantum-runtime"\nversion = "{re.escape(DEV)}"',
         _text("runtime/quantum-agent/Cargo.lock"),
@@ -63,15 +66,19 @@ def test_tui_reads_dev_base_without_a_pinned_fallback() -> None:
     assert not re.search(r"\b\d+\.\d+\.\d+-dev\b", tui)
 
 
-def test_runtime_fallbacks_and_docker_defaults_match_dev_base() -> None:
+def test_python_fallbacks_match_dev_base() -> None:
     assert f'DEV_VERSION = "{DEV}"' in _text("packages/decepticon/decepticon/telemetry/config.py")
-    assert f'DEV_VERSION: &str = "{DEV}"' in _text("runtime/quantum-agent/src/telemetry/config.rs")
     for path in (
         "packages/decepticon/decepticon/__init__.py",
         "packages/decepticon-core/decepticon_core/__init__.py",
         "packages/decepticon-sdk/decepticon_sdk/__init__.py",
     ):
-        assert f'__version__ = "{DEV}"' in _text(path), path
+        assert f'_DEV_VERSION = "{DEV}"' in _text(path), path
+        assert "__version__ = _DEV_VERSION" in _text(path), path
+
+
+def test_runtime_fallbacks_and_docker_defaults_match_dev_base() -> None:
+    assert f'DEV_VERSION: &str = "{DEV}"' in _text("runtime/quantum-agent/src/telemetry/config.rs")
     assert f"ARG VERSION={DEV}" in _text("containers/cli.Dockerfile")
     assert f"ARG VERSION={DEV}" in _text("containers/quantum-agent.Dockerfile")
     assert f"VERSION: ${{VERSION:-{DEV}}}" in _text("docker-compose.yml")

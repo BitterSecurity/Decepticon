@@ -1,6 +1,6 @@
 {
   "name": "@decepticon/tui",
-  "version": "2.2.2-dev",
+  "version": "3.0.0-dev",
   "description": "Decepticon Ink TUI — terminal interface for LangGraph Platform agents",
   "type": "module",
   "main": "dist/index.js",

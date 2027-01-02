@@ -36,7 +36,7 @@ from pathlib import Path
 _TRUTHY = {"1", "true", "yes", "on"}
 _OS_FAMILIES = frozenset({"linux", "darwin", "windows"})
 _SYS_MAP = {"Linux": "linux", "Darwin": "darwin", "Windows": "windows"}
-DEV_VERSION = "2.2.2-dev"  # <root VERSION>-dev; sync-tested
+DEV_VERSION = "3.0.0-dev"  # <root VERSION>-dev; sync-tested
 _UNSTAMPED_VERSIONS = {"", "0.0.0", "dev", "latest"}
 _DEV0_VERSION = re.compile(r"^(\d+\.\d+\.\d+)\.dev0$")
 
