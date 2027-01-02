@@ -48,9 +48,9 @@ readiness report flags a stale base). The three PyPI packages
 launcher and versioned images; sibling dependency pins are stamped by CI.
 The Rust Work graph contract validates raw Cargo file digests but normalizes
 the local package version when computing its compatibility revision. A
-metadata-only post-release sync must retain the prior graph pin so saved runs
-remain resumable; changes to dependencies or graph behavior still require
-explicit compatibility review.
+metadata-only post-release sync must retain its base graph pin. Changes to
+dependencies or graph behavior can still change the pin and require explicit
+saved-run compatibility review.
 
 From 2.3.0 on, publication also requires the keyless Sigstore bundles
 `checksums.txt.bundle`, `config-checksums.txt.bundle`, and

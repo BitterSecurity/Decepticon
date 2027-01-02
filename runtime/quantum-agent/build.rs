@@ -53,7 +53,7 @@ fn digest(bytes: &[u8]) -> String {
 
 // The local package version is release metadata, not a Work graph contract.
 // Use the v3.0.0 source value as a stable serialization anchor so a dev-version
-// sync does not invalidate stored runs from the published v3.0.0 runtime.
+// sync does not introduce an additional graph revision change.
 const GRAPH_VERSION_ANCHOR: &str = "2.2.2-dev";
 
 fn graph_revision_bytes(path: &str, bytes: &[u8], local_version: &str) -> Vec<u8> {
