@@ -18,6 +18,7 @@ dated version section and add a comparison link.
 ## [Unreleased]
 
 - Proposed documenting public v3.0.0 install QA and measured v2.2.2 versus v3.0.0 image sizes, including the LiteLLM disk expansion on rootless Docker, clarifying the removed web command in READMEs, and correcting the root changelog filename and live references; CPU, memory, and latency comparisons remain pending sufficient Docker storage ([PR #2435](https://github.com/BitterSecurity/Decepticon/pull/2435)).
+- Proposed safer telemetry settings reads that preserve malformed local secrets without panicking ([PR #2463](https://github.com/BitterSecurity/Decepticon/pull/2463)).
 - Changelog sync review for transcript paging and installation identity ([PR #2462](https://github.com/BitterSecurity/Decepticon/pull/2462)).
 - Proposed keeping status and doctor errors on stderr so scripts can parse stdout ([PR #2464](https://github.com/BitterSecurity/Decepticon/pull/2464)).
 - Merged TUI tests that check rendered transcript pages after each interaction ([PR #2459](https://github.com/BitterSecurity/Decepticon/pull/2459)).
