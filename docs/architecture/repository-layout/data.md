@@ -13,6 +13,12 @@ can look up a Thread by ID or search the first 100 candidates by name.
 A page with more results gives a lower bound on the total. A missing match on
 that page cannot establish that a conversation is absent.
 
+The [TUI page checks](../../../clients/tui/src/state/threadPages.ts) validate
+the reported bounds and calculate the next offset without making requests.
+For a full listing, the reader repeats the last row across pages to check
+continuity before filtering. The [shared cases](../../../contracts/history/pages.json)
+record the different expectations for a full list and a first-page lookup.
+
 The [checkpoint reader](../../../clients/tui/src/state/checkpoints.ts) validates
 saved message structure and checks current and parent revision IDs independently.
 It has no network or filesystem dependency. Account authorization and checks

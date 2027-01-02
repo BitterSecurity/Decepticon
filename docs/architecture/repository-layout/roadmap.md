@@ -57,6 +57,7 @@ clients/
       composerStorage.ts         draft encoding and edit conflicts
       draftFiles.ts              private writes and recovery files
       checkpoints.ts             saved message and revision validation
+      threadPages.ts             conversation page bounds and offsets
 contracts/                       shared data examples by subject
 packages/                        Python distribution and compatibility
 migrations/                      conversion programs and historical SQL

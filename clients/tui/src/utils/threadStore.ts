@@ -1,6 +1,7 @@
 import { runtimeWorkspace, acceptsRuntimeWorkspace } from "./runtimeWorkspace.js";
 import { Client, type ThreadState } from "@langchain/langgraph-sdk";
 import { quantumClientConfig } from "./apiAuth.js";
+import { checkPage, invalidPage } from "../state/threadPages.js";
 import { checkStateIdentity, SessionScopeError } from "../state/checkpoints.js";
 
 export { SessionScopeError };
@@ -58,15 +59,6 @@ export function threadMetadata(assistantId: string, title: string, workspacePath
 export async function touchThread(threadId: string): Promise<void> {
   await getClient().threads.update(threadId, { metadata: { lastUsed: new Date().toISOString() } });
 }
-const invalidPage = "Invalid session page. Refresh the session list.";
-
-function pageNumber(headers: Headers, name: string): number | undefined {
-  const raw = headers.get(name);
-  if (raw === null) return undefined;
-  const value = Number(raw);
-  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value)) throw new Error(invalidPage);
-  return value;
-}
 
 export async function listThreads(options: ThreadListOptions = {}): Promise<ThreadEntry[]> {
   const scope = options.scope ?? "current";
@@ -96,16 +88,13 @@ export async function listThreads(options: ThreadListOptions = {}): Promise<Thre
   let boundary: ThreadEntry | undefined;
   for (;;) {
     const page = await searchClient.threads.search({ metadata, sortBy: "updated_at", sortOrder: "desc", limit, offset });
-    if (!Array.isArray(page) || page.length > limit) throw new Error(invalidPage);
-    const end = offset + page.length;
-    const next = pageNumber(headers, "x-pagination-next");
-    const total = pageNumber(headers, "x-pagination-total");
-    // QuantumAgent reports a lower bound (end + 1) while more rows exist.
-    if (next !== undefined && (next !== end || page.length !== limit)) throw new Error(invalidPage);
-    if (next !== undefined) minimumTotal = Math.max(minimumTotal, end + 1);
-    if (total !== undefined && total < Math.max(minimumTotal, end)) throw new Error(invalidPage);
-    minimumTotal = total ?? minimumTotal;
-    if (page.length < limit && end < minimumTotal) throw new Error(invalidPage);
+    if (!Array.isArray(page)) throw new Error(invalidPage);
+    const bounds = checkPage({
+      offset, limit, length: page.length, minimumTotal,
+      next: headers.get("x-pagination-next"),
+      total: headers.get("x-pagination-total"),
+    });
+    minimumTotal = bounds.minimumTotal;
     // A deletion before the offset can skip a session without repeating an
     // ID or contradicting the server's lower-bound total. Read one row twice
     // and validate it before filtering legacy entries or returning a list.
@@ -127,8 +116,8 @@ export async function listThreads(options: ThreadListOptions = {}): Promise<Thre
       boundary = thread;
       if (scope !== "legacy" || thread.legacyMetadata) result.push(thread);
     }
-    if (options.limit !== undefined || page.length < limit || end === total) return result;
-    offset = end - 1;
+    if (options.limit !== undefined || bounds.nextOffset === undefined) return result;
+    offset = bounds.nextOffset;
   }
 }
 export async function loadThreadByIndex(index: number): Promise<ThreadEntry | null> {

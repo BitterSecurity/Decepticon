@@ -12,7 +12,7 @@ it.each(cases)("saved conversation pages: $name", async ({ count, legacy, offset
   const rows = Array.from({ length: count }, (_, index) => ({
     thread_id: String(index),
     updated_at: new Date(Date.UTC(2026, 0, 1) - index * 1000).toISOString(),
-    metadata: { engagement_name: index === count - 1 ? "saved" : "other" },
+    metadata: { title: "Same title", engagement_name: index === count - 1 ? "saved" : "other" },
   }));
   const requests: number[] = [];
   const server = createServer(async (request, response) => {
@@ -41,6 +41,7 @@ it.each(cases)("saved conversation pages: $name", async ({ count, legacy, offset
     const threads = await listThreads({ scope: "all" });
     expect(requests).toEqual(offsets);
     expect(threads.map((thread) => thread.threadId)).toEqual(rows.map((row) => row.thread_id));
+    expect(threads.map(thread => thread.title)).toEqual(rows.map(row => row.metadata.title));
     expect(threads.at(-1)?.engagementName).toBe(count ? "saved" : undefined);
   } finally {
     vi.unstubAllEnvs();
