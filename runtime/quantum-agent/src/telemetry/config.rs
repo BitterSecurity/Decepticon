@@ -11,7 +11,7 @@ use std::path::PathBuf;
 const TRUTHY: &[&str] = &["1", "true", "yes", "on"];
 const NIL_INSTALL_ID: &str = "00000000-0000-0000-0000-000000000000";
 /// `<root VERSION>-dev`; kept in sync by tests/test_dev_version_sources.py.
-pub const DEV_VERSION: &str = "2.2.2-dev";
+pub const DEV_VERSION: &str = "3.0.0-dev";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TelemetryMode {

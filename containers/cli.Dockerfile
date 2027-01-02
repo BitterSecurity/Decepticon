@@ -20,7 +20,7 @@ COPY clients/tui/ clients/tui/
 # version via --build-arg so the shipped package metadata matches the tag.
 # Stamp after the source COPY so it cannot restore the sentinel; keep npm ci
 # independent of VERSION so dependency caching also survives releases.
-ARG VERSION=2.2.2-dev
+ARG VERSION=3.0.0-dev
 RUN sed -i 's/"version": "[^"]*"/"version": "'"$VERSION"'"/' clients/tui/package.json
 
 RUN npm run build --workspace=@decepticon/streaming
