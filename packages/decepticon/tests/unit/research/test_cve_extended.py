@@ -8,14 +8,17 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
+import httpx
 import pytest
 
 from decepticon.tools.research.cve import (
     Exploitability,
+    PackageAdvisories,
     _Cache,
     _parse_epss,
     _parse_nvd,
@@ -24,6 +27,7 @@ from decepticon.tools.research.cve import (
     lookup_cves,
     lookup_package,
 )
+from decepticon.tools.research.tools import cve_by_package
 
 # ── _Cache ───────────────────────────────────────────────────────────────
 
@@ -357,68 +361,92 @@ class TestLookupCves:
 # ── lookup_package ────────────────────────────────────────────────────────
 
 
+def _lookup(handler: Callable[[httpx.Request], httpx.Response]) -> PackageAdvisories:
+    async def _run() -> PackageAdvisories:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await lookup_package("pkg", "1.0.0", "npm", client=client)
+
+    return asyncio.run(_run())
+
+
 class TestLookupPackage:
-    def test_returns_cve_ids_from_osv(self) -> None:
-        osv_response = {
-            "vulns": [
-                {"id": "GHSA-abc-123", "aliases": ["CVE-2024-5001"]},
-                {"id": "CVE-2024-5002"},
-            ]
+    def test_sends_package_query_and_returns_ids_in_source_order(self) -> None:
+        sent: list[Any] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            sent.append(json.loads(request.content))
+            return httpx.Response(
+                200,
+                json={
+                    "vulns": [
+                        {"id": "GHSA-abc-123", "aliases": ["CVE-2024-5001", "OTHER-1"]},
+                        {"id": "CVE-2024-5002"},
+                    ]
+                },
+            )
+
+        result = _lookup(handler)
+        assert sent == [{"version": "1.0.0", "package": {"name": "pkg", "ecosystem": "npm"}}]
+        assert result == PackageAdvisories(ids=["GHSA-abc-123", "CVE-2024-5001", "CVE-2024-5002"])
+        assert result.malicious_ids == []
+
+    def test_no_known_advisory_is_ok(self) -> None:
+        assert _lookup(lambda _: httpx.Response(200, json={})) == PackageAdvisories(status="ok")
+
+    def test_malware_ids_are_separated_and_never_repeated(self) -> None:
+        vulns = [
+            {"id": "GHSA-one", "aliases": ["MAL-2025-1", "CVE-2024-9001"]},
+            {"id": "MAL-2025-1"},
+            {"id": "CVE-2024-9001", "aliases": ["CVE-2024-9001"]},
+        ]
+        result = _lookup(lambda _: httpx.Response(200, json={"vulns": vulns}))
+        assert result.ids == ["GHSA-one", "MAL-2025-1", "CVE-2024-9001"]
+        assert result.malicious_ids == ["MAL-2025-1"]
+
+    def test_partial_answer_is_incomplete(self) -> None:
+        body = {"vulns": [{"id": "GHSA-one"}], "next_page_token": "more"}
+        result = _lookup(lambda _: httpx.Response(200, json=body))
+        assert result.status == "incomplete"
+        assert result.ids == ["GHSA-one"]
+        assert result.error
+
+    @pytest.mark.parametrize(
+        ("response", "error"),
+        [
+            (httpx.Response(503), "OSV replied 503"),
+            (httpx.Response(400, json={"message": "bad ecosystem"}), "OSV replied 400"),
+            (httpx.Response(200, text="not json"), "OSV sent an unreadable response"),
+            (httpx.Response(200, json=[]), "OSV sent an unreadable response"),
+        ],
+    )
+    def test_unusable_answer_is_unavailable_not_clean(
+        self, response: httpx.Response, error: str
+    ) -> None:
+        assert _lookup(lambda _: response) == PackageAdvisories(status="unavailable", error=error)
+
+    def test_network_failure_is_unavailable_not_clean(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            raise httpx.ConnectTimeout("", request=request)
+
+        assert _lookup(handler) == PackageAdvisories(
+            status="unavailable", error="OSV request failed: ConnectTimeout"
+        )
+
+    def test_tool_reports_the_failure(self) -> None:
+        failed = PackageAdvisories(status="unavailable", error="OSV replied 503")
+        with patch(
+            "decepticon.tools.research.cve.lookup_package", new=AsyncMock(return_value=failed)
+        ):
+            output = asyncio.run(cve_by_package.ainvoke({"package": "pkg", "version": "1.0.0"}))
+        assert json.loads(output) == {
+            "package": "pkg",
+            "version": "1.0.0",
+            "ecosystem": "PyPI",
+            "status": "unavailable",
+            "ids": [],
+            "malicious_ids": [],
+            "error": "OSV replied 503",
         }
-
-        async def _run() -> list[str]:
-            with patch(
-                "decepticon.tools.research.cve._fetch_osv", new_callable=AsyncMock
-            ) as mock_osv:
-                mock_osv.return_value = osv_response
-                return await lookup_package("requests", "2.31.0", "PyPI")
-
-        result = asyncio.run(_run())
-        assert "CVE-2024-5001" in result
-        assert "GHSA-abc-123" in result
-        assert "CVE-2024-5002" in result
-
-    def test_empty_response_returns_empty_list(self) -> None:
-        async def _run() -> list[str]:
-            with patch(
-                "decepticon.tools.research.cve._fetch_osv", new_callable=AsyncMock
-            ) as mock_osv:
-                mock_osv.return_value = {}
-                return await lookup_package("no-vulns", "1.0.0", "PyPI")
-
-        result = asyncio.run(_run())
-        assert result == []
-
-    def test_no_duplicate_cve_ids(self) -> None:
-        """If a CVE appears both as vuln id and alias, it should appear once."""
-        osv_response = {
-            "vulns": [
-                {"id": "CVE-2024-9001", "aliases": ["CVE-2024-9001"]},
-            ]
-        }
-
-        async def _run() -> list[str]:
-            with patch(
-                "decepticon.tools.research.cve._fetch_osv", new_callable=AsyncMock
-            ) as mock_osv:
-                mock_osv.return_value = osv_response
-                return await lookup_package("pkg", "1.0.0", "npm")
-
-        result = asyncio.run(_run())
-        assert result.count("CVE-2024-9001") == 1
-
-    def test_osv_network_error_handled_by_fetch_osv(self) -> None:
-        # _fetch_osv catches HTTPError and returns {} — lookup_package then
-        # sees no "vulns" key and returns an empty id list.
-        async def _run() -> list[str]:
-            with patch(
-                "decepticon.tools.research.cve._fetch_osv", new_callable=AsyncMock
-            ) as mock_osv:
-                mock_osv.return_value = {}  # _fetch_osv error-path return value
-                return await lookup_package("pkg", "1.0.0", "npm")
-
-        result = asyncio.run(_run())
-        assert result == []
 
 
 # ── NVD parser edge cases ─────────────────────────────────────────────────

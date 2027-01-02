@@ -16,7 +16,7 @@ use crate::research::kg_compat::{
     live_enrichment_graph,
 };
 use crate::research::lookup::{CveService, host_cve_service};
-use crate::research::package::lookup_package;
+use crate::research::package::{LookupStatus, PackageAdvisories, lookup_package};
 #[cfg(test)]
 use crate::research::package::{PackageService, package_service_at};
 
@@ -43,7 +43,7 @@ trait PackageLookup: Send + Sync {
         package: &'a str,
         version: &'a str,
         ecosystem: &'a str,
-    ) -> Fut<'a, Result<Vec<String>, String>>;
+    ) -> Fut<'a, PackageAdvisories>;
 }
 
 trait CveLookup: Send + Sync {
@@ -63,8 +63,8 @@ impl PackageLookup for LivePackages {
         package: &'a str,
         version: &'a str,
         ecosystem: &'a str,
-    ) -> Fut<'a, Result<Vec<String>, String>> {
-        Box::pin(async move { Ok(lookup_package(package, version, ecosystem).await) })
+    ) -> Fut<'a, PackageAdvisories> {
+        Box::pin(lookup_package(package, version, ecosystem))
     }
 }
 
@@ -75,8 +75,8 @@ impl PackageLookup for BoundPackages {
         package: &'a str,
         version: &'a str,
         ecosystem: &'a str,
-    ) -> Fut<'a, Result<Vec<String>, String>> {
-        Box::pin(async move { Ok(self.0.lookup(package, version, ecosystem).await) })
+    ) -> Fut<'a, PackageAdvisories> {
+        Box::pin(self.0.lookup(package, version, ecosystem))
     }
 }
 
@@ -556,13 +556,31 @@ async fn enrich(
     }
 
     let mut lookups = Vec::new();
+    let mut malicious = Vec::new();
+    let mut unverified = Vec::new();
     for dep in &planned {
-        let ids = runtime
+        let advisories = runtime
             .packages
             .lookup(&dep.name, &dep.version, &dep.ecosystem)
-            .await
-            .map_err(|error| EnrichError::Py("RuntimeError", error))?;
-        let mut cve_ids: Vec<String> = ids
+            .await;
+        let malicious_ids = advisories.malicious_ids();
+        if !malicious_ids.is_empty() {
+            malicious.push(json!({
+                "dependency": format!("{}@{}", dep.name, dep.version),
+                "ecosystem": dep.ecosystem,
+                "ids": malicious_ids,
+            }));
+        }
+        if advisories.status != LookupStatus::Ok {
+            unverified.push(json!({
+                "dependency": format!("{}@{}", dep.name, dep.version),
+                "ecosystem": dep.ecosystem,
+                "status": advisories.status,
+                "error": advisories.error,
+            }));
+        }
+        let mut cve_ids: Vec<String> = advisories
+            .ids
             .into_iter()
             .filter(|id| id.starts_with("CVE-"))
             .collect::<BTreeSet<_>>()
@@ -741,6 +759,8 @@ async fn enrich(
     response.insert("dependencies_scanned".into(), json!(planned.len()));
     response.insert("high_signal_records".into(), json!(added));
     response.insert("results".into(), Value::Array(kept));
+    response.insert("malicious_dependencies".into(), Value::Array(malicious));
+    response.insert("unverified_dependencies".into(), Value::Array(unverified));
     response.insert("stats".into(), stats);
     if let Some(path) = manifest {
         response.insert("manifest_path".into(), json!(path));
@@ -776,7 +796,7 @@ async fn run_tool(args: Map<String, Value>, state: Value, runtime: Runtime) -> R
 pub fn tool() -> ToolRef {
     tool_fn(
         "cve_enrich_dependencies",
-        "Parse a lockfile/manifest and enrich the graph with ranked CVE findings.\n\n    Supported files:\n      - requirements.txt\n      - package-lock.json\n      - go.sum\n      - Cargo.lock\n    ",
+        "Parse a lockfile/manifest and enrich the graph with ranked CVE findings.\n\n    Supported files:\n      - requirements.txt\n      - package-lock.json\n      - go.sum\n      - Cargo.lock\n\n    ``malicious_dependencies`` lists known malware. ``unverified_dependencies``\n    lists packages OSV did not fully answer for; do not report them as clean.\n    ",
         json!({
             "type": "object",
             "properties": {
@@ -832,16 +852,20 @@ mod tests {
             package: &'a str,
             version: &'a str,
             ecosystem: &'a str,
-        ) -> Fut<'a, Result<Vec<String>, String>> {
+        ) -> Fut<'a, PackageAdvisories> {
             Box::pin(async move {
                 self.seen
                     .lock()
                     .unwrap()
                     .push((package.into(), version.into(), ecosystem.into()));
-                if let Some(error) = &self.error {
-                    return Err(error.clone());
+                match &self.error {
+                    Some(error) => PackageAdvisories::unavailable(error.clone()),
+                    None => PackageAdvisories {
+                        status: LookupStatus::Ok,
+                        ids: self.ids.clone(),
+                        error: None,
+                    },
                 }
-                Ok(self.ids.clone())
             })
         }
     }
@@ -1059,6 +1083,8 @@ mod tests {
                 "dependencies_scanned",
                 "high_signal_records",
                 "results",
+                "malicious_dependencies",
+                "unverified_dependencies",
                 "stats",
                 "manifest_path"
             ]
@@ -1310,11 +1336,43 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn lookup_exceptions_raise_and_inventories_stay_unattached() {
+    async fn malware_is_reported_even_without_a_cve() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("requirements.txt");
         fs::write(&path, "flask==2.0.0\n").unwrap();
-        let err = run_enrich(
+        let value = run_enrich(
+            &path,
+            100,
+            7.0,
+            &runtime_with(
+                StubPackages {
+                    ids: vec!["MAL-2025-1".into()],
+                    error: None,
+                    seen: Mutex::new(Vec::new()),
+                },
+                StubCves {
+                    records: vec![],
+                    error: None,
+                    seen: Mutex::new(Vec::new()),
+                },
+                Arc::new(FakeEnrichmentGraph::default()),
+            ),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            value["malicious_dependencies"],
+            json!([{"dependency":"flask@2.0.0","ecosystem":"PyPI","ids":["MAL-2025-1"]}])
+        );
+        assert_eq!(value["unverified_dependencies"], json!([]));
+    }
+
+    #[tokio::test]
+    async fn failed_lookups_are_listed_and_inventories_stay_unattached() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("requirements.txt");
+        fs::write(&path, "flask==2.0.0\nrequests==2.31.0\n").unwrap();
+        let value = run_enrich(
             &path,
             100,
             7.0,
@@ -1333,11 +1391,14 @@ mod tests {
             ),
         )
         .await
-        .unwrap_err();
-        match err {
-            EnrichError::Py("RuntimeError", message) => assert_eq!(message, "osv down"),
-            other => panic!("{other:?}"),
-        }
+        .unwrap();
+        assert_eq!(
+            value["unverified_dependencies"],
+            json!([
+                {"dependency":"flask@2.0.0","ecosystem":"PyPI","status":"unavailable","error":"osv down"},
+                {"dependency":"requests@2.31.0","ecosystem":"PyPI","status":"unavailable","error":"osv down"}
+            ])
+        );
         assert_eq!(crate::research::package::tool().name(), "cve_by_package");
         assert_eq!(
             crate::research::package::enrich_tool().name(),
@@ -1561,6 +1622,7 @@ mod tests {
         let value = run_enrich(&path, 100, 7.0, &runtime).await.unwrap();
         assert_eq!(value["high_signal_records"], 0);
         assert_eq!(value["dependencies_scanned"], 1);
+        assert_eq!(value["unverified_dependencies"][0]["status"], "unavailable");
     }
 
     #[test]

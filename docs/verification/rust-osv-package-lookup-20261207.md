@@ -1,5 +1,9 @@
 # Rust OSV package lookup prerequisite
 
+> Dated record. Both runtimes now return a `status` of `ok`, `incomplete` or
+> `unavailable` with the IDs, and list `MAL-` IDs in `malicious_ids`. A failed
+> or multi-page lookup no longer looks like a clean package.
+
 This change adds a standalone Quantum Harness `cve_by_package` tool for the
 planned `detector` and `exploiter` plugin graphs. No plugin graph registers it
 yet, and the default Compose service remains Python. It does not complete
