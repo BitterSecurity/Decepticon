@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use openshell_sdk::raw::proto::{
     FilesystemPolicy, LandlockPolicy, NetworkAccessPreset, NetworkBinary, NetworkEndpoint,
-    NetworkEnforcementMode, NetworkPolicyRule, ProcessPolicy, SandboxPolicy,
+    NetworkEnforcementMode, NetworkPolicyRule, NetworkTlsMode, ProcessPolicy, SandboxPolicy,
 };
 use serde::Deserialize;
 
@@ -78,10 +78,47 @@ struct EndpointWire {
     ports: Vec<u32>,
     #[serde(default)]
     protocol: String,
+    #[serde(default)]
     enforcement: String,
+    #[serde(default)]
     access: String,
     #[serde(default)]
+    tls: String,
+    #[serde(default)]
     allowed_ips: Vec<String>,
+}
+
+impl EndpointWire {
+    /// Hostnames are inspected so that `Host` must match the approval. Addresses
+    /// pass through unread. No other combination is accepted.
+    fn into_proto(self) -> Result<NetworkEndpoint, String> {
+        if self.ports.iter().any(|port| !(1..=65535).contains(port)) {
+            return Err("Invalid RoE network endpoint port".into());
+        }
+        let settings = (
+            self.protocol.as_str(),
+            self.enforcement.as_str(),
+            self.access.as_str(),
+            self.tls.as_str(),
+        );
+        match (self.host.is_empty(), self.allowed_ips.is_empty(), settings) {
+            (false, true, ("rest", "enforce", "full", "")) => Ok(NetworkEndpoint {
+                host: self.host,
+                ports: self.ports,
+                protocol: self.protocol,
+                enforcement: NetworkEnforcementMode::Enforce as i32,
+                access: NetworkAccessPreset::Full as i32,
+                ..Default::default()
+            }),
+            (true, false, ("", "", "", "skip")) => Ok(NetworkEndpoint {
+                ports: self.ports,
+                allowed_ips: self.allowed_ips,
+                tls: NetworkTlsMode::Skip as i32,
+                ..Default::default()
+            }),
+            _ => Err("Unsupported RoE network endpoint".into()),
+        }
+    }
 }
 
 /// Accept only the fields and enum values emitted by the pinned Python RoE
@@ -101,33 +138,11 @@ pub fn compiled_to_proto(compiled: &CompiledRoePolicy) -> Result<SandboxPolicy, 
     }
     let mut network_policies = HashMap::new();
     for (key, rule) in wire.network_policies {
-        let mut endpoints = Vec::with_capacity(rule.endpoints.len());
-        for endpoint in rule.endpoints {
-            let enforcement = match endpoint.enforcement.as_str() {
-                "enforce" => NetworkEnforcementMode::Enforce as i32,
-                _ => return Err("RoE network endpoint is not enforced".into()),
-            };
-            let access = match endpoint.access.as_str() {
-                "full" => NetworkAccessPreset::Full as i32,
-                _ => return Err("Unsupported RoE network access preset".into()),
-            };
-            if endpoint
-                .ports
-                .iter()
-                .any(|port| !(1..=65535).contains(port))
-            {
-                return Err("Invalid RoE network endpoint port".into());
-            }
-            endpoints.push(NetworkEndpoint {
-                host: endpoint.host,
-                ports: endpoint.ports,
-                protocol: endpoint.protocol,
-                enforcement,
-                access,
-                allowed_ips: endpoint.allowed_ips,
-                ..Default::default()
-            });
-        }
+        let endpoints = rule
+            .endpoints
+            .into_iter()
+            .map(EndpointWire::into_proto)
+            .collect::<Result<_, _>>()?;
         network_policies.insert(
             key,
             NetworkPolicyRule {
@@ -246,7 +261,7 @@ mod tests {
     }
 
     #[test]
-    fn compiled_policy_preserves_enforced_host_and_cidr_endpoints() {
+    fn compiled_policy_inspects_hosts_and_passes_addresses_through() {
         let policy = policy();
         assert_eq!(policy.version, 1);
         assert_eq!(
@@ -271,13 +286,29 @@ mod tests {
             endpoints
                 .iter()
                 .any(|endpoint| endpoint.host == "example.com"
-                    && endpoint.enforcement == NetworkEnforcementMode::Enforce as i32)
+                    && endpoint.protocol == "rest"
+                    && endpoint.enforcement == NetworkEnforcementMode::Enforce as i32
+                    && endpoint.tls != NetworkTlsMode::Skip as i32)
         );
         assert!(
-            endpoints.iter().any(
-                |endpoint| endpoint.allowed_ips == ["10.10.0.0/24"] && endpoint.host.is_empty()
-            )
+            endpoints
+                .iter()
+                .any(|endpoint| endpoint.allowed_ips == ["10.10.0.0/24"]
+                    && endpoint.host.is_empty()
+                    && endpoint.protocol.is_empty()
+                    && endpoint.tls == NetworkTlsMode::Skip as i32)
         );
+    }
+
+    #[test]
+    fn a_hostname_cannot_be_passed_through_unread() {
+        for endpoint in [
+            json!({"host":"example.com","ports":[443],"tls":"skip"}),
+            json!({"host":"example.com","ports":[443],"tls":"skip","allowed_ips":["10.0.0.1"]}),
+        ] {
+            let wire: EndpointWire = serde_json::from_value(endpoint).expect("wire endpoint");
+            assert!(wire.into_proto().is_err());
+        }
     }
 
     #[test]

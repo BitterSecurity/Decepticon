@@ -169,6 +169,8 @@ each record carries its RoE input, environment overrides and Python result.
 The records omit the `osint_allowance` section that
 [ADR-0020](../../docs/adr/0020-public-web-openshell-boundary.md) removed, with
 hashes recomputed to match. The `multiple_ip_scopes` case was added with #2456.
+The cases with an address or range were recompiled with the Python compiler for
+[ADR-0026](../../docs/adr/0026-pass-address-scopes-through-openshell-unread.md).
 `sandbox::policy` converts only the compiled policy's known fields into the
 official SDK protobuf and rejects a changed policy hash. Its effective-policy
 comparison allows only the supervisor's documented proxy baseline paths;

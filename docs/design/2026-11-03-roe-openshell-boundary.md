@@ -1,5 +1,10 @@
 # Design: RoE boundary conversion to OpenShell kernel enforcement
 
+> Current boundary note (2027-01-02): All approved IP addresses and ranges share
+> one hostless endpoint with `tls: skip` and no request protocol. See
+> [ADR-0026](../adr/0026-pass-address-scopes-through-openshell-unread.md).
+> Hostname endpoints are unchanged.
+>
 > Current boundary note (2026-12-06): The `osint_allowance` design below is
 > superseded by [ADR-0020](../adr/0020-public-web-openshell-boundary.md).
 > Engagement commands keep RoE egress; public search and fetch use a separate

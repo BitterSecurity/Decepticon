@@ -83,5 +83,6 @@ Use [`template.md`](template.md) as the starting point.
 | [0022](0022-expose-remaining-dc-v1-operations.md) | Expose remaining /dc/v1 operations on the Quantum preview | Proposed |
 | [0023](0023-carry-tui-content-on-work-execution-records.md) | Carry TUI content on Work execution records | Proposed |
 | [0025](0025-observe-http-evidence-in-the-runtime.md) | Observe HTTP evidence in the runtime | Proposed |
+| [0026](0026-pass-address-scopes-through-openshell-unread.md) | Pass address scopes through OpenShell unread | Proposed |
 
 Keep this index in sync when you land a new ADR.

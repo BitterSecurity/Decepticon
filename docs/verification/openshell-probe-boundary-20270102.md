@@ -40,8 +40,8 @@ Response heads arrived unchanged in every passthrough case.
 
 ## Effect on current engagements
 
-The left column above is the policy that engagement sandboxes use today, so this
-also applies to the agent's own tools:
+The left column above is the policy that engagement sandboxes used up to v3.0.0,
+so this also applies to the agent's own tools:
 
 - Path traversal payloads can be normalized before they reach the target.
 - Paths with `%2F` never arrive.
@@ -51,6 +51,18 @@ also applies to the agent's own tools:
 The agent can read each of these as a negative result from the target.
 [#2452](https://github.com/BitterSecurity/Decepticon/issues/2452) tracks this.
 ADR-0025 does not change the engagement policy.
+
+Since [ADR-0026](../adr/0026-pass-address-scopes-through-openshell-unread.md),
+targets approved by address pass through unchanged. Targets approved by hostname
+are still inspected. The fixture checks policies from the RoE compiler:
+
+- An approved address receives every test request unchanged.
+- An approved hostname refuses another `Host`, also when the scope approves its
+  address as well.
+- A scope with only the hostname refuses connections to its address.
+- A running sandbox takes the new policy in place. Its address requests then
+  arrive unchanged, and its hostname stays enforced. The fixture updates it with
+  `openshell policy set`, not with Decepticon's own reconciliation.
 
 ## Scopes with several IP ranges
 
