@@ -4,6 +4,15 @@ Status: proposed, 2026-12-29. This describes a target layout, not the current
 source tree or a completed runtime cutover. The v3 parity and upgrade gates in
 [`v3-parity.md`](../v3-parity.md), #2034 and #2044 still decide release readiness.
 
+## Naming and ownership
+
+Use the domain for the package and the responsibility for each module.
+For example, `crates/skillogy/src/snapshot/` groups original preservation.
+Its `git` and `postgres` modules own their respective I/O, while `manifest`
+validates the inventory without opening files or connecting to a database.
+Keep storage details out of the CLI. Keep the public command and previously
+applied migration names stable when changing a source path.
+
 ## Current placement
 
 | Path | Current owner |
@@ -12,6 +21,7 @@ source tree or a completed runtime cutover. The v3 parity and upgrade gates in
 | `packages/decepticon-core`, `packages/decepticon-sdk` | Python contracts and plugin author SDK |
 | `runtime/quantum-agent` | One large Decepticon Rust crate: graphs, Work state, adapters, API handlers and multiple binaries; consumes pinned external QuantumAgent crates |
 | `crates/backup` | Offline workspace and PostgreSQL backup binaries using the root lockfile |
+| `crates/skillogy` | Offline snapshots of committed SKILL.md originals in PostgreSQL |
 | `migrations/python-checkpoint` | Independent stopped v2.2.2 to Quantum converter and receipt verifier |
 | `sandbox/tools/web`, `sandbox/tools/scanner` | Sandbox-side Rust tools |
 | `clients/launcher`, `clients/tui` | Go host launcher and TypeScript TUI. The desktop app is maintained privately. |
@@ -31,7 +41,8 @@ Cargo.toml                       # virtual Cargo workspace for product Rust crat
 Cargo.lock
 crates/
   backup/                        # offline backup and restore binaries
-  document-archive/              # original document preservation
+  skillogy/                      # skill knowledge and source preservation
+    src/snapshot/                # preserve and compare committed SKILL.md files
   agent/                         # Decepticon agent package; depends on QuantumAgent
     Cargo.toml
     src/

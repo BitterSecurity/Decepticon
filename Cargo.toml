@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/backup", "crates/document-archive"]
+members = ["crates/backup", "crates/skillogy"]
 # These builds ship their own lockfiles and build contexts.
 exclude = ["benchmark", "migrations/python-checkpoint", "runtime", "sandbox", "tests"]
 

@@ -8,8 +8,11 @@ can detect accidental changes but cannot establish provenance or approval.
 
 ## Offline source archive
 
-The root Cargo workspace contains a standalone `document-archive` binary.
-It copies committed SKILL.md paths and bytes at HEAD into a separate PostgreSQL
+The offline tool lives in `crates/skillogy`. Its `src/snapshot/` module handles
+original files only. The Cargo package and binary retain the name
+`document-archive` for existing recovery scripts.
+The numbered migrations and database schema retain their original names.
+The tool copies committed SKILL.md paths and bytes at HEAD into a separate PostgreSQL
 schema. Uncommitted edits are excluded. It neither interprets Markdown nor
 queries or updates any server catalog. No server process starts this tool.
 
