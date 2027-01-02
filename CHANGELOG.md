@@ -17,6 +17,7 @@ merged entries into a dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review: docs\(changelog\): sync offline checkpoint refactor ([PR #2520](https://github.com/BitterSecurity/Decepticon/pull/2520)).
 - refactor\(backup\): separate checkpoint arguments and PostgreSQL operations ([PR #2519](https://github.com/BitterSecurity/Decepticon/pull/2519)).
 - Changelog sync review: docs\(changelog\): sync conversation pagination tests ([PR #2518](https://github.com/BitterSecurity/Decepticon/pull/2518)).
 - test\(history\): share conversation pagination cases between CLI and TUI ([PR #2516](https://github.com/BitterSecurity/Decepticon/pull/2516)).
