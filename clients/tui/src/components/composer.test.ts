@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { completedInput, completions } from "./composerCompletion.js";
 import { verticalCursor, draftViewport } from "./composerCursor.js";
 import { editExternally, editorArguments } from "./composerEditor.js";
-import { loadComposer, saveComposer } from "./composerStorage.js";
+import { loadComposer, saveComposer } from "../state/composerStorage.js";
 import type { Command } from "../commands/types.js";
 
 const commands: readonly Command[] = [

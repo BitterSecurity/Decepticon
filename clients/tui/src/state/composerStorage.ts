@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { TextDecoder } from "node:util";
 
 export interface ComposerMemory {
   readonly draft: string;
@@ -15,7 +16,9 @@ export function composerPath(engagement: string): string {
 
 export function loadComposer(path: string): ComposerMemory {
   try {
-    const value: unknown = JSON.parse(readFileSync(path, "utf8"));
+    // A lossy decode could silently overwrite an unreadable draft on the next save.
+    const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+    const value: unknown = JSON.parse(decoder.decode(readFileSync(path)));
     if (typeof value === "object" && value !== null && "draft" in value && typeof value.draft === "string"
       && "history" in value && Array.isArray(value.history) && value.history.every((item: unknown) => typeof item === "string")) {
       return { draft: value.draft, history: value.history };

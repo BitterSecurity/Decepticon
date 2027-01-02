@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { composerPath, loadComposer, saveComposer } from "./composerStorage.js";
+import { composerPath, loadComposer, saveComposer } from "../state/composerStorage.js";
 
 export function useComposer(engagement: string) {
   const path = composerPath(engagement);
-  const [error, setError] = useState("");
+  const [editorError, setError] = useState("");
+  const [savingPaused, setSavingPaused] = useState(false);
+  const warning = savingPaused ? "Cannot read the saved draft. Draft saving is paused to preserve the original file." : "";
+  const error = [warning, editorError].filter(Boolean).join(" ");
   const [value, setValue] = useState("");
   const [cursor, setCursorState] = useState(0);
   const history = useRef<readonly string[]>([]);
@@ -28,18 +31,22 @@ export function useComposer(engagement: string) {
     setValue(previous.value); setCursorState(previous.cursor);
   }
   useEffect(() => {
+    setError("");
     try {
       const stored = loadComposer(path);
       history.current = stored.history;
       historyIndex.current = stored.history.length;
       replace(stored.draft);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      loadedPath.current = path;
+      setSavingPaused(false);
+    } catch {
+      // Both autosave and unmount must leave the original file recoverable.
+      loadedPath.current = "";
+      setSavingPaused(true);
       history.current = [];
       historyIndex.current = 0;
       replace("");
     }
-    loadedPath.current = path;
     edits.current = [];
   }, [path]);
   useEffect(() => {
