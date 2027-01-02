@@ -1,0 +1,8 @@
+[
+  { "name": "empty", "count": 0, "legacy": false, "lookup": "absent", "offsets": [0] },
+  { "name": "short legacy page", "count": 99, "legacy": true, "lookup": "found", "offsets": [0] },
+  { "name": "exact total", "count": 100, "legacy": false, "lookup": "found", "offsets": [0] },
+  { "name": "full legacy page", "count": 100, "legacy": true, "lookup": "found", "offsets": [0, 99] },
+  { "name": "lower bound", "count": 102, "legacy": false, "lookup": "incomplete", "offsets": [0, 99] },
+  { "name": "two overlaps", "count": 200, "legacy": false, "lookup": "incomplete", "offsets": [0, 99, 198] }
+]
