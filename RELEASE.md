@@ -138,9 +138,11 @@ authorization to publish; follow the user's or maintainer's actual release scope
 
 ## 4. Publication and change history
 
-1. Each ordinary PR adds a Proposed entry with its link to [CHANGELOG.md](CHANGELOG.md)
-   under Unreleased. A dedicated `docs(changelog): sync` PR adds a concise
-   status-neutral review record with its link; the linked PR is the source of
+1. Generate additions to [CHANGELOG.md](CHANGELOG.md) mechanically from PR
+   metadata with `scripts/changelog/sync.py`. People and agents must not
+   hand-write Proposed entries. Link the canonical changelog from each PR
+   description. The generator adds a concise status-neutral review record for
+   each dedicated `docs(changelog): sync` PR; the linked PR is the source of
    its current merge state. This avoids an endless protected-PR chain of
    self-corrections while keeping the maintenance work recorded. The generator
    fills missing sync review records from PR #2092 onward; older omitted sync

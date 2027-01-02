@@ -2,7 +2,7 @@
 """Generate missing Unreleased entries from merged GitHub PR metadata.
 
 Run in a dedicated task worktree from latest main, then submit the resulting
-CHANGELOG.md in an ordinary PR. Feature PRs add Proposed entries to that file.
+CHANGELOG.md in an ordinary PR. Generate entries from PR metadata; feature PRs do not hand-write entries.
 """
 
 from __future__ import annotations

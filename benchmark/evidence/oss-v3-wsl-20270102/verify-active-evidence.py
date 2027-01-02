@@ -1,6 +1,6 @@
 import json,re,statistics,math
 from pathlib import Path
-p=Path('work/evidence');report={'versions':{},'scope':'Ten arithmetic turns per version; one sequential session each; agent container only'}
+p=Path(__file__).resolve().parent;report={'versions':{},'scope':'Ten arithmetic turns per version; one sequential session each; agent container only'}
 for v in ['v2','v3']:
  r=json.loads((p/(v+'-active-turns.json')).read_text());s=json.loads((p/(v+'-active-turn-summary.json')).read_text());trials=r['trials'];assert len(trials)==10
  for i,t in enumerate(trials):
