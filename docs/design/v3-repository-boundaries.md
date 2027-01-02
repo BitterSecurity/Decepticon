@@ -27,6 +27,12 @@ applied migration names stable when changing a source path.
 | `clients/launcher`, `clients/tui` | Go host launcher and TypeScript TUI. The desktop app is maintained privately. |
 | `containers`, `docker-compose*.yml` | Image builds and service topology |
 
+Within `crates/agent`, `src/models/` groups the role catalog, authenticated
+route inventory, route validation and provenance source. `src/lib.rs` still
+exports their previous Rust module paths. The output-token policy and Quantum
+model-call middleware remain separate until their ownership is qualified.
+This source grouping adds no public package or model catalog copy.
+
 The source Compose already selects the Rust server for its historical
 `langgraph` service. Published v2.2.2 still selects Python LangGraph. Neither
 fact turns the Decepticon runtime into a fork of QuantumAgent: its Cargo files

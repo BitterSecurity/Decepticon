@@ -23,10 +23,14 @@ pub mod kg_context;
 pub(crate) mod llm_timeout;
 #[cfg(any(unix, windows))]
 pub mod local_attach;
+// Keep existing public module paths while grouping model selection source.
+#[path = "models/inventory.rs"]
 pub mod model_inventory;
 pub mod model_output;
 pub mod model_override;
+#[path = "models/provenance.rs"]
 pub mod model_provenance;
+#[path = "models/route.rs"]
 pub mod model_route;
 pub mod operator_api;
 pub mod opplan;
@@ -41,6 +45,7 @@ pub mod quantum_invocation;
 pub mod references;
 pub mod reporting;
 pub mod research;
+#[path = "models/catalog.rs"]
 pub mod role_models;
 pub mod roles;
 pub mod run_controls;
