@@ -59,10 +59,15 @@ No choice is shown when the installed version is current or newer, for dev
 builds, or when the release check fails. Non-interactive launches show only
 a notice for newer releases and never install an update.
 
-Unset `AUTO_UPDATE`, `prompt`, and legacy `true` / `1` / `yes` / `on` values all
-require this choice. `AUTO_UPDATE=false` (also `0` / `no` / `off`) disables
-the check; `--no-update` disables it for one launch. Explicit
-`decepticon update` remains available.
+| `AUTO_UPDATE` | At startup |
+|---------------|------------|
+| unset, `prompt`, or legacy `true` / `1` / `yes` / `on` | Asks before installing |
+| `auto` | Installs the update and restarts without asking |
+| `false` / `0` / `no` / `off` | Does not check |
+
+`--no-update` disables the check for one launch. Explicit `decepticon update`
+remains available. `decepticon update --check` only reports what is available
+and changes nothing; add `--json` for scripts.
 
 - **Launcher self-update / `decepticon update`** (`internal/updater`):
   - `latest` → GitHub `…/releases/latest` (newest final; the endpoint
@@ -88,6 +93,24 @@ the check; `--no-update` disables it for one launch. Explicit
   In normal operation the launcher pins `DECEPTICON_VERSION` to a concrete
   version, so the fallback is only a safety net for direct `docker compose`
   use.
+
+### New major versions
+
+Updates stay within the installed major version. When the channel moves to a new
+major, the launcher announces it with a link to its release notes and keeps
+offering patches for the installed major if any are published. It never installs
+the new major over the existing installation, including with `AUTO_UPDATE=auto`
+or `decepticon update`. Follow the release notes to move to it, for example
+[v2.2.2 to v3.0.0](migration/v2-to-v3.md).
+
+Launchers up to and including v3.0.0 do not have this protection. v2.2.2 offers
+v3.0.0 as an ordinary update; choose Skip there.
+
+### Failed updates
+
+If a step fails, the launcher stays on the installed version and puts the
+previous Compose and LiteLLM configuration files back. Docker images that were
+already downloaded stay in the local cache.
 
 ## Notes
 

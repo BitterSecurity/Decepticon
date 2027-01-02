@@ -57,8 +57,53 @@ func TestUpdateCommandProcess(t *testing.T) {
 	if os.Getenv("DECEPTICON_UPDATE_TEST_FORCE") == "true" {
 		args = append(args, "--force")
 	}
+	args = append(args, strings.Fields(os.Getenv("DECEPTICON_UPDATE_TEST_ARGS"))...)
 	rootCmd.SetArgs(args)
 	Execute()
+}
+
+// A v2 installation must not be replaced by v3: the release check and the
+// update itself may only announce the new major version.
+func TestUpdateCommandNeverCrossesMajorVersion(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		newest := updater.Release{TagName: "v3.0.0", PublishedAt: "2026-01-02T00:00:00Z"}
+		switch r.URL.Path {
+		case "/api/releases/latest":
+			_ = json.NewEncoder(w).Encode(newest)
+		case "/api/releases":
+			_ = json.NewEncoder(w).Encode([]updater.Release{newest, {TagName: "v2.2.2", PublishedAt: "2026-01-01T00:00:00Z"}})
+		default:
+			t.Errorf("unexpected download: %s", r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	for _, tc := range []struct{ name, installed, args, want, reject string }{
+		{"update", "2.2.2", "", "Already up to date (2.2.2)", "Update complete"},
+		{"check", "2.2.2", "--check", "v3.0.0 is available, but it is a new major version", "Update available"},
+		{"check finds a patch", "2.2.1", "--check", "Update available: 2.2.1 → v2.2.2", "Update complete"},
+		{"check json", "2.2.1", "--check --json", `{"channel":"latest","current":"2.2.1","update_available":true,"latest":"v2.2.2","newer_major":"v3.0.0"}`, "Checking"},
+		{"json needs check", "2.2.1", "--json", "--json requires --check", "update_available"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			child := exec.Command(os.Args[0], "-test.run=^TestUpdateCommandProcess$")
+			child.Env = append(os.Environ(), "DECEPTICON_HOME="+home, "NO_COLOR=1",
+				"DECEPTICON_UPDATE_TEST_URL="+server.URL,
+				"DECEPTICON_UPDATE_TEST_VERSION="+tc.installed,
+				"DECEPTICON_UPDATE_TEST_ARGS="+tc.args)
+			out, err := child.CombinedOutput()
+			if wantFailure := tc.name == "json needs check"; (err != nil) != wantFailure {
+				t.Fatalf("exit: %v\n%s", err, out)
+			}
+			if !strings.Contains(string(out), tc.want) || strings.Contains(string(out), tc.reject) {
+				t.Fatalf("output, wanted %q without %q:\n%s", tc.want, tc.reject, out)
+			}
+			if files, err := os.ReadDir(home); err != nil || len(files) != 0 {
+				t.Fatalf("installation changed: %v, %v", files, err)
+			}
+		})
+	}
 }
 
 func TestUpdateCommandBoundary(t *testing.T) {
@@ -129,7 +174,8 @@ func TestUpdateCommandBoundary(t *testing.T) {
 			if err := os.WriteFile(data, []byte("keep me"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if tc.older {
+			failedUpgrade := tc.wantError != "" && !tc.current && !tc.older
+			if tc.older || failedUpgrade {
 				for _, name := range []string{"docker-compose.yml", "config/litellm.yaml"} {
 					path := filepath.Join(home, name)
 					if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -322,14 +368,14 @@ func TestUpdateCommandBoundary(t *testing.T) {
 			if got, err := os.ReadFile(data); err != nil || string(got) != "keep me" {
 				t.Fatalf("operator data changed: %q, %v", got, err)
 			}
-			if tc.older {
-				if configRequests.Load() != 0 {
-					t.Fatal("older release fetched configuration after refusal")
-				}
+			if tc.older && configRequests.Load() != 0 {
+				t.Fatal("older release fetched configuration after refusal")
+			}
+			if tc.older || failedUpgrade {
 				for _, name := range []string{"docker-compose.yml", "config/litellm.yaml"} {
 					got, err := os.ReadFile(filepath.Join(home, name))
 					if err != nil || string(got) != "keep previous config" {
-						t.Fatalf("%s changed on older release refusal: %q, %v", name, got, err)
+						t.Fatalf("%s changed although nothing was installed: %q, %v", name, got, err)
 					}
 				}
 			}

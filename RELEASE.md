@@ -218,7 +218,11 @@ See [update-channels.md](docs/update-channels.md) for implemented behavior:
   resolution has documented first-release/fallback exceptions; a channel is not
   proof of successful tests or zero defects.
 - Pre-releases are explicitly installed and advance neither final channel.
-- Update checks offer **Update now / Skip**, with Skip selected. Non-interactive
+- Launchers with [major-version protection](docs/update-channels.md#new-major-versions)
+  never install a new major in place. Older launchers, including v2.2.2, still
+  offer it as an ordinary update; account for them when publishing a major.
+- Update checks offer **Update now / Skip**, with Skip selected. Only the explicit
+  opt-in `AUTO_UPDATE=auto` installs without asking. Non-interactive
   startup does not install automatically. Users can explicitly run
   `decepticon update --channel latest`. Switching channels does not downgrade.
 - Install matching launcher, images and configuration. Document migrations,

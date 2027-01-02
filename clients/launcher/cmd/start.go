@@ -78,6 +78,7 @@ var (
 	wslHostIPFn = platform.WSLHostIP
 
 	promptUpdateFn = updater.PromptIfUpdateAvailable
+	autoUpdateFn   = updater.AutoUpdateIfAvailable
 )
 
 func checkStartupUpdate(env map[string]string, version string, skip bool) {
@@ -86,13 +87,17 @@ func checkStartupUpdate(env map[string]string, version string, skip bool) {
 	}
 	// Which release stream to track (stable | latest). Default latest.
 	ch := updater.ResolveChannel(config.Get(env, "DECEPTICON_CHANNEL", ""))
+	check := promptUpdateFn
 	switch strings.ToLower(strings.TrimSpace(config.Get(env, "AUTO_UPDATE", ""))) {
 	case "false", "0", "no", "off":
 		return
-	default:
-		if _, err := promptUpdateFn(version, ch); err != nil {
-			ui.Warning("Update check: " + err.Error())
-		}
+	case "auto":
+		// Only this value skips the question. Older .env files carry "true"
+		// from when it meant something else, so it keeps asking.
+		check = autoUpdateFn
+	}
+	if _, err := check(version, ch); err != nil {
+		ui.Warning("Update check: " + err.Error())
 	}
 }
 
