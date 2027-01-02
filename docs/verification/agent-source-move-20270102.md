@@ -1,7 +1,12 @@
 # Agent source path move qualification
 
-Date: 2027-01-02 UTC. Base revision:
-`7eef3e886b58150c97cb6268e08a61a1c92cf453`.
+Date: 2027-01-02 UTC. Initial stage base:
+`7eef3e886b58150c97cb6268e08a61a1c92cf453`. The stage was subsequently
+rebased onto integration revision
+`a5dafbb28dbfe07c08be72f792fe6bdee3b15a2b`, which includes the
+development-version correction, TUI Docker smoke and migration-design truth
+correction. Unless specified otherwise, the source comparisons and path tests
+below were repeated against this integration base.
 
 This isolated branch moves `runtime/quantum-agent` to `crates/agent` and
 changes repository path consumers. It does not change the agent package name,
@@ -25,6 +30,11 @@ service names or public API. It is an interim source ownership stage under
   for the root workspace and the unchanged `decepticon-quantum-runtime`
   package in the separate `crates/agent` workspace. Its nine binary target
   names are unchanged.
+- The Go launcher role-catalog parity test constructs its source path from
+  separate `filepath.Join` components. Its path now resolves to
+  `crates/agent/role_model_catalog.json`; the launcher and agent catalog bytes
+  match (19,258 bytes). The local Go test remains unrun for the toolchain
+  reason below.
 
 ## Checks run
 
@@ -34,14 +44,14 @@ service names or public API. It is an interim source ownership stage under
 | `python3 -m unittest tests.qualification.test_workspace tests.qualification.test_repository_layout` | 11 passed |
 | `bash scripts/tests/test-dev-rust-cache.sh` | Passed |
 | Path-related CI, version, catalog, Compose and architecture Python tests | 77 passed |
-| `scripts/dev-rust.sh +1.100 check --locked --lib` | Passed |
-| `scripts/dev-rust.sh +1.100 check --locked --bins` | Passed for all nine binary targets |
+| `scripts/dev-rust.sh +1.100 check --locked --lib` and `--bins` | Passed on initial stage; combined `--lib --bins` passed after rebase |
 | `scripts/dev-rust.sh +1.100 fmt --all -- --check` | Passed |
-| `scripts/dev-rust.sh +1.100 test --locked --lib canonical_manifest_pin_is_known_and_unsupported_stored_pin_is_not_dispatched` | 1 passed; 1,468 filtered out |
+| `scripts/dev-rust.sh +1.100 test --locked --lib canonical_manifest_pin_is_known_and_unsupported_stored_pin_is_not_dispatched` | Initial stage: 1 passed; 1,468 filtered out. The rebased tree has byte-identical graph inputs and an independently recomputed identical pin. |
 | `docker compose -f docker-compose.yml -f config/compose/watch.yml config --quiet` with synthetic required values | Passed |
 | `git diff --check` | Passed |
 
-The three source links in the current [data ownership ADR](../adr/0027-assign-conversation-data-ownership.md)
+The three source links in the current [data ownership ADR](../adr/0027-assign-conversation-data-ownership.md),
+the new WorkStore source link in the [migration design](../architecture/rust-quantum-migration-design.md)
 and the current package-map links in the historical system map resolve after
 the move. The old path remains in dated audit and verification records as
 revision-specific evidence. The historical system map now points readers to
@@ -58,7 +68,8 @@ the integration branch. The private Desktop consumer's newest OSS revision
 and source path have not been verified in this branch. This record does not
 claim saved-Run resume against a published v3 graph pin.
 
-When integrating, preserve the CI path filter work in #2557 and #2558.
-The current Work ownership wording conflict between the historical migration
-design and the repository layout/data decision needs a separate documentation
-review; this path-only change does not resolve its semantics.
+The rebased branch preserves #2557's TUI image CI path and smoke job. #2558
+was still under review at this qualification and may need a later rebase. The
+#2560 migration-design correction retains the current SQLite WorkStore
+description; this path move updates its source links without changing that
+description.
