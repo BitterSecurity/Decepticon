@@ -22,6 +22,7 @@ SCRIPT = "scripts/maintenance/dev_versions.py"
 def checkout(tmp_path: Path) -> Path:
     files = [
         SCRIPT,
+        "clients/launcher/cmd/root.go",
         "clients/tui/package.json",
         "package-lock.json",
         "pyproject.toml",
@@ -65,7 +66,7 @@ def snapshot(root: Path) -> dict[Path, bytes]:
 def test_only_development_fields_change(checkout: Path) -> None:
     before = snapshot(checkout)
     check = run(checkout)
-    assert check.returncode == 1 and len(check.stdout.splitlines()) == 19
+    assert check.returncode == 1 and len(check.stdout.splitlines()) == 20
     assert snapshot(checkout) == before
     result = run(checkout, "--write")
     assert result.returncode == 0, result.stderr
@@ -85,6 +86,9 @@ def test_only_development_fields_change(checkout: Path) -> None:
     expected = json.loads(before[npm])
     expected["packages"]["clients/tui"]["version"] = "12.34.56-dev"
     assert json.loads(npm.read_text()) == expected
+    assert 'const devVersion = "12.34.56-dev"' in (
+        checkout / "clients/launcher/cmd/root.go"
+    ).read_text()
     rust = checkout / "crates/agent"
     cargo = rust / "Cargo.toml"
     cargo_lock = rust / "Cargo.lock"
@@ -133,6 +137,24 @@ def test_stamped_metadata_is_not_rewritten(checkout: Path) -> None:
     data = json.loads(path.read_bytes())
     data["packages"]["clients/tui"]["version"] = "1.2.3"
     path.write_text(json.dumps(data, indent=2))
+    before = snapshot(checkout)
+    result = run(checkout, "--write")
+    assert result.returncode == 2 and result.stderr.startswith("error: ")
+    assert snapshot(checkout) == before
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ('const devVersion = "3.0.0-dev"', 'const devVersion = "3.0.0"'),
+        ('var version = "dev"', 'var version = "3.0.0"'),
+    ],
+)
+def test_go_release_stamp_is_not_rewritten_as_development_metadata(
+    checkout: Path, old: str, new: str
+) -> None:
+    path = checkout / "clients/launcher/cmd/root.go"
+    path.write_text(path.read_text().replace(old, new))
     before = snapshot(checkout)
     result = run(checkout, "--write")
     assert result.returncode == 2 and result.stderr.startswith("error: ")
@@ -212,6 +234,60 @@ def test_external_edit_during_write_is_preserved(
     assert {path: value for path, value in after.items() if path != edited} == {
         path: value for path, value in before.items() if path != edited
     }
+
+
+def test_external_go_version_edit_during_write_is_preserved(
+    checkout: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module = runpy.run_path(str(ROOT / SCRIPT))
+    pending = module["changes"](checkout)
+    edited = checkout / "clients/launcher/cmd/root.go"
+    first = next(iter(pending))
+    assert first != edited and edited in pending
+    before = snapshot(checkout)
+    real_replace = os.replace
+    changed = False
+
+    def edit_go_after_first_replace(source: os.PathLike[str], destination: os.PathLike[str]) -> None:
+        nonlocal changed
+        real_replace(source, destination)
+        if destination == first and not changed:
+            changed = True
+            edited.write_bytes(edited.read_bytes() + b"\n// concurrent edit\n")
+
+    monkeypatch.setattr(os, "replace", edit_go_after_first_replace)
+    with pytest.raises(OSError, match="source changed during version sync"):
+        module["write_changes"](checkout, pending)
+    after = snapshot(checkout)
+    assert changed and after[edited] == before[edited] + b"\n// concurrent edit\n"
+    assert {path: value for path, value in after.items() if path != edited} == {
+        path: value for path, value in before.items() if path != edited
+    }
+
+
+def test_later_failure_rolls_back_go_version(
+    checkout: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module = runpy.run_path(str(ROOT / SCRIPT))
+    pending = module["changes"](checkout)
+    go = checkout / "clients/launcher/cmd/root.go"
+    later = checkout / "docker-compose.yml"
+    assert list(pending).index(go) < list(pending).index(later)
+    before = snapshot(checkout)
+    real_replace = os.replace
+    failed = False
+
+    def fail_after_go_replace(source: os.PathLike[str], destination: os.PathLike[str]) -> None:
+        nonlocal failed
+        if destination == later and not failed:
+            failed = True
+            raise OSError("simulated later write error")
+        real_replace(source, destination)
+
+    monkeypatch.setattr(os, "replace", fail_after_go_replace)
+    with pytest.raises(OSError, match="simulated later write error"):
+        module["write_changes"](checkout, pending)
+    assert failed and snapshot(checkout) == before
 
 
 def test_cleanup_error_reports_applied_state(
