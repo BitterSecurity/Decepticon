@@ -22,7 +22,7 @@ An inaccessible record must stay distinct from an empty conversation.
 
 ## Unsent text
 
-The [TUI composer](../../../clients/tui/src/components/composerStorage.ts)
+The [TUI composer](../../../clients/tui/src/state/composerStorage.ts)
 chooses a local file by API URL and engagement. Its [input history](../../../clients/tui/src/components/useComposer.ts)
 holds up to 200 distinct entries alongside an unsent draft. Separately,
 [WorkStore](../../../runtime/quantum-agent/src/work_store.rs) checks a per-work

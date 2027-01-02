@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { useComposer } from "./useComposer.js";
-import { composerPath, loadComposer } from "./composerStorage.js";
+import { composerPath, loadComposer } from "../state/composerStorage.js";
 
 const roots: string[] = [];
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
