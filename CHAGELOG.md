@@ -17,7 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed sorting CLI conversation lookups by most recent update and refusing to substitute older results when a newer record cannot be verified ([PR #2443](https://github.com/BitterSecurity/Decepticon/pull/2443)).
+- Changelog sync review for CLI conversation lookup ([PR #2444](https://github.com/BitterSecurity/Decepticon/pull/2444)).
+- Merged CLI conversation lookups that sort by most recent update and refuse to substitute older results when a newer record cannot be verified ([PR #2443](https://github.com/BitterSecurity/Decepticon/pull/2443)).
 - Changelog sync review for document archive validation ([PR #2442](https://github.com/BitterSecurity/Decepticon/pull/2442)).
 - Merged checks that reject incomplete Git object identifiers before storing or verifying document archives ([PR #2441](https://github.com/BitterSecurity/Decepticon/pull/2441)).
 - Changelog sync review for conditional conversation links ([PR #2439](https://github.com/BitterSecurity/Decepticon/pull/2439)).
