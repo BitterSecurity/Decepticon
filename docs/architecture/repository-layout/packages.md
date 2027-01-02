@@ -43,7 +43,7 @@ cover `public` only. They do not verify rows in `document_archive`.
 | `clients/tui/` | TypeScript terminal UI. Components render and edit. Client state owns persisted drafts. Keep external file names stable even when internal modules move. |
 | `clients/shared/streaming/` | Existing npm package. Verify external imports and package distribution before considering a move to TUI. A single in-tree consumer is insufficient evidence to delete the package. |
 | `packages/` | Keep existing Python package names and plugin author interfaces. Maintain v2-only paths. Retire code only after testing replacements and resolving active v3 consumers, with incompatible removals deferred to a major version. |
-| `contracts/` | Shared examples for history, settings and privacy. Add format examples for other readers when two independently implemented consumers need them. |
+| `contracts/` | Shared examples for history, settings, privacy and [offline file backups](../../../contracts/backup/README.md). Add format examples for other readers when two independently implemented consumers need them. |
 | `model-catalog/` | Shared sources and generator. Maintain both LiteLLM outputs and both TUI outputs. The two embedded role catalogs have a separate parity test. |
 | `config/` | Distinguish authored configuration, generated data and Python programs. A file extension alone does not determine whether a consumer requires the file. |
 | `migrations/` | Preserve previously released conversion inputs and SQL numbering. Keep conversion programs independently verifiable. |

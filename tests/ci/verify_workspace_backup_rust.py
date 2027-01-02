@@ -155,6 +155,26 @@ class RustBackupTests(unittest.TestCase):
                     self.cli(self.rust, "validate", "source", name).stdout, expected.stdout
                 )
 
+    def test_v1_manifest_matches_the_released_example(self):
+        expected = (ROOT / "contracts/backup/workspace-v1.json").read_bytes()
+        notes = self.source / "notes"
+        notes.mkdir()
+        note = notes / "메모.txt"
+        note.write_bytes(b"abc\n")
+        for index, (path, mode) in enumerate(((note, 0o640), (notes, 0o750), (self.source, 0o700))):
+            path.chmod(mode)
+            os.utime(path, ns=(STAMP, STAMP + index))
+
+        for writer, reader, name in ((PYTHON, self.rust, "python"), (self.rust, PYTHON, "rust")):
+            with self.subTest(writer=name):
+                bundle = self.root / name
+                self.cli(writer, "backup", self.source, bundle)
+                self.assertEqual((bundle / "manifest.json").read_bytes(), expected)
+                restored = self.root / f"from-{name}"
+                self.cli(reader, "restore", bundle, restored)
+                self.assertEqual((restored / "notes" / note.name).read_bytes(), b"abc\n")
+                self.cli(writer, "validate", restored, bundle)
+
     def test_v1_round_trip(self):
         names = [".hidden", "é", "🙂", "\ue000", 'quote"\\\x7f\n']
         if sys.platform == "linux":
