@@ -38,12 +38,13 @@ it("retrieves scoped history beyond twenty and refuses foreign or legacy resumes
     if (request.url === "/threads/search") {
       const query = JSON.parse(body);
       requests.push(query);
-      if (extra && query.offset === 100) {
-        response.end(JSON.stringify(extra));
-        return;
-      }
-      const count = query.offset === 0 ? 100 : 5;
-      response.end(JSON.stringify(Array.from({ length: count }, (_, i) => ({ thread_id: `t-${query.offset + i}`, updated_at: "2026-10-17", metadata: { engagement_name: "A", assistantId: "soundwave" } }))));
+      const row = (i: number) => ({
+        thread_id: `t-${i}`, updated_at: "2026-10-17",
+        metadata: { engagement_name: "A", assistantId: "soundwave" },
+      });
+      const rows = Array.from({ length: 100 }, (_, i) => row(i));
+      const tail = extra ?? Array.from({ length: 5 }, (_, i) => row(i + 100));
+      response.end(JSON.stringify([...rows, ...tail].slice(query.offset, query.offset + query.limit)));
     } else response.end(JSON.stringify({ thread_id: request.url?.split("/").pop(), updated_at: "2026-10-17", metadata: request.url === "/threads/legacy" ? {} : { engagement_name: "B", assistantId: "soundwave" } }));
   });
   server.listen(0, "127.0.0.1");
@@ -59,7 +60,7 @@ it("retrieves scoped history beyond twenty and refuses foreign or legacy resumes
     const entries = await listThreads();
     // Then older entries remain accessible and scope is supplied on each request.
     expect(entries).toHaveLength(105);
-    expect(requests.map(request => request.offset)).toEqual([0, 100]);
+    expect(requests.map(request => request.offset)).toEqual([0, 99]);
     expect(requests.every(request => JSON.stringify(request.metadata) === JSON.stringify({ engagement_name: "A" }))).toBe(true);
     await expect(listThreads({ assistantId: "decepticon" })).rejects.toThrow("Session list scope mismatch");
     expect(await listThreads({ assistantId: "soundwave" })).toHaveLength(105);
@@ -345,9 +346,9 @@ it("checks session page boundaries against the HTTP response before returning an
       return;
     }
     response.setHeader("Content-Type", "application/json");
-    response.setHeader("X-Pagination-Total", offset ? String(offset + tail) : total);
+    response.setHeader("X-Pagination-Total", offset ? String(100 + tail) : total);
     if (!offset && next !== undefined) response.setHeader("X-Pagination-Next", next);
-    response.end(JSON.stringify(Array.from({ length: offset ? tail : firstSize }, (_, i) => ({
+    response.end(JSON.stringify(Array.from({ length: offset ? tail + 1 : firstSize }, (_, i) => ({
       thread_id: String(offset + i), metadata: { engagement_name: "A", title: "기록 🔒" },
     }))));
   });
@@ -362,7 +363,7 @@ it("checks session page boundaries against the HTTP response before returning an
     const { listThreads } = await import("./threadStore.js");
     // The first total is a lower bound, not the final count.
     expect(await listThreads()).toHaveLength(102);
-    expect(offsets.splice(0)).toEqual([0, 100]);
+    expect(offsets.splice(0)).toEqual([0, 99]);
     denyTail = true;
     await expect(listThreads()).rejects.toThrow("History access revoked");
     denyTail = false;
@@ -494,6 +495,58 @@ it.each([
       expect(linked).toBe(false);
     }
     expect(conditions).toEqual(name === "matching" || name === "conflict" ? ['"v1"'] : []);
+  } finally {
+    vi.unstubAllEnvs();
+    server.closeAllConnections();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+});
+
+it("rejects a shifted session boundary even when IDs are unique and totals still fit", async () => {
+  const rows = Array.from({ length: 205 }, (_, i) => ({
+    thread_id: String(i), updated_at: "2026-10-17", metadata: { title: "같은 제목" },
+  }));
+  const offsets: number[] = [];
+  let change = "remove";
+  const server = createServer(async (request, response) => {
+    let body = "";
+    for await (const chunk of request) body += chunk;
+    const { offset, limit } = JSON.parse(body);
+    offsets.push(offset);
+    const current = change === "unmarked" ? rows.slice(0, 100)
+      : offset && change === "remove" ? rows.slice(1) : rows;
+    const page = current.slice(offset, offset + limit);
+    if (offset && change === "edit") {
+      page[0] = { ...page[0], metadata: { title: "private-marker" } };
+    }
+    const end = offset + page.length;
+    response.setHeader("Content-Type", "application/json");
+    if (change !== "unmarked") {
+      response.setHeader("X-Pagination-Total", String(Math.min(end + 1, current.length)));
+      if (end < current.length) response.setHeader("X-Pagination-Next", String(end));
+    }
+    response.end(JSON.stringify(page));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new TypeError("Expected TCP port");
+  vi.resetModules();
+  vi.stubEnv("DECEPTICON_API_URL", `http://127.0.0.1:${address.port}`);
+  try {
+    const { listThreads } = await import("./threadStore.js");
+    for (change of ["remove", "edit"]) {
+      await expect(listThreads({ scope: "all" })).rejects.toThrow("Invalid session page");
+      expect(offsets.splice(0)).toEqual([0, 99]);
+    }
+    change = "none";
+    expect((await listThreads({ scope: "legacy" })).map(row => row.threadId)).toEqual(rows.map(row => row.thread_id));
+    expect(offsets.splice(0)).toEqual([0, 99, 198]);
+    expect(await listThreads({ scope: "all", offset: 100, limit: 1 })).toMatchObject([{ threadId: "100" }]);
+    expect(offsets.splice(0)).toEqual([100]);
+    change = "unmarked";
+    expect(await listThreads({ scope: "all" })).toHaveLength(100);
+    expect(offsets).toEqual([0, 99]);
   } finally {
     vi.unstubAllEnvs();
     server.closeAllConnections();
