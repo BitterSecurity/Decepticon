@@ -38,8 +38,10 @@ offline use without being sent or assigned to another conversation.
 
 Preserve the [consent rules](../../../runtime/quantum-agent/src/telemetry/config.rs).
 Do-not-track, benchmark mode and the opt-out marker take precedence over an
-explicit telemetry mode and saved preferences. The default is off. Loading
-settings with telemetry disabled or no endpoint must not create an identifier.
+explicit telemetry mode and saved preferences. Without an explicit mode or saved
+preference the configuration reader falls back to off. Fresh interactive CLI
+onboarding [preselects basic telemetry](../../../TELEMETRY.md). Loading settings
+with telemetry disabled or no endpoint must not create an identifier.
 Keep draft text and input history out of diagnostic reports.
 
 ## Backup coverage
