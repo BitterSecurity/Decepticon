@@ -36,3 +36,11 @@ Disk snapshots include shared/pre-existing content and cannot establish a
 per-version physical installation delta.
 
 Active-question follow-up: `v2-active-turns.json` and `v3-active-turns.json` contain raw counters and terminal snapshots for ten completed questions each. `active-turn-verification.json` records verified answers, model route and zero model-selected tool calls. State extracts retain only message types, content and tool calls. `summarize-active-turns.py` recomputes per-turn aggregate statistics. Run `python3 verify-active-evidence.py` to verify the adjacent saved counters, summaries and message extracts without a running stack.
+
+`active-turn-bench.original.txt` preserves the exact collector source used for
+the measurements; verify it with `sha256sum -c active-turn-bench.sha256` from
+this directory. The executable Python helpers were subsequently formatted to
+repository standards. The active collector retains the same parsed code apart
+from import ordering and grouping. The Docker-stat parser now reports invalid
+memory input explicitly, and the older TUI helper initializes its snapshot
+variable before polling. Offline replay reproduces the recorded results.
