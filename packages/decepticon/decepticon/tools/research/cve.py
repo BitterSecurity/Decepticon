@@ -31,7 +31,7 @@ import time
 from collections import OrderedDict
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 
@@ -250,20 +250,20 @@ async def _fetch_epss(client: httpx.AsyncClient, cve_id: str) -> dict[str, Any]:
 async def _fetch_osv(
     client: httpx.AsyncClient, package: str, version: str, ecosystem: str
 ) -> dict[str, Any]:
-    try:
-        resp = await client.post(
-            OSV_URL,
-            json={
-                "version": version,
-                "package": {"name": package, "ecosystem": ecosystem},
-            },
-            timeout=DEFAULT_TIMEOUT,
-        )
-        resp.raise_for_status()
-        return resp.json()
-    except (httpx.HTTPError, ValueError) as e:
-        log.debug("osv lookup failed for %s@%s: %s", package, version, e)
-        return {}
+    """Query OSV. Raises ``httpx.HTTPError`` or ``ValueError`` when it gives no usable answer."""
+    resp = await client.post(
+        OSV_URL,
+        json={
+            "version": version,
+            "package": {"name": package, "ecosystem": ecosystem},
+        },
+        timeout=DEFAULT_TIMEOUT,
+    )
+    resp.raise_for_status()
+    data = resp.json()
+    if not isinstance(data, dict):
+        raise ValueError("OSV response is not an object")
+    return data
 
 
 # ── Parsers ─────────────────────────────────────────────────────────────
@@ -442,17 +442,37 @@ async def lookup_cves(
     return results
 
 
+@dataclass(frozen=True)
+class PackageAdvisories:
+    """OSV's answer for one package version.
+
+    Empty ``ids`` mean "no known advisory" only when ``status`` is ``ok``.
+    ``incomplete`` means OSV had more pages than were read; ``unavailable``
+    means it gave no usable answer, and ``error`` says why.
+    """
+
+    status: Literal["ok", "incomplete", "unavailable"] = "ok"
+    ids: list[str] = field(default_factory=list)
+    error: str | None = None
+
+    @property
+    def malicious_ids(self) -> list[str]:
+        """IDs of malware advisories. Every other ID is an ordinary vulnerability."""
+        return [vid for vid in self.ids if vid.startswith("MAL-")]
+
+
 async def lookup_package(
     package: str,
     version: str,
     ecosystem: str,
     *,
     client: httpx.AsyncClient | None = None,
-) -> list[str]:
-    """Query OSV for CVEs affecting package@version in a given ecosystem.
+) -> PackageAdvisories:
+    """Query OSV for advisories affecting package@version in a given ecosystem.
 
     ecosystem examples: ``PyPI``, ``npm``, ``crates.io``, ``Go``, ``Maven``.
-    Returns a list of CVE/GHSA IDs (may contain both). Empty list on failure.
+    Never raises for a failed lookup: check ``status`` before reading an empty
+    ``ids`` as clean.
     """
     own_client = client is None
     # OSV is reliably fast but we still cap so a network hiccup doesn't
@@ -460,6 +480,15 @@ async def lookup_package(
     client = client or httpx.AsyncClient(timeout=httpx.Timeout(15.0, connect=5.0))
     try:
         data = await _fetch_osv(client, package, version, ecosystem)
+    except (httpx.HTTPError, ValueError) as e:
+        log.debug("osv lookup failed for %s@%s: %s", package, version, e)
+        if isinstance(e, httpx.HTTPStatusError):
+            error = f"OSV replied {e.response.status_code}"
+        elif isinstance(e, httpx.HTTPError):
+            error = f"OSV request failed: {type(e).__name__}"
+        else:
+            error = "OSV sent an unreadable response"
+        return PackageAdvisories(status="unavailable", error=error)
     finally:
         if own_client:
             await client.aclose()
@@ -467,12 +496,16 @@ async def lookup_package(
     ids: list[str] = []
     for vuln in data.get("vulns") or []:
         vid = vuln.get("id")
-        if vid:
+        if vid and vid not in ids:
             ids.append(vid)
         for alias in vuln.get("aliases") or []:
-            if alias.startswith("CVE-") and alias not in ids:
+            if alias.startswith(("CVE-", "MAL-")) and alias not in ids:
                 ids.append(alias)
-    return ids
+    if data.get("next_page_token"):
+        return PackageAdvisories(
+            status="incomplete", ids=ids, error="OSV has more results than were read"
+        )
+    return PackageAdvisories(ids=ids)
 
 
 def rank_exploitability(records: list[Exploitability]) -> list[Exploitability]:

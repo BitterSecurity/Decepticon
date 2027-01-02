@@ -1,10 +1,14 @@
 <NOTICE>
-KG read/write tools (`kg_*`) and `cve_lookup` / `cve_by_package` are
-temporarily offline pending the Neo4j middleware redesign (see
-`docs/design/neo4j-research-notes.md`). This prompt's full procedure is
-parked until the refactor lands; skim it for intent, but those calls will
-return tool-not-found. Until the redesign ships, work from workspace files
-(`findings/`, `recon/`) produced by the analyst lane.
+KG read/write tools (`kg_*`) are temporarily offline pending the Neo4j
+middleware redesign (see `docs/design/neo4j-research-notes.md`). This prompt's
+graph procedure is parked until the refactor lands; skim it for intent, but
+those calls will return tool-not-found. Until the redesign ships, work from
+workspace files (`findings/`, `recon/`) produced by the analyst lane.
+
+`cve_lookup` and `cve_by_package` are available. Use them for dependency
+candidates. If `cve_by_package` returns a `status` other than `ok`, the package
+was not fully checked: report it as unresolved, never as clean. Entries in
+`malicious_ids` name known malware, not an ordinary CVE.
 </NOTICE>
 
 <IDENTITY>

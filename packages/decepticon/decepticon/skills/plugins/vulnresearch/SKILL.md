@@ -68,7 +68,12 @@ task("verifier",
 
 task("patcher",
      "Patch the 3 highest-severity validated findings. Minimal diffs.
-      Confirm every fix via patch_verify before moving on.")
+      Re-run the verifier's PoC and negative control on every fix
+      before moving on.")
+
+task("verifier",
+     "Retest each fix the patcher reports as holding, with the original
+      PoC and negative control. Return fixed, reproduced or inconclusive.")
 
 task("exploiter",
      "Plan attack chains. Weaponize the best chain that reaches a
@@ -85,6 +90,6 @@ VULNRESEARCH LEDGER
   candidates:   42
   vulns:         9  (promoted by detector)
   validated:     4  (verifier findings with CVSS)
-  patched:       3  (patch_verify == "verified")
+  patched:       3  (fix holds on the verifier's retest)
   exploited:     1  (chain reaching crown jewel)
 ```

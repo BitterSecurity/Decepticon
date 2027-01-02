@@ -172,24 +172,24 @@
     "group": "plugins",
     "bash": false,
     "date": "2026-12-02T12:34:00+00:00",
-    "sha256": "5d2dac3cb997476f46b628225c1f1906b37eb3d42c5c83a3bc51b7921291774e",
-    "chars": 5299
+    "sha256": "433d936def17a9efa865fb57fd373655bbbe8f9f1820ac68d4523aa9252a1426",
+    "chars": 5550
   },
   {
     "role": "exploiter",
     "group": "plugins",
     "bash": true,
     "date": "2026-12-02T12:34:00+00:00",
-    "sha256": "dc7be1f97a03dba99a2cafbdfdfd47ef96f8b96d902a4c1ffb17cfbf15d4af0f",
-    "chars": 24526
+    "sha256": "7fe01e9a7fb3d336c2608f2dd0d83bce1af26a9e4e3c130273fd2a58b5f66e40",
+    "chars": 24627
   },
   {
     "role": "patcher",
     "group": "plugins",
     "bash": true,
     "date": "2026-12-02T12:34:00+00:00",
-    "sha256": "4cd2dfce7c69a8460944f8e7b7819fa332f9c1fb6c791363ed88339699948d4f",
-    "chars": 25436
+    "sha256": "8a6df0b41fce932133b8b2eee288aadd4c8529981c198ac95a2825e9230dca09",
+    "chars": 25225
   },
   {
     "role": "scanner",
@@ -212,7 +212,7 @@
     "group": "plugins",
     "bash": false,
     "date": "2026-12-02T12:34:00+00:00",
-    "sha256": "ee1a40cf22ccb18446863c67f308bbae6e7738dd8f834be9aa95b5c0c091202d",
-    "chars": 7905
+    "sha256": "6692211bc64d1675bcb655de6270882d5af41235b581cb2515e56c1f679274e9",
+    "chars": 8118
   }
 ]
