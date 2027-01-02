@@ -1,26 +1,20 @@
 //! Offline Quantum Postgres checkpoint backup for a stopped database on Linux.
 
+mod cli;
 mod manifest;
+mod postgres;
+
+use cli::{Action, USAGE, parse_args};
+use postgres::{content_digest, database_name, public_tables, require_stopped, uri};
 
 use manifest::{DUMP, MANIFEST, Snapshot, require_quantum_tables};
 use sha2::{Digest, Sha256};
-use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-
-const USAGE: &str =
-    "usage: quantum_checkpoint_backup [-h] {backup,inspect,validate,restore} SOURCE [TARGET]";
-enum Action {
-    Inspect(OsString),
-    Backup(OsString, OsString),
-    Validate(OsString, OsString),
-    Restore(OsString, OsString),
-}
 
 fn main() -> std::process::ExitCode {
-    match parse_args() {
+    match parse_args(std::env::args_os().skip(1)) {
         Ok(None) => {
             println!("{USAGE}\n  -h, --help  Show this help");
             std::process::ExitCode::SUCCESS
@@ -39,35 +33,6 @@ fn main() -> std::process::ExitCode {
     }
 }
 
-fn parse_args() -> Result<Option<Action>, String> {
-    let mut operands = Vec::new();
-    let mut options = true;
-    for arg in std::env::args_os().skip(1) {
-        if options {
-            match arg.as_encoded_bytes() {
-                b"-h" | b"--help" => return Ok(None),
-                b"--" => {
-                    options = false;
-                    continue;
-                }
-                bytes if bytes.len() > 1 && bytes.starts_with(b"-") => {
-                    return Err(format!("unrecognized option {arg:?}"));
-                }
-                _ => {}
-            }
-        }
-        operands.push(arg);
-    }
-    match operands.as_slice() {
-        [a, s] if a == "inspect" => Ok(Some(Action::Inspect(s.clone()))),
-        [a, s, t] if a == "backup" => Ok(Some(Action::Backup(s.clone(), t.clone()))),
-        [a, s, t] if a == "validate" => Ok(Some(Action::Validate(s.clone(), t.clone()))),
-        [a, s, t] if a == "restore" => Ok(Some(Action::Restore(s.clone(), t.clone()))),
-        [] => Err("expected ACTION SOURCE [TARGET]".to_owned()),
-        [a, ..] => Err(format!("invalid operands for {a:?}")),
-    }
-}
-
 fn run(action: Action) -> io::Result<()> {
     // Keep argument validation identical on every host. Unsupported hosts
     // must stop before a path lookup, database connection or subprocess.
@@ -82,103 +47,8 @@ fn run(action: Action) -> io::Result<()> {
     }
 }
 
-fn uri(value: &OsString) -> io::Result<String> {
-    let text = value
-        .to_str()
-        .ok_or_else(|| io::Error::other("Postgres URI must be UTF-8"))?;
-    if text.starts_with("postgres://") || text.starts_with("postgresql://") {
-        database_name(text)?;
-        Ok(text.to_owned())
-    } else {
-        Err(io::Error::other(
-            "expected a postgres:// or postgresql:// URI",
-        ))
-    }
-}
-
-fn database_name(uri: &str) -> io::Result<String> {
-    let path = uri.split_once("://").map(|(_, rest)| rest).unwrap_or("");
-    let name = path
-        .split(['?', '#'])
-        .next()
-        .unwrap_or("")
-        .rsplit('/')
-        .next()
-        .unwrap_or("");
-    if name.is_empty() || name.contains('@') {
-        Err(io::Error::other("Postgres URI must name a database"))
-    } else {
-        Ok(name.to_owned())
-    }
-}
-
-fn tool(program: &str, args: &[&str]) -> io::Result<Vec<u8>> {
-    let output = Command::new(program)
-        .args(args)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|error| io::Error::other(format!("{program} is required: {error}")))?;
-    if output.status.success() {
-        Ok(output.stdout)
-    } else {
-        Err(io::Error::other(format!(
-            "{program} failed: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        )))
-    }
-}
-
-fn psql(uri: &str, sql: &str, tuples: bool) -> io::Result<Vec<u8>> {
-    let mut args = vec!["--no-psqlrc", "-v", "ON_ERROR_STOP=1", "-d", uri, "-c", sql];
-    if tuples {
-        args.insert(3, "-At");
-    }
-    tool("psql", &args)
-}
-
-fn psql_text(uri: &str, sql: &str) -> io::Result<String> {
-    Ok(String::from_utf8_lossy(&psql(uri, sql, true)?)
-        .trim()
-        .to_owned())
-}
-
-fn require_stopped(uri: &str, role: &str) -> io::Result<()> {
-    let sql = "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND backend_type = 'client backend'";
-    if psql_text(uri, sql)? == "0" {
-        Ok(())
-    } else {
-        Err(io::Error::other(format!(
-            "{role} database has another session; stop writers first"
-        )))
-    }
-}
-
-fn public_tables(uri: &str) -> io::Result<Vec<String>> {
-    let listed = psql_text(
-        uri,
-        "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
-    )?;
-    Ok(if listed.is_empty() {
-        Vec::new()
-    } else {
-        listed.lines().map(str::to_owned).collect()
-    })
-}
-
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
-}
-
-fn content_digest(uri: &str, tables: &[String]) -> io::Result<String> {
-    let mut hasher = Sha256::new();
-    for table in tables {
-        hasher.update(table.as_bytes());
-        hasher.update(b"\n");
-        let ident = format!("\"{}\"", table.replace('"', "\"\""));
-        let sql = format!("COPY (SELECT row_to_json(t)::text FROM {ident} t ORDER BY 1) TO STDOUT");
-        hasher.update(psql(uri, &sql, false)?);
-    }
-    Ok(hex(&hasher.finalize()))
 }
 
 fn file_digest(path: &Path) -> io::Result<(String, u64)> {
@@ -235,17 +105,7 @@ fn dump_argument(path: &Path) -> io::Result<&str> {
 fn write_snapshot(stage: &Path, source: &str, tables: &[String], digest: &str) -> io::Result<()> {
     let dump_path = stage.join(DUMP);
     let dump_arg = dump_argument(&dump_path)?;
-    tool(
-        "pg_dump",
-        &[
-            "--format=custom",
-            "--no-owner",
-            "--file",
-            dump_arg,
-            "--dbname",
-            source,
-        ],
-    )?;
+    postgres::dump(source, dump_arg)?;
     require_stopped(source, "source")?;
     if content_digest(source, tables)? != digest {
         return Err(io::Error::other("source content changed during backup"));
@@ -352,17 +212,7 @@ fn restore(snapshot: &Path, target: &str) -> io::Result<()> {
             "target database already has tables; restore only into an empty database",
         ));
     }
-    tool(
-        "pg_restore",
-        &[
-            "--dbname",
-            target,
-            "--no-owner",
-            "--single-transaction",
-            "--exit-on-error",
-            dump_arg,
-        ],
-    )?;
+    postgres::restore(target, dump_arg)?;
     let restored = public_tables(target)?;
     if restored != recorded.tables {
         return Err(io::Error::other(
