@@ -212,8 +212,9 @@ jobs:
           build-args: |
             VERSION=${{ steps.version.outputs.version }}
           # Only publish the version tag here — `:latest` is promoted by the
-          # publish-release job AFTER every image has been verified on GHCR,
-          # so a half-finished release never updates the moving tag.
+          # publish-release job AFTER every image has been verified on GHCR
+          # and the verified GitHub release has been published, so an incomplete
+          # candidate never updates the moving tag.
           tags: |
             ghcr.io/bittersecurity/${{ matrix.image }}:${{ steps.version.outputs.version }}
           cache-from: type=gha

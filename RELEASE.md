@@ -177,10 +177,11 @@ authorization to publish; follow the user's or maintainer's actual release scope
    Use the successful build run ID and the approved manifest SHA-256 from step 6
    of the gates above. The dispatch verifies the tag/commit and artifact bytes,
    checks any existing PyPI files against the candidate before uploading, and
-   verifies the full published file set before promoting final images and
-   undrafting. Final promotion is serialized across versions and rejects a
-   candidate older than a published final. Do not dispatch from an older tag
-   that lacks the candidate workflow. Publication across PyPI, GHCR and GitHub
+   verifies the full published file set before publishing the GitHub release
+   and promoting final image aliases. Final promotion is serialized across
+   versions and rejects a candidate older than a published final. Do not
+   dispatch from an older tag that lacks the candidate workflow. Publication
+   across PyPI, GHCR and GitHub
    is not atomic.
 4. Publish reviewed release notes: highlights, fixes, breaking/upgrade notes,
    known limitations, PR links and measured verification. Confirm actual public
@@ -250,9 +251,14 @@ and installers can select GitHub releases directly, independently of GHCR.
   that failed publication run ID, not an arbitrary version, and cannot
   independently move channel tags. If artifacts change, stop and qualify the
   exact candidate again. Never overwrite a published distribution.
-- Moving multiple registry channel tags is sequential, not transactional. If
-  promotion fails partway, retain the draft, verify every image and recover the
-  intended channel set. A retry must not obscure an artifact mismatch.
+- Moving multiple registry channel tags is sequential, not transactional. The
+  GitHub release becomes public after candidate and PyPI verification, before
+  the `:latest` aliases move. If promotion fails partway, the release remains
+  public and some aliases may lag. Verify the candidate and every image, then
+  rerun the failed publication job with the same inputs to finish the alias
+  set. The retry accepts the same published release, but refuses a newer final
+  release or an artifact mismatch. Do not report the release complete until
+  every alias is verified.
 - For a published regression, disclose the affected version and workaround, stop
   inappropriate stable promotion, and ship a verified new Patch/Minor/Major as
   classified above. Mark an affected PyPI version yanked when appropriate; never
@@ -272,8 +278,8 @@ and installers can select GitHub releases directly, independently of GHCR.
 | `docker-heavy` / `docker-heavy-merge` | Native amd64/arm64 builds for sandbox, c2-sliver and OpenShell gateway. REA supports amd64 only. |
 | `stage-candidate` | Attach the image-digest manifest and candidate record to the draft. |
 | `publish-pypi` | Verify the approved candidate and upload its prebuilt distributions through Trusted Publishing. |
-| `publish-release` | Match published PyPI digests and image manifests, promote final `:latest`, undraft. |
-| `promote-stable.yml` | Promote the newest age-eligible final to `:stable`, separately. |
+| `publish-release` | Match published PyPI digests and image manifests, publish the GitHub release, then promote final `:latest`. |
+| `promote-stable.yml` | Promote the exact reviewed and soaked final from the protected stable decision to `:stable`, separately. |
 
 Images are signed with Cosign and have CycloneDX SBOM jobs. Consult workflow
 results for attestation warnings; the SBOM policy includes bounded retries and a
