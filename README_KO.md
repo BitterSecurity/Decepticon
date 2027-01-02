@@ -69,6 +69,16 @@
 
 [웹 미리보기](https://decepticon.red/#workspace-preview)
 
+## v3.0.0에서 줄어든 Docker 이미지 용량
+
+| 압축 레이어 크기 (Linux/amd64) | [v2.2.2](https://github.com/BitterSecurity/Decepticon/releases/tag/v2.2.2) | [v3.0.0](https://github.com/BitterSecurity/Decepticon/releases/tag/v3.0.0) | 감소율 |
+| --- | ---: | ---: | ---: |
+| 에이전트 (LangGraph → Quantum Agent) | 148.9 MB | 72.0 MB | 51.6% |
+| CLI | 199.2 MB | 147.1 MB | 26.1% |
+| **두 이미지 합계 (공유 레이어 중복 제외)** | **348.1 MB** | **190.9 MB** | **45.2%** |
+
+배포된 이미지의 각 압축 레이어를 바이트 단위로 실측했습니다. v3의 두 이미지가 공유하는 28.3 MB 레이어는 한 번만 계산했고 다른 서비스는 제외했습니다.
+
 ## 설치
 
 > 기존 OSS 웹 대시보드의 일반 지원이 종료되었습니다. OSS에서는 터미널 인터페이스를 지원합니다. [보안 업데이트 범위](SECURITY.md#legacy-oss-web-dashboard)
