@@ -19,6 +19,12 @@
     "!**/.env",
     "!**/.env.*",
     "!**/.codex/**",
+    "!**/.claude/**",
+    "!**/.decepticon/**",
+    "!**/.dogfood/**",
+    "!**/.entire/**",
+    "!**/.worktrees/**",
+    "!**/CLAUDE.md",
     "!**/*.pem",
     "!**/*.key"
   ],

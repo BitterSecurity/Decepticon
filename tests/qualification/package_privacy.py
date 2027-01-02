@@ -31,7 +31,16 @@ class PackagePrivacy(unittest.TestCase):
                     src = root / package
                     src.mkdir()
                     (src / "__init__.py").touch()
-                    for folder in (".agents", ".audit", ".codex"):
+                    for folder in (
+                        ".agents",
+                        ".audit",
+                        ".codex",
+                        ".claude",
+                        ".decepticon",
+                        ".dogfood",
+                        ".entire",
+                        ".worktrees",
+                    ):
                         (src / folder).mkdir()
                         (src / folder / "local.txt").touch()
                     for file in (".env", ".env.local", "private.key", "private.pem"):
@@ -51,7 +60,9 @@ class PackagePrivacy(unittest.TestCase):
                         self.assertIn(f"{package}/__init__.py", files)
                     self.assertFalse(
                         any(
-                            path.endswith(("/local.txt", "/.env", "/.env.local", ".key", ".pem"))
+                            path.endswith(
+                                ("/local.txt", "/.env", "/.env.local", ".key", ".pem", "/CLAUDE.md")
+                            )
                             for path in files
                         )
                     )

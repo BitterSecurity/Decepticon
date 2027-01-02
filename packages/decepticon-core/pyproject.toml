@@ -49,7 +49,11 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build]
 # Keep local files out of both archives even outside the repository checkout.
-exclude = [".agents/", ".audit/", ".codex/", ".env", ".env.*", "*.pem", "*.key"]
+exclude = [
+    ".agents/", ".audit/", ".codex/", ".claude/", "CLAUDE.md",
+    ".decepticon/", ".dogfood/", ".entire/", ".worktrees/",
+    ".env", ".env.*", "*.pem", "*.key",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["decepticon_core"]
