@@ -7,6 +7,7 @@ This audit compares the published v3.0.0 release, the source pipeline, and the p
 1. A reviewed main commit is tagged. The tag-triggered `release.yml` builds three Python distributions, six launcher binaries and eight versioned GHCR images. It records checksums, image digests, signatures and SBOMs in a draft.
 2. A separate dispatch verifies the selected candidate and publishes PyPI, retags `:latest`, then undrafts the GitHub Release. [Candidate run](https://github.com/BitterSecurity/Decepticon/actions/runs/53173931902) and [publication run](https://github.com/BitterSecurity/Decepticon/actions/runs/53180830809) succeeded for v3.0.0.
 3. The eight `3.0.0` GHCR images and the three PyPI 3.0.0 distributions are published. `decepticon-langgraph` and `decepticon-web` have no 3.0.0 image and remain v2-only. The versioned Compose file starts `decepticon-quantum-agent` and executes `decepticon-quantum-server` under the compatibility service name `langgraph`.
+   A read-only GHCR check at 09:37 UTC compared each of the eight `:3.0.0` manifest digests with its `:latest` alias; all eight matched. This proves the current registry alias set, not installed-stack health.
 4. `:stable` remains on v2.2.2, and the protected decision is `hold`. The intended seven-day floor starts at [v3.0.0 publication](https://github.com/BitterSecurity/Decepticon/releases/tag/v3.0.0) on 2027-01-01 18:32 UTC. No change here promotes v3.0.0.
 
 ## Findings and root causes
