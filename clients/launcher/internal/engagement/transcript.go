@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // TranscriptMessage is one replayable conversation entry.
@@ -280,15 +281,19 @@ func FetchThreadState(ctx context.Context, client *http.Client, baseURL, threadI
 	}
 	// Older responses can omit either copy of a checkpoint ID. When both
 	// are supplied, they must identify the same revision of this thread.
+	// Use the same blank-ID rule as the TUI without changing opaque IDs.
+	blank := func(id string) bool {
+		return strings.TrimFunc(id, func(r rune) bool { return unicode.IsSpace(r) || r == '\uFEFF' }) == ""
+	}
 	matches := func(ref *checkpointRef, id *string) bool {
-		if id != nil && strings.TrimSpace(*id) == "" {
+		if id != nil && blank(*id) {
 			return false
 		}
 		if ref == nil {
 			return true
 		}
 		return ref.ThreadID == threadID && (ref.CheckpointID == nil ||
-			(strings.TrimSpace(*ref.CheckpointID) != "" && (id == nil || *id == *ref.CheckpointID)))
+			(!blank(*ref.CheckpointID) && (id == nil || *id == *ref.CheckpointID)))
 	}
 	if strings.TrimSpace(threadID) == "" ||
 		!matches(payload.Checkpoint, payload.CheckpointID) ||
