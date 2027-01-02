@@ -224,6 +224,16 @@ class TestMixedScopeGrammar:
         assert cidr["allowed_ips"] == ["10.10.0.0/24"]
         assert cidr["enforcement"] == "enforce"
 
+    def test_every_ip_scope_shares_one_endpoint(self) -> None:
+        # The gateway refuses hostless endpoints with different allowed_ips.
+        scope = ["192.168.0.0/16", "10.1.2.3", "example.com", "10.1.2.3", "172.16.0.0/12"]
+        endpoints = _roe_section(_compile({"in_scope": scope}))["endpoints"]
+        hostless = [ep for ep in endpoints if "host" not in ep]
+        assert [ep["allowed_ips"] for ep in hostless] == [
+            ["10.1.2.3", "172.16.0.0/12", "192.168.0.0/16"]
+        ]
+        assert len(endpoints) == 2
+
     def test_cidr_only_compiles_without_public_web_exception(self) -> None:
         compiled = _compile({"in_scope": ["10.10.0.0/24"]})
         assert compiled.errors == ()

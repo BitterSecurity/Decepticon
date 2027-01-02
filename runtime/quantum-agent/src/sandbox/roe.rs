@@ -512,6 +512,7 @@ pub fn compile_openshell_policy(machine: &Value, options: &PolicyOptions) -> Com
     }
     let ports = ports.into_iter().collect::<Vec<_>>();
     let mut endpoints = Vec::new();
+    let mut ranges = BTreeSet::new();
     for rule in &rules.in_scope {
         let Some(pattern) = network_scope_pattern(rule, false) else {
             errors.push(format!("in_scope '{}': URL form cannot become a network rule (non-default port, credentials, path/query/fragment)", rule.pattern));
@@ -535,11 +536,18 @@ pub fn compile_openshell_policy(machine: &Value, options: &PolicyOptions) -> Com
                     "ports":ports,"protocol":"rest","enforcement":"enforce","access":"full"
                 }));
             }
-            "cidr" | "ip" => endpoints.push(json!({
-                "ports":ports,"allowed_ips":[pattern],"enforcement":"enforce","access":"full"
-            })),
+            "cidr" | "ip" => {
+                ranges.insert(pattern.to_string());
+            }
             other => errors.push(format!("in_scope '{pattern}': unknown rule kind '{other}'")),
         }
+    }
+    // The gateway refuses hostless endpoints that share a port and differ in
+    // `allowed_ips`, so one endpoint carries every range (#2456).
+    if !ranges.is_empty() {
+        endpoints.push(json!({
+            "ports":ports,"allowed_ips":ranges,"enforcement":"enforce","access":"full"
+        }));
     }
     if !errors.is_empty() {
         return CompiledRoePolicy {

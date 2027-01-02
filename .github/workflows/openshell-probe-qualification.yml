@@ -7,6 +7,7 @@ on:
       - 'tests/ci/verify_openshell_probe_boundary.py'
       - 'containers/openshell-gateway.Dockerfile'
       - 'containers/openshell/gateway.docker.toml'
+      - 'packages/decepticon/decepticon/middleware/policy_compiler.py'
   workflow_dispatch:
 
 permissions:
@@ -38,6 +39,9 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - name: Install the RoE compiler
+        run: uv sync --locked
       - name: Install the pinned OpenShell CLI
         run: |
           set -euo pipefail
@@ -80,7 +84,7 @@ jobs:
           for _ in $(seq 1 30); do resolved && break; sleep 1; done
           resolved
           docker pull -q docker.io/library/python:3.12-slim-bookworm
-          python3 tests/ci/verify_openshell_probe_boundary.py --report probe-boundary.json
+          uv run --locked python tests/ci/verify_openshell_probe_boundary.py --report probe-boundary.json
       - name: Show gateway logs on failure
         if: failure()
         run: docker compose logs --no-color --tail 200 openshell-gateway-init openshell-gateway
