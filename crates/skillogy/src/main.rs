@@ -1,21 +1,17 @@
-//! Offline backup of committed Markdown originals. Never interpret the body.
-mod copy;
-mod manifest;
-mod object_id;
-mod postgres;
-mod provenance;
-mod receipt;
-mod source;
+//! Offline backup of committed SKILL.md originals. Never interpret the body.
+mod snapshot;
+mod source_id;
 
-use provenance::SourceId;
+use snapshot::Operation;
+use source_id::SourceId;
 use std::{env, io};
 
 fn main() -> io::Result<()> {
     let mut args = env::args().skip(1);
     let usage = || io::Error::other("usage: document-archive store|verify [--source-id UUID]");
-    let store = match args.next().as_deref() {
-        Some("store") => true,
-        Some("verify") => false,
+    let operation = match args.next().as_deref() {
+        Some("store") => Operation::Store,
+        Some("verify") => Operation::Verify,
         _ => return Err(usage()),
     };
     let source_id = match (args.next().as_deref(), args.next(), args.next()) {
@@ -26,14 +22,7 @@ fn main() -> io::Result<()> {
     if env::var_os("PGDATABASE").is_none_or(|s| s.is_empty()) {
         return Err(io::Error::other("set PGDATABASE explicitly"));
     }
-    let revision = source::revision()?;
-    let tree = source::tree(&revision)?;
-    let documents = manifest::documents(&tree, &source::inventory(&revision)?, revision.len())?;
-    let count = documents.len();
-    let rows = documents
-        .iter()
-        .map(|doc| source::blob(doc.oid).map(|body| (doc.path, body)));
-    postgres::run(&revision, store, source_id.as_ref(), rows)?;
+    let (revision, count) = snapshot::run(operation, source_id.as_ref())?;
     if source_id.is_some() {
         println!("Source ID matched");
     }
