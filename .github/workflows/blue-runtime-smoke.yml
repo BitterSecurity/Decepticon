@@ -1,12 +1,24 @@
 name: Blue runtime smoke
 
 on:
+  workflow_dispatch:
+  push:
+    branches: ['refactor/repository-layout']
+    # Documentation-only merges do not alter the product stack. Every other
+    # integration push qualifies its exact head; a newer push supersedes it.
+    paths-ignore: ['docs/**']
   pull_request:
     paths:
       - 'docker-compose.yml'
       - 'containers/quantum-agent.Dockerfile'
       - 'runtime/quantum-agent/**'
+      - 'crates/agent/**'
       - '.github/workflows/blue-runtime-smoke.yml'
+      - 'tests/ci/verify_tui_image.py'
+
+concurrency:
+  group: blue-runtime-smoke-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -160,6 +172,10 @@ jobs:
           assert purpose == {'role': 'autobot', 'purpose': 'observation'}, purpose
           print('Live API reports AutoBot observation purpose')
           PY
+      - name: Build CLI profile and verify connected TUI
+        run: |
+          docker compose build cli
+          python3 tests/ci/verify_tui_image.py --compose-service cli --timeout 90
       - name: Logs and cleanup
         if: always()
         run: |
