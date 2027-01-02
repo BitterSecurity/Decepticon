@@ -51,7 +51,10 @@ func ResolveThreadID(ctx context.Context, client *http.Client, baseURL, engageme
 		return state.ThreadID, nil
 	}
 
-	page, err := searchThreadIDs(ctx, client, baseURL, threadQuery{Limit: 100})
+	// Match the conversation list even when storage defaults to creation order.
+	page, err := searchThreadIDs(ctx, client, baseURL, threadQuery{
+		Limit: 100, SortBy: "updated_at", SortOrder: "desc",
+	})
 	if err != nil {
 		return "", err
 	}
@@ -62,8 +65,10 @@ func ResolveThreadID(ctx context.Context, client *http.Client, baseURL, engageme
 		}
 		state, err := FetchThreadState(ctx, client, baseURL, id)
 		if err != nil {
+			// A newer unreadable thread could match. Never silently substitute
+			// an older conversation with the same name.
 			incomplete = true
-			continue
+			break
 		}
 		// The run's input engagement_name is the authoritative identity: the
 		// thread state's copy is mutable — when a workspace's plan documents
@@ -75,7 +80,7 @@ func ResolveThreadID(ctx context.Context, client *http.Client, baseURL, engageme
 		runName, runErr := latestRunEngagementName(ctx, client, baseURL, id)
 		if runErr != nil {
 			incomplete = true
-			continue // A mutable state name cannot authenticate an unreadable run.
+			break // A mutable state name cannot authenticate an unreadable run.
 		}
 		if runName != "" {
 			stateName = runName
@@ -166,8 +171,10 @@ func FindBusyThread(ctx context.Context, client *http.Client, baseURL string) (s
 }
 
 type threadQuery struct {
-	Status string `json:"status,omitempty"`
-	Limit  int    `json:"limit"`
+	SortBy    string `json:"sort_by,omitempty"`
+	SortOrder string `json:"sort_order,omitempty"`
+	Status    string `json:"status,omitempty"`
+	Limit     int    `json:"limit"`
 }
 
 type threadPage struct {
