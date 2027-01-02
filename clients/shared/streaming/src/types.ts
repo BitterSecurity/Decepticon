@@ -1,8 +1,8 @@
 /**
- * Canonical event types from StreamingRunnable's get_stream_writer().
+ * Client-side shapes for custom stream events.
  *
- * This is the single source of truth — both Web and CLI import from here.
- * Matches the backend contract at decepticon/core/subagent_streaming.py.
+ * The Rust runtime and the maintained Python runtime emit the wire events.
+ * Check those producers before changing a shared client type.
  */
 
 /** String literal union of all sub-agent event types. */
@@ -23,7 +23,7 @@ export interface AskUserOption {
   description: string;
 }
 
-/** Custom event payload from StreamingRunnable's get_stream_writer(). */
+/** Custom event payload accepted by the terminal client. */
 export interface SubagentCustomEvent {
   type: SubagentEventType;
   agent: string;
@@ -63,7 +63,7 @@ export interface StreamEvent {
   subagent?: string;
   timestamp: number;
   /**
-   * Terminal status for `subagent_end` events. The CLI normalizes the
+   * Terminal status for `subagent_end` events. The terminal client normalizes the
    * backend's `error` boolean into `"error" | "success"` before events reach
    * the shared utilities; consumers that forward the raw backend event leave
    * this unset and set `error` instead (see {@link SubagentCustomEvent}).
