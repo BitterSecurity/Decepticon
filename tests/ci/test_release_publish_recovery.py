@@ -71,8 +71,11 @@ elif name == 'docker':
             sys.exit(3)
         print(json.dumps({'digest': 'sha256:' + 'a' * 64}))
     elif args[:3] == ['buildx', 'imagetools', 'create']:
-        failure = root / 'fail_create_once'
-        if failure.exists():
+        count_path = root / 'create_attempts'
+        count = int(count_path.read_text()) + 1 if count_path.exists() else 1
+        count_path.write_text(str(count))
+        failure = root / 'fail_create_at'
+        if failure.exists() and count == int(failure.read_text()):
             failure.unlink()
             sys.exit(42)
         with (root / 'events').open('a') as out: out.write('promote ' + args[args.index('--tag') + 1] + '\n')
@@ -151,17 +154,17 @@ class ReleasePublishRecoveryTest(unittest.TestCase):
             timeout=20,
         )
 
-    def test_failed_registry_write_after_publication_is_recoverable(self):
-        (self.root / "fail_create_once").touch()
+    def test_partial_registry_promotion_after_publication_is_recoverable(self):
+        (self.root / "fail_create_at").write_text("3")
         first = self.publish()
         self.assertNotEqual(first.returncode, 0, first.stdout + first.stderr)
         self.assertFalse(json.loads((self.root / "state.json").read_text())["release"]["draft"])
-        self.assertEqual((self.root / "events").read_text(), "publish\n")
+        self.assertEqual(len((self.root / "events").read_text().splitlines()), 3)
         retried = self.publish()
         self.assertEqual(retried.returncode, 0, retried.stdout + retried.stderr)
         events = (self.root / "events").read_text().splitlines()
         self.assertEqual(events[0], "publish")
-        self.assertEqual(len(events), len(NAMES) + 1)
+        self.assertEqual(len(events), len(NAMES) + 3)
         self.assertTrue(all(event.startswith("promote ") for event in events[1:]))
         self.assertEqual(self.publish().returncode, 0)
         self.assertEqual((self.root / "events").read_text().count("publish\n"), 1)
