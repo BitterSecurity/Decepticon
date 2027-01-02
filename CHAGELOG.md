@@ -17,7 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed detecting shifted session pages before displaying incomplete conversation history in the TUI ([PR #2445](https://github.com/BitterSecurity/Decepticon/pull/2445)).
+- Changelog sync review for conversation page continuity ([PR #2448](https://github.com/BitterSecurity/Decepticon/pull/2448)).
+- Merged TUI checks that detect shifted session pages and withhold incomplete conversation history ([PR #2445](https://github.com/BitterSecurity/Decepticon/pull/2445)).
 - Changelog sync review for CLI conversation lookup ([PR #2444](https://github.com/BitterSecurity/Decepticon/pull/2444)).
 - Merged CLI conversation lookups that sort by most recent update and refuse to substitute older results when a newer record cannot be verified ([PR #2443](https://github.com/BitterSecurity/Decepticon/pull/2443)).
 - Changelog sync review for document archive validation ([PR #2442](https://github.com/BitterSecurity/Decepticon/pull/2442)).
