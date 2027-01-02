@@ -221,21 +221,26 @@ def test_exhausted_search_must_report_open_coverage(
     def close(current: ArtifactRegistry) -> str:
         return close_search(current, report, backend, "search_exhausted")
 
-    assert close(registry) == (
+    unlinked = close(registry)
+    assert unlinked == (
         "The assessment report omits 1 coverage entry(ies) that need follow-up: "
         f"INFO-01 {open_entry} (latest revision not linked). Finish the test and update the "
         "entry, or link its latest committed revision from the report. Commit the changes, "
         "then retry finalize_search."
     )
     linked = link(registry, report, open_entry)
-    assert close(linked) == "closed"
+    disclosed = close(linked)
+    assert disclosed == "closed"
 
     still_open = save(edit(linked, open_entry, body="Account locked."), open_entry)
-    assert f"{open_entry} (latest revision not linked)" in close(still_open)
+    stale_link = close(still_open)
+    assert f"{open_entry} (latest revision not linked)" in stale_link
 
     resolved = edit(still_open, open_entry, metadata={"coverage": covered("no_issue_found")})
-    assert f"{open_entry} (uncommitted)" in close(resolved)
-    assert close(save(resolved, open_entry)) == "closed"
+    uncommitted = close(resolved)
+    assert f"{open_entry} (uncommitted)" in uncommitted
+    finished = close(save(resolved, open_entry))
+    assert finished == "closed"
 
 
 def test_goal_met_must_report_open_coverage(
@@ -254,9 +259,11 @@ def test_goal_met_must_report_open_coverage(
     registry, open_entry = add(registry, info(covered("needs_follow_up")))
 
     finding_only = link(registry, report, finding)
-    assert str(open_entry) in close_search(finding_only, report, backend, "goal_met")
+    omitted = close_search(finding_only, report, backend, "goal_met")
+    assert str(open_entry) in omitted
     both = link(finding_only, report, finding, open_entry)
-    assert close_search(both, report, backend, "goal_met") == "closed"
+    disclosed = close_search(both, report, backend, "goal_met")
+    assert disclosed == "closed"
 
 
 def test_registry_saved_with_free_form_coverage_still_loads_and_closes() -> None:
