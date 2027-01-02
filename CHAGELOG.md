@@ -17,7 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed rejecting conflicting checkpoint revisions when reading saved conversations in the CLI and TUI ([PR #2455](https://github.com/BitterSecurity/Decepticon/pull/2455)).
+- Changelog sync review for saved conversation revisions ([PR #2458](https://github.com/BitterSecurity/Decepticon/pull/2458)).
+- Merged checks that reject conflicting checkpoint revisions when reading saved conversations in the CLI and TUI ([PR #2455](https://github.com/BitterSecurity/Decepticon/pull/2455)).
 - Changelog sync review for migration operation IDs ([PR #2454](https://github.com/BitterSecurity/Decepticon/pull/2454)).
 - Merged checks that reject malformed operation IDs in completed migration records ([PR #2453](https://github.com/BitterSecurity/Decepticon/pull/2453)).
 - Changelog sync review for migration receipt validation ([PR #2451](https://github.com/BitterSecurity/Decepticon/pull/2451)).
