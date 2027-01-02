@@ -60,7 +60,9 @@ clients/
 contracts/                       shared data examples by subject
 packages/                        Python distribution and compatibility
 migrations/                      conversion programs and historical SQL
-model-catalog/                   reviewed inputs and generated output checks
+model-catalog/                   reviewed catalog and overlay inputs
+  schema.py                      input types and validation
+  generate.py                    policy application, rendering and drift checks
 config/                          settings and existing provider integrations
 containers/                      existing image definitions
 telemetry-gateway/               independently managed telemetry service

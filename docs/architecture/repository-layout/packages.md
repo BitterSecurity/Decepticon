@@ -49,7 +49,7 @@ the proposed `crates/agent/` path.
 | `clients/shared/streaming/` | Existing npm package. Verify external imports and package distribution before considering a move to TUI. A single in-tree consumer is insufficient evidence to delete the package. |
 | `packages/` | Keep existing Python package names and plugin author interfaces. Maintain v2-only paths. Retire code only after testing replacements and resolving active v3 consumers, with incompatible removals deferred to a major version. |
 | `contracts/` | Shared examples for history, settings, privacy and [offline file backups](../../../contracts/backup/README.md). Add format examples for other readers when two independently implemented consumers need them. |
-| `model-catalog/` | Shared sources and generator. Maintain both LiteLLM outputs and both TUI outputs. The two embedded role catalogs have a separate parity test. |
+| `model-catalog/` | [Input schemas](../../../model-catalog/schema.py) validate the catalog, overlay and lock document. The [generator](../../../model-catalog/generate.py) reads the lock and verifies the catalog hash only when `overlay.product == "saas"`. For OSS it applies local policy and renders two LiteLLM and two TUI outputs. The two embedded role catalogs have a separate parity test. |
 | `config/` | Distinguish authored configuration, generated data and Python programs. A file extension alone does not determine whether a consumer requires the file. |
 | `migrations/` | Preserve previously released conversion inputs and SQL numbering. Keep conversion programs independently verifiable. |
 | `containers/`, Compose and installers | Treat external paths as compatibility obligations until all consumers are accounted for. |

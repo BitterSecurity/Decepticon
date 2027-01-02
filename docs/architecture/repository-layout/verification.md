@@ -42,8 +42,11 @@ a reader accepts both files.
 | [v2.2.2](https://github.com/BitterSecurity/Decepticon/tree/d839e0ab97f554c7b8ad0b16173def499bd24d5f/model-catalog) | Both accepted | Overlay accepted. Catalog rejected for string costs on 40 of 204 models. |
 | [v3.0.0](https://github.com/BitterSecurity/Decepticon/tree/d2623425816afd98e1b57d1af7d80e6bf6562627/model-catalog) | All 220 catalog entries accepted. Overlay rejected for unknown `cli.exclude`. | Both accepted |
 
-These results cover the `Catalog` and `Overlay` validators in each revision's
-`generate.py`. They do not establish client or provider compatibility.
+These results cover the `Catalog` and `Overlay` validators in each release's
+`generate.py`. The current [generator](../../../model-catalog/generate.py)
+re-exports the same names from [schema.py](../../../model-catalog/schema.py).
+Compare accepted data and validation errors separately before changing a reader.
+These checks do not establish client or provider compatibility.
 The [offline tests](../../../model-catalog/test_catalog.py) cover an absent
 exclusion list and reject string costs. Preserve each original input when
 a reader rejects it. Do not silently discard exclusions or coerce prices.

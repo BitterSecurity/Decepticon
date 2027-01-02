@@ -24,6 +24,11 @@ The overlay owns provider admission, credential references, legacy and private
 local routes, settings and compatibility patches. After editing either source,
 regenerate all four outputs together.
 
+Keep [schema.py](schema.py) alongside [generate.py](generate.py) when copying
+the generator. The schema module validates inputs without importing the CLI
+or YAML renderer. Existing readers can still import `Catalog` and `Overlay`
+from `generate`.
+
 | Generated file | Reader and purpose |
 | --- | --- |
 | `config/litellm.yaml` | LiteLLM reads baseline routes and settings. |
