@@ -449,7 +449,9 @@ def record(sandboxes: dict[str, Sandbox], fixture: Targets, report: Report) -> N
     )
 
     ranges = sandboxes["ranges"]
-    inside = ranges.send(TARGET_IP, HTTP_PORT, request_bytes("/plain", TARGET_IP))
+    # The inspecting endpoint answers 403 unless Host carries the port.
+    sent = request_bytes("/plain", f"{TARGET_IP}:{HTTP_PORT}")
+    inside = ranges.send(TARGET_IP, HTTP_PORT, sent)
     beyond = ranges.send(OUTSIDE_IP, HTTP_PORT, request_bytes("/outside", OUTSIDE_IP))
     report.observations["several_ranges"] = {"inside": inside.status_line, "beyond": beyond.error}
     report.checks["a compiled scope with several ranges reaches its targets"] = (
