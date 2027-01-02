@@ -26,11 +26,13 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
 mod calendar;
+mod intent;
 mod manifest;
 mod receipt;
 mod source;
 mod target_schema;
 
+use intent::read_intent;
 use manifest::{OPS, RETRY, SHARDS};
 use receipt::read_receipt;
 use source::{SourceStore, copy_store, hashes, open_source, refuse_live};
@@ -1481,45 +1483,6 @@ fn write_intent(target: &TargetDb, files: &[SourceFile]) -> io::Result<Migration
             target: identity,
             completed: false,
         })
-    })
-}
-
-fn read_intent(target: &TargetDb) -> io::Result<Option<MigrationIntent>> {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()?;
-    runtime.block_on(async {
-        let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
-            .await.map_err(io::Error::other)?;
-        tokio::spawn(async move { let _ = connection.await; });
-        let exists: bool = client.query_one("SELECT to_regclass('public.decepticon_python_migration_intent') IS NOT NULL", &[])
-            .await.map_err(io::Error::other)?.get(0);
-        if !exists {
-            return Ok(None);
-        }
-        let rows = client.query("SELECT id, format_version, operation_id, source_sha256, source_files, cluster_system_id, database_oid, database_name, completed FROM public.decepticon_python_migration_intent", &[])
-            .await.map_err(|_| io::Error::other("migration intent is unreadable"))?;
-        if rows.len() != 1
-            || rows[0].try_get::<_, i32>(0).ok() != Some(1)
-            || rows[0].try_get::<_, i32>(1).ok() != Some(1)
-        {
-            return Err(io::Error::other("migration intent is missing or malformed"));
-        }
-        let row = &rows[0];
-        let body: Value = row.try_get(4).map_err(io::Error::other)?;
-        let source_files = serde_json::from_value(body)
-            .map_err(|_| io::Error::other("migration intent source manifest is malformed"))?;
-        Ok(Some(MigrationIntent {
-            operation_id: row.try_get(2).map_err(io::Error::other)?,
-            source_sha256: row.try_get(3).map_err(io::Error::other)?,
-            source_files,
-            target: TargetIdentity {
-                cluster_system_id: row.try_get(5).map_err(io::Error::other)?,
-                database_oid: row.try_get(6).map_err(io::Error::other)?,
-                database_name: row.try_get(7).map_err(io::Error::other)?,
-            },
-            completed: row.try_get(8).map_err(io::Error::other)?,
-        }))
     })
 }
 

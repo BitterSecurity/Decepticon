@@ -204,6 +204,17 @@ fn verify_rejects_schema_drift_without_applying_migrations() {
         String::from_utf8_lossy(&incomplete.stderr)
             .contains("migration intent is incomplete; preserve the original and partial target")
     );
+    runtime
+        .block_on(client.batch_execute(
+            "UPDATE public.decepticon_python_migration_intent \
+             SET completed = true, operation_id = 'private-test-marker'",
+        ))
+        .unwrap();
+    let malformed = verify();
+    assert!(!malformed.status.success());
+    let error = String::from_utf8_lossy(&malformed.stderr);
+    assert!(error.contains("migration intent is missing or malformed"));
+    assert!(!error.contains("private-test-marker"));
     drop(client);
     runtime.block_on(connection).unwrap();
 }
