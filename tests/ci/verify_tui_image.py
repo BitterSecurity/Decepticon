@@ -1,7 +1,8 @@
-"""Exercise the built TUI image with a real terminal and no external services.
+"""Exercise the packaged TUI through a real terminal.
 
-This proves the packaged Node entrypoint renders and accepts a local command.
-It intentionally does not submit an agent request or claim that the backend ran.
+The default mode uses an isolated Docker image and a local command. Compose
+mode checks the TUI's live LangGraph connection after the backend is healthy.
+Neither mode submits an agent request.
 """
 
 import argparse
@@ -18,48 +19,76 @@ import termios
 import time
 
 
+def plain_output(raw: bytes) -> bytes:
+    """Remove terminal styling before checking user-visible status text."""
+    value = re.sub(rb"\x1b\][^\x07]*(?:\x07|\x1b\\)", b"", raw)
+    value = re.sub(rb"\x1b\[[0-?]*[ -/]*[@-~]", b"", value)
+    return value
+
+
 def visible_tail(raw: bytes) -> str:
     """Keep a bounded, readable terminal excerpt for a failed CI step."""
-    value = re.sub(rb"\x1b\][^\x07]*(?:\x07|\x1b\\)", b"", raw[-8192:])
-    value = re.sub(rb"\x1b\[[0-?]*[ -/]*[@-~]", b"", value)
-    return value.decode("utf-8", errors="replace")[-4096:]
+    return plain_output(raw[-8192:]).decode("utf-8", errors="replace")[-4096:]
 
 
-def verify(image: str, timeout: float) -> None:
-    image_id = subprocess.check_output(
-        ["docker", "image", "inspect", "--format", "{{.Id}}", image], text=True, timeout=15
-    ).strip()
+def verify(image: str | None, compose_service: str | None, timeout: float) -> None:
     name = f"decepticon-tui-smoke-{os.getpid()}"
-    command = [
-        "docker",
-        "run",
-        "--rm",
-        "--pull=never",
-        "--name",
-        name,
-        "-it",
-        "--network=none",
-        "--read-only",
-        "--cap-drop=ALL",
-        "--security-opt=no-new-privileges:true",
-        "--tmpfs",
-        "/tmp:rw,nosuid,size=16m",
-        "--tmpfs",
-        "/decepticon-home:rw,nosuid,size=16m",
-        "-e",
-        "TERM=xterm-256color",
-        "-e",
-        "HOME=/decepticon-home",
-        "-e",
-        "DECEPTICON_HOME=/decepticon-home",
-        "-e",
-        "DECEPTICON_API_URL=http://127.0.0.1:9",
-        "-e",
-        "DECEPTICON_MOUSE=0",
-        "-e",
-        "DECEPTICON_TELEMETRY=off",
-        image,
-    ]
+    if compose_service:
+        command = [
+            "docker",
+            "compose",
+            "run",
+            "--rm",
+            "--no-deps",
+            "--pull",
+            "never",
+            "--name",
+            name,
+            "-e",
+            "DECEPTICON_MOUSE=0",
+            "-e",
+            "DECEPTICON_TELEMETRY=off",
+            compose_service,
+        ]
+        source = f"Compose service {compose_service}"
+    else:
+        assert image is not None
+        image_id = subprocess.check_output(
+            ["docker", "image", "inspect", "--format", "{{.Id}}", image],
+            text=True,
+            timeout=15,
+        ).strip()
+        command = [
+            "docker",
+            "run",
+            "--rm",
+            "--pull=never",
+            "--name",
+            name,
+            "-it",
+            "--network=none",
+            "--read-only",
+            "--cap-drop=ALL",
+            "--security-opt=no-new-privileges:true",
+            "--tmpfs",
+            "/tmp:rw,nosuid,size=16m",
+            "--tmpfs",
+            "/decepticon-home:rw,nosuid,size=16m",
+            "-e",
+            "TERM=xterm-256color",
+            "-e",
+            "HOME=/decepticon-home",
+            "-e",
+            "DECEPTICON_HOME=/decepticon-home",
+            "-e",
+            "DECEPTICON_API_URL=http://127.0.0.1:9",
+            "-e",
+            "DECEPTICON_MOUSE=0",
+            "-e",
+            "DECEPTICON_TELEMETRY=off",
+            image,
+        ]
+        source = f"image {image_id}"
 
     pid, master = pty.fork()
     if pid == 0:
@@ -78,9 +107,20 @@ def verify(image: str, timeout: float) -> None:
                 status = result
         return status
 
-    def collect_until(markers: tuple[bytes, ...]) -> None:
+    def collect_until(
+        markers: tuple[bytes, ...],
+        since: int = 0,
+        plain: bool = False,
+        any_marker: bool = False,
+    ) -> None:
+        def seen() -> bytes:
+            data = bytes(output[since:])
+            return plain_output(data) if plain else data
+
         while time.monotonic() < deadline:
-            if all(marker in output for marker in markers):
+            visible = seen()
+            found = [marker in visible for marker in markers]
+            if any(found) if any_marker else all(found):
                 return
             ready, _, _ = select.select([master], [], [], 0.2)
             if ready:
@@ -96,9 +136,7 @@ def verify(image: str, timeout: float) -> None:
                     break
             elif reap() is not None:
                 break
-        missing = [
-            marker.decode("ascii", errors="replace") for marker in markers if marker not in output
-        ]
+        missing = [marker.decode("ascii", errors="replace") for marker in markers]
         raise AssertionError(f"TUI did not render {missing} before exit or timeout")
 
     try:
@@ -107,10 +145,32 @@ def verify(image: str, timeout: float) -> None:
         collect_until((b"\x1b[?1049h", b"Decepticon", b"Conversation"))
         # Ink treats a batched printable string and Return as one input event.
         # Send Return after the command has reached the prompt.
-        os.write(master, b"/version")
-        collect_until((b"/version",))
-        os.write(master, b"\r")
-        collect_until((b"CLI runtime: Node",))
+        local_command = b"/status" if compose_service else b"/version"
+        expected = b"LangGraph: connected" if compose_service else b"CLI runtime: Node"
+        attempts = 6 if compose_service else 1
+        for attempt in range(attempts):
+            start = len(output)
+            os.write(master, local_command)
+            collect_until((local_command,), since=start)
+            start = len(output)
+            os.write(master, b"\r")
+            if compose_service:
+                states = (
+                    b"LangGraph: connected",
+                    b"LangGraph: connecting",
+                    b"LangGraph: disconnected",
+                )
+                collect_until(states, since=start, plain=True, any_marker=True)
+                visible = plain_output(bytes(output[start:]))
+                if b"LangGraph: connected" in visible:
+                    break
+                if attempt + 1 < attempts:
+                    time.sleep(1)
+            else:
+                collect_until((expected,), since=start)
+                break
+        else:
+            raise AssertionError("TUI did not report a connected LangGraph service")
         os.write(master, b"\x03")
         while time.monotonic() < deadline and reap() is None:
             ready, _, _ = select.select([master], [], [], 0.2)
@@ -127,7 +187,10 @@ def verify(image: str, timeout: float) -> None:
         exit_code = os.waitstatus_to_exitcode(status)
         if exit_code != 0:
             raise AssertionError(f"TUI exit status was {exit_code}, expected 0")
-        print(f"TUI image {image_id}: fullscreen rendered, /version accepted, Ctrl+C exited (0)")
+        print(
+            f"TUI {source}: fullscreen rendered, {local_command.decode()} returned "
+            f"{expected.decode()}, Ctrl+C exited (0)"
+        )
     except Exception:
         print(visible_tail(output), file=sys.stderr)
         raise
@@ -152,10 +215,12 @@ def verify(image: str, timeout: float) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("image", help="already built local TUI image")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("image", nargs="?", help="already built local TUI image")
+    source.add_argument("--compose-service", help="already built Compose TUI service")
     parser.add_argument("--timeout", type=float, default=30.0)
     args = parser.parse_args()
-    verify(args.image, args.timeout)
+    verify(args.image, args.compose_service, args.timeout)
 
 
 if __name__ == "__main__":

@@ -23,3 +23,9 @@ def test_blue_runtime_smoke_starts_quantum_compose_with_the_model_secret() -> No
     assert "OLLAMA_MODEL=qwen2.5:0.5b" in text
     assert "/assistants/search" in text
     assert "/_decepticon/roles/autobot/purpose" in text
+    assert "workflow_dispatch:" in text
+    assert "branches: ['refactor/repository-layout']" in text
+    assert "paths-ignore: ['docs/**']" in text
+    assert "cancel-in-progress: true" in text
+    assert "docker compose build cli" in text
+    assert "verify_tui_image.py --compose-service cli" in text
