@@ -61,6 +61,7 @@ dependencies = [
 name = "decepticon-backup"
 version = "0.0.0"
 dependencies = [
+ "decepticon-privacy",
  "regex",
  "rustix",
  "serde",
@@ -70,6 +71,10 @@ dependencies = [
  "tokio",
  "uuid",
 ]
+
+[[package]]
+name = "decepticon-privacy"
+version = "0.0.0"
 
 [[package]]
 name = "digest"
@@ -84,6 +89,9 @@ dependencies = [
 [[package]]
 name = "document-archive"
 version = "0.0.0"
+dependencies = [
+ "decepticon-privacy",
+]
 
 [[package]]
 name = "equivalent"

@@ -14,11 +14,7 @@ fn command() -> Command {
 }
 
 fn git(args: &[&str]) -> io::Result<Vec<u8>> {
-    let output = command().args(args).output()?;
-    if !output.status.success() {
-        return Err(io::Error::other("cannot read committed source"));
-    }
-    Ok(output.stdout)
+    decepticon_privacy::read_stdout(command().args(args), "cannot read committed source")
 }
 
 pub(super) fn revision() -> io::Result<String> {
@@ -32,7 +28,7 @@ pub(super) fn revision() -> io::Result<String> {
 }
 
 pub(super) fn inventory(revision: &str) -> io::Result<Vec<u8>> {
-    // Command::output supplies EOF on stdin. No -w: do not write a Git object.
+    // The private reader supplies EOF on stdin. No -w: do not write a Git object.
     let response = git(&["hash-object", "-t", "tree", "--stdin"])?;
     let empty = object_id::parse(&response, revision.len())?;
     git(&[

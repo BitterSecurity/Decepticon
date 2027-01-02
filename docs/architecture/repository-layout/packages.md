@@ -4,7 +4,7 @@
 
 ## Cargo boundaries
 
-The [root manifest](../../../Cargo.toml) defines a virtual workspace. At the baseline it owns two packages and three binaries. The repository also has independent lockfiles for the runtime, a migration, two sandbox projects, the benchmark and two test projects. A successful root test run covers only the root members. The [workspace test](../../../tests/qualification/test_workspace.py) checks which manifest owns each package and lockfile.
+The [root manifest](../../../Cargo.toml) defines a virtual workspace. The workspace now owns two binary packages (three commands) and one internal library. The repository also has independent lockfiles for the runtime, a migration, two sandbox projects, the benchmark and two test projects. A successful root test run covers only the root members. The [workspace test](../../../tests/qualification/test_workspace.py) checks which manifest owns each package and lockfile.
 
 Use a flat workspace for product crates, consistent with the [Cargo workspace guide](https://doc.rust-lang.org/cargo/reference/workspaces.html). Reserve independent roots for demonstrated build isolation. Keep a package's binary names and public package identity independent from its directory name.
 
@@ -15,7 +15,7 @@ Use a flat workspace for product crates, consistent with the [Cargo workspace gu
 | `runtime/quantum-agent/` | Independently locked Rust package | `crates/agent/` is a candidate product name. Its current build and persisted-data contracts remain in force. No relocation is approved here. |
 | `crates/models/` | Proposed | Own Rust model identifier validation and inventory parsing when an independent package is justified. |
 | `crates/settings/` | Proposed | Own Rust setting types and pure value validation. Each client retains its file and process environment semantics. |
-| `crates/privacy/` | Proposed | Isolate consent decisions and redaction from transport. Resolve product version independently of package version. |
+| [`crates/privacy/`](../../../crates/privacy/src/lib.rs) | Suppress private subprocess diagnostics for the backup and document archive commands. See [ADR 0024](../../adr/0024-isolate-private-diagnostics.md). | Consent and product version resolution remain with the current readers. Separate them only after verifying consent precedence and product version independence. |
 
 A proposed path is not a request to create a placeholder crate. Prefer explicit ownership over a general `common`, `core`, `storage` or `utils` package. Keep each package's API small and make internal modules private by default. Use `src/lib.rs` for a library and `src/bin/<name>/main.rs` for multi-file executables. Use `module.rs` and `module/` for new nested Rust modules. Keep package names in kebab-case, Rust files and functions in snake_case, types in UpperCamelCase and constants in SCREAMING_SNAKE_CASE.
 

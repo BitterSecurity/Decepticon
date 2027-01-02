@@ -167,6 +167,14 @@ class QuantumCheckpointBackupTests(unittest.TestCase):
         failed = self.cli("validate", src, str(self.snapshot), status=1)
         self.assertIn("content digest", failed.stderr)
 
+    def test_missing_database_does_not_echo_private_connection_details(self) -> None:
+        # The disposable target does not exist yet. PostgreSQL names it on stderr.
+        failed = self.cli("backup", db_uri(self.dst), str(self.snapshot), status=1)
+        self.assertIn("psql failed", failed.stderr)
+        self.assertNotIn(self.dst, failed.stderr)
+        self.assertEqual(failed.stdout, "")
+        self.assertFalse(self.snapshot.exists())
+
     def test_invalid_manifest_never_writes_or_echoes_input(self) -> None:
         src, dst = db_uri(self.src), db_uri(self.dst)
         self.cli("backup", src, str(self.snapshot))
