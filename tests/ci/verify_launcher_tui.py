@@ -179,8 +179,13 @@ def drive_launcher(launcher: Path, home: Path, timeout: float) -> None:
                 status = result
         return status
 
-    def collect_until(markers: tuple[bytes, ...], since: int = 0) -> None:
-        while time.monotonic() < deadline:
+    def collect_until(
+        markers: tuple[bytes, ...], since: int = 0, stage_timeout: float | None = None
+    ) -> None:
+        stage_deadline = deadline
+        if stage_timeout is not None:
+            stage_deadline = min(deadline, time.monotonic() + stage_timeout)
+        while time.monotonic() < stage_deadline:
             visible = plain_output(bytes(output[since:]))
             if all(marker in visible for marker in markers):
                 return
@@ -202,7 +207,14 @@ def drive_launcher(launcher: Path, home: Path, timeout: float) -> None:
         raise AssertionError(f"launcher did not render {names} before exit or timeout")
 
     try:
-        collect_until((b"engagements (1)", ENGAGEMENT.encode()))
+        # A new installed home prompts for one-time telemetry consent even if
+        # its .env already says "off". Exercise the real No path rather than
+        # injecting a migration receipt or skipping the first-run UI.
+        collect_until((b"Share basic telemetry", b"No, keep it off"), stage_timeout=45)
+        start = len(output)
+        os.write(master, b"n")
+        collect_until((b"Telemetry: kept off.",), since=start, stage_timeout=45)
+        collect_until((b"engagements (1)", ENGAGEMENT.encode()), stage_timeout=90)
         # The first picker row is New; the only saved row is our unapproved
         # fixture. Split Down and Return so Bubble Tea handles two key events.
         os.write(master, b"\x1b[B")
