@@ -122,11 +122,11 @@ def test_dc_v1_contract_does_not_claim_a_server_or_later_stages() -> None:
     assert "POST /dc/v1/engagements" in server_doc
     assert "Last-Event-ID" in server_doc
     assert "No default Compose switch" in server_doc
-    runtime = (ROOT / "runtime/quantum-agent/src/dc_v1.rs").read_text(encoding="utf-8")
+    runtime = (ROOT / "crates/agent/src/dc_v1.rs").read_text(encoding="utf-8")
     assert "/dc/v1/engagements" in runtime
     assert "/dc/v1/sessions/{session}/attempts" in runtime
-    server_bin = (ROOT / "runtime/quantum-agent/src/bin/server.rs").read_text(encoding="utf-8")
-    graph_routes = (ROOT / "runtime/quantum-agent/src/bin/server/graphs.rs").read_text(
+    server_bin = (ROOT / "crates/agent/src/bin/server.rs").read_text(encoding="utf-8")
+    graph_routes = (ROOT / "crates/agent/src/bin/server/graphs.rs").read_text(
         encoding="utf-8"
     )
     assert "graphs::configure" in server_bin

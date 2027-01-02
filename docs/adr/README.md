@@ -84,5 +84,6 @@ Use [`template.md`](template.md) as the starting point.
 | [0023](0023-carry-tui-content-on-work-execution-records.md) | Carry TUI content on Work execution records | Proposed |
 | [0024](0024-isolate-private-diagnostics.md) | Isolate private diagnostics in offline data utilities | Proposed |
 | [0027](0027-assign-conversation-data-ownership.md) | Assign conversation data ownership | Proposed |
+| [0028](0028-move-agent-source-without-changing-cargo-ownership.md) | Move agent source without changing Cargo ownership | Proposed |
 
 Keep this index in sync when you land a new ADR.

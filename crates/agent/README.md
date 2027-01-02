@@ -376,7 +376,7 @@ still starts the Python agent API on port 2024. A separate Rust
 development API can still publish on host port 2025.
 
 ```sh
-cargo run --locked --manifest-path runtime/quantum-agent/Cargo.toml \
+cargo run --locked --manifest-path crates/agent/Cargo.toml \
   --bin legacy_checkpoint_audit -- \
   http://127.0.0.1:2024 http://127.0.0.1:2025
 ```
@@ -570,4 +570,4 @@ in the same change, keeping the user workspace and checkpoint migration safe.
    for each dependency upgrade.
 
 Run the current boundary test with
-`cargo +1.100 test --manifest-path runtime/quantum-agent/Cargo.toml`.
+`cargo +1.100 test --manifest-path crates/agent/Cargo.toml`.

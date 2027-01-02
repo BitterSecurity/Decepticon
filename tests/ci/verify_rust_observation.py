@@ -16,7 +16,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
-PACKAGE = ROOT / "runtime/quantum-agent"
+PACKAGE = ROOT / "crates/agent"
 SECRET = "never-echo-the-fixture"
 READ_ONLY = {"mode": "red", "execution_enabled": False, "resume_enabled": False}
 

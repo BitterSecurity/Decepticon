@@ -19,7 +19,7 @@ func TestRoleModelCatalogMatchesRuntimeCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(embedded, runtime) {
-		t.Fatal("launcher role_model_catalog.json drifted from runtime/quantum-agent/role_model_catalog.json")
+		t.Fatal("launcher role_model_catalog.json drifted from crates/agent/role_model_catalog.json")
 	}
 }
 

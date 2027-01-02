@@ -4,15 +4,15 @@
 
 ## Cargo boundaries
 
-The [root manifest](../../../Cargo.toml) defines a virtual workspace. The workspace now owns two binary packages (three commands) and one internal library. The repository also has independent lockfiles for the runtime, a migration, two sandbox projects, the benchmark and two test projects. A successful root test run covers only the root members. The [workspace test](../../../tests/qualification/test_workspace.py) checks which manifest owns each package and lockfile.
+The [root manifest](../../../Cargo.toml) defines a virtual workspace. The workspace now owns two binary packages (three commands) and one internal library. The repository also has independent lockfiles for the agent, a migration, two sandbox projects, the benchmark and two test projects. A successful root test run covers only the root members. The [workspace test](../../../tests/qualification/test_workspace.py) checks which manifest owns each package and lockfile.
 
-Use a flat workspace for product crates, consistent with the [Cargo workspace guide](https://doc.rust-lang.org/cargo/reference/workspaces.html). Reserve independent roots for demonstrated build isolation. Keep a package's binary names and public package identity independent from its directory name.
+Use a flat workspace for product crates, consistent with the [Cargo workspace guide](https://doc.rust-lang.org/cargo/reference/workspaces.html). Reserve independent roots for demonstrated build isolation. The agent source now lives under `crates/` while it retains its independent Cargo workspace and lockfile. Its persisted Work graph inventory includes raw manifest and lockfile bytes; joining the root workspace requires a separate compatibility qualification. Keep a package's binary names and public package identity independent from its directory name.
 
 | Location | Current responsibility | Proposed boundary |
 | --- | --- | --- |
 | `crates/backup/` | Offline file and PostgreSQL backup programs | Keep two binaries. Keep argument parsing, filesystem access, data encoding and database access distinct. |
 | `crates/skillogy/` | The `document-archive` program preserves committed regular `SKILL.md` files | Keep the existing command, source IDs, database schema and migration numbers. This program does not establish feature parity with the Python service. |
-| `runtime/quantum-agent/` | Independently locked Rust package | `crates/agent/` is a candidate product name. Its current build and persisted-data contracts remain in force. No relocation is approved here. |
+| `crates/agent/` | Independently locked Rust agent package, moved from `runtime/quantum-agent/` | Keep its package identity, binary names, manifest, lockfile and Work graph inventory unchanged during this source-only stage. Root workspace membership is a separate decision under [ADR 0028](../../adr/0028-move-agent-source-without-changing-cargo-ownership.md). |
 | `crates/models/` | Proposed | Own Rust model identifier validation and inventory parsing when an independent package is justified. |
 | `crates/settings/` | Proposed | Own Rust setting types and pure value validation. Each client retains its file and process environment semantics. |
 | [`crates/privacy/`](../../../crates/privacy/src/lib.rs) | Suppress private subprocess diagnostics for the backup and document archive commands. See [ADR 0024](../../adr/0024-isolate-private-diagnostics.md). | Consent and product version resolution remain with the current readers. Separate them only after verifying consent precedence and product version independence. |
@@ -31,7 +31,7 @@ The Python [telemetry configuration](../../../packages/decepticon/decepticon/tel
 still owns consent precedence and local identity access. Its private
 [client metadata module](../../../packages/decepticon/decepticon/telemetry/client.py)
 calculates host and version labels without reading consent or identity files.
-The Rust [client metadata module](../../../runtime/quantum-agent/src/telemetry/config/client.rs)
+The Rust [client metadata module](../../../crates/agent/src/telemetry/config/client.rs)
 has the same ownership boundary, but each reader retains its existing version
 fallback. This separation does not alter the open Rust consent change in #2484.
 
@@ -48,7 +48,7 @@ cover `public` only. They do not verify rows in `document_archive`.
 [ADR 0027](../../adr/0027-assign-conversation-data-ownership.md) describes
 how to decide whether a missing data guarantee belongs in Quantum Agent,
 Decepticon OSS or the local client. Apply it before adding a new owner under
-the proposed `crates/agent/` path.
+the `crates/agent/` path.
 
 | Current owner | Decision |
 | --- | --- |

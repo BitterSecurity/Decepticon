@@ -150,8 +150,8 @@ class CiAggregateTests(unittest.TestCase):
         filters = yaml.safe_load(app["with"]["filters"])
         rust_paths = filters["rust"]
         for path in (
-            "runtime/quantum-agent/src/bin/server.rs",
-            "runtime/quantum-agent/Cargo.lock",
+            "crates/agent/src/bin/server.rs",
+            "crates/agent/Cargo.lock",
             "containers/quantum-agent.Dockerfile",
             ".github/workflows/ci.yml",
         ):
@@ -334,7 +334,7 @@ class CiAggregateTests(unittest.TestCase):
             ("clients/launcher/go.mod", True, True),
             ("crates/example/Cargo.toml", True, True),
             ("packages/example/pyproject.toml", True, True),
-            ("runtime/quantum-agent/src/work_service.rs", True, True),
+            ("crates/agent/src/work_service.rs", True, True),
             ("scripts/desktop/package-windows.ps1", True, True),
             ("package.json", True, True),
             ("package-lock.json", True, True),
@@ -376,25 +376,25 @@ class CiAggregateTests(unittest.TestCase):
                 "windows-store",
                 "work-store-qualification",
                 "windows_store_selected",
-                "runtime/quantum-agent/src/work_store/migration.rs",
+                "crates/agent/src/work_store/migration.rs",
             ),
             (
                 "windows-store",
                 "work-store-qualification",
                 "windows_store_selected",
-                "runtime/quantum-agent/tests/work_store_windows.rs",
+                "crates/agent/tests/work_store_windows.rs",
             ),
             (
                 "windows-store",
                 "work-store-qualification",
                 "windows_store_selected",
-                "runtime/quantum-agent/Cargo.lock",
+                "crates/agent/Cargo.lock",
             ),
             (
                 "windows-attach",
                 "work-attach-qualification",
                 "windows_attach_selected",
-                "runtime/quantum-agent/src/work_attach.rs",
+                "crates/agent/src/work_attach.rs",
             ),
         ):
             with self.subTest(path=path):

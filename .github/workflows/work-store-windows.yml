@@ -53,14 +53,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Rust toolchain installation failed' }
       - name: Exercise offline migration and rollback
         if: github.event_name != 'workflow_dispatch'
-        working-directory: runtime/quantum-agent
+        working-directory: crates/agent
         shell: pwsh
         run: |
           cargo +1.100 test --locked -p decepticon-quantum-runtime --test work_store v3_
           if ($LASTEXITCODE -ne 0) { throw 'WorkStore migration and rollback tests failed' }
       - name: Test WorkStore and repeat concurrent initialization
         if: github.event_name == 'workflow_dispatch'
-        working-directory: runtime/quantum-agent
+        working-directory: crates/agent
         shell: pwsh
         run: |
           cargo +1.100 test --locked -p decepticon-quantum-runtime --test work_store

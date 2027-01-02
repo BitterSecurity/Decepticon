@@ -1,7 +1,7 @@
 # Rust development builds
 
 Run these commands from the Decepticon task worktree. The wrapper normally runs Cargo in
-`runtime/quantum-agent`; specify the required toolchain and lockfile as usual:
+`crates/agent`; specify the required toolchain and lockfile as usual:
 
 ```bash
 scripts/dev-rust.sh --print-target-dir
@@ -43,7 +43,7 @@ sharing the target. Direct Cargo calls with the shared target can still reuse
 stale artifacts from another worktree. A separate clone has its own cache.
 Existing per-worktree `target` directories are left alone. Set
 `CARGO_TARGET_DIR` to keep an intentional task-specific or RAM-backed target;
-Cargo treats a relative override relative to `runtime/quantum-agent`.
+Cargo treats a relative override relative to `crates/agent`.
 
 The wrapper defaults to `CARGO_INCREMENTAL=0`, `CARGO_BUILD_JOBS=2`, and
 `CARGO_PROFILE_DEV_DEBUG=CARGO_PROFILE_TEST_DEBUG=line-tables-only`, but respects

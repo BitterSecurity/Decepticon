@@ -69,14 +69,14 @@ Two side-channel logs live alongside the workspace and are written by
 middleware, not agents:
 
 - `events.jsonl` — append-only structured event log. Source Quantum writes it
-  from `EventLogMiddleware` in `runtime/quantum-agent/src/event_log.rs`. The
+  from `EventLogMiddleware` in `crates/agent/src/event_log.rs`. The
   Python package path uses `EventLogMiddleware` in
   `packages/decepticon/decepticon/middleware/event_logging.py`. The log records
   engagement start, agent turns, LLM/tool calls, findings, and OPPLAN updates.
   Failures here never break the agent.
   Source Quantum writes `ts`, `type`, `payload`, and optional `agent`.
   The HMAC chain with `prev_hash`, `hash`, and `hmac` is on the evidence
-  manifest in `runtime/quantum-agent/src/evidence.rs`, not on `events.jsonl`.
+  manifest in `crates/agent/src/evidence.rs`, not on `events.jsonl`.
 
 ---
 
@@ -369,7 +369,7 @@ The host-mounted workspace tree is what the clients render.
 ## 14. Writing a plugin agent that fits the contract
 
 Source Quantum registers plugin graphs from
-`runtime/quantum-agent/src/runtime_bundles.rs` when the plugins bundle is
+`crates/agent/src/runtime_bundles.rs` when the plugins bundle is
 selected and OpenShell admission is present. A community or downstream plugin
 agent on the Python package path registers under the `decepticon.subagents`
 entry-point group and declares `parent_agents=("decepticon",)`. That agent

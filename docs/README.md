@@ -48,7 +48,7 @@ Business processes use `WORKFLOW.md` under the framework workflow catalog.
 | `packages/decepticon-core/` | Shared types and contracts |
 | `packages/decepticon/` | Agent framework, tools, runtime knowledge, workflow catalog |
 | `packages/decepticon-sdk/` | Client SDK |
-| `runtime/quantum-agent/` | Quantum Agent server, `work_server`, and MCP binary |
+| `crates/agent/` | Quantum Agent server, `work_server`, and MCP binary |
 | `clients/launcher/` | Installed Go launcher |
 | `clients/tui/` | Interactive Ink terminal UI |
 | Desktop (separate private repository) | Public distribution is limited to installers |

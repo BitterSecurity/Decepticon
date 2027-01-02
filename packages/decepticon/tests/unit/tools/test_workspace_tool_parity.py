@@ -23,7 +23,7 @@ from decepticon.tools.orchestration.parallel import PARALLEL_TOOLS
 from decepticon.tools.orchestration.think import THINK_TOOLS
 
 _FIXTURE = (
-    Path(__file__).resolve().parents[5] / "runtime/quantum-agent/fixtures/workspace_tool_cases.json"
+    Path(__file__).resolve().parents[5] / "crates/agent/fixtures/workspace_tool_cases.json"
 )
 _PORTED: list[Any] = [
     *THINK_TOOLS,

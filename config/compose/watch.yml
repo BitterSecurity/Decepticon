@@ -17,7 +17,7 @@ services:
     develop:
       watch:
         - action: rebuild
-          path: ./runtime/quantum-agent
+          path: ./crates/agent
         - action: rebuild
           # Skills are copied into the Quantum image at /app/skills and
           # loaded when the process starts. Rebuild so the image stays

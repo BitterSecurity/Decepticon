@@ -51,12 +51,12 @@ SSH-2.0-OpenSSH_8.4
 ```
 
 Source Quantum wraps tool output in
-[`untrusted_output.rs`](../../runtime/quantum-agent/src/untrusted_output.rs).
+[`untrusted_output.rs`](../../crates/agent/src/untrusted_output.rs).
 The Python package path uses
 [`UntrustedOutputMiddleware`](../../packages/decepticon/decepticon/middleware/untrusted_output.py).
 The `untrusted-output` slot runs after `engagement-context`, `time-window`,
 and `hitl-approval`. Source Quantum wraps the 62 tools listed in
-`runtime/quantum-agent/untrusted_tools.json`, including bash, file, KG, web,
+`crates/agent/untrusted_tools.json`, including bash, file, KG, web,
 and browser tools. `task` is a trusted framework tool and is not wrapped.
 
 The `origin`, `tool_call_id`, `risk`, and `categories` attributes give
@@ -66,7 +66,7 @@ the model machine-readable provenance for every byte it reads.
 
 Before the envelope is built, the raw output is scanned for known
 prompt-injection signal classes. Source Quantum uses
-[`injection_detector.rs`](../../runtime/quantum-agent/src/injection_detector.rs).
+[`injection_detector.rs`](../../crates/agent/src/injection_detector.rs).
 The Python package path uses
 [`detect_injection`](../../packages/decepticon/decepticon/middleware/_injection_detector.py):
 

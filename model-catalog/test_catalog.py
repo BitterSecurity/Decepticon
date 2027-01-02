@@ -349,7 +349,7 @@ def test_cerebras_current_shared_model_replaces_retired_default() -> None:
     )
     for path in (
         "clients/launcher/internal/config/role_model_catalog.json",
-        "runtime/quantum-agent/role_model_catalog.json",
+        "crates/agent/role_model_catalog.json",
     ):
         roles = json.loads((ROOT / path).read_text())["methods"]["cerebras_api"]["models"]
         assert set(roles.values()) == {"cerebras/gpt-oss-120b"}

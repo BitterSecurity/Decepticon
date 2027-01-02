@@ -122,7 +122,7 @@ def test_map_lists_launcher_mcp_cli_and_quantum_bins() -> None:
     assert missing_cli == []
 
     bins = []
-    bin_root = ROOT / "runtime/quantum-agent/src/bin"
+    bin_root = ROOT / "crates/agent/src/bin"
     for path in bin_root.iterdir():
         bins.append(path.stem if path.is_file() else path.name)
     missing_bins = sorted(name for name in bins if name not in text)

@@ -3,10 +3,10 @@
 FROM rust:1.100-bookworm AS builder
 
 WORKDIR /app
-COPY runtime/quantum-agent/ runtime/quantum-agent/
+COPY crates/agent/ crates/agent/
 COPY migrations/python-checkpoint/ migrations/python-checkpoint/
 ENV CARGO_BUILD_JOBS=2
-ENV CARGO_TARGET_DIR=/app/runtime/quantum-agent/target
+ENV CARGO_TARGET_DIR=/app/crates/agent/target
 # Git CLI can fetch the pinned OpenShell commit even when Cargo's libgit2
 # transport reports that the reachable revision is missing on fresh builders.
 ENV CARGO_NET_GIT_FETCH_WITH_CLI=true
@@ -20,15 +20,15 @@ ENV CARGO_NET_GIT_FETCH_WITH_CLI=true
 RUN --mount=type=cache,target=/usr/local/cargo/registry,id=quantum-agent-cargo-registry,sharing=locked \
     --mount=type=cache,target=/usr/local/cargo/git,id=quantum-agent-cargo-git,sharing=locked \
     cargo build --locked --release \
-      --manifest-path runtime/quantum-agent/Cargo.toml \
+      --manifest-path crates/agent/Cargo.toml \
       --bin server --bin time_window_resume --bin decepticon-mcp \
     && cargo build --locked --release \
       --manifest-path migrations/python-checkpoint/Cargo.toml \
       --bin python_checkpoint_migrate \
-    && install -Dm755 runtime/quantum-agent/target/release/server /out/decepticon-quantum-server \
-    && install -Dm755 runtime/quantum-agent/target/release/time_window_resume /out/decepticon-time-window-resume \
-    && install -Dm755 runtime/quantum-agent/target/release/decepticon-mcp /out/decepticon-mcp \
-    && install -Dm755 runtime/quantum-agent/target/release/python_checkpoint_migrate /out/python_checkpoint_migrate
+    && install -Dm755 crates/agent/target/release/server /out/decepticon-quantum-server \
+    && install -Dm755 crates/agent/target/release/time_window_resume /out/decepticon-time-window-resume \
+    && install -Dm755 crates/agent/target/release/decepticon-mcp /out/decepticon-mcp \
+    && install -Dm755 crates/agent/target/release/python_checkpoint_migrate /out/python_checkpoint_migrate
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \

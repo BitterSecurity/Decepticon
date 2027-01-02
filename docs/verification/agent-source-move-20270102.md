@@ -1,0 +1,57 @@
+# Agent source path move qualification
+
+Date: 2027-01-02 UTC. Base revision:
+`7eef3e886b58150c97cb6268e08a61a1c92cf453`.
+
+This isolated branch moves `runtime/quantum-agent` to `crates/agent` and
+changes repository path consumers. It does not change the agent package name,
+binary names, Cargo dependency resolution, Work graph contract, container
+service names or public API. It is an interim source ownership stage under
+[ADR 0028](../adr/0028-move-agent-source-without-changing-cargo-ownership.md).
+
+## Source and graph identity
+
+- Compared all 434 former source files from a Git archive of the base revision
+  with the moved files. Only `README.md` differs, in its two command paths.
+- `Cargo.toml`, `Cargo.lock`, `assets/work_graph_inventory.json`,
+  `assets/work_graph_manifest.json` and `assets/work_graph_pin.sha256` are
+  byte-identical. The manifest and lockfile SHA-256 values are respectively
+  `105d8f8139f0f89d8ea6d038e513f675482f613ad3d606f2a1b4519a1e7de71e`
+  and `691d947e11c9e50d7ce9fdc3f11879cca728c74227a13dabe547cbff6915a376`.
+- Independently recomputed every inventory file digest, all eight group
+  revisions and the canonical manifest pin on the base and moved trees. Both
+  give `adf7e6e5403ddd93b60ce60c17c2eafa0964455e8f5c57fcd53d5dd263a40745`.
+- `cargo +1.100 metadata --offline --locked --no-deps` reports three members
+  for the root workspace and the unchanged `decepticon-quantum-runtime`
+  package in the separate `crates/agent` workspace. Its nine binary target
+  names are unchanged.
+
+## Checks run
+
+| Check | Result |
+| --- | --- |
+| Cargo root and agent metadata, offline and locked | Passed |
+| `python3 -m unittest tests.qualification.test_workspace tests.qualification.test_repository_layout` | 11 passed |
+| `bash scripts/tests/test-dev-rust-cache.sh` | Passed |
+| Path-related CI, version, catalog, Compose and architecture Python tests | 77 passed |
+| `scripts/dev-rust.sh +1.100 check --locked --lib` | Passed |
+| `scripts/dev-rust.sh +1.100 check --locked --bins` | Passed for all nine binary targets |
+| `scripts/dev-rust.sh +1.100 fmt --all -- --check` | Passed |
+| `scripts/dev-rust.sh +1.100 test --locked --lib canonical_manifest_pin_is_known_and_unsupported_stored_pin_is_not_dispatched` | 1 passed; 1,468 filtered out |
+| `docker compose -f docker-compose.yml -f config/compose/watch.yml config --quiet` with synthetic required values | Passed |
+| `git diff --check` | Passed |
+
+The local Python environment could not collect the package plugin parity,
+HITL or workspace tool tests because `pydantic_settings` and
+`langchain_core` are absent. The local `/usr/bin/go` is not the Go language
+toolchain, so the launcher test was not run here. These checks require CI or a
+prepared toolchain. No full Docker image build or TUI interaction was run on
+this isolated branch; the whole-product gate belongs after this change joins
+the integration branch. The private Desktop consumer's newest OSS revision
+and source path have not been verified in this branch. This record does not
+claim saved-Run resume against a published v3 graph pin.
+
+When integrating, preserve the CI path filter work in #2557 and #2558.
+The current Work ownership wording conflict between the historical migration
+design and the repository layout/data decision needs a separate documentation
+review; this path-only change does not resolve its semantics.

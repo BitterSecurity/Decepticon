@@ -19,7 +19,7 @@ applied migration names stable when changing a source path.
 | --- | --- |
 | `packages/decepticon` | Published Python LangGraph product, skills and workflow documents, and legacy tool code |
 | `packages/decepticon-core`, `packages/decepticon-sdk` | Python contracts and plugin author SDK |
-| `runtime/quantum-agent` | One large Decepticon Rust crate: graphs, Work state, adapters, API handlers and multiple binaries; consumes pinned external QuantumAgent crates |
+| `crates/agent` | One large, independently locked Decepticon Rust crate: graphs, Work state, adapters, API handlers and multiple binaries; consumes pinned external QuantumAgent crates. The source moved from `runtime/quantum-agent` in an interim stage; workspace consolidation and internal extraction remain separate. |
 | `crates/backup` | Offline workspace and PostgreSQL backup binaries using the root lockfile |
 | `crates/skillogy` | Offline snapshots of committed SKILL.md originals in PostgreSQL |
 | `migrations/python-checkpoint` | Independent stopped v2.2.2 to Quantum converter and receipt verifier |
@@ -201,4 +201,4 @@ The offline converter now lives in `migrations/python-checkpoint`. Its
 package name, lockfile, installed binary and receipt format stay unchanged.
 See [Rust development builds](../development/rust-builds.md) for the manifest
 path relative to the build wrapper. The product runtime remains under
-`runtime/quantum-agent`. Further moves require separate compatibility checks.
+`crates/agent`. Further moves require separate compatibility checks.

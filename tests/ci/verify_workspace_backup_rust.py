@@ -19,7 +19,7 @@ STAMP = 1_700_000_000_123_456_789
 
 
 def backup_binary(target: str) -> Path:
-    return (ROOT / "runtime/quantum-agent" / target / "debug/workspace_backup").resolve()
+    return (ROOT / "crates/agent" / target / "debug/workspace_backup").resolve()
 
 
 class RustBackupTests(unittest.TestCase):
@@ -68,7 +68,7 @@ class RustBackupTests(unittest.TestCase):
         target = self.root / "build"
         target.mkdir()
         (target / "debug").symlink_to(self.rust[0].parent, target_is_directory=True)
-        relative = os.path.relpath(target, ROOT / "runtime/quantum-agent")
+        relative = os.path.relpath(target, ROOT / "crates/agent")
         self.assertEqual(backup_binary(str(target)), self.rust[0])
         self.assertEqual(backup_binary(relative), self.rust[0])
 

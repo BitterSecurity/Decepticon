@@ -168,7 +168,7 @@ def test_dev_and_watch_overlays_rebuild_quantum_not_python_langgraph():
     assert rules, "make cli-dev watches service langgraph and needs watch rules"
 
     quantum_rebuilds = {
-        "runtime/quantum-agent",
+        "crates/agent",
         "packages/decepticon/decepticon/skills",
         "containers/quantum-agent.Dockerfile",
     }

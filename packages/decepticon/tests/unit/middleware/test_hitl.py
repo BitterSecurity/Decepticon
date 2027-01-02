@@ -74,7 +74,7 @@ def test_redact_recurses_into_nested():
 
 _REDACTION_CASES = json.loads(
     (
-        Path(__file__).parents[5] / "runtime/quantum-agent/fixtures/hitl_redaction_cases.json"
+        Path(__file__).parents[5] / "crates/agent/fixtures/hitl_redaction_cases.json"
     ).read_text(encoding="utf-8")
 )
 

@@ -189,14 +189,14 @@ def test_contract_lists_sdk_methods_stream_modes_and_operator_routes() -> None:
     missing_python = sorted(route for route in python_routes if route not in text)
     assert missing_python == []
 
-    quantum_operator = (ROOT / "runtime/quantum-agent/src/operator_api.rs").read_text(
+    quantum_operator = (ROOT / "crates/agent/src/operator_api.rs").read_text(
         encoding="utf-8"
     )
     quantum_routes = re.findall(r'"(/_decepticon/[^"]+)"', quantum_operator)
     missing_quantum = sorted(route for route in quantum_routes if route not in text)
     assert missing_quantum == []
 
-    work_service = (ROOT / "runtime/quantum-agent/src/work_service.rs").read_text(encoding="utf-8")
+    work_service = (ROOT / "crates/agent/src/work_service.rs").read_text(encoding="utf-8")
     work_routes = re.findall(r'\.route\(\s*"(/v1/[^"]+)"', work_service)
     missing_work = sorted(route for route in set(work_routes) if route not in text)
     assert missing_work == []
