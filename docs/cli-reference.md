@@ -18,6 +18,7 @@
 | `decepticon logs [service]` | Follow service logs (default: `langgraph`) |
 | `decepticon kg-health` | Diagnose the Neo4j knowledge graph |
 | `decepticon update` | Explicitly refresh config files, Docker images, and the launcher binary when a release is available |
+| `decepticon update --check [--json]` | Report whether an update is available without changing anything |
 | `decepticon remove` | Confirm removal and choose whether to preserve workspace data |
 | `decepticon remove --preserve-workspace` | Keep workspace files. Removal still deletes database volumes. |
 | `decepticon --version` | Show installed version |

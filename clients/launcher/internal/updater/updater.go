@@ -166,7 +166,7 @@ func fetchSoakedStable() (*Release, error) {
 
 func listReleases() ([]Release, error) {
 	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Get(APIBaseURL + "/releases?per_page=30")
+	resp, err := client.Get(APIBaseURL + "/releases?per_page=100")
 	if err != nil {
 		return nil, fmt.Errorf("fetch releases: %w", err)
 	}
@@ -333,6 +333,16 @@ func parseUint(s string) (int, bool) {
 	return n, true
 }
 
+// syncedConfigFiles are the release-managed files below DECEPTICON_HOME,
+// named by their path in the repository.
+//
+// docker-compose.opscontrol.yml is intentionally absent: it is
+// LAUNCHER-MANAGED (cmd/opscontrol/supervisor.go embeds the body and writes
+// it at every `decepticon start`), so the file is never downloaded, never
+// manifest-verified, and never release-tied. Previously every overlay change
+// forced a point release with a "no checksum entry" sync warning.
+var syncedConfigFiles = []string{"docker-compose.yml", "config/litellm.yaml"}
+
 // SyncConfigFiles downloads updated docker-compose.yml and litellm.yaml.
 //
 // When “release“ is non-nil AND the release exposes a
@@ -347,17 +357,6 @@ func parseUint(s string) (int, bool) {
 // behavior with a warning. “release == nil“ exists for this path.
 func SyncConfigFiles(branch string, release *Release) error {
 	home := config.DecepticonHome()
-	files := map[string]string{
-		// docker-compose.opscontrol.yml is intentionally absent: it is
-		// LAUNCHER-MANAGED (cmd/opscontrol/supervisor.go embeds the
-		// body and writes it at every `decepticon start`), so the file
-		// is never downloaded, never manifest-verified, and never
-		// release-tied. Previously every overlay change forced a point
-		// release with a "no checksum entry" sync warning.
-		"docker-compose.yml":  filepath.Join(home, "docker-compose.yml"),
-		"config/litellm.yaml": filepath.Join(home, "config", "litellm.yaml"),
-	}
-
 	client := &http.Client{Timeout: 30 * time.Second}
 
 	manifest, err := fetchManifest(client, release, ConfigManifestAsset)
@@ -365,7 +364,8 @@ func SyncConfigFiles(branch string, release *Release) error {
 		return err
 	}
 
-	for src, dst := range files {
+	for _, src := range syncedConfigFiles {
+		dst := filepath.Join(home, filepath.FromSlash(src))
 		url := fmt.Sprintf("%s/%s/%s", RawBaseURL, branch, src)
 		tmp := dst + ".tmp"
 		defer os.Remove(tmp)
@@ -673,27 +673,6 @@ func writeVersionFile(path, version string, rename func(string, string) error) e
 	return rename(tmp.Name(), path)
 }
 
-// NotifyIfUpdateAvailable checks GitHub releases and prints a non-blocking
-// update notice. It never mutates the binary, config files, or Docker images;
-// users apply updates explicitly with `decepticon update`.
-//
-// Used as the fallback path when “PromptIfUpdateAvailable“ cannot present
-// an interactive prompt (e.g. stdin is not a TTY in CI / piped invocation).
-func NotifyIfUpdateAvailable(currentVersion string, ch Channel) bool {
-	release, err := FetchRelease(ch)
-	if err != nil {
-		return false // Silent fail; startup should not depend on GitHub.
-	}
-
-	if !CompareVersions(currentVersion, release.TagName) {
-		return false
-	}
-
-	ui.Info(fmt.Sprintf("Update available (%s channel): %s -> %s", ch, displayVersion(currentVersion), release.TagName))
-	ui.DimText("Run `decepticon update` to upgrade.")
-	return true
-}
-
 // ApplyUpdate runs the full upgrade flow: SyncConfigFiles, Docker image
 // pull, SelfUpdate (binary), WriteVersion. Shared between the
 // “decepticon update“ command and the interactive launch-time prompt.
@@ -701,14 +680,29 @@ func NotifyIfUpdateAvailable(currentVersion string, ch Channel) bool {
 // “ref“ is the git ref used for “SyncConfigFiles“ — “release.TagName“
 // for tagged releases, or a branch name for development tracking.
 //
-// Steps stop at the first failure. Configuration writes and image pulls are
-// not transactional; errors describe which earlier steps may have applied.
+// Steps stop at the first failure and the previous configuration files are
+// put back, so the launcher that stays installed keeps its matching
+// configuration. Images that were already pulled remain in the local cache.
 // The version stamp advances only after every upgrade step succeeds.
 func ApplyUpdate(release *Release, ref string) error {
-	if err := RefreshConfigAndImages(release, ref); err != nil {
+	if release == nil {
+		return fmt.Errorf("nil release")
+	}
+	restoreConfig, err := snapshotConfig()
+	if err != nil {
 		return err
 	}
-	return applyBinaryAndVersion(release, WriteVersion, restoreExecutable)
+	err = RefreshConfigAndImages(release, ref)
+	if err == nil {
+		err = applyBinaryAndVersion(release, WriteVersion, restoreExecutable)
+	}
+	if err == nil {
+		return nil
+	}
+	if restoreErr := restoreConfig(); restoreErr != nil {
+		return fmt.Errorf("%w; previous configuration could not be restored: %v", err, restoreErr)
+	}
+	return fmt.Errorf("%w; previous configuration restored", err)
 }
 
 func applyBinaryAndVersion(release *Release, writeVersion func(string) error, restore func(string, string) error) error {
@@ -856,6 +850,11 @@ func RefreshConfigAndImages(release *Release, ref string) error {
 	return nil
 }
 
+// updatedEnv marks a launcher re-executed by a completed update. The new
+// process skips its startup check, so a release whose binary reports an
+// unexpected version cannot update and restart in a loop.
+const updatedEnv = "DECEPTICON_LAUNCHER_UPDATED"
+
 // PromptIfUpdateAvailable presents Update now / Skip choices when a
 // newer release exists. On approval, applies the update and re-execs the
 // running launcher with the freshly installed binary so the rest of the
@@ -870,26 +869,40 @@ func RefreshConfigAndImages(release *Release, ref string) error {
 //
 // Skips silently (returns false, nil) when:
 //   - “currentVersion“ is empty / "dev" — local build, no published release to track.
-//   - “FetchLatestRelease“ fails — offline or GitHub unavailable.
-//   - the latest release is not newer than “currentVersion“.
-//   - stdin is not a TTY — CI / piped invocations fall back to
-//     “NotifyIfUpdateAvailable“ so the user still sees the notice.
+//   - the release check fails — offline or GitHub unavailable.
+//   - the channel has nothing newer than “currentVersion“.
+//
+// When stdin is not a TTY (CI / piped invocations) it prints a notice only.
 func PromptIfUpdateAvailable(currentVersion string, ch Channel) (bool, error) {
+	return startupUpdate(currentVersion, ch, confirmUpdate)
+}
+
+// AutoUpdateIfAvailable applies a newer release of the installed major
+// without asking. Callers reach it only through an explicit
+// AUTO_UPDATE=auto; otherwise it behaves like PromptIfUpdateAvailable.
+func AutoUpdateIfAvailable(currentVersion string, ch Channel) (bool, error) {
+	return startupUpdate(currentVersion, ch, func(_, _ string) bool { return true })
+}
+
+func startupUpdate(currentVersion string, ch Channel, approve func(current, target string) bool) (bool, error) {
 	if currentVersion == "" || currentVersion == "dev" {
 		return false, nil
 	}
-	if !isInteractiveStdin() {
-		NotifyIfUpdateAvailable(currentVersion, ch)
-		return false, nil
+	if os.Getenv(updatedEnv) != "" {
+		return false, os.Unsetenv(updatedEnv)
 	}
 
-	release, err := FetchRelease(ch)
+	available, err := FindUpdate(currentVersion, ch)
 	if err != nil {
 		return false, nil // Silent skip — startup must not depend on GitHub.
 	}
-	if !CompareVersions(currentVersion, release.TagName) {
+	if available.NewerMajor != nil {
+		AnnounceNewerMajor(available.NewerMajor)
+	}
+	if !available.HasUpdate(currentVersion) {
 		return false, nil
 	}
+	release := available.Release
 
 	ui.Info(fmt.Sprintf(
 		"Update available (%s channel): %s → %s",
@@ -897,11 +910,22 @@ func PromptIfUpdateAvailable(currentVersion string, ch Channel) (bool, error) {
 		displayVersion(currentVersion),
 		release.TagName,
 	))
+	if !isInteractiveStdin() {
+		ui.DimText("Run `decepticon update` to upgrade.")
+		return false, nil
+	}
+	if !approve(currentVersion, release.TagName) {
+		return false, nil
+	}
+	return applyAndReexec(release, currentVersion)
+}
+
+func confirmUpdate(currentVersion, target string) bool {
 	ui.DimText("Update now installs the launcher, configuration, and matching Docker images, then restarts.")
 
 	var confirmed bool
 	if err := ui.RunField(huh.NewSelect[bool]().
-		Title(fmt.Sprintf("Install %s now?", release.TagName)).
+		Title(fmt.Sprintf("Install %s now?", target)).
 		Options(
 			huh.NewOption("Update now", true),
 			huh.NewOption("Skip", false),
@@ -910,17 +934,15 @@ func PromptIfUpdateAvailable(currentVersion string, ch Channel) (bool, error) {
 		// Prompt failure (e.g. tty closed mid-render) — fall through to
 		// the passive notice rather than crashing the launch.
 		ui.Warning("Update prompt failed: " + err.Error())
-		return false, nil
+		return false
 	}
 	if !confirmed {
 		ui.DimText(
 			"Continuing with " + displayVersion(currentVersion) +
 				". Run `decepticon update` later to upgrade.",
 		)
-		return false, nil
 	}
-
-	return applyAndReexec(release, currentVersion)
+	return confirmed
 }
 
 // isInteractiveStdin returns true when the launcher's stdin is connected
@@ -956,12 +978,15 @@ func resolveUpdateRef(release *Release) string {
 
 // applyAndReexec runs the full upgrade (config sync + image pull + binary
 // self-update + .version stamp) then re-execs into the freshly installed
-// binary after the user approves the interactive prompt.
+// binary once the update was approved, by prompt or by AUTO_UPDATE=auto.
 func applyAndReexec(release *Release, currentVersion string) (bool, error) {
 	if err := ApplyUpdate(release, resolveUpdateRef(release)); err != nil {
 		return false, fmt.Errorf("update incomplete; running launcher is still %s: %w", displayVersion(currentVersion), err)
 	}
 	ui.Success("Update complete — restarting with " + release.TagName + "...")
+	if err := os.Setenv(updatedEnv, "1"); err != nil {
+		return false, err
+	}
 	if err := reexecSelf(); err != nil {
 		// Re-exec failed: tell the user to restart manually rather than
 		// silently keep running the old in-memory image.

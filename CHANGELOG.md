@@ -83,6 +83,7 @@ merged entries into a dated version section and add a comparison link.
 - Changelog sync review for saved history privacy ([PR #2413](https://github.com/BitterSecurity/Decepticon/pull/2413)).
 - Merged CLI protection for saved conversations. Name lookups skip unreadable, empty or inconsistent run replies. Explicit thread IDs still work for records without runs ([PR #2412](https://github.com/BitterSecurity/Decepticon/pull/2412)).
 - Merged saved-history checks before TUI display or adoption. TUI selection and CLI logs hide internal messages, and malformed state replies are rejected ([PR #2411](https://github.com/BitterSecurity/Decepticon/pull/2411)).
+- Proposed `decepticon update --check`, opt-in automatic updates with `AUTO_UPDATE=auto`, and protection against installing a new major version over an existing setup. A failed update restores the previous configuration ([PR #2480](https://github.com/BitterSecurity/Decepticon/pull/2480)).
 - Changelog sync review for offline manifest validation and Cargo lockfile checks ([PR #2410](https://github.com/BitterSecurity/Decepticon/pull/2410)).
 - Merged stricter offline checkpoint inspection. Partial inventories require a recognized shard, and both catalogs and migration use the same seven-file manifest ([PR #2407](https://github.com/BitterSecurity/Decepticon/pull/2407)).
 - Changelog sync review for calendar validation and release records ([PR #2406](https://github.com/BitterSecurity/Decepticon/pull/2406)).

@@ -260,66 +260,71 @@ func TestCandidateProbeURLs_PreservesScheme(t *testing.T) {
 	}
 }
 
-func withUpdateStub(t *testing.T) *int {
+func withUpdateStub(t *testing.T) (prompts, automatic *int) {
 	t.Helper()
-	promptCount := 0
-	prevPrompt := promptUpdateFn
-	promptUpdateFn = func(string, updater.Channel) (bool, error) { promptCount++; return false, nil }
-	t.Cleanup(func() { promptUpdateFn = prevPrompt })
-	return &promptCount
+	prompts, automatic = new(int), new(int)
+	prevPrompt, prevAuto := promptUpdateFn, autoUpdateFn
+	promptUpdateFn = func(string, updater.Channel) (bool, error) { *prompts++; return false, nil }
+	autoUpdateFn = func(string, updater.Channel) (bool, error) { *automatic++; return false, nil }
+	t.Cleanup(func() { promptUpdateFn, autoUpdateFn = prevPrompt, prevAuto })
+	return prompts, automatic
 }
 
 func TestCheckStartupUpdate_RoutingMatrix(t *testing.T) {
 	cases := []struct {
 		envValue    string
 		wantPrompt  int
+		wantAuto    int
 		description string
 	}{
 		// Given default or legacy truthy settings, require approval.
-		{"", 1, "unset → interactive prompt"},
-		{"  ", 1, "whitespace-only → interactive prompt"},
-		{"true", 1, "true → interactive prompt"},
-		{"1", 1, "1 → interactive prompt"},
-		{"yes", 1, "yes → interactive prompt"},
-		{"on", 1, "on → interactive prompt"},
-		{"TRUE", 1, "case-insensitive: TRUE → interactive prompt"},
-		{"prompt", 1, "prompt → interactive prompt"},
-		{"ask", 1, "ask → interactive prompt"},
-		{"interactive", 1, "interactive → interactive prompt"},
-		{"PROMPT", 1, "case-insensitive: PROMPT → interactive prompt"},
+		{"", 1, 0, "unset → interactive prompt"},
+		{"  ", 1, 0, "whitespace-only → interactive prompt"},
+		{"true", 1, 0, "true → interactive prompt"},
+		{"1", 1, 0, "1 → interactive prompt"},
+		{"yes", 1, 0, "yes → interactive prompt"},
+		{"on", 1, 0, "on → interactive prompt"},
+		{"TRUE", 1, 0, "case-insensitive: TRUE → interactive prompt"},
+		{"prompt", 1, 0, "prompt → interactive prompt"},
+		{"ask", 1, 0, "ask → interactive prompt"},
+		{"interactive", 1, 0, "interactive → interactive prompt"},
+		{"PROMPT", 1, 0, "case-insensitive: PROMPT → interactive prompt"},
+		// The explicit opt-in is the only value that installs unasked.
+		{"auto", 0, 1, "auto → automatic update"},
+		{" AUTO ", 0, 1, "case-insensitive: AUTO → automatic update"},
 		// Air-gapped / version-pinned: skip entirely.
-		{"false", 0, "false → skip"},
-		{"0", 0, "0 → skip"},
-		{"no", 0, "no → skip"},
-		{"off", 0, "off → skip"},
+		{"false", 0, 0, "false → skip"},
+		{"0", 0, 0, "0 → skip"},
+		{"no", 0, 0, "no → skip"},
+		{"off", 0, 0, "off → skip"},
 		// Unrecognized / garbage values default to prompt, not silent auto-update
-		{"disabled", 1, "unrecognized value disabled → interactive prompt"},
-		{"skip", 1, "unrecognized value skip → interactive prompt"},
-		{"garbage", 1, "unrecognized value garbage → interactive prompt"},
+		{"disabled", 1, 0, "unrecognized value disabled → interactive prompt"},
+		{"skip", 1, 0, "unrecognized value skip → interactive prompt"},
+		{"garbage", 1, 0, "unrecognized value garbage → interactive prompt"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.description, func(t *testing.T) {
-			prompt := withUpdateStub(t)
+			prompt, automatic := withUpdateStub(t)
 			// When startup checks for an update.
 			checkStartupUpdate(map[string]string{"AUTO_UPDATE": tc.envValue}, "v0.0.0-test", false)
 			// Then only the configured approval/disabled route may run.
-			if *prompt != tc.wantPrompt {
-				t.Errorf("AUTO_UPDATE=%q: got prompt=%d, want prompt=%d",
-					tc.envValue, *prompt, tc.wantPrompt)
+			if *prompt != tc.wantPrompt || *automatic != tc.wantAuto {
+				t.Errorf("AUTO_UPDATE=%q: got prompt=%d auto=%d, want prompt=%d auto=%d",
+					tc.envValue, *prompt, *automatic, tc.wantPrompt, tc.wantAuto)
 			}
 		})
 	}
 }
 
 func TestCheckStartupUpdate_NoUpdateFlagAlwaysWins(t *testing.T) {
-	envValues := []string{"", "true", "1", "yes", "on", "prompt", "ask", "interactive"}
+	envValues := []string{"", "true", "1", "yes", "on", "prompt", "ask", "interactive", "auto"}
 	for _, ev := range envValues {
 		t.Run("AUTO_UPDATE="+ev, func(t *testing.T) {
-			prompt := withUpdateStub(t)
+			prompt, automatic := withUpdateStub(t)
 			checkStartupUpdate(map[string]string{"AUTO_UPDATE": ev}, "v0.0.0-test", true)
-			if *prompt != 0 {
-				t.Errorf("--no-update should short-circuit: AUTO_UPDATE=%q got prompt=%d, want 0",
-					ev, *prompt)
+			if *prompt != 0 || *automatic != 0 {
+				t.Errorf("--no-update should short-circuit: AUTO_UPDATE=%q got prompt=%d auto=%d, want 0",
+					ev, *prompt, *automatic)
 			}
 		})
 	}
