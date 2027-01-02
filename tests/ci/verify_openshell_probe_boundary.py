@@ -3,7 +3,7 @@
 
 Needs a Linux Docker engine, a running OpenShell gateway with the Docker driver
 that the `openshell` CLI is registered with, `openssl`, and the name
-`probe-target.test` mapped to 172.31.250.10 in the host's /etc/hosts:
+`probe-target.test` resolving to 172.31.250.10 on the host's first nameserver:
 
     python tests/ci/verify_openshell_probe_boundary.py --report report.json
 
