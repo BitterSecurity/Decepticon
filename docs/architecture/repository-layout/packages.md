@@ -27,6 +27,15 @@ Quantum model-call middleware remain at their existing paths. This grouping
 does not create a separate `crates/models` package or change the embedded role
 catalog consumed by the Go launcher.
 
+The agent's [`src/tool_output/`](../../../crates/agent/src/tool_output) groups the
+tool-output injection detector and the primary and secondary quarantine
+middleware. `src/lib.rs` retains the existing public Rust module paths for
+current agent builders and consumers. The pattern catalogs, policy text, and
+tool lists remain at their original paths and byte contents. This internal
+source grouping does not change the pinned Work graph, expand agent authority,
+or create a separate crate. See the
+[verification record](../../verification/agent-tool-output-grouping-20270102.md).
+
 ### Offline data dependencies
 
 Both [backup](../../../crates/backup/Cargo.toml) and

@@ -19,13 +19,13 @@ use sha2::{Digest, Sha256};
 
 use crate::injection_detector::{InjectionVerdict, detect_injection, neutralize_special_tokens};
 
-const POLICY: &str = include_str!("../untrusted_policy.txt");
+const POLICY: &str = include_str!("../../untrusted_policy.txt");
 const MAX_BODY_CHARS: usize = 60_000;
 
 fn tool_names() -> &'static HashSet<String> {
     static NAMES: OnceLock<HashSet<String>> = OnceLock::new();
     NAMES.get_or_init(|| {
-        serde_json::from_str::<Vec<String>>(include_str!("../untrusted_tools.json"))
+        serde_json::from_str::<Vec<String>>(include_str!("../../untrusted_tools.json"))
             .expect("recorded tool names are valid JSON")
             .into_iter()
             .collect()

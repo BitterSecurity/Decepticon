@@ -56,6 +56,7 @@ crates/
       work/                      # state, evidence, workflow and pin contracts
       execution/                 # graph composition, roles, dispatch and resume
       policy/                    # scope and authorization
+      tool_output/               # tool-result quarantine and injection detection
       storage/                   # storage-facing interfaces and implementations
       api/                       # Axum routes and protocol
       adapters/                  # external framework and service bindings
@@ -112,6 +113,10 @@ but "runtime" describes both processes and environments here and obscures the
 actual agent responsibility. `crates/agent` is the clearer initial package.
 
 ## Dependency rules
+
+`tool_output` is separate from pure `policy`: it uses Quantum Harness
+middleware to classify and quarantine tool results and may write a local audit
+record. It does not grant scope, approval or tool authority.
 
 1. `work` and `policy` own state contracts and authorization rules. Pure code
    there must not depend on HTTP, Docker, SQL or a model client. Existing

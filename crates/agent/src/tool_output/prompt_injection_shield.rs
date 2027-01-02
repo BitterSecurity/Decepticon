@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 
 use crate::injection_detector::neutralize_special_tokens;
 
-const POLICY: &str = include_str!("../shield_policy.txt");
+const POLICY: &str = include_str!("../../shield_policy.txt");
 
 #[derive(Deserialize)]
 struct PatternSpec {
@@ -37,8 +37,9 @@ struct Pattern {
 fn patterns() -> &'static [Pattern] {
     static PATTERNS: OnceLock<Vec<Pattern>> = OnceLock::new();
     PATTERNS.get_or_init(|| {
-        let specs: Vec<PatternSpec> = serde_json::from_str(include_str!("../shield_patterns.json"))
-            .expect("recorded shield patterns are valid JSON");
+        let specs: Vec<PatternSpec> =
+            serde_json::from_str(include_str!("../../shield_patterns.json"))
+                .expect("recorded shield patterns are valid JSON");
         specs
             .into_iter()
             .map(|spec| Pattern {
@@ -123,12 +124,12 @@ fn trusted_tools() -> &'static HashSet<String> {
     static NAMES: OnceLock<HashSet<String>> = OnceLock::new();
     NAMES.get_or_init(|| {
         let mut names: HashSet<String> =
-            serde_json::from_str::<Vec<String>>(include_str!("../shield_framework_tools.json"))
+            serde_json::from_str::<Vec<String>>(include_str!("../../shield_framework_tools.json"))
                 .expect("trusted framework tool names")
                 .into_iter()
                 .collect();
         names.extend(
-            serde_json::from_str::<Vec<String>>(include_str!("../shield_skill_tools.json"))
+            serde_json::from_str::<Vec<String>>(include_str!("../../shield_skill_tools.json"))
                 .expect("trusted skill tool names"),
         );
         names
@@ -138,7 +139,7 @@ fn trusted_tools() -> &'static HashSet<String> {
 fn primary_quarantine_tools() -> &'static HashSet<String> {
     static NAMES: OnceLock<HashSet<String>> = OnceLock::new();
     NAMES.get_or_init(|| {
-        serde_json::from_str::<Vec<String>>(include_str!("../untrusted_tools.json"))
+        serde_json::from_str::<Vec<String>>(include_str!("../../untrusted_tools.json"))
             .expect("primary quarantine names")
             .into_iter()
             .collect()
@@ -267,7 +268,7 @@ mod tests {
     #[test]
     fn recorded_python_detection_cases_match() {
         let cases: Vec<Value> =
-            serde_json::from_str(include_str!("../shield_cases.json")).expect("Python cases");
+            serde_json::from_str(include_str!("../../shield_cases.json")).expect("Python cases");
         for case in cases {
             let input = case["input"].as_str().expect("input");
             let actual: Vec<Value> = detect(input)
