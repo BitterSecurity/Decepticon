@@ -61,6 +61,14 @@ prompts for Claude and Anthropic credentials. This was observed twice. The
 normal terminal mode was not completed, and the QA `.env` was generated
 manually from the release's `.env.example` to continue read-only diagnostics.
 
+On a further environment check, unprivileged native OverlayFS mounting returned
+`permission denied`. With `/dev/fuse` present, a checksum-verified
+`fuse-overlayfs` v1.18 binary failed both a user-namespace mount and a direct
+user mount with `Operation not permitted`. The managed daemon remained on
+`vfs`; a different storage driver was not available in
+this guest. This is an environment constraint, not evidence that the published
+v3 images failed on a supported overlay-backed Docker host.
+
 ## Runtime comparison still required
 
 Run both published stacks on the same machine with sufficient Docker storage
