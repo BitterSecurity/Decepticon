@@ -1,0 +1,35 @@
+name: Repository layout map
+
+on:
+  pull_request:
+    paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'crates/**'
+      - 'clients/**'
+      - 'contracts/**'
+      - 'packages/**'
+      - 'migrations/**'
+      - 'model-catalog/**'
+      - 'config/**'
+      - 'containers/**'
+      - 'telemetry-gateway/**'
+      - 'docs/adr/**'
+      - 'docs/architecture/**'
+      - 'tests/**'
+      - 'benchmark/**'
+      - 'scripts/**'
+      - '.github/workflows/repository-layout.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+      - run: python3 -B tests/qualification/test_repository_layout.py -v

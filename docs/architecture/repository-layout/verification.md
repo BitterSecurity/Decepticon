@@ -6,6 +6,8 @@
 
 Record the base commit and the exact proposed revision. Check pending changes to the same files, including manifests, imports, distributions and test fixtures. Identify readers outside the repository. If external usage is unknown, keep existing package names and data paths available. Split an internal extraction from a public rename or data conversion.
 
+The [layout map check](../../../tests/qualification/test_repository_layout.py) runs on pull requests that touch mapped areas. It verifies the listed current paths against that revision and parses proposed entries separately. It does not inventory every file or prove that a directory move preserves behavior. Update the map when a listed path moves, then run the affected consumer and compatibility checks below.
+
 ## Evidence by change
 
 | Concern | Evidence required |
