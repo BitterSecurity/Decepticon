@@ -89,3 +89,24 @@ it("preserves a file that became unreadable after opening", () => {
   expect(() => file.save({ draft: "pending", history: [] })).toThrow("changed");
   expect(readFileSync(path)).toEqual(damaged);
 });
+
+it("keeps an interrupted save from a previous process with the same PID", () => {
+  const path = composerPath("interrupted");
+  mkdirSync(dirname(path));
+  const previous = `${path}.${process.pid}.tmp`;
+  writeFileSync(previous, "previous bytes");
+  saveComposer(path, { draft: "current", history: [] });
+  expect(loadComposer(path).draft).toBe("current");
+  expect(readFileSync(previous, "utf8")).toBe("previous bytes");
+  expect(readdirSync(dirname(path)).sort()).toEqual([basename(path), basename(previous)]);
+});
+
+it("removes only the current staging file when publishing fails", () => {
+  const path = composerPath("failed");
+  mkdirSync(path, { recursive: true });
+  const existing = join(path, "keep");
+  writeFileSync(existing, "original");
+  expect(() => saveComposer(path, { draft: "pending", history: [] })).toThrow();
+  expect(readFileSync(existing, "utf8")).toBe("original");
+  expect(readdirSync(dirname(path))).toEqual([basename(path)]);
+});

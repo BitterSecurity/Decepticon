@@ -1,8 +1,8 @@
-import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { homedir } from "node:os";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { TextDecoder } from "node:util";
+import { readDraftFile, writeDraftFile, writeRecoveryFile } from "./draftFiles.js";
 
 export interface ComposerMemory {
   readonly draft: string;
@@ -12,15 +12,6 @@ export interface ComposerMemory {
 export function composerPath(engagement: string): string {
   const scope = `${process.env.DECEPTICON_API_URL ?? "http://localhost:2024"}\n${engagement}`;
   return join(process.env.DECEPTICON_STATE_DIR || process.env.DECEPTICON_HOME || join(homedir(), ".decepticon"), "composer", `${createHash("sha256").update(scope).digest("hex")}.json`);
-}
-
-function readDraftFile(path: string): Buffer | undefined {
-  try {
-    return readFileSync(path);
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") return undefined;
-    throw error;
-  }
 }
 
 function decodeDraft(bytes: Buffer | undefined): ComposerMemory {
@@ -52,11 +43,7 @@ export function openComposer(path: string) {
     if (current === undefined ? bytes !== undefined : !bytes?.equals(current)) {
       if (phase === "close" && next.draft) {
         // Never overwrite another draft or duplicate input history in the recovery copy.
-        const recovery = `${path}.conflict-${randomUUID()}.json`;
-        writeFileSync(recovery, JSON.stringify({ draft: next.draft, history: [] }), {
-          flag: "wx", mode: 0o600,
-        });
-        return basename(recovery);
+        return writeRecoveryFile(path, JSON.stringify({ draft: next.draft, history: [] }));
       }
       throw new Error("The saved draft changed. Copy your edits before reopening it.");
     }
@@ -69,11 +56,4 @@ export function openComposer(path: string) {
 
 export function saveComposer(path: string, memory: ComposerMemory): void {
   writeDraftFile(path, JSON.stringify(memory));
-}
-
-function writeDraftFile(path: string, encoded: string): void {
-  mkdirSync(join(path, ".."), { recursive: true, mode: 0o700 });
-  const temp = `${path}.${process.pid}.tmp`;
-  writeFileSync(temp, encoded, { mode: 0o600 });
-  renameSync(temp, path);
 }
