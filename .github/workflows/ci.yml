@@ -174,6 +174,7 @@ jobs:
               - 'tests/test_install_transaction.sh'
               - 'tests/test_install_transaction.ps1'
               - 'tests/test_install_render_only.ps1'
+              - 'tests/test_stable_installer.ps1'
               - 'skills/**'
               - '.github/workflows/ci.yml'
             compose:
@@ -659,6 +660,7 @@ jobs:
         run: |
           ./tests/test_install_transaction.ps1
           ./tests/test_install_render_only.ps1
+          ./tests/test_stable_installer.ps1
 
   docker-build:
     name: Docker build (${{ matrix.image }})
