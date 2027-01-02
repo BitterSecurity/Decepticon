@@ -13,7 +13,15 @@ import typer
 from decepticon._private_file import protect_file
 from decepticon.authorization import OperatorRoEError, validate_operator_roe
 from decepticon_core.types.engagement import RoE
+from decepticon_core.types.roe import MachineEnforcement
 from decepticon_core.utils.trusted_state import TrustedStateError, publish_trusted_roe
+
+# OpenShell lets a wildcard rule reach a private address only through
+# allowed_ips, and prefers that rule over an approved IP range (#2457).
+_WILDCARD_NOTICE = (
+    "Wildcards cover public addresses only. Internal hosts they match will look as if they"
+    " do not exist, even if their IP range is in scope. List internal hosts by exact name."
+)
 
 app = typer.Typer(add_completion=False)
 
@@ -62,6 +70,9 @@ def main(
     except (OSError, OperatorRoEError, TrustedStateError) as exc:
         raise typer.BadParameter(str(exc)) from exc
     typer.echo(f"Provisioned {destination}. The middleware enforces this scope.")
+    scope = MachineEnforcement.from_document(json.loads(payload)).in_scope
+    if any("*" in rule.pattern for rule in scope):
+        typer.echo(_WILDCARD_NOTICE, err=True)
 
 
 if __name__ == "__main__":

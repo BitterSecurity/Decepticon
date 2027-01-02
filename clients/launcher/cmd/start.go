@@ -462,10 +462,18 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		return fmt.Errorf("inspect legacy engagement scope: %w", err)
 	}
 	if legacyDigest != "" {
+		description := fmt.Sprintf("Review %s before continuing. Its SHA-256 is %s. A sandbox may have changed this legacy file before trusted state was installed.", filepath.Join(choice.WorkspacePath, "plan", "roe.json"), legacyDigest)
+		notice, err := engagement.LegacyScopeNotice(choice.WorkspacePath)
+		if err != nil {
+			return fmt.Errorf("inspect legacy engagement scope: %w", err)
+		}
+		if notice != "" {
+			description += "\n\n" + notice
+		}
 		var confirmed bool
 		prompt := huh.NewForm(huh.NewGroup(huh.NewConfirm().
 			Title("Trust this existing workspace scope?").
-			Description(fmt.Sprintf("Review %s before continuing. Its SHA-256 is %s. A sandbox may have changed this legacy file before trusted state was installed.", filepath.Join(choice.WorkspacePath, "plan", "roe.json"), legacyDigest)).
+			Description(description).
 			Affirmative("Trust these bytes").Negative("Cancel").Value(&confirmed))).
 			WithTheme(ui.FormTheme())
 		if err := prompt.Run(); err != nil || !confirmed {

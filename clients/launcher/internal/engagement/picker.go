@@ -131,6 +131,10 @@ func readScopeTargets(root string) (in, out []string) {
 	if err != nil {
 		return nil, nil
 	}
+	return parseScopeTargets(data)
+}
+
+func parseScopeTargets(data []byte) (in, out []string) {
 	var doc struct {
 		MachineEnforcement *struct {
 			InScope    []json.RawMessage `json:"in_scope"`
@@ -1000,6 +1004,30 @@ func mergeRecommendations(remembered, live []string) []string {
 	return out
 }
 
+// OpenShell lets a wildcard rule reach a private address only through
+// allowed_ips, and prefers that rule over an approved IP range (#2457).
+const wildcardNotice = "Wildcards cover public addresses only. Internal hosts they match will look as if they do not exist, even if their IP range is in scope. List internal hosts by exact name."
+
+func scopeNotice(inScope []string) string {
+	for _, target := range inScope {
+		if strings.Contains(target, "*") {
+			return wildcardNotice
+		}
+	}
+	return ""
+}
+
+// LegacyScopeNotice returns what the operator should know before trusting an
+// existing workspace scope, or "".
+func LegacyScopeNotice(workspacePath string) (string, error) {
+	raw, err := legacyRoeBytes(workspacePath)
+	if err != nil {
+		return "", err
+	}
+	in, _ := parseScopeTargets(raw)
+	return scopeNotice(in), nil
+}
+
 // renderScopePreview renders the normalized scope + options the engagement will
 // enforce.
 func renderScopePreview(slug string, lists scopeLists, opts scopeOptions) string {
@@ -1016,6 +1044,9 @@ func renderScopePreview(slug string, lists scopeLists, opts scopeOptions) string
 	if len(lists.Dropped) > 0 {
 		fmt.Fprintf(&b, "Dropped (%d): %s\n", len(lists.Dropped), join(lists.Dropped))
 		fmt.Fprintf(&b, "  (no DNS/IP target can match a dropped entry)\n")
+	}
+	if notice := scopeNotice(lists.InScope); notice != "" {
+		fmt.Fprintf(&b, "Note: %s\n", notice)
 	}
 	fmt.Fprintf(&b, "Authorized window: %d day(s) from now\n", opts.windowDays())
 	if len(opts.ForbiddenDestinations) > 0 {

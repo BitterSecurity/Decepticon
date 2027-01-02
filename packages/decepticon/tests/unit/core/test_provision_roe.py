@@ -126,6 +126,25 @@ def test_provisions_missing_roe_preserving_plans(workspace: Path, source: Path) 
     _assert_private(workspace / "plan" / "roe.json")
 
 
+@pytest.mark.parametrize(
+    ("in_scope", "warned"),
+    [
+        (["*.corp.example", "10.0.0.0/8"], True),
+        ([{"target": "*.corp.example", "type": "domain"}], True),
+        (["app.corp.example", "10.0.0.0/8"], False),
+    ],
+)
+def test_tells_the_operator_what_a_wildcard_misses(
+    workspace: Path, source: Path, in_scope: list, warned: bool
+) -> None:
+    document = json.loads(source.read_text())
+    document["machine_enforcement"]["in_scope"] = in_scope
+    source.write_text(json.dumps(document))
+    result = _invoke(workspace, source, "--confirm")
+    assert result.returncode == 0, result.stderr
+    assert ("Wildcards cover public addresses only" in result.stderr) is warned
+
+
 def test_publishes_only_complete_private_bytes(workspace: Path, source: Path, monkeypatch) -> None:
     from decepticon import provision_roe
 

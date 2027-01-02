@@ -1,9 +1,14 @@
+import { machineScopeTargets } from "@decepticon/streaming";
 import { randomUUID } from "node:crypto";
 import { link, lstat, mkdir, open, unlink } from "node:fs/promises";
 import path from "node:path";
 import { publishTrustedRoe, setTrustedHostOwner } from "../utils/trustedState.js";
 import { MAX_ROE_BYTES, validateRoe } from "./roeValidation.js";
 import type { Command } from "./types.js";
+
+// OpenShell lets a wildcard rule reach a private address only through
+// allowed_ips, and prefers that rule over an approved IP range (#2457).
+export const WILDCARD_NOTICE = "Wildcards cover public addresses only. Internal hosts they match will look as if they do not exist, even if their IP range is in scope. List internal hosts by exact name.";
 
 async function missing(filename: string): Promise<void> {
   try {
@@ -67,7 +72,10 @@ export const scope: Command = {
           await unlink(temporary);
         }
       });
-      if (installed) ctx.addSystemEvent("Scope imported to plan/roe.json. Red enforces this scope.");
+      if (!installed) return;
+      ctx.addSystemEvent("Scope imported to plan/roe.json. Red enforces this scope.");
+      const targets = machineScopeTargets(JSON.parse(raw.toString("utf8")));
+      if (targets.some((target) => target.includes("*"))) ctx.addSystemEvent(WILDCARD_NOTICE);
     } catch (error) {
       ctx.addSystemEvent(error instanceof Error ? error.message : String(error));
     }

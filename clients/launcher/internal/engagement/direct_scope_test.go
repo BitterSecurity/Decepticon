@@ -237,6 +237,46 @@ func TestRenderScopePreview_ShowsGeneratedScope(t *testing.T) {
 	}
 }
 
+func TestScopeReview_WarnsThatWildcardsMissInternalHosts(t *testing.T) {
+	for name, tc := range map[string]struct {
+		targets []string
+		want    bool
+	}{
+		"wildcard":                {[]string{"*.corp.example.com"}, true},
+		"wildcard and its range":  {[]string{"*.corp.example.com", "10.0.0.0/8"}, true},
+		"exact hosts and a range": {[]string{"app.corp.example.com", "10.0.0.0/8"}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			lists, err := buildScopeLists(tc.targets, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Contains(renderScopePreview("acme", lists, scopeOptions{}), wildcardNotice); got != tc.want {
+				t.Fatalf("new scope review shows the notice: %v, want %v", got, tc.want)
+			}
+
+			workspace := t.TempDir()
+			if err := os.Mkdir(filepath.Join(workspace, "plan"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			raw, err := buildRoeDocument("acme", lists, scopeOptions{}, time.Now())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(workspace, "plan", "roe.json"), raw, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			notice, err := LegacyScopeNotice(workspace)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if (notice != "") != tc.want {
+				t.Fatalf("existing scope review notice = %q, want shown: %v", notice, tc.want)
+			}
+		})
+	}
+}
+
 func TestRenderScopePreview_ReportsDroppedEntries(t *testing.T) {
 	lists, err := buildScopeLists([]string{"*.", "example.com"}, nil)
 	if err != nil {

@@ -2,7 +2,8 @@ import { mkdtemp, mkdir, readFile, readdir, stat, symlink, writeFile } from "nod
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { scope } from "./scope.js";
+import { createHash } from "node:crypto";
+import { scope, WILDCARD_NOTICE } from "./scope.js";
 import { validRoe, validationServer } from "./__fixtures__/validationServer.js";
 import { assertRedApproved } from "./planMode.js";
 import { validateRoe } from "./roeValidation.js";
@@ -37,6 +38,19 @@ describe("operator scope registration", () => {
     // The imported human-only document has no machine block yet, so Red stays
     // gated until an updated scope with one is installed.
     await expect(assertRedApproved()).rejects.toThrow("no enforced machine block");
+  });
+
+  it.each([
+    { inScope: ["*.corp.example", "10.0.0.0/8"], warned: true },
+    { inScope: [{ target: "*.corp.example", type: "domain" }], warned: true },
+    { inScope: ["app.corp.example", "10.0.0.0/8"], warned: false },
+  ])("tells the operator what a wildcard misses: $inScope", async ({ inScope, warned }) => {
+    const raw = Buffer.from(JSON.stringify({ machine_enforcement: { in_scope: inScope } }));
+    await writeFile(path.join(root, "candidate.json"), raw);
+    vi.stubGlobal("fetch", async () => Response.json({ sha256: createHash("sha256").update(raw).digest("hex"), engagement_name: "direct" }));
+    await scope.execute("import candidate.json --confirm", ctx);
+    expect(messages[0]).toMatch(/^Scope imported/);
+    expect(messages.includes(WILDCARD_NOTICE)).toBe(warned);
   });
 
   it.each(["existing", "symlink destination", "symlink directory"])("preserves the installed scope for %s", async (scenario) => {

@@ -20,6 +20,12 @@ not register those Python research tools.
 | Network scope (`in_scope`, `out_of_scope`, `forbidden_destinations`, `allow_cloud_metadata`, `allow_sensitive_tlds`) | The engagement sandbox's OpenShell policy, compiled by [`policy_compiler`](../../packages/decepticon/decepticon/middleware/policy_compiler.py) |
 | Execution time (`authorized_windows`, `blackout_windows`) | Source Quantum [`time_window.rs`](../../runtime/quantum-agent/src/time_window.rs). Python package path [`TimeWindowMiddleware`](../../packages/decepticon/decepticon/middleware/time_window.py) |
 
+A wildcard such as `*.corp.example` covers public addresses only. A matching host
+on a private address fails to resolve in the sandbox, even if its IP range is in
+scope, because OpenShell follows the wildcard rule. List internal hosts by exact
+name. The launcher says this on its review screens, before approval. `/scope
+import` and the Python importer say it after the confirmed import.
+
 There is no application-layer target or command check for sandboxed tools. The former RoE guardrail
 middleware (target extraction, `forbidden_command_patterns`, request pacing,
 concurrency limits, the `.abort` marker and the `audit/roe-decisions.jsonl`
