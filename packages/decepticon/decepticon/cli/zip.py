@@ -215,6 +215,9 @@ def main(argv: list[str] | None = None) -> int:
         except FileNotFoundError as exc:
             print(f"error: {exc}", file=sys.stderr)
             return EXIT_CONFIG
+        except OSError as exc:
+            print(f"error: cannot export ZIP: {exc}", file=sys.stderr)
+            return EXIT_ERROR
         print(f"exported {count} file(s) from engagement {args.engagement_id} to {args.output}")
         return EXIT_OK
 

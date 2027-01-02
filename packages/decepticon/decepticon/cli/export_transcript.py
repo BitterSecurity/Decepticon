@@ -21,6 +21,7 @@ from decepticon.runtime.event_log import EngagementEvent, EventType, read_events
 
 EXIT_OK = 0
 EXIT_NOT_FOUND = 1
+EXIT_WRITE_ERROR = 1
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -199,8 +200,12 @@ def main(argv: list[str] | None = None) -> int:
 
     output: Path | None = args.output
     if output is not None:
-        output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(transcript, encoding="utf-8")
+        try:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(transcript, encoding="utf-8")
+        except OSError as exc:
+            print(f"error: cannot write transcript: {exc}", file=sys.stderr)
+            return EXIT_WRITE_ERROR
     else:
         _write_stdout(transcript)
     return EXIT_OK
