@@ -105,7 +105,11 @@ def verify(image: str, timeout: float) -> None:
         # The alternate-screen control and header establish the real default
         # TTY route, rather than a package import or a --help code path.
         collect_until((b"\x1b[?1049h", b"Decepticon", b"Conversation"))
-        os.write(master, b"/version\r")
+        # Ink treats a batched printable string and Return as one input event.
+        # Send Return after the command has reached the prompt.
+        os.write(master, b"/version")
+        collect_until((b"/version",))
+        os.write(master, b"\r")
         collect_until((b"CLI runtime: Node",))
         os.write(master, b"\x03")
         while time.monotonic() < deadline and reap() is None:
