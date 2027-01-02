@@ -699,7 +699,7 @@ async def cve_lookup(cve_ids: str) -> str:
 
 @tool
 async def cve_by_package(package: str, version: str, ecosystem: str = "PyPI") -> str:
-    """Query OSV for CVEs affecting ``package@version`` in an ecosystem.
+    """Query OSV for vulnerability and malware advisories affecting ``package@version``.
 
     WHEN TO USE: After reading a manifest file (requirements.txt,
     package.json, go.sum, Cargo.lock). Pair with ``cve_lookup`` to score
@@ -712,11 +712,23 @@ async def cve_by_package(package: str, version: str, ecosystem: str = "PyPI") ->
             NuGet, Packagist, Pub, Hex.
 
     Returns:
-        JSON list of vulnerability IDs (CVE/GHSA). Empty if the package
-        version is clean (or the OSV API was unreachable).
+        JSON with ``status``, ``ids`` and ``malicious_ids``. Empty ``ids`` mean
+        no known advisory only when ``status`` is ``ok``. ``incomplete`` and
+        ``unavailable`` mean the package was not fully checked; ``error`` says
+        why. ``malicious_ids`` name known malware, not an ordinary CVE.
     """
-    ids = await cve_mod.lookup_package(package, version, ecosystem)
-    return _json({"package": package, "version": version, "ecosystem": ecosystem, "ids": ids})
+    advisories = await cve_mod.lookup_package(package, version, ecosystem)
+    result: dict[str, Any] = {
+        "package": package,
+        "version": version,
+        "ecosystem": ecosystem,
+        "status": advisories.status,
+        "ids": advisories.ids,
+        "malicious_ids": advisories.malicious_ids,
+    }
+    if advisories.error:
+        result["error"] = advisories.error
+    return _json(result)
 
 
 @tool
@@ -728,6 +740,9 @@ async def cve_enrich_dependencies(path: str, limit: int = 100, min_score: float 
       - package-lock.json
       - go.sum
       - Cargo.lock
+
+    ``malicious_dependencies`` lists known malware. ``unverified_dependencies``
+    lists packages OSV did not fully answer for; do not report them as clean.
     """
     dep_path = Path(path)
     if not dep_path.exists():
@@ -755,23 +770,40 @@ async def cve_enrich_dependencies(path: str, limit: int = 100, min_score: float 
 
     async def _lookup(
         dep: tuple[str, str, str],
-    ) -> tuple[tuple[str, str, str], list[dict[str, Any]]]:
+    ) -> tuple[tuple[str, str, str], cve_mod.PackageAdvisories, list[dict[str, Any]]]:
         name, version, ecosystem = dep
         async with semaphore:
-            vuln_ids = await cve_mod.lookup_package(name, version, ecosystem)
-        cve_ids = sorted(
-            {vid for vid in vuln_ids if isinstance(vid, str) and vid.startswith("CVE-")}
-        )
+            advisories = await cve_mod.lookup_package(name, version, ecosystem)
+        cve_ids = sorted({vid for vid in advisories.ids if vid.startswith("CVE-")})
         if not cve_ids:
-            return dep, []
+            return dep, advisories, []
         records = await cve_mod.lookup_cves(cve_ids, concurrency=6)
-        return dep, [r.to_dict() for r in records if r.score >= min_score]
+        return dep, advisories, [r.to_dict() for r in records if r.score >= min_score]
 
     results = await asyncio.gather(*[_lookup(dep) for dep in planned])
 
+    malicious: list[dict[str, Any]] = []
+    unverified: list[dict[str, Any]] = []
     with graph_transaction() as graph:
-        for dep, records in results:
+        for dep, advisories, records in results:
             name, version, ecosystem = dep
+            if advisories.malicious_ids:
+                malicious.append(
+                    {
+                        "dependency": f"{name}@{version}",
+                        "ecosystem": ecosystem,
+                        "ids": advisories.malicious_ids,
+                    }
+                )
+            if advisories.status != "ok":
+                unverified.append(
+                    {
+                        "dependency": f"{name}@{version}",
+                        "ecosystem": ecosystem,
+                        "status": advisories.status,
+                        "error": advisories.error,
+                    }
+                )
             provenance = _dependency_provenance(
                 dep,
                 manifest_path=manifest_path,
@@ -857,6 +889,8 @@ async def cve_enrich_dependencies(path: str, limit: int = 100, min_score: float 
         "dependencies_scanned": len(planned),
         "high_signal_records": added,
         "results": kept[:100],
+        "malicious_dependencies": malicious,
+        "unverified_dependencies": unverified,
         "stats": graph.stats(),
     }
     if manifest_path is not None:

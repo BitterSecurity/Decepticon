@@ -9,7 +9,7 @@ import pytest
 
 from decepticon.tools.research import _state as state
 from decepticon.tools.research import tools as research_tools
-from decepticon.tools.research.cve import Exploitability
+from decepticon.tools.research.cve import Exploitability, PackageAdvisories
 from decepticon.tools.web.jwt import forge_token
 from decepticon_core.types.kg import KnowledgeGraph, NodeKind
 
@@ -187,11 +187,13 @@ class TestDependencyEnrichment:
         reqs = tmp_path / "requirements.txt"
         reqs.write_text("flask==2.0.0\n", encoding="utf-8")
 
-        async def fake_lookup_package(package: str, version: str, ecosystem: str) -> list[str]:
+        async def fake_lookup_package(
+            package: str, version: str, ecosystem: str
+        ) -> PackageAdvisories:
             assert package == "flask"
             assert version == "2.0.0"
             assert ecosystem == "PyPI"
-            return ["CVE-2024-1111", "GHSA-foo"]
+            return PackageAdvisories(ids=["CVE-2024-1111", "GHSA-foo"])
 
         async def fake_lookup_cves(
             cve_ids: list[str], concurrency: int = 6
