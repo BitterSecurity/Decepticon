@@ -60,6 +60,16 @@ except ImportError:
     pass
 
 try:
+    from decepticon.runtime.cancellation import (  # noqa: F401
+        CancellationResult,
+        confirm_cancellation,
+    )
+
+    _exports += ["CancellationResult", "confirm_cancellation"]
+except ImportError:
+    pass
+
+try:
     from decepticon.runtime.cart import (  # noqa: F401
         ChangeEvent,
         EngagementSnapshot,
