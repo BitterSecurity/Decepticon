@@ -120,6 +120,9 @@ jobs:
               - 'tests/**'
               - 'docker-compose.yml'
               - '.github/workflows/ci.yml'
+              # Release image inventory is asserted by the Python CI tests.
+              - '.github/workflows/release.yml'
+              - '.github/workflows/promote-stable.yml'
               # Scanner policy tests must also run for config-only changes.
               - '.github/workflows/todo-to-issue.yml'
               - '.github/todo-python-language.json'
