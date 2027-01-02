@@ -138,9 +138,11 @@ authorization to publish; follow the user's or maintainer's actual release scope
 
 ## 4. Publication and change history
 
-1. Each ordinary PR adds a Proposed entry with its link to [CHAGELOG.md](CHAGELOG.md)
-   under Unreleased. A dedicated `docs(changelog): sync` PR adds a concise
-   status-neutral review record with its link; the linked PR is the source of
+1. Generate additions to [CHANGELOG.md](CHANGELOG.md) mechanically from PR
+   metadata with `scripts/changelog/sync.py`. People and agents must not
+   hand-write Proposed entries. Link the canonical changelog from each PR
+   description. The generator adds a concise status-neutral review record for
+   each dedicated `docs(changelog): sync` PR; the linked PR is the source of
    its current merge state. This avoids an endless protected-PR chain of
    self-corrections while keeping the maintenance work recorded. The generator
    fills missing sync review records from PR #2092 onward; older omitted sync
@@ -186,7 +188,7 @@ authorization to publish; follow the user's or maintainer's actual release scope
    push or from a single green build job.
 5. **After actual publication**, move only included merged entries to
    `[X.Y.Z] — YYYY-MM-DD`, using the real `published_at` date (UTC), and update
-   compare links in CHAGELOG.md. Do not invent a release date or
+   compare links in CHANGELOG.md. Do not invent a release date or
    mark a failed draft released. A small post-publication docs PR can record the
    real date; keep that post-tag documentation change under Unreleased and do not
    move the immutable tag to include it. No runtime version bump is needed.

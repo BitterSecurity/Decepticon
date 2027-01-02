@@ -10,4 +10,4 @@ Rebuild the actual gateway through the shared coordinator and test its LiteLLM1.
 
 All Python-package/test/benchmark, lockfile, Web/shared and telemetry input objects are byte-identical to qualified ce4main. Reuse the actual #1142 full fast Python6133pass/3Windows-onlyskips/197.72s/errors-only typecheck0 and #1141 Web/telemetry verification for those unchanged inputs. The changed CLI, catalog and gateway gates were rerun above. The evidence explicitly separates reused checks from new runs. No package version, tag, public release or SaaS deployment.
 
-[Receipt and logs](evidence/catalog-integration-20261102/receipt.json) · [CHAGELOG.md](../../CHAGELOG.md).
+[Receipt and logs](evidence/catalog-integration-20261102/receipt.json) · [CHANGELOG.md](../../CHANGELOG.md).

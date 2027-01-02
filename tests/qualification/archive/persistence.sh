@@ -220,6 +220,45 @@ pg_restore -e -d restored_labeled "$tmp/labeled.dump"
 PGDATABASE=restored_labeled archive reader verify --source-id "$source_a"
 reject env PGDATABASE=restored_labeled PGOPTIONS="-c role=archive_reader" \
     "$tmp/document-archive" verify --source-id "$source_b"
+# Copies remain distinct from the initial source and require their own grant.
+copy_args=(--source-id "$source_a" --copy-id "$source_b")
+reject archive reader verify-copy "${copy_args[@]}"
+psql -X -v ON_ERROR_STOP=1 -f "$root/migrations/document-archive/003.sql"
+psql -X -v ON_ERROR_STOP=1 <<'SQL'
+CREATE ROLE archive_curator;
+GRANT USAGE ON SCHEMA document_archive TO archive_curator;
+GRANT SELECT ON ALL TABLES IN SCHEMA document_archive TO archive_curator;
+GRANT SELECT ON document_archive.source_copies TO archive_reader;
+GRANT INSERT ON document_archive.source_copies TO archive_curator;
+SQL
+reject archive curator store --source-id "$source_a"
+reject archive reader verify-copy "${copy_args[@]}"
+reject archive writer record-copy "${copy_args[@]}"
+reject archive reader record-copy "${copy_args[@]}"
+reject archive curator record-copy --source-id "$source_b" --copy-id "$source_a"
+if archive curator record-copy --source-id "$source_a" --copy-id "$source_a"; then exit 1; fi
+if archive curator verify-copy --source-id "$source_a"; then exit 1; fi
+if archive writer store "${copy_args[@]}"; then exit 1; fi
+if archive reader verify "${copy_args[@]}"; then exit 1; fi
+[[ $(psql -XAtc 'SELECT count(*) FROM document_archive.source_copies') == 0 ]]
+archive curator record-copy "${copy_args[@]}"
+archive curator record-copy "${copy_args[@]}"
+archive reader verify-copy "${copy_args[@]}"
+archive reader verify --source-id "$source_a"
+reject archive reader verify --source-id "$source_b"
+reject archive writer store --source-id "$source_b"
+source_c=41ddfa00-5aa2-4056-a412-590d4705f6cc
+reject archive reader verify-copy --source-id "$source_a" --copy-id "$source_c"
+[[ $(psql -XAtc 'SELECT count(*) FROM document_archive.source_copies') == 1 ]]
+pg_dump -Fc -n document_archive -f "$tmp/copies.dump"
+createdb restored_copies
+pg_restore -e -d restored_copies "$tmp/copies.dump"
+PGDATABASE=restored_copies archive reader verify-copy "${copy_args[@]}"
+psql -X -v ON_ERROR_STOP=1 -d restored_copies -c "UPDATE document_archive.originals SET body = 'altered' WHERE path = 'SKILL.md'"
+PGDATABASE=restored_copies reject archive reader verify-copy "${copy_args[@]}"
+PGDATABASE=restored_copies reject archive curator record-copy --source-id "$source_a" --copy-id "$source_c"
+[[ $(psql -XAt -d restored_copies -c 'SELECT count(*) FROM document_archive.source_copies') == 1 ]]
+echo 'Verified copy attribution, independent grants, restore and rollback on content drift.'
 # A separate owner transaction replaces A with different bytes labeled B.
 # Neither committed state contains the original bytes labeled B.
 cat > "$tmp/replace.sql" <<SQL

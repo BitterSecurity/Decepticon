@@ -4,11 +4,22 @@ SELECT 'archive-ok:' || revision || ':' || document_count
 \if :{?source_id}
     || ':' || source_id::text
 \endif
+\if :{?copy_id}
+    || ':copy:' || :'copy_id'
+\endif
     AS receipt
 FROM document_archive.snapshots
 WHERE revision = :'revision'
 \if :{?source_id}
     AND source_id = :'source_id'::uuid
+\endif
+\if :{?copy_id}
+    AND EXISTS (
+        SELECT 1 FROM document_archive.source_copies AS copies
+        WHERE copies.revision = :'revision'
+          AND copies.source_id = :'source_id'::uuid
+          AND copies.copy_id = :'copy_id'::uuid
+    )
 \endif
     -- COPY may have lost a complete row. Check the independent manifest before COMMIT.
     AND document_count = :'expected_count'::bigint

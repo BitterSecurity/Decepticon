@@ -1,0 +1,44 @@
+[
+  {
+    "action": "rm container",
+    "id": "99c44fecc03b",
+    "exit": 0,
+    "output": "99c44fecc03b\n"
+  },
+  {
+    "action": "rm image",
+    "ref": "ghcr.io/bittersecurity/decepticon-litellm:3.0.0",
+    "exit": 0,
+    "output": "Untagged: ghcr.io/bittersecurity/decepticon-litellm:3.0.0\nDeleted: sha256:fe111dcdf82352ddafc73cc87e5edf42447d2dd4e1785f8301d739986bc556d7\n"
+  },
+  {
+    "action": "rm image",
+    "ref": "ghcr.io/bittersecurity/decepticon-quantum-agent:3.0.0",
+    "exit": 0,
+    "output": "Untagged: ghcr.io/bittersecurity/decepticon-quantum-agent:3.0.0\nDeleted: sha256:14964ead789b0a5e83be4ca3e5dffda698dd97b512235540775123589fc61ef9\n"
+  },
+  {
+    "action": "rm image",
+    "ref": "ghcr.io/bittersecurity/decepticon-cli:3.0.0",
+    "exit": 0,
+    "output": "Untagged: ghcr.io/bittersecurity/decepticon-cli:3.0.0\nDeleted: sha256:3ce39a5e555080500b342cf1d5fdbb1b9c684d8831cc5c4c845d0b12875561d3\n"
+  },
+  {
+    "action": "rm image",
+    "ref": "ghcr.io/bittersecurity/decepticon-skillogy:3.0.0",
+    "exit": 0,
+    "output": "Untagged: ghcr.io/bittersecurity/decepticon-skillogy:3.0.0\nDeleted: sha256:c75f0d673d1bf0a3e39cdea22ec22d200c0c6658943b360501040cc7d2d4c750\n"
+  },
+  {
+    "action": "rm image",
+    "ref": "ghcr.io/bittersecurity/decepticon-sandbox:3.0.0",
+    "exit": 0,
+    "output": "Untagged: ghcr.io/bittersecurity/decepticon-sandbox:3.0.0\nDeleted: sha256:cf0ad5518cd1b259ed12d37b1c0140f30256103b059973dbd695327ce4cbf79d\n"
+  },
+  {
+    "action": "rm image",
+    "ref": "ghcr.io/bittersecurity/decepticon-openshell-gateway:3.0.0",
+    "exit": 0,
+    "output": "Untagged: ghcr.io/bittersecurity/decepticon-openshell-gateway:3.0.0\nDeleted: sha256:6cf1a84c03a26a6f6ead3fa2904c4d89f8c5c829c401e20033117e4400565bf7\n"
+  }
+]

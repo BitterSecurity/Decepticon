@@ -6,17 +6,40 @@ follows [Semantic Versioning](https://semver.org/) from `1.0.0`
 onward (the `0.x` cycle is pre-stable per the core/framework/sdk split
 design spec, §13.4).
 
-Each ordinary PR adds a concise **Proposed** entry with its link under
-Unreleased. Dedicated changelog sync PRs use a status-neutral linked review
-record because a protected PR cannot record its own merge before it happens;
-follow the link for its current status.
-`python3 scripts/changelog/sync.py` corrects merged status and generates any
-missing merged entries in a protected sync PR. Existing entries and dated
-release history are preserved; at release, move included merged entries into a
-dated version section and add a comparison link.
+Generate additions mechanically from PR metadata with
+`python3 scripts/changelog/sync.py` and review the result in a dedicated
+protected sync PR. People and agents must not hand-write Proposed entries.
+Changelog sync PRs use a status-neutral linked review record because a PR
+cannot record its own merge before it happens. Follow its link for current status.
+The generator corrects merged status and fills missing merged entries.
+Preserve existing entries and dated release history. At release, move included
+merged entries into a dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review: docs\(changelog\): sync checkpoint and resource comparison entries ([PR #2483](https://github.com/BitterSecurity/Decepticon/pull/2483)).
+- fix\(clients\): align saved checkpoint identity checks across Go and TUI ([PR #2481](https://github.com/BitterSecurity/Decepticon/pull/2481)).
+- docs: simplify v3 resource comparison ([PR #2482](https://github.com/BitterSecurity/Decepticon/pull/2482)).
+- docs: publish v3 versus v2 WSL resource measurements ([PR #2435](https://github.com/BitterSecurity/Decepticon/pull/2435)).
+- Changelog sync review for shared revision attribution ([PR #2479](https://github.com/BitterSecurity/Decepticon/pull/2479)).
+- Merged separate attribution for repositories sharing an archived revision, with independent write permissions ([PR #2478](https://github.com/BitterSecurity/Decepticon/pull/2478)).
+- Changelog sync review for offline checkpoint manifest validation ([PR #2477](https://github.com/BitterSecurity/Decepticon/pull/2477)).
+- Merged a shared checkpoint manifest format for offline backup writes and reads ([PR #2476](https://github.com/BitterSecurity/Decepticon/pull/2476)).
+- Changelog sync review for offline backup and original skill snapshots ([PR #2475](https://github.com/BitterSecurity/Decepticon/pull/2475)).
+- Merged the move of offline workspace and PostgreSQL backups to the root Rust workspace while retaining both command names ([PR #2466](https://github.com/BitterSecurity/Decepticon/pull/2466)).
+- Changelog sync review for local privacy settings and CLI diagnostics ([PR #2465](https://github.com/BitterSecurity/Decepticon/pull/2465)).
+- Merged a change that groups committed skill snapshots under `crates/skillogy` while preserving the document-archive command and SQL history ([PR #2474](https://github.com/BitterSecurity/Decepticon/pull/2474)).
+- Merged safer telemetry settings reads that preserve malformed local secrets without panicking ([PR #2463](https://github.com/BitterSecurity/Decepticon/pull/2463)).
+- Changelog sync review for transcript paging and installation identity ([PR #2462](https://github.com/BitterSecurity/Decepticon/pull/2462)).
+- Merged a CLI fix that sends status and doctor errors to stderr so scripts can parse stdout ([PR #2464](https://github.com/BitterSecurity/Decepticon/pull/2464)).
+- Merged TUI tests that check rendered transcript pages after each interaction ([PR #2459](https://github.com/BitterSecurity/Decepticon/pull/2459)).
+- Changelog sync review for saved conversation revisions ([PR #2458](https://github.com/BitterSecurity/Decepticon/pull/2458)).
+- Merged checks that reject conflicting checkpoint revisions when reading saved conversations in the CLI and TUI ([PR #2455](https://github.com/BitterSecurity/Decepticon/pull/2455)).
+- Changelog sync review for migration operation IDs ([PR #2454](https://github.com/BitterSecurity/Decepticon/pull/2454)).
+- Merged a separate Rust installation ID module that keeps invalid file contents out of telemetry ([PR #2460](https://github.com/BitterSecurity/Decepticon/pull/2460)).
+- Merged checks that reject malformed operation IDs in completed migration records ([PR #2453](https://github.com/BitterSecurity/Decepticon/pull/2453)).
+- Changelog sync review for migration receipt validation ([PR #2451](https://github.com/BitterSecurity/Decepticon/pull/2451)).
+- Merged checks that reject ambiguous or malformed migration receipts without exposing stored values in validation errors ([PR #2450](https://github.com/BitterSecurity/Decepticon/pull/2450)).
 - Changelog sync review for conversation page continuity ([PR #2448](https://github.com/BitterSecurity/Decepticon/pull/2448)).
 - Merged TUI checks that detect shifted session pages and withhold incomplete conversation history ([PR #2445](https://github.com/BitterSecurity/Decepticon/pull/2445)).
 - Changelog sync review for CLI conversation lookup ([PR #2444](https://github.com/BitterSecurity/Decepticon/pull/2444)).

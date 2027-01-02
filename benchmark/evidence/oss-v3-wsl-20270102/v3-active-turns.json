@@ -1,0 +1,1386 @@
+{
+  "version": "v3",
+  "container": "decepticon-publicqa3-langgraph",
+  "warmup_marker": "QA-ACTIVE-ce6a64769626",
+  "method": "10 sequential arithmetic turns; Enter to correct answer plus ready footer; cgroup CPU delta, working set sampled every nominal 250ms; one-core CPU scale",
+  "trials": [
+    {
+      "trial": 1,
+      "prompt": "Do not call any tools. Reply with only the sum of 22001 and 33001.",
+      "expected": "55002",
+      "success": true,
+      "elapsed_seconds": 2.559753189998446,
+      "cpu_seconds": 0.187206,
+      "mean_cpu_percent_one_core": 7.31343946484597,
+      "median_working_set_mib": 63.86328125,
+      "peak_sampled_working_set_mib": 64.3203125,
+      "samples": [
+        {
+          "unix": 1798865491.263229,
+          "monotonic": 99197.31591458,
+          "cpu_usage_usec": 87050041,
+          "memory_current_bytes": 68349952,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 66785280
+        },
+        {
+          "unix": 1798865491.5176392,
+          "monotonic": 99197.57032492,
+          "cpu_usage_usec": 87092660,
+          "memory_current_bytes": 68067328,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 66502656
+        },
+        {
+          "unix": 1798865491.7735395,
+          "monotonic": 99197.826225567,
+          "cpu_usage_usec": 87100881,
+          "memory_current_bytes": 68329472,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 66764800
+        },
+        {
+          "unix": 1798865492.0288434,
+          "monotonic": 99198.081529202,
+          "cpu_usage_usec": 87110177,
+          "memory_current_bytes": 68558848,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 66994176
+        },
+        {
+          "unix": 1798865492.2841735,
+          "monotonic": 99198.336859396,
+          "cpu_usage_usec": 87121927,
+          "memory_current_bytes": 68530176,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 66965504
+        },
+        {
+          "unix": 1798865492.540038,
+          "monotonic": 99198.592723669,
+          "cpu_usage_usec": 87152939,
+          "memory_current_bytes": 68530176,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 66965504
+        },
+        {
+          "unix": 1798865492.7951887,
+          "monotonic": 99198.847874588,
+          "cpu_usage_usec": 87164975,
+          "memory_current_bytes": 68530176,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 66965504
+        },
+        {
+          "unix": 1798865493.0518026,
+          "monotonic": 99199.104488305,
+          "cpu_usage_usec": 87175559,
+          "memory_current_bytes": 68530176,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 66965504
+        },
+        {
+          "unix": 1798865493.3074808,
+          "monotonic": 99199.360167283,
+          "cpu_usage_usec": 87185986,
+          "memory_current_bytes": 68833280,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 67268608
+        },
+        {
+          "unix": 1798865493.5623767,
+          "monotonic": 99199.615062324,
+          "cpu_usage_usec": 87196881,
+          "memory_current_bytes": 68534272,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 66969600
+        },
+        {
+          "unix": 1798865493.8169303,
+          "monotonic": 99199.869616028,
+          "cpu_usage_usec": 87237247,
+          "memory_current_bytes": 69009408,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 67444736
+        },
+        {
+          "unix": 1798865493.8229818,
+          "monotonic": 99199.87566777,
+          "cpu_usage_usec": 87237247,
+          "memory_current_bytes": 69009408,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 67444736
+        }
+      ],
+      "served_models": [
+        "auth/gpt-6-astra"
+      ],
+      "terminal": " Decepticon \u00b7 3.0.0 \u00b7 Conversation \u00b7 /tui inline \u00b7 /mouse off\n \u276f Do not call any tools. Reply with only the sum of 22001 and 33001.\n\u25cf 55002\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e\n\u2502 \u203a                                                                                                                                        \u2502\n\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n Mode  RED    Agent Decepticon   Session qa-decepticon-red-v3   Model auth/gpt-6-astra\n Served auth/gpt-6-astra  Effort provider default (requested)  Context \u224821  Compact auto \u00b7 checked\n Enter send \u00b7 Shift+Enter newline \u00b7 /resume sessions \u00b7 ? shortcuts\n"
+    },
+    {
+      "trial": 2,
+      "prompt": "Do not call any tools. Reply with only the sum of 22138 and 33174.",
+      "expected": "55312",
+      "success": true,
+      "elapsed_seconds": 2.5754918860038742,
+      "cpu_seconds": 0.244042,
+      "mean_cpu_percent_one_core": 9.475549168926129,
+      "median_working_set_mib": 64.17578125,
+      "peak_sampled_working_set_mib": 65.55859375,
+      "samples": [
+        {
+          "unix": 1798865497.8310943,
+          "monotonic": 99203.883779996,
+          "cpu_usage_usec": 87486223,
+          "memory_current_bytes": 68698112,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 67133440
+        },
+        {
+          "unix": 1798865498.107113,
+          "monotonic": 99204.159798766,
+          "cpu_usage_usec": 87527143,
+          "memory_current_bytes": 68780032,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 67215360
+        },
+        {
+          "unix": 1798865498.3624785,
+          "monotonic": 99204.415163949,
+          "cpu_usage_usec": 87535169,
+          "memory_current_bytes": 68300800,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 66736128
+        },
+        {
+          "unix": 1798865498.6163917,
+          "monotonic": 99204.669077286,
+          "cpu_usage_usec": 87544179,
+          "memory_current_bytes": 68300800,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 66736128
+        },
+        {
+          "unix": 1798865498.8702328,
+          "monotonic": 99204.922918792,
+          "cpu_usage_usec": 87554534,
+          "memory_current_bytes": 68255744,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 66691072
+        },
+        {
+          "unix": 1798865499.1258633,
+          "monotonic": 99205.178550358,
+          "cpu_usage_usec": 87575402,
+          "memory_current_bytes": 68517888,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 66953216
+        },
+        {
+          "unix": 1798865499.382784,
+          "monotonic": 99205.435469789,
+          "cpu_usage_usec": 87596006,
+          "memory_current_bytes": 70307840,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68743168
+        },
+        {
+          "unix": 1798865499.638017,
+          "monotonic": 99205.690702409,
+          "cpu_usage_usec": 87686054,
+          "memory_current_bytes": 68976640,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 67411968
+        },
+        {
+          "unix": 1798865499.8925478,
+          "monotonic": 99205.945235013,
+          "cpu_usage_usec": 87695239,
+          "memory_current_bytes": 68968448,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 67403776
+        },
+        {
+          "unix": 1798865500.1498473,
+          "monotonic": 99206.20253273,
+          "cpu_usage_usec": 87705180,
+          "memory_current_bytes": 68935680,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 67371008
+        },
+        {
+          "unix": 1798865500.4031394,
+          "monotonic": 99206.455825156,
+          "cpu_usage_usec": 87730265,
+          "memory_current_bytes": 70057984,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68493312
+        },
+        {
+          "unix": 1798865500.4065864,
+          "monotonic": 99206.459271882,
+          "cpu_usage_usec": 87730265,
+          "memory_current_bytes": 70021120,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68456448
+        }
+      ],
+      "served_models": [
+        "auth/gpt-6-astra"
+      ],
+      "terminal": " Decepticon \u00b7 3.0.0 \u00b7 Conversation \u00b7 /tui inline \u00b7 /mouse off\n \u276f Do not call any tools. Reply with only the sum of 22001 and 33001.\n\u25cf 55002\n \u276f Do not call any tools. Reply with only the sum of 22138 and 33174.\n\u25cf 55312\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e\n\u2502 \u203a                                                                                                                                        \u2502\n\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n Mode  RED    Agent Decepticon   Session qa-decepticon-red-v3   Model auth/gpt-6-astra\n Served auth/gpt-6-astra  Effort provider default (requested)  Context \u224851  Compact auto \u00b7 checked\n Enter send \u00b7 Shift+Enter newline \u00b7 /resume sessions \u00b7 ? shortcuts\n"
+    },
+    {
+      "trial": 3,
+      "prompt": "Do not call any tools. Reply with only the sum of 22275 and 33347.",
+      "expected": "55622",
+      "success": true,
+      "elapsed_seconds": 3.348066449005273,
+      "cpu_seconds": 0.237172,
+      "mean_cpu_percent_one_core": 7.08384984624379,
+      "median_working_set_mib": 65.16796875,
+      "peak_sampled_working_set_mib": 65.3828125,
+      "samples": [
+        {
+          "unix": 1798865504.410538,
+          "monotonic": 99210.463224136,
+          "cpu_usage_usec": 87895802,
+          "memory_current_bytes": 69877760,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68313088
+        },
+        {
+          "unix": 1798865504.6645527,
+          "monotonic": 99210.717238562,
+          "cpu_usage_usec": 87992266,
+          "memory_current_bytes": 70123520,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68558848
+        },
+        {
+          "unix": 1798865504.9195144,
+          "monotonic": 99210.972199954,
+          "cpu_usage_usec": 88002544,
+          "memory_current_bytes": 69812224,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68247552
+        },
+        {
+          "unix": 1798865505.1740084,
+          "monotonic": 99211.226694439,
+          "cpu_usage_usec": 88012123,
+          "memory_current_bytes": 69746688,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68182016
+        },
+        {
+          "unix": 1798865505.431779,
+          "monotonic": 99211.484464737,
+          "cpu_usage_usec": 88021767,
+          "memory_current_bytes": 70008832,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68444160
+        },
+        {
+          "unix": 1798865505.6962795,
+          "monotonic": 99211.748965123,
+          "cpu_usage_usec": 88041215,
+          "memory_current_bytes": 70000640,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68435968
+        },
+        {
+          "unix": 1798865505.9528153,
+          "monotonic": 99212.00550118,
+          "cpu_usage_usec": 88046642,
+          "memory_current_bytes": 69910528,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68345856
+        },
+        {
+          "unix": 1798865506.2070832,
+          "monotonic": 99212.259769001,
+          "cpu_usage_usec": 88052502,
+          "memory_current_bytes": 69898240,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68333568
+        },
+        {
+          "unix": 1798865506.4663265,
+          "monotonic": 99212.519012489,
+          "cpu_usage_usec": 88063749,
+          "memory_current_bytes": 69898240,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68333568
+        },
+        {
+          "unix": 1798865506.7223759,
+          "monotonic": 99212.775061648,
+          "cpu_usage_usec": 88084050,
+          "memory_current_bytes": 69898240,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68333568
+        },
+        {
+          "unix": 1798865506.9783628,
+          "monotonic": 99213.031048606,
+          "cpu_usage_usec": 88090125,
+          "memory_current_bytes": 69898240,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68333568
+        },
+        {
+          "unix": 1798865507.242229,
+          "monotonic": 99213.294914921,
+          "cpu_usage_usec": 88096210,
+          "memory_current_bytes": 69898240,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68333568
+        },
+        {
+          "unix": 1798865507.497683,
+          "monotonic": 99213.550368821,
+          "cpu_usage_usec": 88106685,
+          "memory_current_bytes": 69898240,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68333568
+        },
+        {
+          "unix": 1798865507.752676,
+          "monotonic": 99213.805362021,
+          "cpu_usage_usec": 88129846,
+          "memory_current_bytes": 69791744,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68227072
+        },
+        {
+          "unix": 1798865507.758605,
+          "monotonic": 99213.811290585,
+          "cpu_usage_usec": 88132974,
+          "memory_current_bytes": 69791744,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68227072
+        }
+      ],
+      "served_models": [
+        "auth/gpt-6-astra"
+      ],
+      "terminal": " Decepticon \u00b7 3.0.0 \u00b7 Conversation \u00b7 /tui inline \u00b7 /mouse off\n \u276f Do not call any tools. Reply with only the sum of 22001 and 33001.\n\u25cf 55002\n \u276f Do not call any tools. Reply with only the sum of 22138 and 33174.\n\u25cf 55312\n \u276f Do not call any tools. Reply with only the sum of 22275 and 33347.\n\u25cf 55622\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e\n\u2502 \u203a                                                                                                                                        \u2502\n\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n Mode  RED    Agent Decepticon   Session qa-decepticon-red-v3   Model auth/gpt-6-astra\n Served auth/gpt-6-astra  Effort provider default (requested)  Context \u224881  Compact auto \u00b7 checked\n Enter send \u00b7 Shift+Enter newline \u00b7 /resume sessions \u00b7 ? shortcuts\n"
+    },
+    {
+      "trial": 4,
+      "prompt": "Do not call any tools. Reply with only the sum of 22412 and 33520.",
+      "expected": "55932",
+      "success": true,
+      "elapsed_seconds": 4.352422974989167,
+      "cpu_seconds": 0.324749,
+      "mean_cpu_percent_one_core": 7.461338244608642,
+      "median_working_set_mib": 65.42578125,
+      "peak_sampled_working_set_mib": 65.69921875,
+      "samples": [
+        {
+          "unix": 1798865512.2378585,
+          "monotonic": 99217.818473406,
+          "cpu_usage_usec": 88347077,
+          "memory_current_bytes": 69844992,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68280320
+        },
+        {
+          "unix": 1798865512.5027354,
+          "monotonic": 99218.083350546,
+          "cpu_usage_usec": 88368066,
+          "memory_current_bytes": 70197248,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68632576
+        },
+        {
+          "unix": 1798865512.7582061,
+          "monotonic": 99218.338821054,
+          "cpu_usage_usec": 88375870,
+          "memory_current_bytes": 70197248,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68632576
+        },
+        {
+          "unix": 1798865513.0123935,
+          "monotonic": 99218.593008552,
+          "cpu_usage_usec": 88384668,
+          "memory_current_bytes": 70197248,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68632576
+        },
+        {
+          "unix": 1798865513.267697,
+          "monotonic": 99218.848311621,
+          "cpu_usage_usec": 88390593,
+          "memory_current_bytes": 70197248,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68632576
+        },
+        {
+          "unix": 1798865513.5211587,
+          "monotonic": 99219.101773224,
+          "cpu_usage_usec": 88409122,
+          "memory_current_bytes": 70266880,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68702208
+        },
+        {
+          "unix": 1798865513.774925,
+          "monotonic": 99219.355539911,
+          "cpu_usage_usec": 88416547,
+          "memory_current_bytes": 70242304,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68677632
+        },
+        {
+          "unix": 1798865514.0305326,
+          "monotonic": 99219.611148216,
+          "cpu_usage_usec": 88425520,
+          "memory_current_bytes": 69804032,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68239360
+        },
+        {
+          "unix": 1798865514.2865374,
+          "monotonic": 99219.867152228,
+          "cpu_usage_usec": 88434182,
+          "memory_current_bytes": 69791744,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68227072
+        },
+        {
+          "unix": 1798865514.5419328,
+          "monotonic": 99220.122547636,
+          "cpu_usage_usec": 88448047,
+          "memory_current_bytes": 69722112,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68157440
+        },
+        {
+          "unix": 1798865514.7995973,
+          "monotonic": 99220.38021177,
+          "cpu_usage_usec": 88458790,
+          "memory_current_bytes": 69386240,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 67821568
+        },
+        {
+          "unix": 1798865515.053565,
+          "monotonic": 99220.634179892,
+          "cpu_usage_usec": 88467599,
+          "memory_current_bytes": 69382144,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 67817472
+        },
+        {
+          "unix": 1798865515.310289,
+          "monotonic": 99220.890903608,
+          "cpu_usage_usec": 88603069,
+          "memory_current_bytes": 70201344,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68636672
+        },
+        {
+          "unix": 1798865515.5640888,
+          "monotonic": 99221.144704226,
+          "cpu_usage_usec": 88609886,
+          "memory_current_bytes": 70168576,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68603904
+        },
+        {
+          "unix": 1798865515.82025,
+          "monotonic": 99221.40086507,
+          "cpu_usage_usec": 88630824,
+          "memory_current_bytes": 69820416,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68255744
+        },
+        {
+          "unix": 1798865516.0758882,
+          "monotonic": 99221.656502805,
+          "cpu_usage_usec": 88638754,
+          "memory_current_bytes": 69820416,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68255744
+        },
+        {
+          "unix": 1798865516.3310518,
+          "monotonic": 99221.911666657,
+          "cpu_usage_usec": 88650007,
+          "memory_current_bytes": 70021120,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68456448
+        },
+        {
+          "unix": 1798865516.5853183,
+          "monotonic": 99222.165933356,
+          "cpu_usage_usec": 88671826,
+          "memory_current_bytes": 70455296,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68890624
+        },
+        {
+          "unix": 1798865516.5902817,
+          "monotonic": 99222.170896381,
+          "cpu_usage_usec": 88671826,
+          "memory_current_bytes": 70455296,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68890624
+        }
+      ],
+      "served_models": [
+        "auth/gpt-6-astra"
+      ],
+      "terminal": " Decepticon \u00b7 3.0.0 \u00b7 Conversation \u00b7 /tui inline \u00b7 /mouse off\n \u276f Do not call any tools. Reply with only the sum of 22001 and 33001.\n\u25cf 55002\n \u276f Do not call any tools. Reply with only the sum of 22138 and 33174.\n\u25cf 55312\n \u276f Do not call any tools. Reply with only the sum of 22275 and 33347.\n\u25cf 55622\n \u276f Do not call any tools. Reply with only the sum of 22412 and 33520.\n\u25cf 55932\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e\n\u2502 \u203a                                                                                                                                        \u2502\n\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n Mode  RED    Agent Decepticon   Session qa-decepticon-red-v3   Model auth/gpt-6-astra\n Served auth/gpt-6-astra  Effort provider default (requested)  Context \u2248111  Compact auto \u00b7 checked\n Enter send \u00b7 Shift+Enter newline \u00b7 /resume sessions \u00b7 ? shortcuts\n"
+    },
+    {
+      "trial": 5,
+      "prompt": "Do not call any tools. Reply with only the sum of 22549 and 33693.",
+      "expected": "56242",
+      "success": true,
+      "elapsed_seconds": 3.3331469550030306,
+      "cpu_seconds": 0.235263,
+      "mean_cpu_percent_one_core": 7.05828465339255,
+      "median_working_set_mib": 65.55859375,
+      "peak_sampled_working_set_mib": 65.98828125,
+      "samples": [
+        {
+          "unix": 1798865520.604969,
+          "monotonic": 99226.185584601,
+          "cpu_usage_usec": 89010221,
+          "memory_current_bytes": 70758400,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 69193728
+        },
+        {
+          "unix": 1798865520.8609366,
+          "monotonic": 99226.441551336,
+          "cpu_usage_usec": 89045012,
+          "memory_current_bytes": 70307840,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68743168
+        },
+        {
+          "unix": 1798865521.1182234,
+          "monotonic": 99226.698838292,
+          "cpu_usage_usec": 89059089,
+          "memory_current_bytes": 70307840,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68743168
+        },
+        {
+          "unix": 1798865521.374554,
+          "monotonic": 99226.955168772,
+          "cpu_usage_usec": 89078995,
+          "memory_current_bytes": 70307840,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68743168
+        },
+        {
+          "unix": 1798865521.6296842,
+          "monotonic": 99227.210299278,
+          "cpu_usage_usec": 89090232,
+          "memory_current_bytes": 70074368,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68509696
+        },
+        {
+          "unix": 1798865521.8860583,
+          "monotonic": 99227.466672805,
+          "cpu_usage_usec": 89107898,
+          "memory_current_bytes": 70074368,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68509696
+        },
+        {
+          "unix": 1798865522.1415675,
+          "monotonic": 99227.7221825,
+          "cpu_usage_usec": 89117577,
+          "memory_current_bytes": 70074368,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68509696
+        },
+        {
+          "unix": 1798865522.3977776,
+          "monotonic": 99227.978392594,
+          "cpu_usage_usec": 89127266,
+          "memory_current_bytes": 69865472,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68300800
+        },
+        {
+          "unix": 1798865522.6526823,
+          "monotonic": 99228.233296843,
+          "cpu_usage_usec": 89146895,
+          "memory_current_bytes": 70111232,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68546560
+        },
+        {
+          "unix": 1798865522.90829,
+          "monotonic": 99228.488904876,
+          "cpu_usage_usec": 89157125,
+          "memory_current_bytes": 70098944,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68534272
+        },
+        {
+          "unix": 1798865523.1653097,
+          "monotonic": 99228.745924627,
+          "cpu_usage_usec": 89167339,
+          "memory_current_bytes": 70090752,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68526080
+        },
+        {
+          "unix": 1798865523.4213562,
+          "monotonic": 99229.00197121,
+          "cpu_usage_usec": 89179358,
+          "memory_current_bytes": 70311936,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68747264
+        },
+        {
+          "unix": 1798865523.676872,
+          "monotonic": 99229.257486888,
+          "cpu_usage_usec": 89191155,
+          "memory_current_bytes": 70574080,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 69009408
+        },
+        {
+          "unix": 1798865523.932652,
+          "monotonic": 99229.513266913,
+          "cpu_usage_usec": 89245484,
+          "memory_current_bytes": 70561792,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68997120
+        },
+        {
+          "unix": 1798865523.938117,
+          "monotonic": 99229.518731556,
+          "cpu_usage_usec": 89245484,
+          "memory_current_bytes": 70561792,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68997120
+        }
+      ],
+      "served_models": [
+        "auth/gpt-6-astra"
+      ],
+      "terminal": " Decepticon \u00b7 3.0.0 \u00b7 Conversation \u00b7 /tui inline \u00b7 /mouse off\n \u276f Do not call any tools. Reply with only the sum of 22001 and 33001.\n\u25cf 55002\n \u276f Do not call any tools. Reply with only the sum of 22138 and 33174.\n\u25cf 55312\n \u276f Do not call any tools. Reply with only the sum of 22275 and 33347.\n\u25cf 55622\n \u276f Do not call any tools. Reply with only the sum of 22412 and 33520.\n\u25cf 55932\n \u276f Do not call any tools. Reply with only the sum of 22549 and 33693.\n\u25cf 56242\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e\n\u2502 \u203a                                                                                                                                        \u2502\n\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n Mode  RED    Agent Decepticon   Session qa-decepticon-red-v3   Model auth/gpt-6-astra\n Served auth/gpt-6-astra  Effort provider default (requested)  Context \u2248141  Compact auto \u00b7 checked\n Enter send \u00b7 Shift+Enter newline \u00b7 /resume sessions \u00b7 ? shortcuts\n"
+    },
+    {
+      "trial": 6,
+      "prompt": "Do not call any tools. Reply with only the sum of 22686 and 33866.",
+      "expected": "56552",
+      "success": true,
+      "elapsed_seconds": 3.567478322001989,
+      "cpu_seconds": 1.016689,
+      "mean_cpu_percent_one_core": 28.498813678269443,
+      "median_working_set_mib": 67.1015625,
+      "peak_sampled_working_set_mib": 67.625,
+      "samples": [
+        {
+          "unix": 1798865527.9541495,
+          "monotonic": 99233.534764415,
+          "cpu_usage_usec": 90004530,
+          "memory_current_bytes": 70639616,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 69074944
+        },
+        {
+          "unix": 1798865528.257809,
+          "monotonic": 99233.838424264,
+          "cpu_usage_usec": 90067117,
+          "memory_current_bytes": 70066176,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68501504
+        },
+        {
+          "unix": 1798865528.6008224,
+          "monotonic": 99234.181437784,
+          "cpu_usage_usec": 90264176,
+          "memory_current_bytes": 70541312,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 68976640
+        },
+        {
+          "unix": 1798865528.892277,
+          "monotonic": 99234.472892897,
+          "cpu_usage_usec": 90495087,
+          "memory_current_bytes": 71041024,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 69476352
+        },
+        {
+          "unix": 1798865529.1749306,
+          "monotonic": 99234.755545309,
+          "cpu_usage_usec": 90708492,
+          "memory_current_bytes": 72040448,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 70475776
+        },
+        {
+          "unix": 1798865529.4460247,
+          "monotonic": 99235.026639469,
+          "cpu_usage_usec": 90740024,
+          "memory_current_bytes": 71024640,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 69459968
+        },
+        {
+          "unix": 1798865529.7079012,
+          "monotonic": 99235.288516113,
+          "cpu_usage_usec": 90752726,
+          "memory_current_bytes": 71946240,
+          "inactive_file_bytes": 1564672,
+          "working_set_bytes": 70381568
+        },
+        {
+          "unix": 1798865529.9658685,
+          "monotonic": 99235.546483103,
+          "cpu_usage_usec": 90776323,
+          "memory_current_bytes": 71929856,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70361088
+        },
+        {
+          "unix": 1798865530.2214599,
+          "monotonic": 99235.802074849,
+          "cpu_usage_usec": 90787784,
+          "memory_current_bytes": 71929856,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70361088
+        },
+        {
+          "unix": 1798865530.4775681,
+          "monotonic": 99236.058183196,
+          "cpu_usage_usec": 90798459,
+          "memory_current_bytes": 71065600,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 69496832
+        },
+        {
+          "unix": 1798865530.7335606,
+          "monotonic": 99236.314175573,
+          "cpu_usage_usec": 90931955,
+          "memory_current_bytes": 72314880,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70746112
+        },
+        {
+          "unix": 1798865530.9895241,
+          "monotonic": 99236.570138871,
+          "cpu_usage_usec": 90952392,
+          "memory_current_bytes": 72290304,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70721536
+        },
+        {
+          "unix": 1798865531.2457378,
+          "monotonic": 99236.826352807,
+          "cpu_usage_usec": 90968190,
+          "memory_current_bytes": 72290304,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70721536
+        },
+        {
+          "unix": 1798865531.5116713,
+          "monotonic": 99237.092286636,
+          "cpu_usage_usec": 91021219,
+          "memory_current_bytes": 72478720,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70909952
+        },
+        {
+          "unix": 1798865531.5216277,
+          "monotonic": 99237.102242737,
+          "cpu_usage_usec": 91021219,
+          "memory_current_bytes": 72458240,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70889472
+        }
+      ],
+      "served_models": [
+        "auth/gpt-6-astra"
+      ],
+      "terminal": " Decepticon \u00b7 3.0.0 \u00b7 Conversation \u00b7 /tui inline \u00b7 /mouse off\n \u276f Do not call any tools. Reply with only the sum of 22001 and 33001.\n\u25cf 55002\n \u276f Do not call any tools. Reply with only the sum of 22138 and 33174.\n\u25cf 55312\n \u276f Do not call any tools. Reply with only the sum of 22275 and 33347.\n\u25cf 55622\n \u276f Do not call any tools. Reply with only the sum of 22412 and 33520.\n\u25cf 55932\n \u276f Do not call any tools. Reply with only the sum of 22549 and 33693.\n\u25cf 56242\n \u276f Do not call any tools. Reply with only the sum of 22686 and 33866.\n\u25cf 56552\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e\n\u2502 \u203a                                                                                                                                        \u2502\n\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n Mode  RED    Agent Decepticon   Session qa-decepticon-red-v3   Model auth/gpt-6-astra\n Served auth/gpt-6-astra  Effort provider default (requested)  Context \u2248171  Compact auto \u00b7 checked\n Enter send \u00b7 Shift+Enter newline \u00b7 /resume sessions \u00b7 ? shortcuts\n"
+    },
+    {
+      "trial": 7,
+      "prompt": "Do not call any tools. Reply with only the sum of 22823 and 34039.",
+      "expected": "56862",
+      "success": true,
+      "elapsed_seconds": 2.610593763005454,
+      "cpu_seconds": 0.565553,
+      "mean_cpu_percent_one_core": 21.66376891013887,
+      "median_working_set_mib": 66.68359375,
+      "peak_sampled_working_set_mib": 69.1015625,
+      "samples": [
+        {
+          "unix": 1798865535.5351193,
+          "monotonic": 99241.115734289,
+          "cpu_usage_usec": 91281823,
+          "memory_current_bytes": 71876608,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70307840
+        },
+        {
+          "unix": 1798865535.7946024,
+          "monotonic": 99241.375217545,
+          "cpu_usage_usec": 91501624,
+          "memory_current_bytes": 74027008,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72458240
+        },
+        {
+          "unix": 1798865536.067567,
+          "monotonic": 99241.648182128,
+          "cpu_usage_usec": 91648893,
+          "memory_current_bytes": 71659520,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70090752
+        },
+        {
+          "unix": 1798865536.3248549,
+          "monotonic": 99241.905469875,
+          "cpu_usage_usec": 91664700,
+          "memory_current_bytes": 71651328,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70082560
+        },
+        {
+          "unix": 1798865536.587803,
+          "monotonic": 99242.168418124,
+          "cpu_usage_usec": 91697266,
+          "memory_current_bytes": 71385088,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 69816320
+        },
+        {
+          "unix": 1798865536.8460662,
+          "monotonic": 99242.426682306,
+          "cpu_usage_usec": 91713430,
+          "memory_current_bytes": 71385088,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 69816320
+        },
+        {
+          "unix": 1798865537.1080778,
+          "monotonic": 99242.688693062,
+          "cpu_usage_usec": 91732486,
+          "memory_current_bytes": 71270400,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 69701632
+        },
+        {
+          "unix": 1798865537.3694863,
+          "monotonic": 99242.950101341,
+          "cpu_usage_usec": 91758769,
+          "memory_current_bytes": 71098368,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 69529600
+        },
+        {
+          "unix": 1798865537.6260557,
+          "monotonic": 99243.206670844,
+          "cpu_usage_usec": 91785154,
+          "memory_current_bytes": 71098368,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 69529600
+        },
+        {
+          "unix": 1798865537.8829882,
+          "monotonic": 99243.463603306,
+          "cpu_usage_usec": 91799944,
+          "memory_current_bytes": 71340032,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 69771264
+        },
+        {
+          "unix": 1798865538.1399531,
+          "monotonic": 99243.72056819,
+          "cpu_usage_usec": 91847376,
+          "memory_current_bytes": 71598080,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70029312
+        },
+        {
+          "unix": 1798865538.1457133,
+          "monotonic": 99243.726328052,
+          "cpu_usage_usec": 91847376,
+          "memory_current_bytes": 71598080,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70029312
+        }
+      ],
+      "served_models": [
+        "auth/gpt-6-astra"
+      ],
+      "terminal": " Decepticon \u00b7 3.0.0 \u00b7 Conversation \u00b7 /tui inline \u00b7 /mouse off\n \u276f Do not call any tools. Reply with only the sum of 22138 and 33174.\n\u25cf 55312\n \u276f Do not call any tools. Reply with only the sum of 22275 and 33347.\n\u25cf 55622\n \u276f Do not call any tools. Reply with only the sum of 22412 and 33520.\n\u25cf 55932\n \u276f Do not call any tools. Reply with only the sum of 22549 and 33693.\n\u25cf 56242\n \u276f Do not call any tools. Reply with only the sum of 22686 and 33866.\n\u25cf 56552\n \u276f Do not call any tools. Reply with only the sum of 22823 and 34039.\n\u25cf 56862\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e\n\u2502 \u203a                                                                                                                                        \u2502\n\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n Mode  RED    Agent Decepticon   Session qa-decepticon-red-v3   Model auth/gpt-6-astra\n Served auth/gpt-6-astra  Effort provider default (requested)  Context \u2248201  Compact auto \u00b7 checked\n Enter send \u00b7 Shift+Enter newline \u00b7 /resume sessions \u00b7 ? shortcuts\n"
+    },
+    {
+      "trial": 8,
+      "prompt": "Do not call any tools. Reply with only the sum of 22960 and 34212.",
+      "expected": "57172",
+      "success": true,
+      "elapsed_seconds": 3.6557693909999216,
+      "cpu_seconds": 0.31449,
+      "mean_cpu_percent_one_core": 8.60256669291662,
+      "median_working_set_mib": 66.9453125,
+      "peak_sampled_working_set_mib": 67.49609375,
+      "samples": [
+        {
+          "unix": 1798865542.1545227,
+          "monotonic": 99247.735137568,
+          "cpu_usage_usec": 92220894,
+          "memory_current_bytes": 71557120,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 69988352
+        },
+        {
+          "unix": 1798865542.410459,
+          "monotonic": 99247.991074094,
+          "cpu_usage_usec": 92287179,
+          "memory_current_bytes": 71581696,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70012928
+        },
+        {
+          "unix": 1798865542.6676643,
+          "monotonic": 99248.248279653,
+          "cpu_usage_usec": 92299695,
+          "memory_current_bytes": 71581696,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70012928
+        },
+        {
+          "unix": 1798865542.9285958,
+          "monotonic": 99248.509211117,
+          "cpu_usage_usec": 92313955,
+          "memory_current_bytes": 71843840,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70275072
+        },
+        {
+          "unix": 1798865543.191815,
+          "monotonic": 99248.772430457,
+          "cpu_usage_usec": 92324037,
+          "memory_current_bytes": 71839744,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70270976
+        },
+        {
+          "unix": 1798865543.447975,
+          "monotonic": 99249.028590036,
+          "cpu_usage_usec": 92345762,
+          "memory_current_bytes": 71831552,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70262784
+        },
+        {
+          "unix": 1798865543.7045925,
+          "monotonic": 99249.285207355,
+          "cpu_usage_usec": 92357470,
+          "memory_current_bytes": 72093696,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70524928
+        },
+        {
+          "unix": 1798865543.9633424,
+          "monotonic": 99249.543957689,
+          "cpu_usage_usec": 92369241,
+          "memory_current_bytes": 71454720,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 69885952
+        },
+        {
+          "unix": 1798865544.2235608,
+          "monotonic": 99249.804175695,
+          "cpu_usage_usec": 92381972,
+          "memory_current_bytes": 71700480,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70131712
+        },
+        {
+          "unix": 1798865544.4826736,
+          "monotonic": 99250.063288436,
+          "cpu_usage_usec": 92398010,
+          "memory_current_bytes": 71700480,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70131712
+        },
+        {
+          "unix": 1798865544.7433305,
+          "monotonic": 99250.323946014,
+          "cpu_usage_usec": 92419120,
+          "memory_current_bytes": 71696384,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70127616
+        },
+        {
+          "unix": 1798865545.016151,
+          "monotonic": 99250.596766325,
+          "cpu_usage_usec": 92464266,
+          "memory_current_bytes": 71958528,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70389760
+        },
+        {
+          "unix": 1798865545.2841134,
+          "monotonic": 99250.864728535,
+          "cpu_usage_usec": 92477838,
+          "memory_current_bytes": 71692288,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70123520
+        },
+        {
+          "unix": 1798865545.545226,
+          "monotonic": 99251.125840876,
+          "cpu_usage_usec": 92492718,
+          "memory_current_bytes": 71839744,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70270976
+        },
+        {
+          "unix": 1798865545.8043296,
+          "monotonic": 99251.38494465,
+          "cpu_usage_usec": 92535384,
+          "memory_current_bytes": 72343552,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70774784
+        },
+        {
+          "unix": 1798865545.8102922,
+          "monotonic": 99251.390906959,
+          "cpu_usage_usec": 92535384,
+          "memory_current_bytes": 72343552,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 70774784
+        }
+      ],
+      "served_models": [
+        "auth/gpt-6-astra"
+      ],
+      "terminal": " Decepticon \u00b7 3.0.0 \u00b7 Conversation \u00b7 /tui inline \u00b7 /mouse off\n \u276f Do not call any tools. Reply with only the sum of 22275 and 33347.\n\u25cf 55622\n \u276f Do not call any tools. Reply with only the sum of 22412 and 33520.\n\u25cf 55932\n \u276f Do not call any tools. Reply with only the sum of 22549 and 33693.\n\u25cf 56242\n \u276f Do not call any tools. Reply with only the sum of 22686 and 33866.\n\u25cf 56552\n \u276f Do not call any tools. Reply with only the sum of 22823 and 34039.\n\u25cf 56862\n \u276f Do not call any tools. Reply with only the sum of 22960 and 34212.\n\u25cf 57172\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e\n\u2502 \u203a                                                                                                                                        \u2502\n\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n Mode  RED    Agent Decepticon   Session qa-decepticon-red-v3   Model auth/gpt-6-astra\n Served auth/gpt-6-astra  Effort provider default (requested)  Context \u2248231  Compact auto \u00b7 checked\n Enter send \u00b7 Shift+Enter newline \u00b7 /resume sessions \u00b7 ? shortcuts\n"
+    },
+    {
+      "trial": 9,
+      "prompt": "Do not call any tools. Reply with only the sum of 23097 and 34385.",
+      "expected": "57482",
+      "success": true,
+      "elapsed_seconds": 3.0865270089998376,
+      "cpu_seconds": 0.613976,
+      "mean_cpu_percent_one_core": 19.892131130223078,
+      "median_working_set_mib": 68.67578125,
+      "peak_sampled_working_set_mib": 69.421875,
+      "samples": [
+        {
+          "unix": 1798865549.8219326,
+          "monotonic": 99255.402547856,
+          "cpu_usage_usec": 92848479,
+          "memory_current_bytes": 73187328,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 71618560
+        },
+        {
+          "unix": 1798865550.0775802,
+          "monotonic": 99255.658195383,
+          "cpu_usage_usec": 92906795,
+          "memory_current_bytes": 73588736,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72019968
+        },
+        {
+          "unix": 1798865550.3336005,
+          "monotonic": 99255.914215711,
+          "cpu_usage_usec": 92919511,
+          "memory_current_bytes": 74149888,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72581120
+        },
+        {
+          "unix": 1798865550.5899856,
+          "monotonic": 99256.17060062,
+          "cpu_usage_usec": 92933612,
+          "memory_current_bytes": 73453568,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 71884800
+        },
+        {
+          "unix": 1798865550.848032,
+          "monotonic": 99256.428647126,
+          "cpu_usage_usec": 92958106,
+          "memory_current_bytes": 73179136,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 71610368
+        },
+        {
+          "unix": 1798865551.1052551,
+          "monotonic": 99256.685870486,
+          "cpu_usage_usec": 92970127,
+          "memory_current_bytes": 73175040,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 71606272
+        },
+        {
+          "unix": 1798865551.3644915,
+          "monotonic": 99256.945106378,
+          "cpu_usage_usec": 93347192,
+          "memory_current_bytes": 73420800,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 71852032
+        },
+        {
+          "unix": 1798865551.6207933,
+          "monotonic": 99257.201408349,
+          "cpu_usage_usec": 93360048,
+          "memory_current_bytes": 73318400,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 71749632
+        },
+        {
+          "unix": 1798865551.8781378,
+          "monotonic": 99257.458752496,
+          "cpu_usage_usec": 93372448,
+          "memory_current_bytes": 73580544,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72011776
+        },
+        {
+          "unix": 1798865552.1341844,
+          "monotonic": 99257.714799312,
+          "cpu_usage_usec": 93393358,
+          "memory_current_bytes": 73580544,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72011776
+        },
+        {
+          "unix": 1798865552.3899555,
+          "monotonic": 99257.97057044,
+          "cpu_usage_usec": 93404056,
+          "memory_current_bytes": 73580544,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72011776
+        },
+        {
+          "unix": 1798865552.6466858,
+          "monotonic": 99258.227300982,
+          "cpu_usage_usec": 93416447,
+          "memory_current_bytes": 73781248,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72212480
+        },
+        {
+          "unix": 1798865552.9025452,
+          "monotonic": 99258.483160213,
+          "cpu_usage_usec": 93462455,
+          "memory_current_bytes": 74362880,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72794112
+        },
+        {
+          "unix": 1798865552.9084597,
+          "monotonic": 99258.489074865,
+          "cpu_usage_usec": 93462455,
+          "memory_current_bytes": 74362880,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72794112
+        }
+      ],
+      "served_models": [
+        "auth/gpt-6-astra"
+      ],
+      "terminal": " Decepticon \u00b7 3.0.0 \u00b7 Conversation \u00b7 /tui inline \u00b7 /mouse off\n \u276f Do not call any tools. Reply with only the sum of 22412 and 33520.\n\u25cf 55932\n \u276f Do not call any tools. Reply with only the sum of 22549 and 33693.\n\u25cf 56242\n \u276f Do not call any tools. Reply with only the sum of 22686 and 33866.\n\u25cf 56552\n \u276f Do not call any tools. Reply with only the sum of 22823 and 34039.\n\u25cf 56862\n \u276f Do not call any tools. Reply with only the sum of 22960 and 34212.\n\u25cf 57172\n \u276f Do not call any tools. Reply with only the sum of 23097 and 34385.\n\u25cf 57482\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e\n\u2502 \u203a                                                                                                                                        \u2502\n\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n Mode  RED    Agent Decepticon   Session qa-decepticon-red-v3   Model auth/gpt-6-astra\n Served auth/gpt-6-astra  Effort provider default (requested)  Context \u2248261  Compact auto \u00b7 checked\n Enter send \u00b7 Shift+Enter newline \u00b7 /resume sessions \u00b7 ? shortcuts\n"
+    },
+    {
+      "trial": 10,
+      "prompt": "Do not call any tools. Reply with only the sum of 23234 and 34558.",
+      "expected": "57792",
+      "success": true,
+      "elapsed_seconds": 4.93218968900328,
+      "cpu_seconds": 0.536902,
+      "mean_cpu_percent_one_core": 10.885672162955672,
+      "median_working_set_mib": 68.91796875,
+      "peak_sampled_working_set_mib": 74.6484375,
+      "samples": [
+        {
+          "unix": 1798865556.9179509,
+          "monotonic": 99262.498565988,
+          "cpu_usage_usec": 93769114,
+          "memory_current_bytes": 74063872,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72495104
+        },
+        {
+          "unix": 1798865557.173892,
+          "monotonic": 99262.754507112,
+          "cpu_usage_usec": 93822836,
+          "memory_current_bytes": 74244096,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72675328
+        },
+        {
+          "unix": 1798865557.4312449,
+          "monotonic": 99263.01186069,
+          "cpu_usage_usec": 93834884,
+          "memory_current_bytes": 74244096,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72675328
+        },
+        {
+          "unix": 1798865557.6913106,
+          "monotonic": 99263.271925297,
+          "cpu_usage_usec": 93859037,
+          "memory_current_bytes": 74235904,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72667136
+        },
+        {
+          "unix": 1798865557.9541585,
+          "monotonic": 99263.534773492,
+          "cpu_usage_usec": 93892013,
+          "memory_current_bytes": 74366976,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72798208
+        },
+        {
+          "unix": 1798865558.209785,
+          "monotonic": 99263.79040074,
+          "cpu_usage_usec": 93905764,
+          "memory_current_bytes": 73834496,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72265728
+        },
+        {
+          "unix": 1798865558.4768124,
+          "monotonic": 99264.057428427,
+          "cpu_usage_usec": 93920021,
+          "memory_current_bytes": 73834496,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72265728
+        },
+        {
+          "unix": 1798865558.7399576,
+          "monotonic": 99264.320572677,
+          "cpu_usage_usec": 93934726,
+          "memory_current_bytes": 73834496,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72265728
+        },
+        {
+          "unix": 1798865558.9975147,
+          "monotonic": 99264.578129572,
+          "cpu_usage_usec": 93949042,
+          "memory_current_bytes": 73834496,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72265728
+        },
+        {
+          "unix": 1798865559.2540555,
+          "monotonic": 99264.834670754,
+          "cpu_usage_usec": 93973554,
+          "memory_current_bytes": 73822208,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72253440
+        },
+        {
+          "unix": 1798865559.5116239,
+          "monotonic": 99265.092238936,
+          "cpu_usage_usec": 93988941,
+          "memory_current_bytes": 73822208,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72253440
+        },
+        {
+          "unix": 1798865559.7720082,
+          "monotonic": 99265.352623511,
+          "cpu_usage_usec": 93999362,
+          "memory_current_bytes": 74080256,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72511488
+        },
+        {
+          "unix": 1798865560.0290709,
+          "monotonic": 99265.609685495,
+          "cpu_usage_usec": 94011379,
+          "memory_current_bytes": 74072064,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72503296
+        },
+        {
+          "unix": 1798865560.286221,
+          "monotonic": 99265.866835904,
+          "cpu_usage_usec": 94030826,
+          "memory_current_bytes": 73646080,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72077312
+        },
+        {
+          "unix": 1798865560.5476224,
+          "monotonic": 99266.128237369,
+          "cpu_usage_usec": 94056723,
+          "memory_current_bytes": 73158656,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 71589888
+        },
+        {
+          "unix": 1798865560.8047714,
+          "monotonic": 99266.385386341,
+          "cpu_usage_usec": 94090566,
+          "memory_current_bytes": 73662464,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72093696
+        },
+        {
+          "unix": 1798865561.0620205,
+          "monotonic": 99266.642635435,
+          "cpu_usage_usec": 94105261,
+          "memory_current_bytes": 73396224,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 71827456
+        },
+        {
+          "unix": 1798865561.3228981,
+          "monotonic": 99266.903513076,
+          "cpu_usage_usec": 94117564,
+          "memory_current_bytes": 73388032,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 71819264
+        },
+        {
+          "unix": 1798865561.5826697,
+          "monotonic": 99267.163284934,
+          "cpu_usage_usec": 94241624,
+          "memory_current_bytes": 79843328,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 78274560
+        },
+        {
+          "unix": 1798865561.8406456,
+          "monotonic": 99267.421260495,
+          "cpu_usage_usec": 94306016,
+          "memory_current_bytes": 73703424,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72134656
+        },
+        {
+          "unix": 1798865561.8501406,
+          "monotonic": 99267.430755677,
+          "cpu_usage_usec": 94306016,
+          "memory_current_bytes": 73695232,
+          "inactive_file_bytes": 1568768,
+          "working_set_bytes": 72126464
+        }
+      ],
+      "served_models": [
+        "auth/gpt-6-astra"
+      ],
+      "terminal": " Decepticon \u00b7 3.0.0 \u00b7 Conversation \u00b7 /tui inline \u00b7 /mouse off\n \u276f Do not call any tools. Reply with only the sum of 22549 and 33693.\n\u25cf 56242\n \u276f Do not call any tools. Reply with only the sum of 22686 and 33866.\n\u25cf 56552\n \u276f Do not call any tools. Reply with only the sum of 22823 and 34039.\n\u25cf 56862\n \u276f Do not call any tools. Reply with only the sum of 22960 and 34212.\n\u25cf 57172\n \u276f Do not call any tools. Reply with only the sum of 23097 and 34385.\n\u25cf 57482\n \u276f Do not call any tools. Reply with only the sum of 23234 and 34558.\n\u25cf 57792\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e\n\u2502 \u203a                                                                                                                                        \u2502\n\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n Mode  RED    Agent Decepticon   Session qa-decepticon-red-v3   Model auth/gpt-6-astra\n Served auth/gpt-6-astra  Effort provider default (requested)  Context \u2248291  Compact auto \u00b7 checked\n Enter send \u00b7 Shift+Enter newline \u00b7 /resume sessions \u00b7 ? shortcuts\n"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "v2": {
+    "median": 508.6,
+    "min": 507.4,
+    "max": 509.5
+  },
+  "v3": {
+    "median": 59.6,
+    "min": 58.98,
+    "max": 64.45
+  },
+  "agent_memory_reduction_percent": 88.28155721588675,
+  "method": "Same six-turn transcript, full stop/start, correct marker recall, 30s settling, 15 Docker working-set samples per version"
+}

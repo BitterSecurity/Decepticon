@@ -8,8 +8,11 @@ can detect accidental changes but cannot establish provenance or approval.
 
 ## Offline source archive
 
-The root Cargo workspace contains a standalone `document-archive` binary.
-It copies committed SKILL.md paths and bytes at HEAD into a separate PostgreSQL
+The offline tool lives in `crates/skillogy`. Its `src/snapshot/` module handles
+original files only. The Cargo package and binary retain the name
+`document-archive` for existing recovery scripts.
+The numbered migrations and database schema retain their original names.
+The tool copies committed SKILL.md paths and bytes at HEAD into a separate PostgreSQL
 schema. Uncommitted edits are excluded. It neither interprets Markdown nor
 queries or updates any server catalog. No server process starts this tool.
 
@@ -70,8 +73,7 @@ document-archive verify --source-id "$SOURCE_ID"
 The first write records the label in the same transaction as the originals.
 A labeled retry or verification fails if the column or label is missing or
 the label differs. A retry cannot assign an origin to an old snapshot.
-Keep independent archives if the same commit must be attributed to two
-origins. A labeled success prints `Source ID matched` after verifying the
+A labeled success prints `Source ID matched` after verifying the
 database acknowledgment. Without the option, the original commands still
 verify content only, including on a database with 001 alone.
 
@@ -79,6 +81,41 @@ The label is visible in process arguments and potentially database logs.
 It records the writer's assertion. It cannot authenticate a repository,
 grant access, or establish redistribution rights. Maintain separate roles
 and databases for independent access boundaries.
+
+## Copies shared across repositories
+
+Use a separate database for each access boundary. Within one boundary, two
+repositories may share an identical commit. A curator can record that fact
+without replacing the first source or storing another copy of the files.
+
+After backing up the archive, the owner may apply
+`migrations/document-archive/003.sql` once after 002. This adds a unique
+constraint on the snapshot header (requiring a table lock) and an empty
+`document_archive.source_copies` table. It does not infer origins or backfill
+labels. Leave an unlabeled snapshot unlabeled. Existing commands do not
+require 003.
+
+Grant a separate curator role the verifier privileges above, plus SELECT and
+INSERT on `document_archive.source_copies`. Grant SELECT on that table to
+verifiers who may inspect copy associations. Keep INSERT on that table out
+of normal writer grants. Recheck any schema-wide default privileges.
+Neither operation requires UPDATE or DELETE.
+
+From a trusted checkout of the shared commit, supply the initial source
+UUID and a different, independently assigned UUID for the copy:
+
+```sh
+document-archive record-copy --source-id "$SOURCE_ID" --copy-id "$COPY_ID"
+document-archive verify-copy --source-id "$SOURCE_ID" --copy-id "$COPY_ID"
+```
+
+Both commands compare the full file inventory and require a receipt for the
+commit, document count and both UUIDs. A mismatch rolls back a new association.
+A retry leaves the original timestamp unchanged. Ordinary `verify --source-id`
+still requires the initial source. An association states only that a curator
+observed matching content. It does not verify authorship, transfer review
+decisions or grant publication rights. Keep independent license and review
+records for each repository.
 
 ## Local PostgreSQL 17 restore drill
 

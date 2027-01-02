@@ -1,0 +1,26 @@
+{
+  "started_utc": "2027-01-02T04:09:14.685286+00:00",
+  "completed_utc": "2027-01-02T04:09:15.337498+00:00",
+  "command": [
+    "curl",
+    "--head",
+    "--max-time",
+    "8",
+    "--connect-timeout",
+    "4",
+    "--max-redirs",
+    "0",
+    "--silent",
+    "--show-error",
+    "--output",
+    "/dev/null",
+    "--dump-header",
+    "/workspace/recon/https_head_headers.txt",
+    "--write-out",
+    "status=%{http_code}\nremote_ip=%{remote_ip}\nredirect_url=%{redirect_url}\n",
+    "https://decepticon.red/"
+  ],
+  "exit_status": 0,
+  "stdout": "status=200\nremote_ip=172.67.202.79\nredirect_url=\n",
+  "stderr": ""
+}

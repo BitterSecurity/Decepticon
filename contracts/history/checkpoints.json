@@ -1,0 +1,17 @@
+[
+  {"name":"legacy","valid":true,"fields":{}},
+  {"name":"null","valid":true,"fields":{"checkpoint_id":null,"checkpoint":null}},
+  {"name":"flat","valid":true,"fields":{"checkpoint_id":"v2","parent_checkpoint_id":"v1"}},
+  {"name":"nested","valid":true,"fields":{"checkpoint":{"thread_id":"saved","checkpoint_id":"v2"}}},
+  {"name":"both","valid":true,"fields":{"checkpoint_id":"v2","checkpoint":{"thread_id":"saved","checkpoint_id":"v2"},"parent_checkpoint_id":"v1","parent_checkpoint":{"thread_id":"saved","checkpoint_id":"v1"}}},
+  {"name":"foreign","valid":false,"fields":{"checkpoint":{"thread_id":"other"}}},
+  {"name":"unbound","valid":false,"fields":{"parent_checkpoint":{"checkpoint_id":"v1"}}},
+  {"name":"current conflict","valid":false,"fields":{"checkpoint_id":"v2","checkpoint":{"thread_id":"saved","checkpoint_id":"v1"}}},
+  {"name":"parent conflict","valid":false,"fields":{"parent_checkpoint_id":"v1","parent_checkpoint":{"thread_id":"saved","checkpoint_id":"v2"}}},
+  {"name":"no coercion","valid":false,"fields":{"checkpoint_id":123}},
+  {"name":"no trimming","valid":false,"fields":{"checkpoint_id":"v2 ","checkpoint":{"thread_id":"saved","checkpoint_id":"v2"}}},
+  {"name":"empty","valid":false,"fields":{"parent_checkpoint_id":""}},
+  {"name":"blank","valid":false,"fields":{"checkpoint_id":" \t"}},
+  {"name":"byte order mark","valid":false,"fields":{"checkpoint_id":"\ufeff"}},
+  {"name":"next line","valid":false,"fields":{"parent_checkpoint":{"thread_id":"saved","checkpoint_id":"\u0085"}}}
+]

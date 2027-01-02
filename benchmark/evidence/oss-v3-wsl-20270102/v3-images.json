@@ -1,0 +1,76 @@
+[
+  {
+    "ref": "ghcr.io/bittersecurity/decepticon-litellm:3.0.0",
+    "available": true,
+    "expected_digest": "sha256:fe111dcdf82352ddafc73cc87e5edf42447d2dd4e1785f8301d739986bc556d7",
+    "repo_digests": [
+      "ghcr.io/bittersecurity/decepticon-litellm@sha256:fe111dcdf82352ddafc73cc87e5edf42447d2dd4e1785f8301d739986bc556d7"
+    ],
+    "docker_size_bytes": 456821318,
+    "image_id": "sha256:fe111dcdf82352ddafc73cc87e5edf42447d2dd4e1785f8301d739986bc556d7",
+    "architecture": "amd64"
+  },
+  {
+    "ref": "ghcr.io/bittersecurity/decepticon-quantum-agent:3.0.0",
+    "available": true,
+    "expected_digest": "sha256:14964ead789b0a5e83be4ca3e5dffda698dd97b512235540775123589fc61ef9",
+    "repo_digests": [
+      "ghcr.io/bittersecurity/decepticon-quantum-agent@sha256:14964ead789b0a5e83be4ca3e5dffda698dd97b512235540775123589fc61ef9"
+    ],
+    "docker_size_bytes": 72040045,
+    "image_id": "sha256:14964ead789b0a5e83be4ca3e5dffda698dd97b512235540775123589fc61ef9",
+    "architecture": "amd64"
+  },
+  {
+    "ref": "ghcr.io/bittersecurity/decepticon-cli:3.0.0",
+    "available": true,
+    "expected_digest": "sha256:3ce39a5e555080500b342cf1d5fdbb1b9c684d8831cc5c4c845d0b12875561d3",
+    "repo_digests": [
+      "ghcr.io/bittersecurity/decepticon-cli@sha256:3ce39a5e555080500b342cf1d5fdbb1b9c684d8831cc5c4c845d0b12875561d3"
+    ],
+    "docker_size_bytes": 147110153,
+    "image_id": "sha256:3ce39a5e555080500b342cf1d5fdbb1b9c684d8831cc5c4c845d0b12875561d3",
+    "architecture": "amd64"
+  },
+  {
+    "ref": "ghcr.io/bittersecurity/decepticon-skillogy:3.0.0",
+    "available": true,
+    "expected_digest": "sha256:c75f0d673d1bf0a3e39cdea22ec22d200c0c6658943b360501040cc7d2d4c750",
+    "repo_digests": [
+      "ghcr.io/bittersecurity/decepticon-skillogy@sha256:c75f0d673d1bf0a3e39cdea22ec22d200c0c6658943b360501040cc7d2d4c750"
+    ],
+    "docker_size_bytes": 63218974,
+    "image_id": "sha256:c75f0d673d1bf0a3e39cdea22ec22d200c0c6658943b360501040cc7d2d4c750",
+    "architecture": "amd64"
+  },
+  {
+    "ref": "ghcr.io/bittersecurity/decepticon-sandbox:3.0.0",
+    "available": true,
+    "expected_digest": "sha256:cf0ad5518cd1b259ed12d37b1c0140f30256103b059973dbd695327ce4cbf79d",
+    "repo_digests": [
+      "ghcr.io/bittersecurity/decepticon-sandbox@sha256:cf0ad5518cd1b259ed12d37b1c0140f30256103b059973dbd695327ce4cbf79d"
+    ],
+    "docker_size_bytes": 1322576552,
+    "image_id": "sha256:cf0ad5518cd1b259ed12d37b1c0140f30256103b059973dbd695327ce4cbf79d",
+    "architecture": "amd64"
+  },
+  {
+    "ref": "ghcr.io/bittersecurity/decepticon-c2-sliver:3.0.0",
+    "available": false
+  },
+  {
+    "ref": "ghcr.io/bittersecurity/decepticon-rea:3.0.0",
+    "available": false
+  },
+  {
+    "ref": "ghcr.io/bittersecurity/decepticon-openshell-gateway:3.0.0",
+    "available": true,
+    "expected_digest": "sha256:6cf1a84c03a26a6f6ead3fa2904c4d89f8c5c829c401e20033117e4400565bf7",
+    "repo_digests": [
+      "ghcr.io/bittersecurity/decepticon-openshell-gateway@sha256:6cf1a84c03a26a6f6ead3fa2904c4d89f8c5c829c401e20033117e4400565bf7"
+    ],
+    "docker_size_bytes": 80373254,
+    "image_id": "sha256:6cf1a84c03a26a6f6ead3fa2904c4d89f8c5c829c401e20033117e4400565bf7",
+    "architecture": "amd64"
+  }
+]

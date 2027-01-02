@@ -1,0 +1,3 @@
+Filesystem         1B-blocks         Used    Available Use% Mounted on
+/dev/sdd       1081101176832 213903663104 812205158400  21% /
+C:\             490344542208 475287384064  15057158144  97% /mnt/c

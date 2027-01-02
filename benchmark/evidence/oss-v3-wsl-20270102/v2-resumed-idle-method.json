@@ -1,0 +1,10 @@
+{
+  "version": "v2",
+  "prompt": "Without using any tools, what exact QA-PERSIST marker did I ask you to remember? Reply only with that marker.",
+  "expected": "QA-PERSIST-2",
+  "submitted_unix": 1798863684.4395545,
+  "completed_answer_unix": 1798863699.8872788,
+  "settle_seconds": 30,
+  "sampling_started_unix": 1798863729.8987632,
+  "samples": 15
+}
