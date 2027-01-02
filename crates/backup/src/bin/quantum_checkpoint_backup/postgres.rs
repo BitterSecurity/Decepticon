@@ -79,7 +79,7 @@ pub(super) fn require_stopped(uri: &str, role: &str) -> io::Result<()> {
 pub(super) fn public_tables(uri: &str) -> io::Result<Vec<String>> {
     let listed = psql_text(
         uri,
-        "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
+        "SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname = 'public' ORDER BY tablename",
     )?;
     Ok(if listed.is_empty() {
         Vec::new()
@@ -94,7 +94,10 @@ pub(super) fn content_digest(uri: &str, tables: &[String]) -> io::Result<String>
         hasher.update(table.as_bytes());
         hasher.update(b"\n");
         let ident = format!("\"{}\"", table.replace('"', "\"\""));
-        let sql = format!("COPY (SELECT row_to_json(t)::text FROM {ident} t ORDER BY 1) TO STDOUT");
+        // V1 lists public tables. The source and target may have different search paths.
+        let sql = format!(
+            "COPY (SELECT row_to_json(t)::text FROM public.{ident} t ORDER BY 1) TO STDOUT"
+        );
         hasher.update(psql(uri, &sql, false)?);
     }
     Ok(hex(&hasher.finalize()))

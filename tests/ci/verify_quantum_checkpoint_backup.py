@@ -146,6 +146,27 @@ class QuantumCheckpointBackupTests(unittest.TestCase):
             "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()",
         )
 
+    def test_v1_digest_tracks_public_rows_across_search_paths(self) -> None:
+        src, dst = db_uri(self.src), db_uri(self.dst)
+        psql(src, "CREATE SCHEMA archive")
+        psql(src, "CREATE TABLE archive.store AS SELECT 'archived'::text AS body")
+        psql(ADMIN, f'ALTER DATABASE "{self.src}" SET search_path = archive, public')
+        self.cli("backup", src, str(self.snapshot))
+        self.cli("validate", src, str(self.snapshot))
+
+        # Restore with the default search path. Both schemas are in the dump.
+        create_database(self.dst)
+        self.cli("restore", str(self.snapshot), dst)
+        self.assertEqual(psql(dst, "SELECT body FROM public.store"), "original")
+        self.assertEqual(psql(dst, "SELECT body FROM archive.store"), "archived")
+
+        # V1 only promises row checks for the public tables in its inventory.
+        psql(src, "UPDATE archive.store SET body = 'other'")
+        self.cli("validate", src, str(self.snapshot))
+        psql(src, "UPDATE public.store SET body = 'changed'")
+        failed = self.cli("validate", src, str(self.snapshot), status=1)
+        self.assertIn("content digest", failed.stderr)
+
     def test_invalid_manifest_never_writes_or_echoes_input(self) -> None:
         src, dst = db_uri(self.src), db_uri(self.dst)
         self.cli("backup", src, str(self.snapshot))
