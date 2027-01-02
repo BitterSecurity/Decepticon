@@ -1,0 +1,8 @@
+[
+  {"name":"absent","kind":"absent","opted_out":false},
+  {"name":"regular file","kind":"file","opted_out":true},
+  {"name":"directory","kind":"directory","opted_out":true},
+  {"name":"dangling symlink","kind":"dangling_symlink","opted_out":true},
+  {"name":"linked settings directory","kind":"parent_symlink","opted_out":true},
+  {"name":"unreadable parent type","kind":"parent_not_directory","opted_out":true}
+]
