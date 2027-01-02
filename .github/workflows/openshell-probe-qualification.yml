@@ -1,0 +1,93 @@
+name: OpenShell probe boundary
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/openshell-probe-qualification.yml'
+      - 'tests/ci/verify_openshell_probe_boundary.py'
+      - 'containers/openshell-gateway.Dockerfile'
+      - 'containers/openshell/gateway.docker.toml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe-boundary:
+    name: Live gateway measurements (docker)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      OPENSHELL_RELEASE: v0.1.15
+      OPENSHELL_CLI_SHA256: b1b12974b9f3b63b369208f69277717999321179cb1332fdff98ee7abec6efd7
+      # Published gateway image with the Docker driver for the same release.
+      DECEPTICON_VERSION: 3.0.0
+      # Fixture-only values for Compose's required interpolations. Only the
+      # gateway and its init job start.
+      LITELLM_MASTER_KEY: ci-fixture-master-key
+      LITELLM_SALT_KEY: ci-fixture-salt-key
+      POSTGRES_PASSWORD: ci-fixture-postgres
+      QUANTUM_ASSISTANT_JOURNAL_KEY_HEX: "1111111111111111111111111111111111111111111111111111111111111111"
+      QUANTUM_CRON_AUTH_KEY_HEX: "3333333333333333333333333333333333333333333333333333333333333333"
+      NEO4J_PASSWORD: ci-fixture-neo4j
+      BHCE_POSTGRES_PASSWORD: ci-fixture-bhce-postgres
+      BHCE_NEO4J_PASSWORD: ci-fixture-bhce-neo4j
+      BHCE_DEFAULT_ADMIN_PASSWORD: ci-fixture-bhce-admin
+      BHCE_JWT_SIGNING_KEY: ci-fixture-bhce-jwt
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Install the pinned OpenShell CLI
+        run: |
+          set -euo pipefail
+          archive=openshell-x86_64-unknown-linux-musl.tar.gz
+          curl -fsSLO "https://github.com/ai-openshell/openshell/releases/download/${OPENSHELL_RELEASE}/${archive}"
+          echo "${OPENSHELL_CLI_SHA256}  ${archive}" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/bin" openshell
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Start the gateway
+        run: |
+          set -euo pipefail
+          touch .env
+          docker compose up -d --no-build openshell-gateway
+          for _ in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:28081/readyz && exit 0
+            sleep 1
+          done
+          exit 1
+      - name: Register the gateway with the CLI
+        run: |
+          set -euo pipefail
+          bundle="$HOME/.config/openshell/gateways/probe-ci/mtls"
+          mkdir -p "$bundle"
+          sudo install -o "$USER" -m 0400 \
+            /var/lib/openshell/tls/ca.crt \
+            /var/lib/openshell/tls/client/tls.crt \
+            /var/lib/openshell/tls/client/tls.key "$bundle/"
+          openshell gateway add https://127.0.0.1:8080 --local --name probe-ci
+          openshell gateway select probe-ci
+          openshell sandbox list
+      - name: Measure the boundary
+        run: |
+          set -euo pipefail
+          echo "172.31.250.10 probe-target.test" | sudo tee -a /etc/hosts
+          # OpenShell asks the host's first nameserver, not /etc/hosts, and that
+          # has answered NXDOMAIN right after this edit. Wait until it agrees.
+          dns=$(awk '/^nameserver/ {print $2; exit}' /etc/resolv.conf)
+          resolved() { [ "$(dig +short "@$dns" probe-target.test)" = 172.31.250.10 ]; }
+          for _ in $(seq 1 30); do resolved && break; sleep 1; done
+          resolved
+          docker pull -q docker.io/library/python:3.12-slim-bookworm
+          python3 tests/ci/verify_openshell_probe_boundary.py --report probe-boundary.json
+      - name: Show gateway logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail 200 openshell-gateway-init openshell-gateway
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: openshell-probe-boundary
+          path: probe-boundary.json
+          if-no-files-found: ignore
