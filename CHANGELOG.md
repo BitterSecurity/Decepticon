@@ -17,6 +17,7 @@ merged entries into a dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- refactor\(config\): isolate environment file reads and document client differences ([PR #2521](https://github.com/BitterSecurity/Decepticon/pull/2521)).
 - Changelog sync review: docs\(changelog\): sync offline checkpoint refactor ([PR #2520](https://github.com/BitterSecurity/Decepticon/pull/2520)).
 - refactor\(backup\): separate checkpoint arguments and PostgreSQL operations ([PR #2519](https://github.com/BitterSecurity/Decepticon/pull/2519)).
 - Changelog sync review: docs\(changelog\): sync conversation pagination tests ([PR #2518](https://github.com/BitterSecurity/Decepticon/pull/2518)).
