@@ -250,7 +250,7 @@ catching them yourself first.
 ## 5. Record each PR in the changelog
 
 Agents add a concise Proposed entry with its PR link under Unreleased in the
-single root `CHAGELOG.md` for feature, fix, documentation and maintenance PRs.
+single root `CHANGELOG.md` for feature, fix, documentation and maintenance PRs.
 The protected `scripts/changelog/sync.py` review batch corrects merged status
 and fills missing merged entries. Preserve all prior history and never create
 another root changelog.

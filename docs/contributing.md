@@ -181,7 +181,7 @@ When adding a new agent or tool, add corresponding tests in `packages/decepticon
    - Any relevant MITRE ATT&CK technique IDs (for new agent capabilities or skills)
 6. Once vouched, open the pull request against `main`
 7. Add a Proposed entry with the PR link under Unreleased in the root
-   [CHAGELOG.md](../CHAGELOG.md) and push it to the same branch
+   [CHANGELOG.md](../CHANGELOG.md) and push it to the same branch
 
 ---
 

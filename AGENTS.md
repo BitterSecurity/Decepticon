@@ -11,7 +11,7 @@ repository protections.
 
 For every production, OSS, documentation or maintenance PR, add a concise
 Proposed entry with its PR link under Unreleased in the single root
-`CHAGELOG.md` before updating the PR. Preserve its history. After merge,
+`CHANGELOG.md` before updating the PR. Preserve its history. After merge,
 `python3 scripts/changelog/sync.py` corrects Proposed to Merged and fills any
 missing merged entries in a dedicated sync worktree and protected PR. On actual
 release, move included entries into a dated section using the real version or

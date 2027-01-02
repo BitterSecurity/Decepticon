@@ -17,7 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed recording public v3.0.0 install QA limits and measured v2.2.2 versus v3.0.0 image transfer sizes; CPU, memory, and latency comparisons remain pending sufficient Docker storage ([PR #2435](https://github.com/BitterSecurity/Decepticon/pull/2435)).
+- Proposed documenting public v3.0.0 install QA and measured v2.2.2 versus v3.0.0 image sizes, including the LiteLLM disk expansion on rootless Docker, and correcting the root changelog filename and live references; CPU, memory, and latency comparisons remain pending sufficient Docker storage ([PR #2435](https://github.com/BitterSecurity/Decepticon/pull/2435)).
 - Proposed requiring a verified CycloneDX SBOM asset for each image and candidate version ([PR #2433](https://github.com/BitterSecurity/Decepticon/pull/2433)).
 - Changelog sync review for TUI patch updates ([PR #2432](https://github.com/BitterSecurity/Decepticon/pull/2432)).
 - Merged updating React and React DOM to 19.2.9 and fixing TUI cursor positions around spacing vowel signs with string-width 8.2.2 ([PR #2431](https://github.com/BitterSecurity/Decepticon/pull/2431)).

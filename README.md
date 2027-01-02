@@ -93,6 +93,18 @@ decepticon
 
 `decepticon onboard` sets up your model and API key. See the [setup guide](docs/setup-guide.md) for manual installation. [Latest release](https://github.com/BitterSecurity/Decepticon/releases/latest) · [CLI reference](docs/cli-reference.md)
 
+### v3.0.0 image sizes versus v2.2.2
+
+The published v3.0.0 agent moves from Python/LangGraph to Rust/Quantum Agent. On `linux/amd64`, the pulled release images have these Docker uncompressed sizes (`docker image inspect .Size`):
+
+| Image | v2.2.2 | v3.0.0 | Change |
+| --- | ---: | ---: | ---: |
+| Agent (`langgraph` → `quantum-agent`) | 433.5 MB | 201.7 MB | 53.5% smaller |
+| CLI | 589.4 MB | 444.7 MB | 24.6% smaller |
+| LiteLLM gateway | 1,222.8 MB | 1,386.1 MB | 13.4% larger |
+
+These are image layer totals, not installed disk consumption. CPU, memory, and answer time have not yet been measured for both running stacks. See the [measurements and public-install QA limits](benchmark/oss-v3-resource-comparison.md).
+
 <p align="center">
 <a href="docs/models.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-models-compact.webp"><img align="top" src="assets/readme/decepticon-models.webp" width="100%" alt="Works with Anthropic, OpenAI, Google Gemini, DeepSeek, xAI, Mistral, MiniMax, OpenRouter, Nvidia NIM and Ollama"></picture></a>
 </p>
@@ -175,7 +187,7 @@ The "AI + hacking" space is full of demos that run nmap and print a report. That
 | How it works | [Architecture](docs/architecture.md) · [Agents](docs/agents.md) · [Knowledge graph](docs/knowledge-graph.md) · [Engagement workflow](docs/engagement-workflow.md) |
 | Configuration | [Models and providers](docs/models.md) · [Skills](docs/skills.md) · [Extensions](docs/design/extension-contract.md) · [Coding agents](skills/decepticon/SKILL.md) |
 | Features | [REA and Ghidra](docs/features/rea-reversing.md) · [Blue Cell](docs/features/blue-cell.md) · [Offensive Vaccine](docs/offensive-vaccine.md) |
-| Project | [All docs](docs/README.md) · [Roadmap](docs/v3-parity.md) · [Changelog](CHAGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) |
+| Project | [All docs](docs/README.md) · [Roadmap](docs/v3-parity.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) |
 
 <p align="center">
 <a href="CONTRIBUTING.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-contribute-compact.webp"><img align="top" src="assets/readme/decepticon-contribute.webp" width="32%" alt="Contribute"></picture></a>
@@ -200,7 +212,7 @@ Every Red engagement starts with an operator-approved target and RoE. Optional P
 <details>
 <summary><strong>Release and source differences</strong></summary>
 
-**What you can install:** The [latest final OSS release](https://github.com/BitterSecurity/Decepticon/releases/latest) provides the terminal CLI and its Docker Compose stack. Published `v2.2.2` also includes an optional [web dashboard](https://github.com/BitterSecurity/Decepticon/blob/v2.2.2/docs/web-dashboard.md), started with `/web`; current `main` has removed it ([#1172](https://github.com/BitterSecurity/Decepticon/pull/1172)). Published `v2.2.2` Compose uses `decepticon-langgraph` and `langgraph dev`. Live source Compose starts `decepticon-quantum-agent` and execs `decepticon-quantum-server`. The desktop app is not released, and there is no mobile app. Neither is part of the current OSS installer.
+**What you can install:** The [latest final OSS release](https://github.com/BitterSecurity/Decepticon/releases/latest) is `v3.0.0` and provides the terminal CLI and its Docker Compose stack with the Quantum Agent. The earlier `v2.2.2` release included an optional [web dashboard](https://github.com/BitterSecurity/Decepticon/blob/v2.2.2/docs/web-dashboard.md), started with `/web`; it was removed from current `main` ([#1172](https://github.com/BitterSecurity/Decepticon/pull/1172)). The desktop app is not released, and there is no mobile app. Neither is part of the current OSS installer.
 
 </details>
 
@@ -232,7 +244,7 @@ arguments.
 
 The new shortcuts and slash conveniences above describe current `main`, including
 unreleased changes. A source merge does not update installed images. See
-[version history](CHAGELOG.md), the [complete CLI reference](docs/cli-reference.md#slash-commands)
+[version history](CHANGELOG.md), the [complete CLI reference](docs/cli-reference.md#slash-commands)
 and [upgrade behavior](docs/cli-experience.md#upgrade-behavior).
 
 </details>
