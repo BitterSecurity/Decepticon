@@ -1,12 +1,13 @@
 # Move agent source without changing Cargo ownership
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 
-The Decepticon agent implementation sits at `runtime/quantum-agent`, outside
-the `crates/` product source boundary. Its Cargo package, lockfile, binary
-names and Work graph inventory are already used by builds and stored runs.
+Before this move, the Decepticon agent implementation sat at
+`runtime/quantum-agent`, outside the `crates/` product source boundary. Its
+Cargo package, lockfile, binary names and Work graph inventory are already
+used by builds and stored runs.
 The inventory includes the agent's raw Cargo manifest and lockfile bytes.
 Moving files and consolidating Cargo workspaces in one change would make it
 hard to distinguish a source path mistake from a dependency or saved-run
