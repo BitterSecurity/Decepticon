@@ -36,6 +36,71 @@ func newTestCtx(t *testing.T, env map[string]string, tty bool) *Ctx {
 	return c
 }
 
+func TestOptOutMarkerContract(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "contracts", "privacy", "opt-out-markers.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Name     string `json:"name"`
+		Kind     string `json:"kind"`
+		OptedOut bool   `json:"opted_out"`
+	}
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range cases {
+		t.Run(test.Name, func(t *testing.T) {
+			home := t.TempDir()
+			folder := filepath.Join(home, "telemetry")
+			marker := filepath.Join(folder, "opt_out")
+			if test.Kind == "parent_not_directory" {
+				if err := os.WriteFile(folder, []byte("private"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			} else if test.Kind == "parent_symlink" {
+				target := filepath.Join(home, "other-telemetry")
+				if err := os.Mkdir(target, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(target, folder); err != nil {
+					if runtime.GOOS == "windows" {
+						t.Skipf("symlink creation unavailable: %v", err)
+					}
+					t.Fatal(err)
+				}
+			} else {
+				if err := os.Mkdir(folder, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				switch test.Kind {
+				case "absent":
+				case "file":
+					if err := os.WriteFile(marker, []byte("keep"), 0o600); err != nil {
+						t.Fatal(err)
+					}
+				case "directory":
+					if err := os.Mkdir(marker, 0o700); err != nil {
+						t.Fatal(err)
+					}
+				case "dangling_symlink":
+					if err := os.Symlink("missing", marker); err != nil {
+						if runtime.GOOS == "windows" {
+							t.Skipf("symlink creation unavailable: %v", err)
+						}
+						t.Fatal(err)
+					}
+				default:
+					t.Fatalf("unexpected marker kind %q", test.Kind)
+				}
+			}
+			if actual := hasOptOutMarker(home); actual != test.OptedOut {
+				t.Fatalf("hasOptOutMarker = %t, want %t", actual, test.OptedOut)
+			}
+		})
+	}
+}
+
 func TestRun_NonInteractiveStepAlwaysRuns(t *testing.T) {
 	c := newTestCtx(t, map[string]string{}, false)
 	ran := 0

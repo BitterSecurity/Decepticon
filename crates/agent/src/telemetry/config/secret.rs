@@ -1,6 +1,5 @@
-use std::fs::{self, OpenOptions};
+use super::local_files::LocalFiles;
 use std::io::{Read, Write};
-use std::path::Path;
 use uuid::Uuid;
 
 #[derive(Clone)]
@@ -22,17 +21,8 @@ impl FindingKeySecret {
     }
 }
 
-pub(super) fn load(directory: &Path) -> Option<FindingKeySecret> {
-    let path = directory.join("finding_key_secret");
-    fs::create_dir_all(directory).ok()?;
-    let mut options = OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    if let Ok(mut file) = options.open(&path) {
+pub(super) fn load(directory: &LocalFiles) -> Option<FindingKeySecret> {
+    if let Ok(mut file) = directory.create_new("finding_key_secret") {
         let mut bytes = [0_u8; 32];
         bytes[..16].copy_from_slice(Uuid::new_v4().as_bytes());
         bytes[16..].copy_from_slice(Uuid::new_v4().as_bytes());
@@ -45,7 +35,7 @@ pub(super) fn load(directory: &Path) -> Option<FindingKeySecret> {
         file.write_all(encoded.as_bytes()).ok()?;
         file.sync_all().ok()?;
     }
-    let file = super::open_regular(&path)?;
+    let file = directory.open_regular("finding_key_secret")?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -78,6 +68,7 @@ fn parse(raw: &str) -> Option<FindingKeySecret> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn accepts_only_hex_pairs_with_ascii_padding() {
@@ -96,14 +87,15 @@ mod tests {
     #[test]
     fn preserves_existing_invalid_files() {
         let root = tempfile::tempdir().unwrap();
-        let path = root.path().join("finding_key_secret");
-        assert!(load(root.path()).is_some());
+        let files = LocalFiles::open(root.path(), true).unwrap().unwrap();
+        let path = root.path().join("telemetry/finding_key_secret");
+        assert!(load(&files).is_some());
         for invalid in [
             vec![0xff; 64],
             format!("{}{}", " ".repeat(65), "0".repeat(64)).into_bytes(),
         ] {
             fs::write(&path, &invalid).unwrap();
-            assert!(load(root.path()).is_none());
+            assert!(load(&files).is_none());
             assert_eq!(fs::read(&path).unwrap(), invalid);
         }
     }

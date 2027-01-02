@@ -40,8 +40,23 @@ still owns consent precedence and local identity access. Its private
 [client metadata module](../../../packages/decepticon/decepticon/telemetry/client.py)
 calculates host and version labels without reading consent or identity files.
 The Rust [client metadata module](../../../crates/agent/src/telemetry/config/client.rs)
-has the same ownership boundary, but each reader retains its existing version
-fallback. This separation does not alter the open Rust consent change in #2484.
+has the same ownership boundary. The Rust
+[consent module](../../../crates/agent/src/telemetry/config/consent.rs) owns pure
+environment precedence; `config.rs` retains bounded local settings access and
+identity gating. Rust and Python pin the telemetry directory on POSIX while
+resolving the marker, saved mode, identity and secret; Python preference writes
+use the same directory boundary. A configured home symlink remains supported
+and is resolved when the home directory is opened. The Go launcher checks only
+whether reconsent should be offered and pins the same directory for that marker
+lookup on Linux and macOS. All three consume the same opt-out marker
+examples. Windows prompt and product readers do not yet guarantee behavior
+under a concurrent path replacement. A marker added to the opened directory
+after its lookup does not revoke the resolution already in progress; an
+initialized sender does not re-resolve consent for each event. These are
+remaining P1 boundaries, not
+verified guarantees. Each reader retains its existing version fallback. Main-target
+[#2484](https://github.com/BitterSecurity/Decepticon/pull/2484) covered an
+older Rust source path, so this integration-branch change does not merge it.
 
 The [workspace inventory](../../../crates/backup/src/bin/workspace_backup/offline/inventory.rs)
 uses the filesystem and V1 manifest modules. Publication remains in the

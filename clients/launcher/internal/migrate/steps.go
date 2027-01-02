@@ -3,7 +3,6 @@ package migrate
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"charm.land/huh/v2"
@@ -179,13 +178,6 @@ func holdTelemetryUntilReconsent(c *Ctx) (string, error) {
 	}
 	return "Telemetry: turned off. The basic tier now includes the objectives and messages you write; " +
 		"run `decepticon start` in a terminal to choose.", nil
-}
-
-// hasOptOutMarker mirrors the Python config's persistent opt-out marker at
-// $DECEPTICON_HOME/telemetry/opt_out (decepticon_core/.../telemetry).
-func hasOptOutMarker(home string) bool {
-	_, err := os.Stat(filepath.Join(home, "telemetry", "opt_out"))
-	return err == nil
 }
 
 func truthy(v string) bool {
