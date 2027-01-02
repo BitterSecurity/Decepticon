@@ -1,12 +1,11 @@
 # Agent source path move qualification
 
 Date: 2027-01-02 UTC. Initial stage base:
-`7eef3e886b58150c97cb6268e08a61a1c92cf453`. The stage was subsequently
-rebased onto integration revision
-`a5dafbb28dbfe07c08be72f792fe6bdee3b15a2b`, which includes the
-development-version correction, TUI Docker smoke and migration-design truth
-correction. Unless specified otherwise, the source comparisons and path tests
-below were repeated against this integration base.
+`7eef3e886b58150c97cb6268e08a61a1c92cf453`. The first PR base was
+`a5dafbb28dbfe07c08be72f792fe6bdee3b15a2b`. After the Docker filter
+fix, the local stage was rebased onto integration revision
+`681f2f0e964ed91d48d7e532e4ca43ad1d48e2c6`. The source comparisons
+and Work graph calculation were repeated against both integration bases.
 
 This isolated branch moves `runtime/quantum-agent` to `crates/agent` and
 changes repository path consumers. It does not change the agent package name,
@@ -44,12 +43,13 @@ service names or public API. It is an interim source ownership stage under
 | `python3 -m unittest tests.qualification.test_workspace tests.qualification.test_repository_layout` | 11 passed |
 | `bash scripts/tests/test-dev-rust-cache.sh` | Passed |
 | Path-related CI, version, catalog, Compose and architecture Python tests | 77 passed |
-| Lockfile Ruff 0.15.14 `format --check .` and `check .` | 1,111 files formatted; all lint checks passed after formatting eight path-related test files |
+| Lockfile Ruff 0.15.14 `format --check .` and `check .` | 1,111 files checked at the first PR correction; 1,112 after the Docker filter rebase. All lint checks passed. |
 | `scripts/dev-rust.sh +1.100 check --locked --lib` and `--bins` | Passed on initial stage; combined `--lib --bins` passed after rebase |
 | `scripts/dev-rust.sh +1.100 fmt --all -- --check` | Passed |
 | `scripts/dev-rust.sh +1.100 test --locked --lib canonical_manifest_pin_is_known_and_unsupported_stored_pin_is_not_dispatched` | Initial stage: 1 passed; 1,468 filtered out. The rebased tree has byte-identical graph inputs and an independently recomputed identical pin. |
 | `docker compose -f docker-compose.yml -f config/compose/watch.yml config --quiet` with synthetic required values | Passed |
 | `git diff --check` | Passed |
+| #2558 Docker filter tests and related CI path tests on local `681f2f0e` rebase | 23 passed; `COPY crates/agent/` is covered by `crates/agent/**` and `.dockerignore` remains in the image filter |
 
 The three source links in the current [data ownership ADR](../adr/0027-assign-conversation-data-ownership.md),
 the new WorkStore source link in the [migration design](../architecture/rust-quantum-migration-design.md)
@@ -74,8 +74,8 @@ the integration branch. The private Desktop consumer's newest OSS revision
 and source path have not been verified in this branch. This record does not
 claim saved-Run resume against a published v3 graph pin.
 
-The rebased branch preserves #2557's TUI image CI path and smoke job. #2558
-was still under review at this qualification and may need a later rebase. The
-#2560 migration-design correction retains the current SQLite WorkStore
-description; this path move updates its source links without changing that
-description.
+The rebased branch preserves #2557's TUI image CI path and smoke job. It also
+preserves #2558's Docker filter coverage. #2561 was still under review at this
+qualification and may need a later rebase. The #2560 migration-design
+correction retains the current SQLite WorkStore description; this path move
+updates its source links without changing that description.
