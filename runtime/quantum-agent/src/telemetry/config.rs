@@ -1,3 +1,4 @@
+mod client;
 mod identity;
 mod secret;
 
@@ -8,7 +9,6 @@ use std::fs;
 use std::path::PathBuf;
 
 const TRUTHY: &[&str] = &["1", "true", "yes", "on"];
-const OS_FAMILIES: &[&str] = &["linux", "darwin", "windows"];
 const NIL_INSTALL_ID: &str = "00000000-0000-0000-0000-000000000000";
 /// `<root VERSION>-dev`; kept in sync by tests/test_dev_version_sources.py.
 pub const DEV_VERSION: &str = "2.2.2-dev";
@@ -145,57 +145,10 @@ pub fn resolve_config(env: &HashMap<String, String>) -> TelemetryConfig {
         mode,
         endpoint,
         install_id,
-        version: resolve_version(env),
-        os_name: os_family(env),
-        arch: arch_slug(),
+        version: client::resolve_version(env),
+        os_name: client::os_family(env),
+        arch: client::arch_slug(),
         finding_key_secret: secret,
-    }
-}
-
-fn os_family(env: &HashMap<String, String>) -> String {
-    let raw = env
-        .get("DECEPTICON_HOST_OS")
-        .map(|value| value.trim().to_ascii_lowercase())
-        .unwrap_or_default();
-    if OS_FAMILIES.contains(&raw.as_str()) {
-        return raw;
-    }
-    match std::env::consts::OS {
-        "macos" => "darwin".into(),
-        "windows" => "windows".into(),
-        _ => "linux".into(),
-    }
-}
-
-fn arch_slug() -> String {
-    let raw = std::env::consts::ARCH.to_ascii_lowercase();
-    let ok = raw
-        .chars()
-        .next()
-        .is_some_and(|ch| ch.is_ascii_alphanumeric())
-        && raw.len() <= 64
-        && raw
-            .chars()
-            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '-'));
-    if ok { raw } else { String::new() }
-}
-
-fn normalize_version(raw: &str) -> Option<String> {
-    let value = raw.trim().strip_prefix('v').unwrap_or(raw.trim());
-    match value.to_ascii_lowercase().as_str() {
-        "" | "0.0.0" | "dev" | "latest" => None,
-        // PEP 440 dev form from Python package metadata.
-        _ => match value.strip_suffix(".dev0") {
-            Some(base) => Some(format!("{base}-dev")),
-            None => Some(value.to_owned()),
-        },
-    }
-}
-
-fn resolve_version(env: &HashMap<String, String>) -> String {
-    match env.get("DECEPTICON_VERSION") {
-        Some(value) => normalize_version(value).unwrap_or_else(|| DEV_VERSION.into()),
-        None => normalize_version(env!("CARGO_PKG_VERSION")).unwrap_or_else(|| DEV_VERSION.into()),
     }
 }
 
