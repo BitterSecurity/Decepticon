@@ -33,13 +33,16 @@ export function useComposer(engagement: string) {
       history.current = stored.history;
       historyIndex.current = stored.history.length;
       replace(stored.draft);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      loadedPath.current = path;
+      setError("");
+    } catch {
+      // Both autosave and unmount must leave the original file recoverable.
+      loadedPath.current = "";
+      setError("Cannot read the saved draft. Draft saving is paused to preserve the original file.");
       history.current = [];
       historyIndex.current = 0;
       replace("");
     }
-    loadedPath.current = path;
     edits.current = [];
   }, [path]);
   useEffect(() => {
