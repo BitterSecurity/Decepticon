@@ -1,11 +1,14 @@
 # Rust + Quantum Agent migration — consolidated design
 
-Status: authoritative design for the backend migration and the desktop
-product. This document is the source of truth for the migration; the goal and
-completion bar live in [GOAL.md](GOAL.md). Where the older
-[phased inventory](rust-migration-roadmap.md) disagrees with this document,
-this document wins. The inventory is kept for its accurate snapshot of what is
-already ported.
+Status: historical migration design. It records the proposed Rust and Quantum
+Agent switch, not an inventory of the current product or a completed data
+migration. The older product goal and completion bar live in
+[GOAL.md](GOAL.md). For source ownership and verification after the v3.0.0
+release, use the [repository layout record](repository-layout/README.md),
+[saved-data boundaries](repository-layout/data.md), and
+[ADR 0027](../adr/0027-assign-conversation-data-ownership.md). Those newer
+records and verified code take precedence where this proposal differs. The
+[phased inventory](rust-migration-roadmap.md) is another dated snapshot.
 The OSS installation, CLI/TUI roles, and image boundary are specified in
 [the distribution contract](oss-distribution-contract.md).
 
@@ -25,30 +28,42 @@ and 5 are met with real measured evidence. Resource numbers are not a switch
 gate and not a completion gate. A release, deployment, or production data
 deletion is a separate approval.
 
-## 1. Target architecture: one Rust backend + Quantum Agent + Postgres
+## 1. Proposed target and current storage boundary
+
+The bullets below describe the original target. At the 2027-01-02 source
+review, the v3.0.0 default Compose already starts the Rust Quantum server,
+but the proposed single store and shared client identity have not been
+established. Do not use this section as evidence that a client or stored record
+has migrated.
 
 - The host CLI and its interactive TUI mode, MCP, and desktop consume one
   Rust backend's API, events, state, and errors. Quantum Agent owns agent
   execution. The existing Go launcher and Node TUI remain a transition path
   until one host executable provides both CLI and TUI modes.
-- The default deployment includes a versioned Rust server image replacing
-  today's LangGraph container; the same server binary can also be built
-  natively. The desktop connects to that backend. The host executable and
-  backend image boundary follow the distribution contract.
+- The original distribution target was a versioned Rust server image and a
+  natively buildable server binary. The v3.0.0 Compose selects the Rust
+  Quantum server. A separate desktop consumer check is still needed before
+  claiming that its current build uses the same backend contract. The host
+  executable and image boundary are described in the distribution contract.
 - Keep the existing Python packages under `packages/` during the migration.
   Quantum graphs own orchestration and call retained tools through admitted
   sandbox interfaces. The sandbox image may contain public-web and scanner
   tool payloads while their permissions remain separate. A tool bridge does
   not own a second agent runtime, and must preserve tool results, errors,
   cancellation and authorization behavior.
-- There is one store: Postgres. Conversations, execution, checkpoints, and
-  scheduled runs use the Quantum runtime's default Postgres path. The Work
-  domain tables (work items, intake, RoE approvals, sandbox assignments, and an
-  immutable audit log) move to Postgres. The audit log only references the
-  runtime's execution IDs; execution state stays owned by the runtime. No
-  custom store implementation is required.
-- A CLI engagement and a desktop Work item are the same resource, an
-  **Engagement**. Whichever client creates it, every client can see it.
+- The original target placed conversations, execution and checkpoints in
+  PostgreSQL and proposed moving Work records there. Current
+  [WorkStore](../../runtime/quantum-agent/src/work_store.rs) still uses SQLite;
+  the default Compose also configures a separate SQLite database for the
+  OpenShell gateway. PostgreSQL is already used for Quantum and other services.
+  Removing WorkStore or consolidating databases requires a record-by-record
+  mapping, authorization checks and read-back. The [data boundary](repository-layout/data.md)
+  records the unresolved cases. No single-store migration is claimed here.
+- The original target equated CLI engagements with desktop Work items. Current
+  `WorkId` values, checkpoint thread IDs and API Thread IDs are distinct.
+  `/dc/v1` resource names do not join them automatically. Cross-client access
+  and any migration must be verified under the intended identity before the
+  same-resource claim can be made; see [ADR 0027](../adr/0027-assign-conversation-data-ownership.md).
 
 ### Runtime code ownership during the switch
 
@@ -59,7 +74,7 @@ deletion is a separate approval.
 | OpenShell connection and graph tool wiring | `runtime/quantum-agent/src/bin/server/openshell.rs` | Read deployment settings and assemble admitted tool handles here. Engagement and public-web sandboxes may share the same image, but retain separate instances and network policies. |
 | Sandbox admission, RoE and public-web policy | `runtime/quantum-agent/src/sandbox/` | Verify trusted scope and the live sandbox binding before tool use. Client input and retrieved content cannot select or widen policy. |
 | Agent and workflow execution | `runtime/quantum-agent/src/agent/`, `execution_graph.rs`, `workflow/`, `opplan/` | Quantum Agent owns execution; preserve immutable workflow pins and OPPLAN state across resume. |
-| Engagement and Work records | `runtime/quantum-agent/src/dc_v1.rs`, `work_store/` | Use the shared Engagement identity and Postgres target; retain existing records and checkpoint compatibility until migration is verified. |
+| Engagement and Work records | `runtime/quantum-agent/src/dc_v1.rs`, `work_store/` | `/dc/v1` exposes Thread-backed sessions, while WorkStore owns separate SQLite records. Keep both identities and stored records intact until an explicit mapping and compatibility check pass. |
 | Client adapters | `clients/`, `runtime/quantum-agent/src/mcp/`, `operator_api/` | Translate authorized client requests into the shared backend contract; no client owns a second execution runtime. |
 
 Move one ownership boundary at a time with caller and failure-path tests. A
@@ -80,9 +95,10 @@ binary, image, client path, and persisted state before changing the default.
   map; it is not a second competing design.
 - **A2 Runtime contract.** First close the default-path switch behind a
   LangGraph-compatible API, then move in stages to a first-party two-level
-  contract (`/dc/v1`: Engagement > Session > Attempt > Event). The desktop runs
-  inside the work server and its execution-record events carry the same content
-  as the TUI (messages, tool calls, questions, budget, status). The first A2
+  contract (`/dc/v1`: Engagement > Session > Attempt > Event). The earlier
+  desktop design assumed an embedded Work server and execution-record event
+  parity with the TUI. That is a proposed consumer arrangement, not evidence
+  that desktop, WorkStore and API Threads share an identity or a store. The first A2
   unit records that LangGraph-compatible surface in
   [runtime-contract.md](runtime-contract.md). The first `/dc/v1` stage
   records the resource contract in [dc-v1-contract.md](dc-v1-contract.md).
@@ -104,22 +120,26 @@ binary, image, client path, and persisted state before changing the default.
   record / port-per-unit / diff / gate workflow and do not mark a unit done
   before its gate passes. Track open
   obligations in [rust-port-obligations.md](../design/rust-port-obligations.md).
-- **A4 Data migration (v3.0.0, major).** This is a major version that permits a
-  breaking data migration. Use a launcher-driven "migrate on consent": on
+- **A4 Data migration (historical v3.0.0 proposal).** The proposed major-version
+  change allowed a breaking data migration. It called for launcher-driven
+  "migrate on consent": on
   upgrade the launcher detects existing data and asks "migrate automatically?
   yes/no". Yes migrates to Postgres (originals preserved, rollback on failure,
   resume only for verified combinations); No starts fresh (originals kept
   readable and exportable). The desktop onboarding and the CLI offer the same
-  choice. No data loss; the migration is verified against past and new sessions,
-  interrupt recovery, and rollback.
-- **A5 Distribution cutover.** Source Compose already selects the Quantum
-  server, while published v2.2.2 still installs Python LangGraph. Qualify
+  choice. This paragraph is a historical acceptance proposal, not a claim
+  that the published v3.0.0 performs the migration. Preserve originals and
+  verify supported combinations before changing an existing installation.
+- **A5 Distribution cutover (historical release plan).** The plan compared
+  source Compose with published v2.2.2 and called for qualifying
   `v3.0.0-rc.N` using the actual versioned images, Compose, and installer.
   Do not claim that the OSS distribution switched until every gate passes:
   required A3 units complete, equivalence verified, the A4 migration verified,
   CLI, TUI, MCP, and remaining supported features work, the default path does
   not fall back to another runtime, and independent review plus required CI
-  green at the exact head. A6 resource numbers are not a switch gate.
+  green at the exact head. A6 resource numbers are not a switch gate. The
+  v3.0.0 tag has since been published; this checklist alone does not prove
+  its upgrade compatibility or current installed behavior.
 - **A6 Performance record.** Record cloud-Ubuntu measurements, sharing
   tooling with A0, and disclose them with the GOAL.md measurement rules.
   Disclose external-service differences and the measurement boundary. These
@@ -142,7 +162,12 @@ For [#1396](https://github.com/BitterSecurity/Decepticon/issues/1396), also
 test disk exhaustion and interruption between snapshot and registry writes
 on the actual backend. Keep the migration gate open until these checks pass.
 
-## 3. Track B — desktop product
+## 3. Track B — historical desktop product proposal
+
+The private desktop is independently developed. The following proposed UI and
+lifecycle do not establish how its current build connects to the OSS backend.
+Use an independently versioned consumer test before claiming shared identity,
+stored data, or event compatibility.
 
 Product vision: bring the usage experience of a general-purpose AI personal
 assistant to Decepticon, with a Decepticon-specific backend. The base screen
@@ -225,9 +250,9 @@ abstraction, and a remote-transport assumption for tool screens — without
 implementing cloud-only features (SSO, multi-tenancy, billing, managed
 sandboxes, proxy-key binding, or gateway hosting).
 
-## 6. Execution
+## 6. Original execution plan
 
-On confirmed design, the first execution unit is Stage 0 (baseline, full map,
+The original first execution unit was Stage 0 (baseline, full map,
 measurement tooling, and raw data) together with the A0 per-container
 measurement. One PR carries one change and its verification evidence; a
 dependent PR starts from the latest `main` after the previous PR merges, while
