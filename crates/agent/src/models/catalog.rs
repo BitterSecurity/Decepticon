@@ -290,7 +290,7 @@ impl RoleModelCatalog {
 
     pub fn builtin() -> Self {
         Self {
-            catalog: serde_json::from_str(include_str!("../role_model_catalog.json"))
+            catalog: serde_json::from_str(include_str!("../../role_model_catalog.json"))
                 .expect("role model catalog is valid"),
         }
     }
@@ -603,7 +603,7 @@ mod tests {
     #[test]
     fn recorded_python_role_assignments() {
         let cases: Vec<PythonCase> =
-            serde_json::from_str(include_str!("../fixtures/role_model_cases.json"))
+            serde_json::from_str(include_str!("../../fixtures/role_model_cases.json"))
                 .expect("Python role model fixtures");
         for case in cases {
             let assignments = RoleModelCatalog::builtin()
@@ -625,7 +625,7 @@ mod tests {
     #[test]
     fn google_api_accepts_ai_studio_auth_keys() {
         let catalog: Catalog =
-            serde_json::from_str(include_str!("../role_model_catalog.json")).unwrap();
+            serde_json::from_str(include_str!("../../role_model_catalog.json")).unwrap();
         let prefixes = &catalog.methods["google_api"].prefixes;
         assert!(prefixes.iter().any(|prefix| prefix == "AIza"));
         assert!(prefixes.iter().any(|prefix| prefix == "AQ."));
@@ -710,7 +710,7 @@ mod tests {
     #[test]
     fn recorded_python_profiles_match_proxy_routes_without_provider_keys() {
         let cases: Vec<PythonCase> =
-            serde_json::from_str(include_str!("../fixtures/role_model_cases.json"))
+            serde_json::from_str(include_str!("../../fixtures/role_model_cases.json"))
                 .expect("Python role model fixtures");
         for case in cases {
             let routes = case

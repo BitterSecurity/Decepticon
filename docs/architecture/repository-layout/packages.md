@@ -12,12 +12,20 @@ Use a flat workspace for product crates, consistent with the [Cargo workspace gu
 | --- | --- | --- |
 | `crates/backup/` | Offline file and PostgreSQL backup programs | Keep two binaries. Keep argument parsing, filesystem access, data encoding and database access distinct. |
 | `crates/skillogy/` | The `document-archive` program preserves committed regular `SKILL.md` files | Keep the existing command, source IDs, database schema and migration numbers. This program does not establish feature parity with the Python service. |
-| `crates/agent/` | Independently locked Rust agent package, moved from `runtime/quantum-agent/` | Keep its package identity, binary names, manifest, lockfile and Work graph inventory unchanged during this source-only stage. Root workspace membership is a separate decision under [ADR 0028](../../adr/0028-move-agent-source-without-changing-cargo-ownership.md). |
+| `crates/agent/` | Independently locked Rust agent package, moved from `runtime/quantum-agent/` | Keep its package identity, binary names, manifest, lockfile and Work graph inventory unchanged during internal grouping. Root workspace membership is a separate decision under [ADR 0028](../../adr/0028-move-agent-source-without-changing-cargo-ownership.md). |
 | `crates/models/` | Proposed | Own Rust model identifier validation and inventory parsing when an independent package is justified. |
 | `crates/settings/` | Proposed | Own Rust setting types and pure value validation. Each client retains its file and process environment semantics. |
 | [`crates/privacy/`](../../../crates/privacy/src/lib.rs) | Suppress private subprocess diagnostics for the backup and document archive commands. See [ADR 0024](../../adr/0024-isolate-private-diagnostics.md). | Consent and product version resolution remain with the current readers. Separate them only after verifying consent precedence and product version independence. |
 
 A proposed path is not a request to create a placeholder crate. Prefer explicit ownership over a general `common`, `core`, `storage` or `utils` package. Keep each package's API small and make internal modules private by default. Use `src/lib.rs` for a library and `src/bin/<name>/main.rs` for multi-file executables. Use `module.rs` and `module/` for new nested Rust modules. Keep package names in kebab-case, Rust files and functions in snake_case, types in UpperCamelCase and constants in SCREAMING_SNAKE_CASE.
+
+The [agent model-selection source](../../../crates/agent/src/models) groups the
+role catalog, authenticated proxy inventory, route validation and selected
+role-chain recording. `src/lib.rs` keeps the existing public Rust module paths
+for current server binaries and integration tests. The output-token policy and
+Quantum model-call middleware remain at their existing paths. This grouping
+does not create a separate `crates/models` package or change the embedded role
+catalog consumed by the Go launcher.
 
 ### Offline data dependencies
 

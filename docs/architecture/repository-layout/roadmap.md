@@ -18,6 +18,11 @@ crates/
     Cargo.toml                   unchanged package identity and dependency pins
     Cargo.lock                   independent dependency resolution
     src/                         agent implementation and process entry points
+      models/                    model selection source; existing Rust module paths remain
+        catalog.rs               role assignments and provider preferences
+        inventory.rs             authenticated LiteLLM route inventory
+        route.rs                 configured model route validation
+        provenance.rs            selected role chain recording
   backup/src/bin/
     workspace_backup/
       main.rs                    command coordination and publication
