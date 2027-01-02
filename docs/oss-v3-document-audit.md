@@ -53,6 +53,8 @@ against the relevant v3 source or release boundary.
   was an active OSS client.
 - Removed a misleading `:latest` LiteLLM image-content claim. The v3 Dockerfile
   is cited as source; a pulled image needs digest-based verification.
+- Removed unverified fixed disk minimums from the setup guide; published-image
+  extraction headroom depends on the Docker storage driver.
 - Repaired valid local document links across the maintained guides and dated
   records. Missing benchmark workspaces and result folders are now stated as
   missing, without changing the reported scores or traces.

@@ -35,10 +35,15 @@ Python LangGraph runtime belongs to the earlier v2.2.2 release.
 | OS | Linux (x86_64, arm64), macOS (arm64, x86_64), WSL2 on Windows | Ubuntu 22.04+ / Kali 2024+ / macOS 14+ / WSL2 with Ubuntu or Kali |
 | Container runtime | Docker Engine 24+ with Compose v2 **OR** Podman 4.4+ with `podman compose` **OR** nerdctl with compose plugin | Docker Desktop / Podman Desktop |
 | RAM | 8 GB | 16 GB |
-| Disk | 10 GB free | 20 GB free |
+| Disk | No validated fixed minimum for the published v3.0.0 image set | Check free space in Docker's data root and allow image extraction headroom; the `vfs` driver can require substantially more space. |
 | Network | Outbound HTTPS | Low-latency connection |
 
 Docker is the only hard dependency. Everything else runs in containers.
+The former 10/20 GB disk figures were not established by a published-image
+pull and peak extraction measurement for v3.0.0. Before installation, inspect
+`docker info --format '{{.Driver}} {{.DockerRootDir}}'` and check free space on
+the filesystem holding that data root. A source-built image size does not
+establish the published installer's disk requirement.
 
 **Colima on macOS.** With Colima 0.10.3 and a virtiofs home share,
 [v2.2.2 can fail to start](https://github.com/BitterSecurity/Decepticon/issues/2138)
