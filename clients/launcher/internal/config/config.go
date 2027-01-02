@@ -1,7 +1,6 @@
 package config
 
 import (
-	"bufio"
 	_ "embed"
 	"encoding/json"
 	"fmt"
@@ -46,52 +45,6 @@ func EnvPath() string {
 func EnvExists() bool {
 	_, err := os.Stat(EnvPath())
 	return err == nil
-}
-
-// LoadEnv reads a .env file and returns key-value pairs.
-// It handles comments (#), empty lines, and optional quoting.
-func LoadEnv(path string) (map[string]string, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, fmt.Errorf("open env file: %w", err)
-	}
-	defer f.Close()
-
-	env := make(map[string]string)
-	scanner := bufio.NewScanner(f)
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		key, val, ok := parseEnvLine(line)
-		if !ok {
-			continue
-		}
-		env[key] = val
-	}
-	if err := scanner.Err(); err != nil {
-		return nil, fmt.Errorf("read env file: %w", err)
-	}
-	return env, nil
-}
-
-// parseEnvLine splits "KEY=VALUE" handling optional quotes.
-func parseEnvLine(line string) (key, val string, ok bool) {
-	idx := strings.IndexByte(line, '=')
-	if idx < 1 {
-		return "", "", false
-	}
-	key = strings.TrimSpace(line[:idx])
-	val = strings.TrimSpace(line[idx+1:])
-	// Strip surrounding quotes
-	if len(val) >= 2 {
-		if (val[0] == '"' && val[len(val)-1] == '"') ||
-			(val[0] == '\'' && val[len(val)-1] == '\'') {
-			val = val[1 : len(val)-1]
-		}
-	}
-	return key, val, true
 }
 
 // WriteEnvFromEmbed writes key-value pairs into a .env file using the embedded template.
@@ -290,8 +243,8 @@ var keyFormatRules = map[string]struct {
 	Prefix string
 	Hint   string
 }{
-	"ANTHROPIC_API_KEY":   {Prefix: "sk-", Hint: "Anthropic keys start with 'sk-'"},
-	"OPENAI_API_KEY":      {Prefix: "sk-", Hint: "OpenAI keys start with 'sk-'"},
+	"ANTHROPIC_API_KEY": {Prefix: "sk-", Hint: "Anthropic keys start with 'sk-'"},
+	"OPENAI_API_KEY":    {Prefix: "sk-", Hint: "OpenAI keys start with 'sk-'"},
 	// Prefix is checked in validateKeyFormat: standard AIza and AI Studio AQ.
 	"GEMINI_API_KEY":      {Prefix: "", Hint: ""},
 	"OPENROUTER_API_KEY":  {Prefix: "sk-or-", Hint: "OpenRouter keys start with 'sk-or-'"},

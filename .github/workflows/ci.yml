@@ -131,6 +131,7 @@ jobs:
               - '.github/workflows/vouch-command.yml'
             cli:
               - 'contracts/history/**'
+              - 'contracts/settings/**'
               - 'clients/tui/**'
               - 'clients/shared/**'
               - 'package.json'
@@ -169,6 +170,7 @@ jobs:
               - '.github/workflows/ci.yml'
             launcher:
               - 'contracts/history/**'
+              - 'contracts/settings/**'
               - 'clients/launcher/**'
               - 'scripts/install.sh'
               - 'scripts/install.ps1'

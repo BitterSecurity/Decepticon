@@ -1,0 +1,12 @@
+[
+  {"name":"comment only","input":"# SETTING_TEST=hidden\n","launcher":{},"tui":{}},
+  {"name":"empty","input":"SETTING_TEST=\n","launcher":{"SETTING_TEST":""},"tui":{"SETTING_TEST":""}},
+  {"name":"last assignment","input":"SETTING_TEST=old\r\nSETTING_TEST=현재\r\n","launcher":{"SETTING_TEST":"현재"},"tui":{"SETTING_TEST":"현재"}},
+  {"name":"equals in value","input":"SETTING_TEST=a=b","launcher":{"SETTING_TEST":"a=b"},"tui":{"SETTING_TEST":"a=b"}},
+  {"name":"quoted whitespace","input":"SETTING_TEST=\" padded \"","launcher":{"SETTING_TEST":" padded "},"tui":{"SETTING_TEST":" padded "}},
+  {"name":"quoted hash","input":"SETTING_TEST='one#two'","launcher":{"SETTING_TEST":"one#two"},"tui":{"SETTING_TEST":"one#two"}},
+  {"name":"unquoted hash","input":"SETTING_TEST=one#two","launcher":{"SETTING_TEST":"one#two"},"tui":{"SETTING_TEST":"one"}},
+  {"name":"trailing comment","input":"SETTING_TEST=blue # note","launcher":{"SETTING_TEST":"blue # note"},"tui":{"SETTING_TEST":"blue"}},
+  {"name":"export prefix","input":"export SETTING_TEST=day","launcher":{"export SETTING_TEST":"day"},"tui":{"SETTING_TEST":"day"}},
+  {"name":"escaped newline","input":"SETTING_TEST=\"a\\nb\"","launcher":{"SETTING_TEST":"a\\nb"},"tui":{"SETTING_TEST":"a\nb"}}
+]
