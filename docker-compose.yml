@@ -411,6 +411,9 @@ services:
         # Opt out of the ~290 MB Exploit-DB corpus the same way:
         #   INSTALL_EXPLOITDB=false docker compose build openshell-sandbox-image
         INSTALL_EXPLOITDB: ${INSTALL_EXPLOITDB:-true}
+        # Opt in to Semgrep, clang sanitizers, AFL++ and gdb for C/C++ audits:
+        #   INSTALL_SOURCE_AUDIT=true docker compose build openshell-sandbox-image
+        INSTALL_SOURCE_AUDIT: ${INSTALL_SOURCE_AUDIT:-false}
     container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-openshell-sandbox-image
     user: "0"
     entrypoint: ["/bin/sh", "-ec"]

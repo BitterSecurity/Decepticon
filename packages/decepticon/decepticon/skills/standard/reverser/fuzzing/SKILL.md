@@ -17,6 +17,10 @@ handlers, file format readers, crypto implementations.
 
 ## 1. Target Scoping
 
+The compilers, sanitizers and Semgrep below are in sandbox images built with
+`INSTALL_SOURCE_AUDIT=true`. Check with `command -v afl-clang-fast clang semgrep`
+before planning a campaign, and report a missing toolchain instead of skipping it.
+
 Before writing a harness, answer:
 - What is the attack surface? (file parser / network socket / library API)
 - What input format does the target consume? (binary struct / text / TLV)

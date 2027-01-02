@@ -35,7 +35,7 @@ cookies, JWT claims, file contents parsed as config, message-queue payloads.
 
 ```bash
 # Semgrep covers 80% of obvious cases
-semgrep --config p/sql-injection /workspace/src --sarif -o /workspace/sem-sqli.sarif
+semgrep scan --metrics=off --disable-nosem --config p/sql-injection --sarif -o /workspace/sem-sqli.sarif /workspace/src
 kg_ingest_sarif("/workspace/sem-sqli.sarif", "semgrep")
 
 # Grep for the high-signal patterns semgrep misses (dynamic order/group by)

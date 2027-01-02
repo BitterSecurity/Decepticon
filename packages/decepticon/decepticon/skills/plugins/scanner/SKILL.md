@@ -49,8 +49,10 @@ and hand back to the orchestrator.
 ## Sink kinds (reference)
 
 `code_exec`, `os_exec`, `sql`, `ssrf`, `deserialize`, `xss`, `path`,
-`ssti`, `crypto`, `auth`, `secret_hardcode`. See
-`decepticon/research/scanner_tools.py` for the exact regex table.
+`ssti`, `crypto`, `auth`, `secret_hardcode`, `xxe`; in C/C++ also `mem_copy`,
+`format_string` and `alloc_size`. `suppressed_finding` marks a comment that silences
+an analyzer: promote it only beside another reason for suspicion. See
+`decepticon/tools/research/scanner_tools.py` and `c_sinks.py` for the exact checks.
 
 ## What NOT to do
 

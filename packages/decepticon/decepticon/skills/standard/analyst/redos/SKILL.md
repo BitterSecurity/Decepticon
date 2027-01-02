@@ -55,8 +55,10 @@ grep -rn 'preg_match\|preg_replace\|preg_split' /workspace/src --include='*.php'
 grep -rn 'match\|=~\|Regexp\.new\|\.scan(' /workspace/src --include='*.rb' \
   | grep -v '#'
 
-# Semgrep for tainted-input-to-regex-sink
-semgrep --config p/regex /workspace/src --sarif -o /workspace/sem-redos.sarif 2>/dev/null
+# JavaScript/TypeScript: regexes built from non-literal input
+semgrep scan --metrics=off --disable-nosem \
+  --config r/javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp \
+  --sarif -o /workspace/sem-redos.sarif /workspace/src
 ```
 
 For each hit, determine whether the regex pattern is:

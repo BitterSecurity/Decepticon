@@ -215,6 +215,7 @@ jobs:
               - 'sandbox/tools/scanner/Cargo.toml'
               - 'sandbox/tools/scanner/Cargo.lock'
               - 'sandbox/tools/scanner/src/**'
+              - 'sandbox/tools/semgrep/**'
               # Skills no longer ship in the sandbox image. They are copied
               # into the Quantum agent image and loaded by
               # decepticon-quantum-server. Skill changes rebuild

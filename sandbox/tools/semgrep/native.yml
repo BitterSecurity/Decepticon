@@ -1,0 +1,72 @@
+# C/C++ bugs that span statements, which scan_shard's per-call checks cannot
+# see. Every match is a lead to confirm. Run from the sandbox with:
+#   semgrep scan --disable-nosem --config /usr/local/share/decepticon/semgrep \
+#     --sarif -o <report> <source>
+rules:
+  - id: decepticon.use-after-free
+    languages: [c, cpp]
+    severity: ERROR
+    message: $P is used after $FREE($P).
+    metadata:
+      cwe: ["CWE-416: Use After Free"]
+    patterns:
+      - pattern-inside: |
+          $FREE($P);
+          ...
+      - pattern-not-inside: |
+          $FREE($P);
+          ...
+          $P = $NEW;
+          ...
+      - pattern-either:
+          - pattern: $P->$FIELD
+          - pattern: $P[$INDEX]
+          - pattern: "*$P"
+      - metavariable-regex:
+          metavariable: $FREE
+          regex: ^(free|kfree|vfree|kvfree|g_free|xfree)$
+
+  - id: decepticon.double-free
+    languages: [c, cpp]
+    severity: ERROR
+    message: $P is freed twice.
+    metadata:
+      cwe: ["CWE-415: Double Free"]
+    patterns:
+      - pattern: |
+          $FREE($P);
+          ...
+          $FREE($P);
+      - pattern-not: |
+          $FREE($P);
+          ...
+          $P = $NEW;
+          ...
+          $FREE($P);
+      - metavariable-regex:
+          metavariable: $FREE
+          regex: ^(free|kfree|vfree|kvfree|g_free|xfree)$
+
+  - id: decepticon.realloc-overwrites-pointer
+    languages: [c, cpp]
+    severity: WARNING
+    message: If realloc fails, $P becomes NULL and the old block leaks.
+    metadata:
+      cwe: ["CWE-401: Missing Release of Memory after Effective Lifetime"]
+    pattern: $P = realloc($P, ...)
+
+  - id: decepticon.returns-stack-buffer
+    languages: [c, cpp]
+    severity: ERROR
+    message: $BUF lives on the stack and is gone once the function returns.
+    metadata:
+      cwe: ["CWE-562: Return of Stack Variable Address"]
+    patterns:
+      - pattern: |
+          $T $BUF[$SIZE];
+          ...
+          return $BUF;
+      - pattern-not: |
+          static $T $BUF[$SIZE];
+          ...
+          return $BUF;
