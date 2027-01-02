@@ -45,6 +45,16 @@ def stage_home(source: Path, home: Path) -> str:
     shutil.copy2(source / ".env.example", home / ".env.example")
     (home / "config").mkdir()
     shutil.copy2(source / "config/litellm.yaml", home / "config/litellm.yaml")
+    # Public installers do not ship either path. Compose creates an empty
+    # postgres-init bind directory, while the launcher writes the gateway
+    # TOML and overrides OPENSHELL_GATEWAY_TOML before starting Compose.
+    for unshipped in (
+        "containers/postgres-init",
+        "containers/openshell/gateway.docker.toml",
+        "openshell-gateway.toml",
+    ):
+        if (home / unshipped).exists():
+            raise AssertionError(f"synthetic install unexpectedly shipped {unshipped}")
     owner = f"{os.getuid()}:{os.getgid()}"
     if os.getuid() == 0 or os.getgid() == 0:
         raise ValueError("launcher smoke must run as a regular host user")
@@ -241,6 +251,103 @@ def drive_launcher(launcher: Path, home: Path, timeout: float) -> None:
         os.close(master)
 
 
+def verify_installed_bind_sources(home: Path) -> None:
+    """Check bind inputs after the launcher has prepared the installed home."""
+    gateway = home / "openshell-gateway.toml"
+    init_dir = home / "containers/postgres-init"
+    if not gateway.is_file() or gateway.is_symlink():
+        raise AssertionError("launcher did not render an installed gateway TOML file")
+    if not init_dir.is_dir() or init_dir.is_symlink() or any(init_dir.iterdir()):
+        raise AssertionError(
+            "installed postgres-init bind must be an empty Compose-created directory"
+        )
+
+    env = os.environ.copy()
+    for key in (
+        "DECEPTICON_ENGAGEMENT_WORKSPACE",
+        "DECEPTICON_RUNTIME_ENGAGEMENT",
+        "DECEPTICON_TRUSTED_STATE_ROOT",
+        "DECEPTICON_COMPOSE_PROJECT",
+    ):
+        env.pop(key, None)
+    env.update(
+        DECEPTICON_ENGAGEMENT_WORKSPACE=str(home / "workspace" / ENGAGEMENT),
+        DECEPTICON_HOME=str(home),
+        DECEPTICON_RUNTIME_ENGAGEMENT=ENGAGEMENT,
+        DECEPTICON_STACK_NAME=STACK_NAME,
+        DECEPTICON_TRUSTED_STATE_ROOT=str(home / "trusted"),
+        OPENSHELL_GATEWAY_TOML=str(gateway),
+    )
+    rendered = subprocess.check_output(
+        ["docker", "compose", "--profile", "cli", "config", "--format", "json"],
+        cwd=home,
+        env=env,
+        text=True,
+        timeout=30,
+    )
+    services = json.loads(rendered)["services"]
+    for service_name, service in services.items():
+        for mount in service.get("volumes", []):
+            if mount.get("type") != "bind":
+                continue
+            source = Path(mount["source"])
+            if source.is_relative_to(home) and not source.exists():
+                raise AssertionError(f"installed {service_name} bind source is missing: {source}")
+
+    def bind_source(service: str, target: str) -> Path:
+        matches = [
+            mount
+            for mount in services[service].get("volumes", [])
+            if mount.get("type") == "bind" and mount.get("target") == target
+        ]
+        if len(matches) != 1:
+            raise AssertionError(f"{service} must have one bind source for {target}")
+        source = Path(matches[0]["source"])
+        if not source.exists():
+            raise AssertionError(f"{service} bind source is missing: {source}")
+        return source
+
+    if bind_source("postgres", "/docker-entrypoint-initdb.d") != init_dir:
+        raise AssertionError("installed Postgres bind points outside the synthetic home")
+    if bind_source("openshell-gateway", "/etc/openshell/gateway.toml") != gateway:
+        raise AssertionError("expected Compose gateway bind does not use the generated TOML")
+
+    # The config above is rendered with the launcher's documented variables;
+    # only container inspection proves what the Go child actually started.
+    project = "decepticon-" + STACK_NAME
+    for service, target, expected in (
+        ("postgres", "/docker-entrypoint-initdb.d", init_dir),
+        ("openshell-gateway", "/etc/openshell/gateway.toml", gateway),
+    ):
+        ids = subprocess.check_output(
+            [
+                "docker",
+                "ps",
+                "--filter",
+                f"label=com.docker.compose.project={project}",
+                "--filter",
+                f"label=com.docker.compose.service={service}",
+                "--format",
+                "{{.ID}}",
+            ],
+            text=True,
+            timeout=15,
+        ).splitlines()
+        if len(ids) != 1:
+            raise AssertionError(f"expected one running {project} {service}, found {len(ids)}")
+        mounts = json.loads(
+            subprocess.check_output(
+                ["docker", "inspect", "--format", "{{json .Mounts}}", ids[0]],
+                text=True,
+                timeout=15,
+            )
+        )
+        actual = [mount for mount in mounts if mount["Destination"] == target]
+        if len(actual) != 1 or actual[0]["Type"] != "bind" or actual[0]["Source"] != str(expected):
+            raise AssertionError(f"running {service} has an unexpected {target} bind source")
+    print("Running launcher stack uses the generated gateway and empty Postgres init bind")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--home", required=True, type=Path)
@@ -257,6 +364,7 @@ def main() -> None:
     version = stage_home(source, home)
     tag_built_images(source, version)
     drive_launcher(args.launcher.resolve(), home, args.timeout)
+    verify_installed_bind_sources(home)
 
 
 if __name__ == "__main__":

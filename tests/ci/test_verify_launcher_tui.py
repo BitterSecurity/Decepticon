@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import json
 import os
 import stat
 import sys
@@ -37,6 +38,8 @@ def test_stage_home_keeps_installed_inputs_private(tmp_path: Path, verifier) -> 
     assert (home / ".env").stat().st_mode & 0o777 == 0o600
     assert (home / "workspace" / verifier.ENGAGEMENT).is_dir()
     assert not (home / "workspace" / verifier.ENGAGEMENT / "plan" / "roe.json").exists()
+    assert not (home / "containers/postgres-init").exists()
+    assert not (home / "openshell-gateway.toml").exists()
     assert f"DECEPTICON_STACK_NAME={verifier.STACK_NAME}" in (home / ".env").read_text()
     with pytest.raises(ValueError, match="empty"):
         verifier.stage_home(source, home)
@@ -93,3 +96,86 @@ def test_launcher_gate_requires_live_connection(
         with pytest.raises(AssertionError, match="LangGraph: connected"):
             verifier.drive_launcher(launcher, home, 3)
     assert os.path.isdir(home / "host-home")
+
+
+def test_installed_bind_check_requires_launcher_inputs(
+    tmp_path: Path, verifier, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "launcher-smoke-unit"
+    init_dir = home / "containers/postgres-init"
+    init_dir.mkdir(parents=True)
+    gateway = home / "openshell-gateway.toml"
+    gateway.write_text("[gateway]\n")
+    config = home / "config/litellm.yaml"
+    config.parent.mkdir()
+    config.write_text("model_list: []\n")
+    services = {
+        "postgres": {
+            "volumes": [
+                {
+                    "type": "bind",
+                    "source": str(init_dir),
+                    "target": "/docker-entrypoint-initdb.d",
+                }
+            ]
+        },
+        "openshell-gateway": {
+            "volumes": [
+                {
+                    "type": "bind",
+                    "source": str(gateway),
+                    "target": "/etc/openshell/gateway.toml",
+                }
+            ]
+        },
+        "litellm": {"volumes": [{"type": "bind", "source": str(config), "target": "/etc/litellm"}]},
+    }
+
+    actual_gateway = [str(gateway)]
+
+    def rendered(command, **kwargs):
+        if command[:2] == ["docker", "compose"]:
+            assert kwargs["cwd"] == home
+            assert kwargs["env"]["OPENSHELL_GATEWAY_TOML"] == str(gateway)
+            return json.dumps({"services": services})
+        if command[:2] == ["docker", "ps"]:
+            if "label=com.docker.compose.service=postgres" in command:
+                return "postgres-id\n"
+            if "label=com.docker.compose.service=openshell-gateway" in command:
+                return "gateway-id\n"
+        if command[:2] == ["docker", "inspect"]:
+            if command[-1] == "postgres-id":
+                return json.dumps(
+                    [
+                        {
+                            "Type": "bind",
+                            "Source": str(init_dir),
+                            "Destination": "/docker-entrypoint-initdb.d",
+                        }
+                    ]
+                )
+            if command[-1] == "gateway-id":
+                return json.dumps(
+                    [
+                        {
+                            "Type": "bind",
+                            "Source": actual_gateway[0],
+                            "Destination": "/etc/openshell/gateway.toml",
+                        }
+                    ]
+                )
+        raise AssertionError(f"unexpected Docker command: {command}")
+
+    monkeypatch.setattr(verifier.subprocess, "check_output", rendered)
+    verifier.verify_installed_bind_sources(home)
+    actual_gateway[0] = "/tmp/unrelated-gateway.toml"
+    with pytest.raises(AssertionError, match="running openshell-gateway has an unexpected"):
+        verifier.verify_installed_bind_sources(home)
+    actual_gateway[0] = str(gateway)
+    config.unlink()
+    with pytest.raises(AssertionError, match="litellm bind source is missing"):
+        verifier.verify_installed_bind_sources(home)
+    config.write_text("model_list: []\n")
+    (init_dir / "unexpected.sh").touch()
+    with pytest.raises(AssertionError, match="empty Compose-created"):
+        verifier.verify_installed_bind_sources(home)
