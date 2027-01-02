@@ -2,6 +2,7 @@
 set -euo pipefail
 : "${GITHUB_REF_NAME:?}" "${GITHUB_REPOSITORY:?}"
 [[ $GITHUB_REF_NAME =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*)?$ ]] || exit 1
+python3 scripts/maintenance/graph_pin_gate.py
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$work/config"

@@ -76,6 +76,12 @@ ownership or unavailable history must be explicitly unsupported, not counted
 as recovered. For credential changes, verify least privilege, revocation,
 failed persistence and restart without logging sensitive data. Explicit
 provider refusals must stop processing without retries or fallback.
+Candidate qualification compares the saved Work graph pin with the latest
+final release. A changed pin blocks another release in the same major line:
+the current resolver accepts only its exact revision. A migration or compatible
+resolver needs its own reviewed implementation and historical saved-run tests
+before this gate can be changed. A new major still requires explicit migration
+and rollback qualification under this section.
 
 The release owner records the candidate version, full SHA, included PRs, version
 rationale, upgrade notes and evidence. An authorization to merge is not itself an
