@@ -5,9 +5,9 @@ Needs a Linux Docker engine, a running OpenShell gateway with the Docker driver
 that the `openshell` CLI is registered with, `openssl`, and the name
 `probe-target.test` resolving to 172.31.250.10 on the host's first nameserver:
 
-    python tests/ci/verify_openshell_probe_boundary.py --report report.json
+    uv run python tests/ci/verify_openshell_probe_boundary.py --report report.json
 
-It creates a fixture network, two inert echo servers and four sandboxes, and
+It creates a fixture network, two inert echo servers and five sandboxes, and
 removes them on exit. No external target, credential or model is involved.
 
 The report separates `checks`, which the design needs and which fail the run,
@@ -34,6 +34,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from decepticon.middleware.policy_compiler import compile_openshell_policy
+from decepticon_core.types.roe import MachineEnforcement
+
 IMAGE = "docker.io/library/python:3.12-slim-bookworm"
 PYTHON = "/usr/local/bin/python3.12"
 SUBNET = "172.31.250.0/24"
@@ -43,6 +46,8 @@ TARGET_HOST = "probe-target.test"
 HTTP_PORT = 8080
 HTTPS_PORT = 8443
 PRIVATE_RANGES = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
+# Several ranges, an address inside one of them, and the target. Not OUTSIDE_IP.
+RANGE_SCOPE = ["10.0.0.0/8", "10.1.2.3", "192.168.0.0/16", TARGET_IP]
 
 # Returns a fixed head with unusual header casing, and the request bytes it read.
 SERVER = r"""
@@ -174,6 +179,14 @@ def run(*args: str, timeout: int = 180, check: bool = True) -> subprocess.Comple
 
 def container_ids() -> set[str]:
     return set(run("docker", "ps", "-q", "--no-trunc").stdout.split())
+
+
+def compiled_endpoints(in_scope: list[str]) -> list[dict[str, Any]]:
+    """The endpoints that the RoE compiler emits for a scope."""
+    compiled = compile_openshell_policy(MachineEnforcement.from_dict({"in_scope": in_scope}))
+    if compiled.errors:
+        raise FixtureError(f"the RoE did not compile: {compiled.errors}")
+    return compiled.policy["network_policies"]["roe_in_scope"]["endpoints"]
 
 
 def policy(endpoints: list[dict[str, Any]], binary: str) -> str:
@@ -401,6 +414,7 @@ def measure(cli: str, directory: Path, report: Report) -> None:
         "skip": policy([passthrough(host=TARGET_HOST), passthrough(allowed_ips=[f"{TARGET_IP}/32"])], PYTHON),
         "probe": policy(wide, PYTHON),
         "agent": policy(wide, "**"),
+        "ranges": policy(compiled_endpoints(RANGE_SCOPE), "**"),
     }  # fmt: skip
     sandboxes: dict[str, Sandbox] = {}
     with targets(directory) as fixture:
@@ -433,6 +447,15 @@ def record(sandboxes: dict[str, Sandbox], fixture: Targets, report: Report) -> N
     report.checks["passthrough reaches the target's own certificate"] = all(
         case["target_certificate"] is not False for case in proposed.values()
     )
+
+    ranges = sandboxes["ranges"]
+    inside = ranges.send(TARGET_IP, HTTP_PORT, request_bytes("/plain", TARGET_IP))
+    beyond = ranges.send(OUTSIDE_IP, HTTP_PORT, request_bytes("/outside", OUTSIDE_IP))
+    report.observations["several_ranges"] = {"inside": inside.status_line, "beyond": beyond.error}
+    report.checks["a compiled scope with several ranges reaches its targets"] = (
+        inside.request_at_target is not None
+    )
+    report.checks["and nothing outside them"] = beyond.response == b""
 
     refused = {}
     for port in (HTTP_PORT, HTTPS_PORT):

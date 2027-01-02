@@ -52,6 +52,15 @@ The agent can read each of these as a negative result from the target.
 [#2452](https://github.com/BitterSecurity/Decepticon/issues/2452) tracks this.
 ADR-0025 does not change the engagement policy.
 
+## Scopes with several IP ranges
+
+Before #2456, the RoE compiler emitted one endpoint per range. The gateway
+refused that policy because the endpoints list different `allowed_ips`
+([run 53231756471](https://github.com/BitterSecurity/Decepticon/actions/runs/53231756471)).
+The compiler now puts every address and range in one endpoint. The fixture
+compiles a scope with two ranges, an address inside one of them and the target.
+It checks that the target answers and that the second server is not reached.
+
 ## Not covered
 
 These results hold for the setup above only. The out-of-scope check covers

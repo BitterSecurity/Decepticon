@@ -166,9 +166,9 @@ def _in_scope_sections(
     rules: MachineEnforcement,
     errors: list[str],
 ) -> tuple[list[dict], list[dict]]:
-    """Render in-scope rules into (host endpoints, hostless CIDR endpoints)."""
+    """Render in-scope rules into (host endpoints, at most one hostless endpoint)."""
     host_endpoints: list[dict] = []
-    cidr_endpoints: list[dict] = []
+    ranges: set[str] = set()
     ports = list(roe_ports())
     for rule in rules.in_scope:
         ports.extend(_rule_ports(rule))
@@ -202,23 +202,24 @@ def _in_scope_sections(
                 }
             )
         elif kind in ("cidr", "ip"):
-            # Hostless allowlist rides the forward proxy; protocol: tcp
-            # requires a DNS hostname and cannot represent IP scopes. The
-            # endpoint still declares enforce/full metadata: hostless rules
-            # overlap the rest endpoints' ports (they match any domain),
-            # and the gateway validator rejects ambiguous overlaps with
-            # conflicting enforcement metadata.
-            cidr_endpoints.append(
-                {
-                    "ports": ports,
-                    "allowed_ips": [pattern],
-                    "enforcement": "enforce",
-                    "access": "full",
-                }
-            )
+            ranges.add(pattern)
         else:  # pragma: no cover - resolved_kind is closed over these values
             errors.append(f"in_scope {pattern!r}: unknown rule kind {kind!r}")
-    return host_endpoints, cidr_endpoints
+    if not ranges:
+        return host_endpoints, []
+    # Hostless allowlist rides the forward proxy; protocol: tcp requires a DNS
+    # hostname and cannot represent IP scopes. The endpoint still declares
+    # enforce/full metadata: hostless rules overlap the rest endpoints' ports
+    # (they match any domain), and the gateway validator rejects ambiguous
+    # overlaps with conflicting enforcement metadata. It also refuses hostless
+    # endpoints that differ in allowed_ips, so one carries every range (#2456).
+    hostless = {
+        "ports": ports,
+        "allowed_ips": sorted(ranges),
+        "enforcement": "enforce",
+        "access": "full",
+    }
+    return host_endpoints, [hostless]
 
 
 def _rule_identity(rule: ScopeRule, *, deny: bool = False) -> tuple[str, str] | None:
