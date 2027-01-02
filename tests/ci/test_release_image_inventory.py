@@ -25,11 +25,13 @@ class ReleaseImageInventoryTests(TestCase):
         light = [row["image"] for row in jobs["docker"]["strategy"]["matrix"]["include"]]
         heavy_rows = jobs["docker-heavy"]["strategy"]["matrix"]["include"]
         heavy = {row["image"] for row in heavy_rows}
-        merged = set(jobs["docker-heavy-merge"]["strategy"]["matrix"]["image"])
+        merge_images = jobs["docker-heavy-merge"]["strategy"]["matrix"]["image"]
+        merged = set(merge_images)
         self.assertEqual(len(light), len(set(light)), "duplicate light build image")
         self.assertEqual(
             len(heavy_rows), len({(row["image"], row["platform"]) for row in heavy_rows})
         )
+        self.assertEqual(len(merge_images), len(merged), "duplicate heavy manifest merge")
         self.assertSetEqual(set(light) & heavy, set(), "image built in both matrices")
         self.assertSetEqual(heavy, merged, "heavy build missing manifest merge")
         built = set(light) | heavy
