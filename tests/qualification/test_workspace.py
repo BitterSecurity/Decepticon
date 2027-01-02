@@ -174,6 +174,31 @@ class WorkspaceLayout(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "membership mismatch"):
             check_layout(root, manifests, locks)
 
+    def test_backup_binaries_belong_to_root_workspace(self):
+        root = Path(__file__).resolve().parents[2]
+        metadata = json.loads(
+            subprocess.check_output(
+                [
+                    "cargo",
+                    "metadata",
+                    "--offline",
+                    "--locked",
+                    "--no-deps",
+                    "--format-version",
+                    "1",
+                ],
+                cwd=root,
+            )
+        )
+        binaries = {
+            target["name"]
+            for package in metadata["packages"]
+            if Path(package["manifest_path"]) == root / "crates/backup/Cargo.toml"
+            for target in package["targets"]
+            if "bin" in target["kind"]
+        }
+        self.assertLessEqual({"workspace_backup", "quantum_checkpoint_backup"}, binaries)
+
     def test_repository(self):
         root = Path(__file__).resolve().parents[2]
         check_layout(root, *inventory(root))

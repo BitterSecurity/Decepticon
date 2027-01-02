@@ -1,5 +1,5 @@
 //! Read committed source objects without replacement or lazy network fetches.
-use crate::object_id;
+mod object_id;
 use std::{
     io::{self, Write},
     process::{Command, Stdio},
