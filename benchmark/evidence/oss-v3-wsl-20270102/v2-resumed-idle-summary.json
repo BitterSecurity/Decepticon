@@ -1,0 +1,115 @@
+{
+  "samples": 15,
+  "start_unix": 1798863730.359826,
+  "end_unix": 1798863792.3758082,
+  "containers": {
+    "decepticon-publicqa2-cli-run-c40af0ff7164": {
+      "cpu_percent_one_core": {
+        "median": 0.02,
+        "min": 0.01,
+        "max": 2.42
+      },
+      "memory_mib": {
+        "median": 90.8,
+        "min": 90.05,
+        "max": 91.96
+      }
+    },
+    "decepticon-publicqa2-cli": {
+      "cpu_percent_one_core": {
+        "median": 0.03,
+        "min": 0.01,
+        "max": 2.75
+      },
+      "memory_mib": {
+        "median": 91.23,
+        "min": 90.23,
+        "max": 140.8
+      }
+    },
+    "decepticon-publicqa2-skillogy": {
+      "cpu_percent_one_core": {
+        "median": 0.27,
+        "min": 0.14,
+        "max": 26.59
+      },
+      "memory_mib": {
+        "median": 76.39,
+        "min": 75.48,
+        "max": 77.22
+      }
+    },
+    "decepticon-publicqa2-langgraph": {
+      "cpu_percent_one_core": {
+        "median": 42.94,
+        "min": 26.55,
+        "max": 93.08
+      },
+      "memory_mib": {
+        "median": 508.6,
+        "min": 507.4,
+        "max": 509.5
+      }
+    },
+    "decepticon-publicqa2-litellm": {
+      "cpu_percent_one_core": {
+        "median": 0.36,
+        "min": 0.2,
+        "max": 89.98
+      },
+      "memory_mib": {
+        "median": 1075.2,
+        "min": 1074.176,
+        "max": 1076.224
+      }
+    },
+    "decepticon-publicqa2-sandbox": {
+      "cpu_percent_one_core": {
+        "median": 0.32,
+        "min": 0.17,
+        "max": 0.51
+      },
+      "memory_mib": {
+        "median": 94.45,
+        "min": 94.27,
+        "max": 96.07
+      }
+    },
+    "decepticon-publicqa2-postgres": {
+      "cpu_percent_one_core": {
+        "median": 0.01,
+        "min": 0.0,
+        "max": 7.05
+      },
+      "memory_mib": {
+        "median": 31.47,
+        "min": 30.2,
+        "max": 32.38
+      }
+    },
+    "decepticon-publicqa2-neo4j": {
+      "cpu_percent_one_core": {
+        "median": 2.75,
+        "min": 1.0,
+        "max": 28.23
+      },
+      "memory_mib": {
+        "median": 655.0,
+        "min": 654.1,
+        "max": 655.5
+      }
+    },
+    "TOTAL": {
+      "cpu_percent_one_core": {
+        "median": 52.05,
+        "min": 28.1,
+        "max": 152.0
+      },
+      "memory_mib": {
+        "median": 2624.5640000000003,
+        "min": 2620.12,
+        "max": 2673.786
+      }
+    }
+  }
+}

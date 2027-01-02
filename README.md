@@ -93,17 +93,19 @@ decepticon
 
 `decepticon onboard` sets up your model and API key. See the [setup guide](docs/setup-guide.md) for manual installation. [Latest release](https://github.com/BitterSecurity/Decepticon/releases/latest) · [CLI reference](docs/cli-reference.md)
 
-### v3.0.0 image sizes versus v2.2.2
+### v3.0.0 measured improvements
 
-The published v3.0.0 agent moves from Python/LangGraph to Rust/Quantum Agent. On `linux/amd64`, the pulled release images have these Docker uncompressed sizes (`docker image inspect .Size`):
+Public `linux/amd64` releases, comparing the Python/LangGraph agent with Rust/Quantum Agent.
 
-| Image | v2.2.2 | v3.0.0 | Change |
+| Metric | v2.2.2 | v3.0.0 | Reduction |
 | --- | ---: | ---: | ---: |
-| Agent (`langgraph` → `quantum-agent`) | 433.5 MB | 201.7 MB | 53.5% smaller |
-| CLI | 589.4 MB | 444.7 MB | 24.6% smaller |
-| LiteLLM gateway | 1,222.8 MB | 1,386.1 MB | 13.4% larger |
+| Agent image download size | 148.90 MB | 72.03 MB | **51.6%** |
+| CLI image download size | 199.16 MB | 147.10 MB | **26.1%** |
+| Agent idle memory after conversation resume | 508.6 MiB | 59.6 MiB | **88.3%** |
+| Agent memory during questions, median sampled peak | 561.1 MiB | 66.7 MiB | **88.1%** |
+| Agent CPU time per completed question | 1.922 CPU-s | 0.320 CPU-s | **83.4%** |
 
-These are image layer totals, not installed disk consumption. CPU, memory, and answer time have not yet been measured for both running stacks. See the [measurements and public-install QA limits](benchmark/oss-v3-resource-comparison.md).
+Download sizes are compressed OCI layer totals. Idle memory uses 15 samples after restoring the same conversation. Active results use ten identical arithmetic questions per version and the same served model on the same WSL host. Values are medians of per-question measurements. These sequential, single-session observations include background agent work and provider waits; they do not isolate Rust or measure recon performance. [Full measurements and method](benchmark/oss-v3-resource-comparison.md).
 
 <p align="center">
 <a href="docs/models.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-models-compact.webp"><img align="top" src="assets/readme/decepticon-models.webp" width="100%" alt="Works with Anthropic, OpenAI, Google Gemini, DeepSeek, xAI, Mistral, MiniMax, OpenRouter, Nvidia NIM and Ollama"></picture></a>

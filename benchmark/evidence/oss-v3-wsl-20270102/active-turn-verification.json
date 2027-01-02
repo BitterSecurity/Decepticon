@@ -1,0 +1,24 @@
+{
+  "versions": {
+    "v2": {
+      "correct_completed_turns": 10,
+      "persisted_messages": 20,
+      "model_tool_calls": 0,
+      "served_model": [
+        "auth/gpt-6-astra"
+      ],
+      "sample_count": 198
+    },
+    "v3": {
+      "correct_completed_turns": 10,
+      "persisted_messages": 20,
+      "model_tool_calls": 0,
+      "served_model": [
+        "auth/gpt-6-astra"
+      ],
+      "sample_count": 151
+    }
+  },
+  "scope": "Ten arithmetic turns per version; one sequential session each; agent container only",
+  "passed": true
+}

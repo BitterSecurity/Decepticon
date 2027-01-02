@@ -1,0 +1,7 @@
+{
+  "messages_before": 12,
+  "messages_after": 12,
+  "identical_message_ids": true,
+  "expected_marker": "QA-PERSIST-2",
+  "recalled_marker": "QA-PERSIST-2"
+}

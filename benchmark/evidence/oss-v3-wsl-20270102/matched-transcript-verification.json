@@ -1,0 +1,6 @@
+{
+  "message_count_each": 12,
+  "roles_and_contents_equal_after_version_marker_normalization": true,
+  "normalization": "QA-PERSIST-2 and QA-PERSIST-3 -> QA-PERSIST-VERSION",
+  "turns": 6
+}

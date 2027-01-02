@@ -1,0 +1,10 @@
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 52022
+;; flags: qr rd ra; QUERY: 1, ANSWER: 2, AUTHORITY: 0, ADDITIONAL: 1
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 4096
+;; ANSWER SECTION:
+decepticon.red.		223	IN	AAAA	2606:4700:3030::ac43:ca4f
+decepticon.red.		223	IN	AAAA	2606:4700:3033::6815:4cf1
+

@@ -1,0 +1,7 @@
+{
+  "time_unix": 1798862505.8661423,
+  "uptime": " 13:01:45 up 1 day,  2:43,  2 users,  load average: 6.06, 3.39, 4.19\n",
+  "memory": "               total        used        free      shared  buff/cache   available\nMem:     12541276160  3748093952   519008256    15503360  9093050368  8793182208\nSwap:     8589934592      688128  8589246464\n",
+  "disk": "Filesystem         1B-blocks         Used    Available Use% Mounted on\n/dev/sdd       1081101176832 214013181952 812095639552  21% /\nC:\\             490344542208 473156886528  17187655680  97% /mnt/c\n",
+  "docker": "\"overlayfs\" [[\"driver-type\",\"io.containerd.snapshotter.v1\"]] 18 12541276160\n"
+}
