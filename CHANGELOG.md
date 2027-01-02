@@ -17,6 +17,8 @@ merged entries into a dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review: docs\(changelog\): sync workspace backup refactor ([PR #2489](https://github.com/BitterSecurity/Decepticon/pull/2489)).
+- refactor\(backup\): isolate V1 workspace manifest encoding and verification ([PR #2488](https://github.com/BitterSecurity/Decepticon/pull/2488)).
 - Changelog sync review: docs\(changelog\): sync client metadata refactor ([PR #2486](https://github.com/BitterSecurity/Decepticon/pull/2486)).
 - refactor\(privacy\): separate client metadata from settings I/O ([PR #2485](https://github.com/BitterSecurity/Decepticon/pull/2485)).
 - Changelog sync review: docs\(changelog\): sync checkpoint and resource comparison entries ([PR #2483](https://github.com/BitterSecurity/Decepticon/pull/2483)).
