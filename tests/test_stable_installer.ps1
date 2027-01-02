@@ -72,6 +72,9 @@ try {
         }
     }
     Write-Host 'PASS: PowerShell installer selects reviewed stable versions and fails closed'
+    # A rejected child scenario is expected; do not leave its exit code in the
+    # calling PowerShell process (the CI step invokes this script inline).
+    $global:LASTEXITCODE = 0
 } finally {
     Remove-Item -LiteralPath $child -Force -ErrorAction SilentlyContinue
 }
