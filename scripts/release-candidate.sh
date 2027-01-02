@@ -95,7 +95,8 @@ record_live_assets() {
   : > "$work/image-digests.txt"
   for name in "${images[@]}"; do
     ref=$registry/$name:$version
-    digest=$(docker buildx imagetools inspect "$ref" --format '{{.Manifest.Digest}}')
+    digest=$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' |
+      jq -er '.digest | strings | select(test("^sha256:[0-9a-f]{64}$"))')
     [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || fail "Missing registry digest: $ref"
     printf '%s@%s\n' "$ref" "$digest" >> "$work/image-digests.txt"
     printf 'image %s %s\n' "$digest" "$name"

@@ -67,7 +67,9 @@ if name == 'gh':
         raise SystemExit(f'unexpected gh call: {args}')
 elif name == 'docker':
     if args[:3] == ['buildx', 'imagetools', 'inspect']:
-        print('sha256:' + 'a' * 64)
+        if args[-1] != '{{json .Manifest}}':
+            sys.exit(3)
+        print(json.dumps({'digest': 'sha256:' + 'a' * 64}))
     elif args[:3] == ['buildx', 'imagetools', 'create']:
         failure = root / 'fail_create_once'
         if failure.exists():
