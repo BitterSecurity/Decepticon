@@ -12,7 +12,7 @@ type Row<'a> = io::Result<(&'a [u8], Vec<u8>)>;
 fn write_transaction<'a>(
     out: &mut impl Write,
     rows: impl Iterator<Item = Row<'a>>,
-    operation: Operation,
+    operation: &Operation,
 ) -> io::Result<()> {
     writeln!(out, "BEGIN; SET LOCAL search_path = pg_catalog;
         CREATE TEMP TABLE source_documents (path text PRIMARY KEY, body text NOT NULL) ON COMMIT DROP;
@@ -22,8 +22,10 @@ fn write_transaction<'a>(
         copy::row(out, path, &body)?;
     }
     writeln!(out, "\\.")?;
-    if matches!(operation, Operation::Store) {
-        out.write_all(include_bytes!("postgres/store.sql"))?;
+    match operation {
+        Operation::Store => out.write_all(include_bytes!("postgres/store.sql"))?,
+        Operation::RecordCopy(_) => out.write_all(include_bytes!("postgres/record_copy.sql"))?,
+        Operation::Verify | Operation::VerifyCopy(_) => {}
     }
     out.write_all(include_bytes!("postgres/compare.sql"))?;
     out.flush()
@@ -31,7 +33,7 @@ fn write_transaction<'a>(
 
 pub(super) fn run<'a>(
     revision: &str,
-    operation: Operation,
+    operation: &Operation,
     source_id: Option<&SourceId>,
     rows: impl ExactSizeIterator<Item = Row<'a>>,
 ) -> io::Result<()> {
@@ -39,6 +41,9 @@ pub(super) fn run<'a>(
     let mut command = Command::new("psql");
     if let Some(id) = source_id {
         command.args(["-v", &format!("source_id={}", id.as_str())]);
+    }
+    if let Some(copy) = operation.copy_id() {
+        command.args(["-v", &format!("copy_id={}", copy.as_str())]);
     }
     let mut child = command
         .args([
@@ -70,6 +75,7 @@ pub(super) fn run<'a>(
         revision,
         count,
         source_id.map(SourceId::as_str),
+        operation.copy_id().map(SourceId::as_str),
     )
 }
 
@@ -81,8 +87,8 @@ mod tests {
     fn verify_compares_without_sending_the_store_statement() {
         let mut verify = Vec::new();
         let mut store = Vec::new();
-        write_transaction(&mut verify, std::iter::empty(), Operation::Verify).unwrap();
-        write_transaction(&mut store, std::iter::empty(), Operation::Store).unwrap();
+        write_transaction(&mut verify, std::iter::empty(), &Operation::Verify).unwrap();
+        write_transaction(&mut store, std::iter::empty(), &Operation::Store).unwrap();
         let compare = include_bytes!("postgres/compare.sql");
         let prefix = verify.strip_suffix(compare.as_slice()).unwrap();
         assert_eq!(

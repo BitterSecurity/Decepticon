@@ -9,11 +9,22 @@ use std::io;
 pub(super) enum Operation {
     Store,
     Verify,
+    RecordCopy(SourceId),
+    VerifyCopy(SourceId),
 }
 
-/// Both operations compare every original before returning a verified count.
+impl Operation {
+    pub(super) fn copy_id(&self) -> Option<&SourceId> {
+        match self {
+            Self::RecordCopy(id) | Self::VerifyCopy(id) => Some(id),
+            Self::Store | Self::Verify => None,
+        }
+    }
+}
+
+/// All operations compare every original before returning a verified count.
 pub(super) fn run(
-    operation: Operation,
+    operation: &Operation,
     source_id: Option<&SourceId>,
 ) -> io::Result<(String, usize)> {
     let revision = git::revision()?;
