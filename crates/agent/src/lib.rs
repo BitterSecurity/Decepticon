@@ -18,6 +18,8 @@ pub mod evidence_chain;
 pub mod execution_graph;
 pub mod filesystem;
 pub mod hitl;
+// Retain published Rust module paths while grouping tool-output safeguards.
+#[path = "tool_output/injection_detector.rs"]
 pub mod injection_detector;
 pub mod kg_context;
 pub(crate) mod llm_timeout;
@@ -38,6 +40,7 @@ pub mod opplan;
 pub mod opscontrol;
 pub mod orchestration;
 pub mod planning;
+#[path = "tool_output/prompt_injection_shield.rs"]
 pub mod prompt_injection_shield;
 pub(crate) mod proxy_key;
 pub(crate) mod python_tool;
@@ -62,6 +65,7 @@ pub mod step_budget;
 pub mod subagent_transcript;
 pub mod time_window;
 pub(crate) mod tool_call_ids;
+#[path = "tool_output/untrusted_output.rs"]
 pub mod untrusted_output;
 pub mod verification;
 pub mod web;

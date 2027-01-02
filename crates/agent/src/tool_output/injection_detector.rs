@@ -22,7 +22,7 @@ fn patterns() -> &'static [Pattern] {
     static PATTERNS: OnceLock<Vec<Pattern>> = OnceLock::new();
     PATTERNS.get_or_init(|| {
         let specs: Vec<PatternSpec> =
-            serde_json::from_str(include_str!("../injection_patterns.json"))
+            serde_json::from_str(include_str!("../../injection_patterns.json"))
                 .expect("recorded injection patterns are valid JSON");
         specs
             .into_iter()
@@ -143,7 +143,7 @@ mod tests {
     #[test]
     fn recorded_python_cases_match_rust_detector() {
         let cases: Vec<Value> =
-            serde_json::from_str(include_str!("../injection_cases.json")).unwrap();
+            serde_json::from_str(include_str!("../../injection_cases.json")).unwrap();
         for case in cases {
             let input = case["input"].as_str().unwrap();
             let result = detect_injection(input);

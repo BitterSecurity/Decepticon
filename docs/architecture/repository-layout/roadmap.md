@@ -23,6 +23,10 @@ crates/
         inventory.rs             authenticated LiteLLM route inventory
         route.rs                 configured model route validation
         provenance.rs            selected role chain recording
+      tool_output/               tool-output detector and quarantine source
+        injection_detector.rs    recorded pattern matching and token neutralization
+        prompt_injection_shield.rs secondary quarantine middleware
+        untrusted_output.rs      primary quarantine middleware and audit record
   backup/src/bin/
     workspace_backup/
       main.rs                    command coordination and publication
