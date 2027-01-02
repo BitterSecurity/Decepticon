@@ -114,6 +114,10 @@ mkdir "$tmp/substitute"
 cat > "$tmp/substitute/git" <<'STUB'
 #!/bin/sh
 case "$FAULT:$1" in
+    truncated:rev-parse|empty_tree:hash-object)
+        record=$("$REAL_GIT" "$@") || exit 1
+        printf '%s' "$record" ;;
+    private:rev-parse) printf 'private-marker\377' ;;
     reference:ls-tree)
         full=$("$REAL_GIT" rev-parse HEAD:SKILL.md) || exit 1
         empty=$("$REAL_GIT" rev-parse HEAD:empty/SKILL.md) || exit 1
@@ -127,13 +131,13 @@ STUB
 chmod +x "$tmp/substitute/git"
 reject_substitution() {
     local fault
-    for fault in reference body short; do
+    for fault in truncated empty_tree private reference body short; do
         if FAULT="$fault" PATH="$tmp/substitute:$PATH" archive "$@" >"$tmp/failure" 2>&1; then
             echo "Accepted source substitution: $fault" >&2
             exit 1
         fi
-        grep -Eq 'source (inventory|blob) mismatch' "$tmp/failure"
-        if grep -Eq 'fake|^Verified ' "$tmp/failure"; then exit 1; fi
+        grep -Eq 'source (inventory|blob) mismatch|invalid object id' "$tmp/failure"
+        if grep -Eq 'fake|private-marker|^Verified ' "$tmp/failure"; then exit 1; fi
     done
 }
 reject_substitution writer store
