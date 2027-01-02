@@ -151,9 +151,17 @@ function checkStateIdentity(threadId: string, state: ThreadState): void {
       messages.some(message => !message || typeof message !== "object" || Array.isArray(message)))) {
     throw new SessionScopeError(threadId, "Invalid saved messages.");
   }
-  // Empty and older states may omit the references entirely.
-  for (const ref of [state.checkpoint, state.parent_checkpoint]) {
-    if (ref != null && ref.thread_id !== threadId) {
+  // QuantumAgent also returns the IDs outside the SDK's checkpoint objects.
+  // Older servers may omit either copy, but conflicting revisions are unsafe.
+  const ids = state as ThreadState & { checkpoint_id?: unknown; parent_checkpoint_id?: unknown };
+  for (const [ref, id] of [
+    [state.checkpoint, ids.checkpoint_id],
+    [state.parent_checkpoint, ids.parent_checkpoint_id],
+  ] as const) {
+    const nested = ref?.checkpoint_id;
+    if ((ref != null && ref.thread_id !== threadId) ||
+        [id, nested].some(value => value != null && (typeof value !== "string" || !value.trim())) ||
+        (id != null && nested != null && id !== nested)) {
       throw new SessionScopeError(threadId, "Session identity mismatch.");
     }
   }
