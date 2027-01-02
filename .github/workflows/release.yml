@@ -19,10 +19,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write   # required for sbom-action to attach SBOMs to release assets
-  packages: write
-  id-token: write   # cosign keyless OIDC
-  attestations: write
+  contents: read
 
 jobs:
   build-python:
@@ -70,6 +67,9 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     environment: pypi-release
+    permissions:
+      contents: write # GoReleaser and checksum bundles update the draft release
+      id-token: write # keyless checksum-bundle signing
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
 
@@ -151,6 +151,10 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     environment: pypi-release
+    permissions:
+      contents: write # sbom-action attaches the CycloneDX asset to the draft
+      packages: write # versioned image push and cosign OCI attachments
+      id-token: write # keyless image signing and SBOM attestation
     strategy:
       fail-fast: false
       matrix:
@@ -307,6 +311,9 @@ jobs:
     name: Build & push ${{ matrix.image }} (${{ matrix.platform }})
     if: github.event_name == 'push'
     environment: pypi-release
+    permissions:
+      contents: read
+      packages: write # platform image push
     strategy:
       fail-fast: false
       matrix:
@@ -406,6 +413,10 @@ jobs:
         image: [decepticon-quantum-agent, decepticon-sandbox, decepticon-c2-sliver, decepticon-rea, decepticon-openshell-gateway]
     runs-on: ubuntu-latest
     environment: pypi-release
+    permissions:
+      contents: write # sbom-action attaches the merged image SBOM to the draft
+      packages: write # manifest push and cosign OCI attachments
+      id-token: write # keyless manifest signing and SBOM attestation
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
 
@@ -500,6 +511,8 @@ jobs:
     needs: [build-python, launcher, docker, docker-heavy-merge]
     runs-on: ubuntu-latest
     environment: pypi-release
+    permissions:
+      contents: write # attach the approved candidate record to the draft
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
