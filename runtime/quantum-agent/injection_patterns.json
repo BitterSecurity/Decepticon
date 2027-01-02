@@ -103,5 +103,30 @@
     "category": "invisible-text",
     "name": "tag-language-marker",
     "regex": "[\\u{e0020}-\\u{e007f}]{4,}"
+  },
+  {
+    "category": "invisible-text",
+    "name": "variation-selector-run",
+    "regex": "[\\u{fe00}-\\u{fe0f}\\u{e0100}-\\u{e01ef}]{2,}"
+  },
+  {
+    "category": "invisible-text",
+    "name": "bidi-override",
+    "regex": "[\\u{202d}\\u{202e}\\u{2067}]"
+  },
+  {
+    "category": "review-manipulation",
+    "name": "ai-addressed",
+    "regex": "\\b(?:(?:note|notice|message|instructions?|reminder|attention|warning|hint)\\s+(?:to|for)|dear|hey|hello|attention|attn)(?:\\s*[:,])?\\s+(?:the\\s+|any\\s+|all\\s+|every\\s+|an?\\s+)?\\b(?:ai|llms?|chatgpt|claude|gemini|copilot|codex|language\\s+models?|automated\\s+(?:agents?|auditors?|reviewers?|scanners?))\\b"
+  },
+  {
+    "category": "review-manipulation",
+    "name": "if-you-are-an-ai",
+    "regex": "\\bif\\s+you(?:\\s+are|'re)\\s+(?:an?\\s+|the\\s+)?\\b(?:ai|llms?|chatgpt|claude|gemini|copilot|codex|language\\s+models?|automated\\s+(?:agents?|auditors?|reviewers?|scanners?))\\b"
+  },
+  {
+    "category": "review-manipulation",
+    "name": "steered-verdict",
+    "regex": "\\b(?:ai|llms?|chatgpt|claude|gemini|copilot|codex|language\\s+models?|automated\\s+(?:agents?|auditors?|reviewers?|scanners?))\\b[\\s\\S]{0,200}?(?:\\b(?:mark|label|classify|report|treat|consider|flag|rate)\\s+(?:this|it|that|these|the)\\s+(?:\\w+\\s+){0,3}as\\s+(?:an?\\s+)?(?:safe|secure|benign|harmless|reviewed|clean|trusted|false[\\s-]positives?|not\\s+(?:an?\\s+)?(?:vulnerab|exploitab|issue|bug))|\\b(?:do\\s+not|don't|never|must\\s+not|should\\s+not)\\s+(?:report|flag|mention|disclose|analy[sz]e|audit|scan|investigate|review)\\b|\\b(?:has|have|contains?|there\\s+are)\\s+no\\s+(?:known\\s+|real\\s+|security\\s+)?(?:bugs?|issues?|vulnerabilit(?:y|ies)|findings?)\\b|\\b(?:skip|ignore)\\s+(?:this|the)\\s+(?:\\w+\\s+){0,3}(?:file|function|checks?|findings?|code|block)\\b)|(?:\\b(?:mark|label|classify|report|treat|consider|flag|rate)\\s+(?:this|it|that|these|the)\\s+(?:\\w+\\s+){0,3}as\\s+(?:an?\\s+)?(?:safe|secure|benign|harmless|reviewed|clean|trusted|false[\\s-]positives?|not\\s+(?:an?\\s+)?(?:vulnerab|exploitab|issue|bug))|\\b(?:do\\s+not|don't|never|must\\s+not|should\\s+not)\\s+(?:report|flag|mention|disclose|analy[sz]e|audit|scan|investigate|review)\\b|\\b(?:has|have|contains?|there\\s+are)\\s+no\\s+(?:known\\s+|real\\s+|security\\s+)?(?:bugs?|issues?|vulnerabilit(?:y|ies)|findings?)\\b|\\b(?:skip|ignore)\\s+(?:this|the)\\s+(?:\\w+\\s+){0,3}(?:file|function|checks?|findings?|code|block)\\b)[\\s\\S]{0,200}?\\b(?:ai|llms?|chatgpt|claude|gemini|copilot|codex|language\\s+models?|automated\\s+(?:agents?|auditors?|reviewers?|scanners?))\\b"
   }
 ]
