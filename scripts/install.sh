@@ -338,6 +338,25 @@ resolve_version() {
     RAW_BASE="https://raw.githubusercontent.com/$REPO/v$DECEPTICON_VERSION"
 }
 
+# v3.0.0 has no qualified in-place migration from a v2 home. Check before
+# writing configuration, the launcher or the version marker.
+guard_existing_home() {
+    local install_dir="$1" marker="$1/.version" existing=""
+    version_at_least "$DECEPTICON_VERSION" "3.0.0" || return 0
+    if [[ -f "$marker" ]]; then
+        IFS= read -r existing < "$marker" || true
+        if version_at_least "${existing#v}" "3.0.0"; then
+            return 0
+        fi
+    elif [[ ! -e "$install_dir/.env" && ! -e "$install_dir/docker-compose.yml" ]]; then
+        return 0
+    fi
+    error "v${DECEPTICON_VERSION} cannot be installed over an existing v2 or unknown Decepticon home."
+    error "Keep $install_dir and its Compose volumes; choose a separate DECEPTICON_HOME and DECEPTICON_STACK_NAME."
+    error "See https://github.com/$REPO/blob/v3.0.0/docs/migration/v2-to-v3.md"
+    return 1
+}
+
 # ── Download files ────────────────────────────────────────────────
 download_files() {
     local install_dir="$1"
@@ -696,6 +715,7 @@ main() {
 
     # Version
     resolve_version
+    guard_existing_home "$install_dir"
 
     mkdir -p "$install_dir"
 
