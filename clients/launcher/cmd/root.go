@@ -74,7 +74,10 @@ func Execute() {
 		if errors.Is(err, errDoctorFailed) {
 			os.Exit(1)
 		}
-		if command == mcpServeCmd {
+		// A failed diagnostic must not put human-readable errors on the
+		// same stream as a JSON report. A completed negative report has
+		// already been handled above via errDoctorFailed.
+		if command == mcpServeCmd || command == statusCmd || command.Name() == "doctor" {
 			fmt.Fprintln(os.Stderr, err)
 		} else {
 			ui.Error(err.Error())
