@@ -28,6 +28,21 @@ pub(super) struct RoePreflight {
     in_scope: Vec<String>,
     out_of_scope: Vec<String>,
     authorized_window_count: usize,
+    notices: Vec<String>,
+}
+
+// OpenShell lets a wildcard rule reach a private address only through
+// allowed_ips, and prefers that rule over an approved IP range (#2457).
+const WILDCARD_NOTICE: &str = "Wildcards cover public addresses only. Internal hosts they match will look as if they do not exist, even if their IP range is in scope. List internal hosts by exact name.";
+
+/// What the operator should know before approving this RoE. Unlike compiler
+/// warnings, notices never refuse a scope.
+fn scope_notices(in_scope: &[String]) -> Vec<String> {
+    if in_scope.iter().any(|target| target.contains('*')) {
+        vec![WILDCARD_NOTICE.into()]
+    } else {
+        Vec::new()
+    }
 }
 
 pub(crate) struct ReviewedPreflight {
@@ -339,6 +354,7 @@ pub(super) async fn preflight_roe(body: Bytes) -> Result<Json<RoePreflight>, Roe
         engagement_name: name,
         document_kind,
         policy_sha256: compiled.canonical_hash,
+        notices: scope_notices(&normalized.in_scope),
         in_scope: normalized.in_scope,
         out_of_scope: normalized.out_of_scope,
         authorized_window_count,

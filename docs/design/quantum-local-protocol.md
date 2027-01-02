@@ -32,6 +32,11 @@ The operator host must compare the returned engagement name and byte digest
 with its selected work and approved review card before create-only publication.
 Admission must compile and verify the effective policy again.
 
+`notices` lists plain-text limits of an accepted scope, for example that
+wildcards do not cover hosts on private addresses. Show them on the review card
+before approval. They never refuse a scope. For a Work scope candidate, send its
+decoded `document_base64` here to get them.
+
 The direct format is the Go launcher's two-field `engagement_name` plus
 `machine_enforcement` document. It is a legacy compatibility input, not a new
 chat approval. A reviewed operator document must also pass the existing human
