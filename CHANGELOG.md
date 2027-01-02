@@ -17,6 +17,8 @@ merged entries into a dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review: docs\(changelog\): sync client metadata refactor ([PR #2486](https://github.com/BitterSecurity/Decepticon/pull/2486)).
+- refactor\(privacy\): separate client metadata from settings I/O ([PR #2485](https://github.com/BitterSecurity/Decepticon/pull/2485)).
 - Changelog sync review: docs\(changelog\): sync checkpoint and resource comparison entries ([PR #2483](https://github.com/BitterSecurity/Decepticon/pull/2483)).
 - fix\(clients\): align saved checkpoint identity checks across Go and TUI ([PR #2481](https://github.com/BitterSecurity/Decepticon/pull/2481)).
 - docs: simplify v3 resource comparison ([PR #2482](https://github.com/BitterSecurity/Decepticon/pull/2482)).
