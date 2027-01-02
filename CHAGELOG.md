@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed safer telemetry settings reads that preserve malformed local secrets without panicking ([PR #2463](https://github.com/BitterSecurity/Decepticon/pull/2463)).
 - Changelog sync review for transcript paging and installation identity ([PR #2462](https://github.com/BitterSecurity/Decepticon/pull/2462)).
 - Merged TUI tests that check rendered transcript pages after each interaction ([PR #2459](https://github.com/BitterSecurity/Decepticon/pull/2459)).
 - Changelog sync review for saved conversation revisions ([PR #2458](https://github.com/BitterSecurity/Decepticon/pull/2458)).
