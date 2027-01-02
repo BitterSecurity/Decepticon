@@ -27,10 +27,12 @@ use sha2::{Digest, Sha256};
 
 mod calendar;
 mod manifest;
+mod receipt;
 mod source;
 mod target_schema;
 
 use manifest::{OPS, RETRY, SHARDS};
+use receipt::read_receipt;
 use source::{SourceStore, copy_store, hashes, open_source, refuse_live};
 
 // Published Decepticon v2.2.2 image sha256:dfebfd8b01cab108abd66ce83b0ba30c4fbc43d3334b53c3504021f6640811cb,
@@ -222,13 +224,6 @@ struct SourceFile {
     name: String,
     bytes: u64,
     sha256: String,
-}
-
-struct MigrationReceipt {
-    files: Vec<SourceFile>,
-    /// Digest-only on new imports. Early unmerged receipts may contain full
-    /// rows; #2090 receipts without this column use legacy live checks.
-    assistant_baseline: Option<Value>,
 }
 
 #[derive(Deserialize)]
@@ -1658,25 +1653,6 @@ fn write_receipt(
             return Err(io::Error::other("migration intent changed before receipt commit"));
         }
         transaction.commit().await.map_err(io::Error::other)
-    })
-}
-
-fn read_receipt(target: &TargetDb) -> io::Result<MigrationReceipt> {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()?;
-    runtime.block_on(async {
-        let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
-            .await.map_err(io::Error::other)?;
-        tokio::spawn(async move { let _ = connection.await; });
-        let row = client.query_opt("SELECT source_files, to_jsonb(r)->'assistant_baseline' FROM public.decepticon_python_migration_receipt AS r WHERE id = 1 AND format_version = 1", &[])
-            .await.map_err(|_| io::Error::other("migration receipt is missing or unreadable"))?
-            .ok_or_else(|| io::Error::other("migration receipt is missing"))?;
-        let body: Value = row.get(0);
-        Ok(MigrationReceipt {
-            files: serde_json::from_value(body).map_err(io::Error::other)?,
-            assistant_baseline: row.get(1),
-        })
     })
 }
 
@@ -5265,11 +5241,12 @@ mod tests {
             .build()
             .unwrap();
         rt.block_on(async {
-            let store = Store::new(
-                PostgresStore::connect(&uri, 1, None, Default::default(), None)
-                    .await
-                    .unwrap(),
-            );
+            let backend = PostgresStore::connect(&uri, 1, None, Default::default(), None)
+                .await
+                .unwrap();
+            // A fresh connection must journal its writes to the sealed target.
+            backend.enable_mutation_journal().await.unwrap();
+            let store = Store::new(backend);
             let namespace = ["qa".to_owned(), "profile".to_owned()];
             let value = serde_json::json!({"post_start": true})
                 .as_object()
