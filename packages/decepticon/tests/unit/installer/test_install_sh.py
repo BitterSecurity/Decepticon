@@ -43,7 +43,9 @@ curl() {
 def stable_fixtures(**overrides: str) -> dict[str, str]:
     return {
         "POLICY_JSON": json.dumps({"status": "hold", "version": "1.2.3", "evidence": None}),
-        "STABLE_RELEASE_JSON": json.dumps({"tag_name": "v1.2.3", "draft": False, "prerelease": False}),
+        "STABLE_RELEASE_JSON": json.dumps(
+            {"tag_name": "v1.2.3", "draft": False, "prerelease": False}
+        ),
     } | overrides
 
 
@@ -51,10 +53,11 @@ def stable_fixtures(**overrides: str) -> dict[str, str]:
 def test_resolver_uses_reviewed_stable_or_latest(tmp_path: Path, channel: str) -> None:
     completed = run_installer_function(
         tmp_path,
-        MOCK_RELEASE_CURL + r'''
+        MOCK_RELEASE_CURL
+        + r"""
 resolve_version
 printf '%s\n' "$DECEPTICON_VERSION" "$RAW_BASE"
-''',
+""",
         stable_fixtures(CHANNEL=channel),
     )
     assert completed.returncode == 0, completed.stderr
@@ -105,7 +108,7 @@ def test_stable_lookup_fails_closed(tmp_path: Path, lookup: str) -> None:
     if lookup == "draft":
         fixtures["STABLE_RELEASE_JSON"] = json.dumps({"tag_name": "v1.2.3", "draft": True})
     if lookup == "api_error":
-        fixtures["STABLE_RELEASE_JSON"] = '{}'
+        fixtures["STABLE_RELEASE_JSON"] = "{}"
     completed = run_installer_function(
         tmp_path,
         r"""
@@ -113,7 +116,9 @@ command() {
     if [[ "$LOOKUP" == no_python && "$*" == '-v python3' ]]; then return 1; fi
     builtin command "$@"
 }
-""" + MOCK_RELEASE_CURL + r"""
+"""
+        + MOCK_RELEASE_CURL
+        + r"""
 resolve_version
 """,
         fixtures,

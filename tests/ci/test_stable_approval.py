@@ -25,13 +25,26 @@ HELD = {"version": "1.2.2", "status": "hold", "evidence": None}
 
 class StableApprovalTests(TestCase):
     def test_promoted_images_match_release_and_compose_inventory(self) -> None:
-        promoted = set(re.findall(r"^            (decepticon-[a-z0-9-]+)$", WORKFLOW.read_text(), re.M))
-        release = set(re.findall(r"^\s+- image: (decepticon-[a-z0-9-]+)$", (ROOT / ".github/workflows/release.yml").read_text(), re.M))
+        promoted = set(
+            re.findall(r"^            (decepticon-[a-z0-9-]+)$", WORKFLOW.read_text(), re.M)
+        )
+        release = set(
+            re.findall(
+                r"^\s+- image: (decepticon-[a-z0-9-]+)$",
+                (ROOT / ".github/workflows/release.yml").read_text(),
+                re.M,
+            )
+        )
         candidate_script = (ROOT / "scripts/release-candidate.sh").read_text()
         candidate_block = re.search(r"^images=\((.*?)\)", candidate_script, re.M | re.S)
         self.assertIsNotNone(candidate_block)
         candidate = set(re.findall(r"decepticon-[a-z0-9-]+", candidate_block.group(1)))
-        compose = set(re.findall(r"ghcr\.io/bittersecurity/(decepticon-[a-z0-9-]+):", (ROOT / "docker-compose.yml").read_text()))
+        compose = set(
+            re.findall(
+                r"ghcr\.io/bittersecurity/(decepticon-[a-z0-9-]+):",
+                (ROOT / "docker-compose.yml").read_text(),
+            )
+        )
         self.assertEqual(promoted, release)
         self.assertEqual(promoted, candidate)
         self.assertEqual(promoted, compose)
@@ -45,12 +58,18 @@ class StableApprovalTests(TestCase):
             policy_file = Path(tmp) / "policy"
             policy_file.write_text(json.dumps(policy))
             release_file = Path(tmp) / "release"
-            release_file.write_text(json.dumps({
-                "tag_name": "v1.2.3",
-                "published_at": (datetime.now(UTC) - timedelta(days=age)).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "draft": False,
-                "prerelease": False,
-            }))
+            release_file.write_text(
+                json.dumps(
+                    {
+                        "tag_name": "v1.2.3",
+                        "published_at": (datetime.now(UTC) - timedelta(days=age)).strftime(
+                            "%Y-%m-%dT%H:%M:%SZ"
+                        ),
+                        "draft": False,
+                        "prerelease": False,
+                    }
+                )
+            )
             gh = Path(tmp) / "gh"
             gh.write_text(
                 "#!/bin/bash\nset -eu\n"
@@ -87,9 +106,7 @@ class StableApprovalTests(TestCase):
         self.assertEqual(self.run_step("approval", HELD), "")
 
     def test_exact_reviewed_version_promotes_after_soak(self) -> None:
-        self.assertEqual(
-            self.run_step("resolve", APPROVED), "promote=true\nversion=1.2.3\n"
-        )
+        self.assertEqual(self.run_step("resolve", APPROVED), "promote=true\nversion=1.2.3\n")
         self.assertEqual(self.run_step("approval", APPROVED), "approved=true\n")
 
     def test_soak_floor_and_longer_window(self) -> None:
@@ -105,7 +122,9 @@ class StableApprovalTests(TestCase):
             APPROVED | {"evidence": "https://example.org/pull/1"},
         ):
             with self.subTest(policy=policy):
-                resolve_fails = policy.get("version") != "1.2.3" or policy.get("status") == "unknown"
+                resolve_fails = (
+                    policy.get("version") != "1.2.3" or policy.get("status") == "unknown"
+                )
                 self.run_step("resolve", policy, fails=resolve_fails)
                 approval_fails = policy.get("version") == "1.2.3" and policy.get("status") != "hold"
                 self.assertEqual(self.run_step("approval", policy, fails=approval_fails), "")
