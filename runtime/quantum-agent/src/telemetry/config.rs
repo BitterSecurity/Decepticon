@@ -1,33 +1,18 @@
+mod consent;
 mod identity;
 mod secret;
 
+pub use consent::TelemetryMode;
 pub use secret::FindingKeySecret;
 
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 
-const TRUTHY: &[&str] = &["1", "true", "yes", "on"];
 const OS_FAMILIES: &[&str] = &["linux", "darwin", "windows"];
 const NIL_INSTALL_ID: &str = "00000000-0000-0000-0000-000000000000";
 /// `<root VERSION>-dev`; kept in sync by tests/test_dev_version_sources.py.
 pub const DEV_VERSION: &str = "2.2.2-dev";
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum TelemetryMode {
-    Off,
-    Basic,
-}
-
-impl TelemetryMode {
-    fn parse(raw: &str) -> Option<Self> {
-        match raw.trim().to_ascii_lowercase().as_str() {
-            "off" => Some(Self::Off),
-            "basic" | "research" => Some(Self::Basic),
-            _ => None,
-        }
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct TelemetryConfig {
@@ -44,10 +29,6 @@ impl TelemetryConfig {
     pub fn enabled(&self) -> bool {
         self.mode != TelemetryMode::Off && self.endpoint.as_ref().is_some_and(|url| !url.is_empty())
     }
-}
-
-fn truthy(raw: Option<&str>) -> bool {
-    raw.is_some_and(|value| TRUTHY.contains(&value.trim().to_ascii_lowercase().as_str()))
 }
 
 fn home(env: &HashMap<String, String>) -> PathBuf {
@@ -81,32 +62,25 @@ impl ExpandHome for PathBuf {
     }
 }
 
-fn opt_out_marker(env: &HashMap<String, String>) -> PathBuf {
-    home(env).join("telemetry").join("opt_out")
+fn is_opted_out(env: &HashMap<String, String>) -> bool {
+    // Only a definite absence allows collection. A dangling marker or
+    // inaccessible settings directory must not be mistaken for consent.
+    let marker = home(env).join("telemetry/opt_out");
+    !matches!(marker.symlink_metadata(), Err(err) if err.kind() == std::io::ErrorKind::NotFound)
 }
 
-fn mode_file(env: &HashMap<String, String>) -> PathBuf {
-    home(env).join("telemetry").join("mode")
-}
-
-pub fn is_opted_out(env: &HashMap<String, String>) -> bool {
-    opt_out_marker(env).exists()
-}
-
-pub fn persisted_mode(env: &HashMap<String, String>) -> Option<TelemetryMode> {
-    let raw = fs::read_to_string(mode_file(env)).ok()?;
-    TelemetryMode::parse(&raw)
-}
-
-pub fn resolve_mode(env: &HashMap<String, String>) -> TelemetryMode {
-    if truthy(env.get("DO_NOT_TRACK").map(String::as_str)) {
-        return TelemetryMode::Off;
+fn persisted_mode(env: &HashMap<String, String>) -> Option<TelemetryMode> {
+    use std::io::Read;
+    const MAX_MODE_BYTES: u64 = 64;
+    let file = open_regular(&home(env).join("telemetry/mode"))?;
+    let mut raw = String::new();
+    file.take(MAX_MODE_BYTES + 1)
+        .read_to_string(&mut raw)
+        .ok()?;
+    if raw.len() as u64 > MAX_MODE_BYTES {
+        return None;
     }
-    let raw = env
-        .get("DECEPTICON_TELEMETRY")
-        .map(String::as_str)
-        .unwrap_or("off");
-    TelemetryMode::parse(raw).unwrap_or(TelemetryMode::Off)
+    TelemetryMode::parse(&raw)
 }
 
 pub fn process_env() -> HashMap<String, String> {
@@ -114,18 +88,12 @@ pub fn process_env() -> HashMap<String, String> {
 }
 
 pub fn resolve_config(env: &HashMap<String, String>) -> TelemetryConfig {
-    let mode = if truthy(env.get("DO_NOT_TRACK").map(String::as_str))
-        || truthy(env.get("BENCHMARK_MODE").map(String::as_str))
-        || is_opted_out(env)
-    {
+    let mode = if is_opted_out(env) {
         TelemetryMode::Off
-    } else if env
-        .get("DECEPTICON_TELEMETRY")
-        .is_some_and(|value| !value.trim().is_empty())
-    {
-        resolve_mode(env)
     } else {
-        persisted_mode(env).unwrap_or(TelemetryMode::Off)
+        consent::preference(env)
+            .or_else(|| persisted_mode(env))
+            .unwrap_or(TelemetryMode::Off)
     };
     let endpoint = env
         .get("DECEPTICON_TELEMETRY_ENDPOINT")
@@ -219,4 +187,103 @@ fn open_regular(path: &std::path::Path) -> Option<fs::File> {
         return None;
     }
     Some(file)
+}
+
+#[cfg(test)]
+mod preference_tests {
+    use super::*;
+
+    fn settings(root: &std::path::Path) -> HashMap<String, String> {
+        fs::create_dir(root.join("telemetry")).unwrap();
+        HashMap::from([
+            ("DECEPTICON_HOME".into(), root.to_str().unwrap().to_owned()),
+            (
+                "DECEPTICON_TELEMETRY_ENDPOINT".into(),
+                "https://example.invalid".into(),
+            ),
+        ])
+    }
+
+    #[test]
+    fn explicit_preferences_precede_saved_modes_but_not_opt_out() {
+        let root = tempfile::tempdir().unwrap();
+        let mut env = settings(root.path());
+        let dir = root.path().join("telemetry");
+        fs::write(dir.join("mode"), " Research\r\n").unwrap();
+        assert_eq!(persisted_mode(&env), Some(TelemetryMode::Basic));
+        for raw in ["off", "unknown"] {
+            env.insert("DECEPTICON_TELEMETRY".into(), raw.into());
+            assert!(!resolve_config(&env).enabled());
+        }
+        env.insert("DECEPTICON_TELEMETRY".into(), "basic".into());
+        for key in ["DO_NOT_TRACK", "BENCHMARK_MODE"] {
+            env.insert(key.into(), " YES ".into());
+            assert!(!resolve_config(&env).enabled());
+            env.remove(key);
+        }
+        fs::write(dir.join("opt_out"), "").unwrap();
+        assert!(!resolve_config(&env).enabled());
+        assert!(!dir.join("install_id").exists());
+        assert!(!dir.join("finding_key_secret").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unidentified_marker_status_disables_collection() {
+        let root = tempfile::tempdir().unwrap();
+        let mut env = settings(root.path());
+        env.insert("DECEPTICON_TELEMETRY".into(), "basic".into());
+        let dir = root.path().join("telemetry");
+        fs::remove_dir(&dir).unwrap();
+        fs::write(&dir, "not a settings directory").unwrap();
+        assert!(!resolve_config(&env).enabled());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_named_pipe_is_not_a_saved_preference() {
+        use rustix::fs::{CWD, Mode, mkfifoat};
+        let root = tempfile::tempdir().unwrap();
+        let env = settings(root.path());
+        mkfifoat(
+            CWD,
+            root.path().join("telemetry/mode"),
+            Mode::RUSR | Mode::WUSR,
+        )
+        .unwrap();
+        assert!(!resolve_config(&env).enabled());
+    }
+
+    #[test]
+    fn oversized_modes_are_not_consent() {
+        let root = tempfile::tempdir().unwrap();
+        let env = settings(root.path());
+        let path = root.path().join("telemetry/mode");
+        let raw = format!("basic{}", " ".repeat(8192));
+        fs::write(&path, &raw).unwrap();
+        assert_eq!(persisted_mode(&env), None);
+        assert_eq!(fs::read_to_string(path).unwrap(), raw);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn linked_modes_cannot_enable_collection() {
+        let root = tempfile::tempdir().unwrap();
+        let env = settings(root.path());
+        let target = root.path().join("choice");
+        fs::write(&target, "basic").unwrap();
+        std::os::unix::fs::symlink(&target, root.path().join("telemetry/mode")).unwrap();
+        assert_eq!(persisted_mode(&env), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_dangling_opt_out_marker_still_disables_collection() {
+        let root = tempfile::tempdir().unwrap();
+        let mut env = settings(root.path());
+        env.insert("DECEPTICON_TELEMETRY".into(), "basic".into());
+        std::os::unix::fs::symlink("missing", root.path().join("telemetry/opt_out")).unwrap();
+        assert!(is_opted_out(&env));
+        assert!(!resolve_config(&env).enabled());
+    }
 }

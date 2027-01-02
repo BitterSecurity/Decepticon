@@ -4,9 +4,7 @@ use std::sync::{Arc, Mutex};
 use jsonschema::Validator;
 use serde_json::{Value, json};
 
-use super::config::{
-    FindingKeySecret, TelemetryConfig, TelemetryMode, resolve_config, resolve_mode,
-};
+use super::config::{FindingKeySecret, TelemetryConfig, TelemetryMode, resolve_config};
 use super::redact::Redactor;
 use super::sanitizer::{event_to_tier_a, scan_tier_c};
 use super::sink::{FindingSignal, TelemetrySink};
@@ -52,26 +50,21 @@ fn capture() -> (Arc<Mutex<Vec<Value>>>, super::Transport) {
 
 #[test]
 fn consent_defaults_off_and_fails_closed() {
-    assert_eq!(resolve_mode(&env(&[])), TelemetryMode::Off);
-    assert_eq!(
-        resolve_mode(&env(&[("DECEPTICON_TELEMETRY", "research")])),
-        TelemetryMode::Basic
-    );
-    assert_eq!(
-        resolve_mode(&env(&[("DECEPTICON_TELEMETRY", "basic")])),
-        TelemetryMode::Basic
-    );
-    assert_eq!(
-        resolve_mode(&env(&[
-            ("DECEPTICON_TELEMETRY", "research"),
-            ("DO_NOT_TRACK", "1")
-        ])),
-        TelemetryMode::Off
-    );
-    assert_eq!(
-        resolve_mode(&env(&[("DECEPTICON_TELEMETRY", "verbose")])),
-        TelemetryMode::Off
-    );
+    let empty_home = tempfile::tempdir().unwrap();
+    for (value, expected) in [
+        (None, TelemetryMode::Off),
+        (Some("research"), TelemetryMode::Basic),
+        (Some("basic"), TelemetryMode::Basic),
+        (Some("verbose"), TelemetryMode::Off),
+    ] {
+        let mut vars = env(&[("DECEPTICON_HOME", empty_home.path().to_str().unwrap())]);
+        if let Some(raw) = value {
+            vars.insert("DECEPTICON_TELEMETRY".into(), raw.into());
+        }
+        assert_eq!(resolve_config(&vars).mode, expected);
+        vars.insert("DO_NOT_TRACK".into(), "1".into());
+        assert_eq!(resolve_config(&vars).mode, TelemetryMode::Off);
+    }
     let no_endpoint = resolve_config(&env(&[("DECEPTICON_TELEMETRY", "basic")]));
     assert!(!no_endpoint.enabled());
     assert_eq!(
@@ -105,7 +98,7 @@ fn consent_defaults_off_and_fails_closed() {
     let enabled = resolve_config(&env(&[
         ("DECEPTICON_TELEMETRY", "basic"),
         ("DECEPTICON_TELEMETRY_ENDPOINT", "https://gw.example"),
-        ("DECEPTICON_HOME", "/tmp/decepticon-telemetry-consent-test"),
+        ("DECEPTICON_HOME", empty_home.path().to_str().unwrap()),
     ]));
     assert!(enabled.enabled());
 }
