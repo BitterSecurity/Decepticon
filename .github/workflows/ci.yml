@@ -228,6 +228,7 @@ jobs:
               - 'containers/cli.Dockerfile'
               - 'clients/tui/**'
               - 'clients/shared/**'
+              - 'tests/ci/verify_tui_image.py'
               - 'package.json'
               - 'package-lock.json'
               - '.github/workflows/ci.yml'
@@ -685,6 +686,9 @@ jobs:
           tags: decepticon-${{ matrix.image }}:ci
           cache-from: type=gha
           cache-to: type=gha,mode=${{ github.event_name == 'push' && 'max' || 'min' }}
+      - name: Run the packaged TUI in a real terminal
+        if: matrix.image == 'cli'
+        run: python3 tests/ci/verify_tui_image.py decepticon-cli:ci
       - name: OpenShell gateway image preflights the Docker and Podman configs
         if: matrix.image == 'openshell-gateway'
         shell: bash
