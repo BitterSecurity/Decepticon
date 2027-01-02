@@ -17,11 +17,12 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed checking rendered transcript pages instead of relying on fixed delays in TUI tests ([PR #2459](https://github.com/BitterSecurity/Decepticon/pull/2459)).
+- Changelog sync review for transcript paging and installation identity ([PR #2462](https://github.com/BitterSecurity/Decepticon/pull/2462)).
+- Merged TUI tests that check rendered transcript pages after each interaction ([PR #2459](https://github.com/BitterSecurity/Decepticon/pull/2459)).
 - Changelog sync review for saved conversation revisions ([PR #2458](https://github.com/BitterSecurity/Decepticon/pull/2458)).
 - Merged checks that reject conflicting checkpoint revisions when reading saved conversations in the CLI and TUI ([PR #2455](https://github.com/BitterSecurity/Decepticon/pull/2455)).
 - Changelog sync review for migration operation IDs ([PR #2454](https://github.com/BitterSecurity/Decepticon/pull/2454)).
-- Proposed isolating installation ID storage and keeping invalid file contents out of Rust telemetry ([PR #2460](https://github.com/BitterSecurity/Decepticon/pull/2460)).
+- Merged a separate Rust installation ID module that keeps invalid file contents out of telemetry ([PR #2460](https://github.com/BitterSecurity/Decepticon/pull/2460)).
 - Merged checks that reject malformed operation IDs in completed migration records ([PR #2453](https://github.com/BitterSecurity/Decepticon/pull/2453)).
 - Changelog sync review for migration receipt validation ([PR #2451](https://github.com/BitterSecurity/Decepticon/pull/2451)).
 - Merged checks that reject ambiguous or malformed migration receipts without exposing stored values in validation errors ([PR #2450](https://github.com/BitterSecurity/Decepticon/pull/2450)).
