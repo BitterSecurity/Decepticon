@@ -7,8 +7,6 @@ on:
       - 'tests/ci/verify_openshell_probe_boundary.py'
       - 'containers/openshell-gateway.Dockerfile'
       - 'containers/openshell/gateway.docker.toml'
-  push:
-    branches: [test/openshell-probe-boundary]
   workflow_dispatch:
 
 permissions:
