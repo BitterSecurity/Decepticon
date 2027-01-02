@@ -211,6 +211,7 @@ it("rejects a different session before returning data or updating legacy metadat
   let legacy = false;
   let checkpoint: unknown = null;
   let parent: unknown = null;
+  let revisions: Record<string, unknown> = {};
   let values: unknown = { title: "비공개 🔒" };
   let writes = 0;
   let reads = 0;
@@ -219,7 +220,7 @@ it("rejects a different session before returning data or updating legacy metadat
     if (request.method === "PATCH") writes++;
     if (request.url?.endsWith("/state")) {
       reads++;
-      response.end(JSON.stringify({ checkpoint, parent_checkpoint: parent, values }));
+      response.end(JSON.stringify({ ...revisions, checkpoint, parent_checkpoint: parent, values }));
       return;
     }
     response.end(JSON.stringify({
@@ -255,6 +256,31 @@ it("rejects a different session before returning data or updating legacy metadat
     await expect(readThreadSnapshot("saved")).resolves.toMatchObject({ values: { title: "비공개 🔒" } });
     checkpoint = null;
     await expect(readThreadSnapshot("saved")).resolves.toBeTruthy();
+    revisions = { checkpoint_id: null, parent_checkpoint_id: null };
+    await expect(readThreadSnapshot("saved")).resolves.toBeTruthy();
+    revisions = { checkpoint_id: "c" };
+    await expect(readThreadSnapshot("saved")).resolves.toBeTruthy();
+    checkpoint = { thread_id: "saved", checkpoint_id: "c" };
+    parent = { thread_id: "saved", checkpoint_id: "p" };
+    revisions = {};
+    await expect(readThreadSnapshot("saved")).resolves.toBeTruthy();
+    revisions = { checkpoint_id: "c", parent_checkpoint_id: "p" };
+    await expect(readThreadSnapshot("saved")).resolves.toBeTruthy();
+    for (revisions of [
+      { checkpoint_id: "other" }, { parent_checkpoint_id: "other" },
+      { checkpoint_id: " " }, { parent_checkpoint_id: 42 },
+    ]) {
+      await expect(readThreadSnapshot("saved")).rejects.toThrow("Session identity mismatch");
+      legacy = true;
+      await expect(claimLegacyThread("saved")).rejects.toThrow("Session identity mismatch");
+      legacy = false;
+    }
+    expect(writes).toBe(0);
+    revisions = {};
+    checkpoint = { thread_id: "saved", checkpoint_id: "" };
+    await expect(readThreadSnapshot("saved")).rejects.toThrow("Session identity mismatch");
+    checkpoint = null;
+    parent = null;
     values = {};
     await expect(readThreadSnapshot("saved")).resolves.toMatchObject({ values: {} });
     for (values of [undefined, null, [], { messages: [null] }]) {
