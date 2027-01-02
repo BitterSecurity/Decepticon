@@ -17,6 +17,11 @@ merged entries into a dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review: docs\(changelog\): sync development metadata and recent merges ([PR #2508](https://github.com/BitterSecurity/Decepticon/pull/2508)).
+- chore\(metadata\): sync Python and TUI development versions from VERSION ([PR #2502](https://github.com/BitterSecurity/Decepticon/pull/2502)).
+- fix\(bash\): save long output in Work runs ([PR #2498](https://github.com/BitterSecurity/Decepticon/pull/2498)).
+- feat\(runtime\): let the orchestrator select a fitting workflow ([PR #2487](https://github.com/BitterSecurity/Decepticon/pull/2487)).
+- fix\(bash\): stop losing scan output lines ([PR #2491](https://github.com/BitterSecurity/Decepticon/pull/2491)).
 - Changelog sync review: docs\(changelog\): sync version display and export errors ([PR #2501](https://github.com/BitterSecurity/Decepticon/pull/2501)).
 - refactor\(tui\): derive checkout version display from repository metadata ([PR #2493](https://github.com/BitterSecurity/Decepticon/pull/2493)).
 - fix\(cli\): report filesystem failures when exporting saved records ([PR #2497](https://github.com/BitterSecurity/Decepticon/pull/2497)).
