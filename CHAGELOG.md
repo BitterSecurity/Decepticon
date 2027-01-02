@@ -17,7 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed a shared checkpoint manifest format for offline backup writes and reads ([PR #2476](https://github.com/BitterSecurity/Decepticon/pull/2476)).
+- Changelog sync review for offline checkpoint manifest validation ([PR #2477](https://github.com/BitterSecurity/Decepticon/pull/2477)).
+- Merged a shared checkpoint manifest format for offline backup writes and reads ([PR #2476](https://github.com/BitterSecurity/Decepticon/pull/2476)).
 - Changelog sync review for offline backup and original skill snapshots ([PR #2475](https://github.com/BitterSecurity/Decepticon/pull/2475)).
 - Merged the move of offline workspace and PostgreSQL backups to the root Rust workspace while retaining both command names ([PR #2466](https://github.com/BitterSecurity/Decepticon/pull/2466)).
 - Changelog sync review for local privacy settings and CLI diagnostics ([PR #2465](https://github.com/BitterSecurity/Decepticon/pull/2465)).
