@@ -207,11 +207,7 @@ fn restore(snapshot: &Path, target: &str) -> io::Result<()> {
     let dump_path = dir.join(DUMP);
     let dump_arg = dump_argument(&dump_path)?;
     require_stopped(target, "target")?;
-    if !public_tables(target)?.is_empty() {
-        return Err(io::Error::other(
-            "target database already has tables; restore only into an empty database",
-        ));
-    }
+    postgres::require_no_user_tables(target)?;
     postgres::restore(target, dump_arg)?;
     let restored = public_tables(target)?;
     if restored != recorded.tables {

@@ -68,13 +68,22 @@ Keep draft text and input history out of diagnostic reports.
   dumps the database. V1 inventories and hashes rows in `public` tables only,
   regardless of the database search path. A table in another schema can be
   restored without its rows being checked. The [restore tests](../../../tests/ci/verify_quantum_checkpoint_backup.py)
-  check both copies of a same-named table independently. An older snapshot
+  check both copies of a same-named table independently. They also compare all
+  stored rows before and after restore at each [document archive migration](../../../migrations/document-archive)
+  from 001 through 003. This comparison needs the original data. V1 alone
+  cannot detect changes to those rows. An older snapshot
   created with a different table first on the search path may fail validation.
   [Restore checks](../../../crates/backup/src/bin/quantum_checkpoint_backup/main.rs)
-  run after commit. On a mismatch, preserve the snapshot, source and target.
+  compare the public rows after commit. On a mismatch, preserve the snapshot,
+  source and target.
   Use a new empty database for a retry. Before expanding the manifest, name
   the covered schemas and verify each after restore. A successful database
   restore does not establish recovery of local drafts or workspace files.
+
+Use a new, empty target database. Before writing, the restore command refuses
+ordinary and partitioned tables in any user schema. The check excludes
+PostgreSQL's reserved `pg_` schemas and `information_schema`. It does not
+rule out other objects such as views or prevent new connections during restore.
 
 ## Verify with synthetic data
 

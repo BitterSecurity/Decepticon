@@ -60,6 +60,21 @@ pub(super) fn require_stopped(uri: &str, role: &str) -> io::Result<()> {
     }
 }
 
+pub(super) fn require_no_user_tables(target: &str) -> io::Result<()> {
+    // The dump spans user schemas even though the V1 digest covers only public.
+    let sql = "SELECT EXISTS (
+        SELECT FROM pg_catalog.pg_tables
+        WHERE schemaname <> 'information_schema' AND schemaname !~ '^pg_'
+    )";
+    match psql_text(target, sql)?.as_str() {
+        "f" => Ok(()),
+        "t" => Err(io::Error::other(
+            "target database already has tables; restore only into an empty database",
+        )),
+        _ => Err(io::Error::other("could not verify restore target tables")),
+    }
+}
+
 pub(super) fn public_tables(uri: &str) -> io::Result<Vec<String>> {
     let listed = psql_text(
         uri,
