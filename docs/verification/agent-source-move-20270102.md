@@ -50,6 +50,7 @@ service names or public API. It is an interim source ownership stage under
 | `docker compose -f docker-compose.yml -f config/compose/watch.yml config --quiet` with synthetic required values | Passed |
 | `git diff --check` | Passed |
 | #2558 Docker filter tests and related CI path tests on local `681f2f0e` rebase | 23 passed; `COPY crates/agent/` is covered by `crates/agent/**` and `.dockerignore` remains in the image filter |
+| Benchmark product runtime tests and Docker COPY filter tests after preflight correction | 83 passed, including both image-bundle and source-build preflight branches |
 
 The three source links in the current [data ownership ADR](../adr/0027-assign-conversation-data-ownership.md),
 the new WorkStore source link in the [migration design](../architecture/rust-quantum-migration-design.md)
@@ -63,6 +64,21 @@ The first PR head failed the full CI Python formatting job: eight test files
 with updated path expressions needed Ruff's line wrapping. The lockfile-pinned
 Ruff formatter changed whitespace only. The repository-wide format and lint
 checks passed before the corrected head was pushed for a new exact-head CI run.
+
+The next exact-head full CI run exposed a benchmark preflight regression:
+`test_product_driver_runs_real_safe_preflight_slice_then_retains_failure`
+reported `PRODUCT_STARTUP` instead of the expected `PRODUCT_BEHAVIOR`. The
+isolated install still copied `runtime/`, which this branch removes. Its
+diagnostic lifecycle recorded `FileNotFoundError` for that source directory.
+The benchmark source projection now copies `crates/` and checks the relocated
+agent manifest. Independently, the existing projection omitted `migrations/`
+and `sandbox/`, although the current agent and sandbox Dockerfiles require
+those directories as local `COPY` inputs. Both are now present in the isolated
+source-build context. A fake Docker system runs the preflight slice through
+both image-bundle and source-build branches; the latter checks that every
+local Dockerfile `COPY` or `ADD` source exists under the isolated home. This
+is a build-context contract check, not a claim that a real image build or
+Stage-0 product capture completed.
 
 The local Python environment could not collect the package plugin parity,
 HITL or workspace tool tests because `pydantic_settings` and

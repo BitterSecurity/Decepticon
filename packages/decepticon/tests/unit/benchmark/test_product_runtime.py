@@ -4,6 +4,7 @@ import base64
 import hashlib
 import json
 import os
+import shlex
 import signal
 import subprocess
 import sys
@@ -2927,8 +2928,10 @@ def test_product_driver_records_cleanup_when_initial_lifecycle_write_fails(
     assert lifecycle["engine_cleanup_complete"] is True
 
 
+@pytest.mark.parametrize("use_image_bundle", [True, False], ids=["bundle", "source-build"])
 def test_product_driver_runs_real_safe_preflight_slice_then_retains_failure(
     tmp_path: Path,
+    use_image_bundle: bool,
 ) -> None:
     class NestedEngine:
         def __init__(self) -> None:
@@ -3017,6 +3020,10 @@ def test_product_driver_runs_real_safe_preflight_slice_then_retains_failure(
             self.stopped = True
 
     class System:
+        def __init__(self) -> None:
+            self.build_calls = 0
+            self.load_calls = 0
+
         def source_revision(self, source_root: Path, grounding: str) -> SourceRevision:
             del source_root
             return SourceRevision(
@@ -3035,7 +3042,7 @@ def test_product_driver_runs_real_safe_preflight_slice_then_retains_failure(
             cwd: Path,
             env: dict[str, str] | None = None,
         ) -> str:
-            del cwd, env
+            del env
             if command[1:3] == ["version", "--format"]:
                 return "27.0"
             if command[1:4] == ["compose", "version", "--short"]:
@@ -3057,8 +3064,23 @@ def test_product_driver_runs_real_safe_preflight_slice_then_retains_failure(
                     ]
                 )
             if command[-1:] == ["build"]:
+                self.build_calls += 1
+                # The source-build branch needs every local Docker COPY input
+                # in the isolated build context, even when a bundle run passes.
+                for dockerfile in (cwd / "containers").glob("*.Dockerfile"):
+                    for line in dockerfile.read_text(encoding="utf-8").splitlines():
+                        parts = line.split(None, 1)
+                        if not parts or parts[0].upper() not in {"COPY", "ADD"}:
+                            continue
+                        tokens = shlex.split(line)
+                        if any(token.startswith("--from=") for token in tokens[1:]):
+                            continue
+                        operands = [token for token in tokens[1:] if not token.startswith("--")]
+                        for source in operands[:-1]:
+                            assert (cwd / source).exists(), f"{dockerfile.name}: {source}"
                 return ""
             if "load" in command and "--input" in command:
+                self.load_calls += 1
                 return "Loaded image bundle"
             raise AssertionError(f"unexpected command: {command}")
 
@@ -3081,6 +3103,7 @@ def test_product_driver_runs_real_safe_preflight_slice_then_retains_failure(
     nested_engine = NestedEngine()
     image_bundle = tmp_path / "images.tar"
     image_bundle.write_bytes(b"stage0 image bundle")
+    system = System()
 
     class MeasurementProbe:
         ownership = ownership_provenance()
@@ -3099,10 +3122,10 @@ def test_product_driver_runs_real_safe_preflight_slice_then_retains_failure(
     driver = ProductTrialDriver(
         source_root=ROOT,
         launcher=launcher,
-        system=System(),
+        system=system,
         stack_engine=engine,
         nested_engine=nested_engine,
-        image_bundle=image_bundle,
+        image_bundle=image_bundle if use_image_bundle else None,
         measurement_factory=lambda identity, scenario: PhaseMeasurementSession(
             probe=MeasurementProbe(),
             disk_bytes=lambda: 4096,
@@ -3128,7 +3151,8 @@ def test_product_driver_runs_real_safe_preflight_slice_then_retains_failure(
 
     assert record.eligible is False
     assert record.failure is not None
-    assert record.failure.code == "PRODUCT_BEHAVIOR"
+    lifecycle_path = task_root / "diagnostic/lifecycle.json"
+    assert record.failure.code == "PRODUCT_BEHAVIOR", lifecycle_path.read_text()
     assert record.failure.cleanup_state == "complete"
 
     diagnostic = json.loads((task_root / "diagnostic/preflight.json").read_text())
@@ -3141,6 +3165,11 @@ def test_product_driver_runs_real_safe_preflight_slice_then_retains_failure(
     assert (isolated_home / ".env.example").is_file()
     assert (isolated_home / "config/litellm.yaml").is_file()
     assert (isolated_home / "containers/quantum-agent.Dockerfile").is_file()
+    assert (isolated_home / "crates/agent/Cargo.toml").is_file()
+    assert (isolated_home / "migrations/python-checkpoint/Cargo.toml").is_file()
+    assert (isolated_home / "sandbox/tools/scanner/Cargo.toml").is_file()
+    assert (isolated_home / "sandbox/tools/web/Cargo.toml").is_file()
+    assert not (isolated_home / "runtime").exists()
     assert not (isolated_home / "containers/langgraph.Dockerfile").exists()
     assert not (isolated_home / "config").is_symlink()
     assert not (isolated_home / "containers").is_symlink()
@@ -3161,9 +3190,11 @@ def test_product_driver_runs_real_safe_preflight_slice_then_retains_failure(
     assert any(line.startswith("serve --engagement stage0-target-") for line in invocation_lines)
     assert any(line.startswith("attach stage0-target-") for line in invocation_lines)
     assert engine.down_calls == 1
+    assert system.build_calls == (0 if use_image_bundle else 1)
+    assert system.load_calls == (1 if use_image_bundle else 0)
     assert nested_engine.synced is True
     assert nested_engine.stopped is True
-    lifecycle = json.loads((task_root / "diagnostic/lifecycle.json").read_text())
+    lifecycle = json.loads(lifecycle_path.read_text())
     assert lifecycle["cleanup_complete"] is True
     assert lifecycle["engine_cleanup_complete"] is True
     assert "daemon_cleanup_complete" not in lifecycle
