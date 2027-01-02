@@ -51,6 +51,18 @@ func TestVersionCommandMatchesVersionFlag(t *testing.T) {
 	}
 }
 
+func TestSourceVersionDisplayUsesDevelopmentBase(t *testing.T) {
+	previous := version
+	t.Cleanup(func() { version = previous })
+	version = "dev"
+	if !strings.HasSuffix(devVersion, "-dev") {
+		t.Fatalf("development display version %q drifted", devVersion)
+	}
+	if got, want := versionLine(), "Decepticon "+devVersion+"\n"; got != want {
+		t.Fatalf("version output %q, want %q", got, want)
+	}
+}
+
 func TestVersionCommandRejectsExtraArguments(t *testing.T) {
 	if err := versionCmd.Args(versionCmd, []string{"extra"}); err == nil {
 		t.Fatal("extra argument accepted")

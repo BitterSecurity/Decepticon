@@ -66,6 +66,16 @@ def test_tui_reads_dev_base_without_a_pinned_fallback() -> None:
     assert not re.search(r"\b\d+\.\d+\.\d+-dev\b", tui)
 
 
+def test_unstamped_go_launcher_uses_dev_base_and_releases_stamp_it() -> None:
+    source = _text("clients/launcher/cmd/root.go")
+    assert 'var version = "dev"' in source
+    assert re.search(rf'^const devVersion = "{re.escape(DEV)}"$', source, re.M)
+    assert (
+        "-X github.com/BitterSecurity/Decepticon/clients/launcher/cmd.version={{.Version}}"
+        in _text("clients/launcher/.goreleaser.yml")
+    )
+
+
 def test_python_fallbacks_match_dev_base() -> None:
     assert f'DEV_VERSION = "{DEV}"' in _text("packages/decepticon/decepticon/telemetry/config.py")
     for path in (

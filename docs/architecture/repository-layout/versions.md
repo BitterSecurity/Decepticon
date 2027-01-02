@@ -9,6 +9,15 @@ At `810b8047`, [VERSION](../../../VERSION) records `3.0.0`. The
 base and derives released package versions from the Git tag. The root
 [Cargo workspace](../../../Cargo.toml) has no shared package version yet.
 
+In the current integration branch, the
+[development metadata checker](../../../scripts/maintenance/dev_versions.py)
+keeps the unstamped Go launcher's displayed `3.0.0-dev` synchronized with the
+Python, TUI, Rust, Docker and Compose development fields. Its internal `dev`
+sentinel still selects source-only start and update behavior. The
+[GoReleaser configuration](../../../clients/launcher/.goreleaser.yml) stamps
+the exact release tag over the launcher's version variable. The installed stack
+version remains a separate value in the launcher's `.version` file.
+
 The [channel guide](../../update-channels.md) defaults to `latest`, the newest
 final release. It describes a seven-day delay for `stable`. Image promotion
 also requires approval. The [approval record](../../../.github/stable-approval.json)

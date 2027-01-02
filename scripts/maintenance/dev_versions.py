@@ -81,6 +81,15 @@ def changes(root: Path) -> dict[Path, str]:
         if metadata["name"] != "@decepticon/tui" or metadata["version"] != dev:
             raise ValueError(f"{path}: unexpected TUI metadata")
 
+    launcher = root / "clients/launcher/cmd/root.go"
+    launcher_source = update(
+        launcher,
+        rf'^(const devVersion = "){FINAL}-dev(?="$)',
+        dev,
+    )
+    if len(re.findall(r'^var version = "dev"$', launcher_source, flags=re.M)) != 1:
+        raise ValueError(f"{launcher}: expected the source-only dev sentinel")
+
     rust = root / "crates/agent"
     cargo = rust / "Cargo.toml"
     cargo_lock = rust / "Cargo.lock"

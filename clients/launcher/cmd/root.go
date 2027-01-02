@@ -10,7 +10,13 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// "dev" is a load-bearing sentinel in the source launcher's start and update
+// paths. GoReleaser replaces version with the immutable tag through -X.
 var version = "dev"
+
+// scripts/maintenance/dev_versions.py synchronizes this display value with
+// VERSION. It must not change the source launcher's development-mode paths.
+const devVersion = "3.0.0-dev"
 
 var rootCmd = &cobra.Command{
 	Use:  "decepticon",
@@ -89,7 +95,11 @@ func Execute() {
 // versionLine is the one source of the version text, shared by the --version
 // flag and the version subcommand so the two outputs cannot drift apart.
 func versionLine() string {
-	return fmt.Sprintf("Decepticon %s\n", version)
+	displayed := version
+	if displayed == "dev" {
+		displayed = devVersion
+	}
+	return fmt.Sprintf("Decepticon %s\n", displayed)
 }
 
 func init() {
