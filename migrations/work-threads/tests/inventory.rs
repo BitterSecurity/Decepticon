@@ -1,61 +1,19 @@
-use std::{fs, path::Path, process::Command};
+mod common;
+
+use std::process::Command;
 
 use decepticon_work_thread_inventory::{
     MappingCandidate, ThreadReadback, compare_readback_fields, inventory,
 };
-use rusqlite::{Connection, params};
+use rusqlite::params;
+
+use common::{fixture, source_bytes};
 
 const FIRST: &str = "work-11111111-1111-4111-8111-111111111111";
 const RUN: &str = "22222222-2222-4222-8222-222222222222";
 const SAVER: &str = "33333333-3333-4333-8333-333333333333";
 const INTAKE: &str = "44444444-4444-4444-8444-444444444444";
 const TARGET: &str = "55555555-5555-4555-8555-555555555555";
-
-fn fixture(path: &Path) -> Connection {
-    let connection = Connection::open(path).unwrap();
-    connection
-        .pragma_update(None, "journal_mode", "WAL")
-        .unwrap();
-    connection
-        .execute_batch(
-            "CREATE TABLE works (id TEXT PRIMARY KEY, title TEXT, state TEXT);
-             CREATE TABLE messages (work_id TEXT REFERENCES works(id));
-             CREATE TABLE work_drafts (work_id TEXT PRIMARY KEY, content TEXT, revision INTEGER);
-             CREATE TABLE intake_turns (work_id TEXT, thread_id TEXT, state TEXT);
-             CREATE TABLE intake_conversations (work_id TEXT PRIMARY KEY, conversation_id TEXT);
-             CREATE TABLE roe_candidates (work_id TEXT);
-             CREATE TABLE roe_approvals (work_id TEXT);
-             CREATE TABLE roe_publications (work_id TEXT);
-             CREATE TABLE execution_intents (work_id TEXT);
-             CREATE TABLE sandbox_reconciliations (work_id TEXT);
-             CREATE TABLE sandbox_bindings (work_id TEXT);
-             CREATE TABLE quantum_runs (id TEXT PRIMARY KEY, work_id TEXT, state TEXT,
-                checkpoint_thread_id TEXT, resume_checkpoint_id TEXT);
-             CREATE TABLE quantum_run_attempts (run_id TEXT);
-             CREATE TABLE quantum_run_events (run_id TEXT);
-             CREATE TABLE quantum_run_checkpoints (run_id TEXT);
-             CREATE TABLE quantum_saver_manifests (run_id TEXT);
-             CREATE TABLE quantum_saver_manifest_entries (run_id TEXT);
-             CREATE TABLE quantum_observation_commits (run_id TEXT);
-             CREATE TABLE checkpoints (thread_id TEXT);
-             CREATE TABLE writes (thread_id TEXT);
-             PRAGMA user_version = 10;",
-        )
-        .unwrap();
-    connection
-}
-
-fn source_bytes(path: &Path) -> Vec<(String, Vec<u8>)> {
-    ["", "-wal", "-shm"]
-        .into_iter()
-        .filter_map(|suffix| {
-            let mut name = path.as_os_str().to_os_string();
-            name.push(suffix);
-            let bytes = fs::read(name).ok()?;
-            Some((suffix.to_owned(), bytes))
-        })
-        .collect()
-}
 
 #[test]
 fn wal_snapshot_keeps_every_work_and_never_exposes_unsent_text() {

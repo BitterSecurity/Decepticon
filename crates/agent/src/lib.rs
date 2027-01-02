@@ -76,6 +76,9 @@ pub mod work_store;
 pub mod workflow;
 pub mod workspace;
 
+#[cfg(test)]
+mod work_thread_inventory_tests;
+
 pub use agent::{
     AgentBuild, build_agent, build_agent_with_kg, build_agent_with_ops, build_autohunt_agent,
     build_delegated_agent, build_delegated_agent_with_kg,
