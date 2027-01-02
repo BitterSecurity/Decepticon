@@ -1,5 +1,8 @@
 //! Offline Quantum Postgres checkpoint backup for a stopped database on Linux.
 
+mod manifest;
+
+use manifest::{DUMP, MANIFEST, Snapshot, require_quantum_tables};
 use sha2::{Digest, Sha256};
 use std::ffi::OsString;
 use std::fs::{self, File};
@@ -9,28 +12,6 @@ use std::process::{Command, Stdio};
 
 const USAGE: &str =
     "usage: quantum_checkpoint_backup [-h] {backup,inspect,validate,restore} SOURCE [TARGET]";
-const DUMP: &str = "decepticon_quantum.dump";
-const MANIFEST: &str = "manifest.json";
-const FORMAT: u64 = 1;
-const REQUIRED: [&str; 5] = [
-    "checkpoint_blobs",
-    "checkpoint_writes",
-    "checkpoints",
-    "lgs_thread",
-    "store",
-];
-
-#[derive(serde::Deserialize)]
-struct Snapshot {
-    format_version: u64,
-    source_database: String,
-    dump_file: String,
-    dump_sha256: String,
-    dump_bytes: u64,
-    tables: Vec<String>,
-    content_digest: String,
-}
-
 enum Action {
     Inspect(OsString),
     Backup(OsString, OsString),
@@ -184,17 +165,6 @@ fn public_tables(uri: &str) -> io::Result<Vec<String>> {
     })
 }
 
-fn require_quantum_tables(tables: &[String]) -> io::Result<()> {
-    for name in REQUIRED {
-        if !tables.iter().any(|table| table == name) {
-            return Err(io::Error::other(format!(
-                "database is missing Quantum table {name}"
-            )));
-        }
-    }
-    Ok(())
-}
-
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
@@ -227,56 +197,11 @@ fn file_digest(path: &Path) -> io::Result<(String, u64)> {
     Ok((hex(&hasher.finalize()), bytes))
 }
 
-fn check_manifest(snapshot: &Snapshot) -> io::Result<()> {
-    if snapshot.format_version != FORMAT || snapshot.dump_file != DUMP {
-        return Err(io::Error::other("unsupported snapshot manifest"));
-    }
-    if snapshot.source_database.is_empty() || snapshot.dump_bytes == 0 {
-        return Err(io::Error::other(
-            "manifest requires a source_database and positive dump_bytes; use an intact backup",
-        ));
-    }
-    for (field, digest) in [
-        ("content_digest", &snapshot.content_digest),
-        ("dump_sha256", &snapshot.dump_sha256),
-    ] {
-        if digest.len() != 64
-            || !digest
-                .bytes()
-                .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-        {
-            return Err(io::Error::other(format!(
-                "invalid manifest {field}: expected 64 lowercase hexadecimal digits; use an intact backup"
-            )));
-        }
-    }
-    let mut names = std::collections::HashSet::new();
-    if snapshot
-        .tables
-        .iter()
-        .any(|name| name.is_empty() || !names.insert(name))
-    {
-        return Err(io::Error::other(
-            "manifest tables must contain unique, nonempty names; use an intact backup",
-        ));
-    }
-    require_quantum_tables(&snapshot.tables)
-}
-
 fn read_snapshot(path: &Path) -> io::Result<(PathBuf, Snapshot)> {
     let dir = std::path::absolute(path)?;
-    let snapshot: Snapshot = serde_json::from_slice(&fs::read(dir.join(MANIFEST))?)
-        .map_err(|error| io::Error::other(format!(
-            "invalid manifest JSON or field type at line {}, column {}; use an intact version 1 manifest",
-            error.line(), error.column()
-        )))?;
-    check_manifest(&snapshot)?;
+    let snapshot = Snapshot::parse(&fs::read(dir.join(MANIFEST))?)?;
     let (digest, bytes) = file_digest(&dir.join(DUMP))?;
-    if digest != snapshot.dump_sha256 || bytes != snapshot.dump_bytes {
-        return Err(io::Error::other(
-            "snapshot dump does not match the manifest",
-        ));
-    }
+    snapshot.verify_dump(&digest, bytes)?;
     Ok((dir, snapshot))
 }
 
@@ -288,7 +213,7 @@ fn inspect(path: &Path) -> io::Result<()> {
             "status": "verified",
             "verified_scope": "manifest_structure_and_dump_checksum",
             "database_content_checked": false,
-            "format_version": FORMAT,
+            "format_version": snapshot.format_version,
             "source_database": snapshot.source_database,
             "dump_bytes": snapshot.dump_bytes,
             "tables": snapshot.tables.len(),
@@ -326,11 +251,14 @@ fn write_snapshot(stage: &Path, source: &str, tables: &[String], digest: &str) -
         return Err(io::Error::other("source content changed during backup"));
     }
     let (dump_sha256, dump_bytes) = file_digest(&stage.join(DUMP))?;
-    let manifest = serde_json::json!({
-        "format_version": FORMAT, "source_database": database_name(source)?, "dump_file": DUMP,
-        "dump_sha256": dump_sha256, "dump_bytes": dump_bytes, "tables": tables, "content_digest": digest,
-    });
-    fs::write(stage.join(MANIFEST), serde_json::to_vec_pretty(&manifest)?)?;
+    let snapshot = Snapshot::new(
+        database_name(source)?,
+        tables,
+        digest,
+        dump_sha256,
+        dump_bytes,
+    );
+    fs::write(stage.join(MANIFEST), snapshot.encode()?)?;
     Ok(())
 }
 
@@ -458,27 +386,6 @@ fn restore(snapshot: &Path, target: &str) -> io::Result<()> {
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
-
-    #[test]
-    fn reject_incomplete_snapshot_metadata() {
-        let mut snapshot = Snapshot {
-            format_version: FORMAT,
-            source_database: "fixture".to_owned(),
-            dump_file: DUMP.to_owned(),
-            dump_sha256: "a".repeat(64),
-            dump_bytes: 42,
-            tables: REQUIRED.map(str::to_owned).to_vec(),
-            content_digest: "b".repeat(64),
-        };
-        check_manifest(&snapshot).unwrap();
-        for invalid in ["unknown".to_owned(), "x".repeat(64), "a".repeat(63)] {
-            snapshot.content_digest = invalid;
-            assert!(check_manifest(&snapshot).is_err());
-        }
-        snapshot.content_digest = "b".repeat(64);
-        snapshot.tables.push("store".to_owned());
-        assert!(check_manifest(&snapshot).is_err());
-    }
 
     #[test]
     fn distinguish_invalid_bytes_from_a_literal_replacement_character() {
