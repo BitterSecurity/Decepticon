@@ -212,7 +212,7 @@ Every Red engagement starts with an operator-approved target and RoE. Optional P
 <details>
 <summary><strong>Release and source differences</strong></summary>
 
-**What you can install:** The [latest final OSS release](https://github.com/BitterSecurity/Decepticon/releases/latest) is `v3.0.0` and provides the terminal CLI and its Docker Compose stack with the Quantum Agent. The earlier `v2.2.2` release included an optional [web dashboard](https://github.com/BitterSecurity/Decepticon/blob/v2.2.2/docs/web-dashboard.md), started with `/web`; it was removed from current `main` ([#1172](https://github.com/BitterSecurity/Decepticon/pull/1172)). The desktop app is not released, and there is no mobile app. Neither is part of the current OSS installer.
+**What you can install:** The [latest final OSS release](https://github.com/BitterSecurity/Decepticon/releases/latest) is `v3.0.0` and provides the terminal CLI and its Docker Compose stack with the Quantum Agent. The earlier `v2.2.2` release included an optional [web dashboard](https://github.com/BitterSecurity/Decepticon/blob/v2.2.2/docs/web-dashboard.md), started with `/web`; v3.0.0 has neither the dashboard nor that command ([#1172](https://github.com/BitterSecurity/Decepticon/pull/1172)). The desktop app is not released, and there is no mobile app. Neither is part of the current OSS installer.
 
 </details>
 

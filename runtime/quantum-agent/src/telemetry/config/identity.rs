@@ -1,5 +1,5 @@
 //! Anonymous installation identity for an already enabled telemetry client.
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
 use std::path::Path;
 use uuid::{Uuid, Variant, Version};
@@ -17,22 +17,7 @@ fn parse(raw: &str) -> Option<&str> {
 }
 
 fn read(path: &Path) -> Option<String> {
-    #[cfg(unix)]
-    let file = {
-        use rustix::fs::{Mode, OFlags};
-        let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK;
-        File::from(rustix::fs::open(path, flags, Mode::empty()).ok()?)
-    };
-    #[cfg(not(unix))]
-    let file = {
-        if !path.symlink_metadata().ok()?.is_file() {
-            return None;
-        }
-        File::open(path).ok()?
-    };
-    if !file.metadata().ok()?.is_file() {
-        return None;
-    }
+    let file = super::open_regular(path)?;
     let mut raw = String::new();
     file.take(MAX_ID_FILE_BYTES + 1)
         .read_to_string(&mut raw)
