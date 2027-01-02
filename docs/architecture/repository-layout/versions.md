@@ -70,6 +70,9 @@ for reproducible deployments.
 
 ### Public boundary
 
+The [interface evidence register](external-interfaces.md) distinguishes source
+routes and package names from independently tested consumer versions.
+
 Guarantee documented HTTP requests, responses, errors, event formats and
 exported data formats for each supported version. Test older clients against
 newer releases. Removing fields, requiring new inputs or changing edit conflict
