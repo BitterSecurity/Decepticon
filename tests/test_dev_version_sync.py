@@ -86,9 +86,10 @@ def test_only_development_fields_change(checkout: Path) -> None:
     expected = json.loads(before[npm])
     expected["packages"]["clients/tui"]["version"] = "12.34.56-dev"
     assert json.loads(npm.read_text()) == expected
-    assert 'const devVersion = "12.34.56-dev"' in (
-        checkout / "clients/launcher/cmd/root.go"
-    ).read_text()
+    assert (
+        'const devVersion = "12.34.56-dev"'
+        in (checkout / "clients/launcher/cmd/root.go").read_text()
+    )
     rust = checkout / "crates/agent"
     cargo = rust / "Cargo.toml"
     cargo_lock = rust / "Cargo.lock"
@@ -248,7 +249,9 @@ def test_external_go_version_edit_during_write_is_preserved(
     real_replace = os.replace
     changed = False
 
-    def edit_go_after_first_replace(source: os.PathLike[str], destination: os.PathLike[str]) -> None:
+    def edit_go_after_first_replace(
+        source: os.PathLike[str], destination: os.PathLike[str]
+    ) -> None:
         nonlocal changed
         real_replace(source, destination)
         if destination == first and not changed:
