@@ -38,6 +38,7 @@ clients/
   cli/                           proposed name for the current Go launcher
   tui/src/
     components/                  editing and rendering
+    settings/                    local environment file and process overrides
     state/                       local drafts and view state
 contracts/                       shared data examples by subject
 packages/                        Python distribution and compatibility
