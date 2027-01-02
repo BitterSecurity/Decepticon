@@ -30,6 +30,9 @@ Keep checkpoint IDs for individual state revisions. Never merge conversations by
 name or infer that a local work ID equals a Thread ID. Preserve unresolved records
 until an explicit mapping and a read-back check establish the correspondence.
 An inaccessible record must stay distinct from an empty conversation.
+The [ownership decision](../../adr/0027-assign-conversation-data-ownership.md)
+records the current single-operator token and the separate WorkStore identities.
+This OSS installation does not establish isolation between two signed-in accounts.
 
 ## Unsent text
 
