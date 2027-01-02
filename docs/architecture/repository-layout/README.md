@@ -10,6 +10,7 @@ Only the behavior covered by code and tests is current. The [target map](roadmap
 3. Read [versions and external compatibility](versions.md) before changing a package version or a published interface.
 4. Consult the [change sequence](roadmap.md) for existing work and acceptance criteria.
 5. Follow [review and verification](verification.md) for each independent change.
+6. Check [external interface evidence](external-interfaces.md) before promising compatibility to a separate consumer.
 
 The project uses a multi-language monorepo. Each package owns its implementation. When different languages need the same behavior, put examples of that behavior in [contracts](../../../contracts) with synthetic inputs. A client should be able to test its reader without the other client installed.
 
