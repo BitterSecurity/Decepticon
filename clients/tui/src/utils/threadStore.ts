@@ -90,6 +90,7 @@ export async function listThreads(options: ThreadListOptions = {}): Promise<Thre
   let offset = options.offset ?? 0;
   const limit = options.limit ?? 100;
   let minimumTotal = 0;
+  let boundary: ThreadEntry | undefined;
   for (;;) {
     const page = await searchClient.threads.search({ metadata, sortBy: "updated_at", sortOrder: "desc", limit, offset });
     if (!Array.isArray(page) || page.length > limit) throw new Error(invalidPage);
@@ -102,8 +103,14 @@ export async function listThreads(options: ThreadListOptions = {}): Promise<Thre
     if (total !== undefined && total < Math.max(minimumTotal, end)) throw new Error(invalidPage);
     minimumTotal = total ?? minimumTotal;
     if (page.length < limit && end < minimumTotal) throw new Error(invalidPage);
-    for (const row of page) {
-      const id = row.thread_id;
+    // A deletion before the offset can skip a session without repeating an
+    // ID or contradicting the server's lower-bound total. Read one row twice
+    // and validate it before filtering legacy entries or returning a list.
+    if (boundary && (!page[0] || page[0].thread_id !== boundary.threadId ||
+        !sameEntry(boundary, entry(page[0])))) throw new Error(invalidPage);
+    for (let i = boundary ? 1 : 0; i < page.length; i++) {
+      const row = page[i];
+      const id = row?.thread_id;
       if (typeof id !== "string" || !id.trim() || seen.has(id)) {
         throw new Error("Invalid or repeated session ID. Refresh the session list.");
       }
@@ -114,10 +121,11 @@ export async function listThreads(options: ThreadListOptions = {}): Promise<Thre
             (thread.workspacePath && !acceptsRuntimeWorkspace(thread.workspacePath))))) {
         throw new Error("Session list scope mismatch.");
       }
+      boundary = thread;
       if (scope !== "legacy" || thread.legacyMetadata) result.push(thread);
     }
     if (options.limit !== undefined || page.length < limit || end === total) return result;
-    offset += page.length;
+    offset = end - 1;
   }
 }
 export async function loadThreadByIndex(index: number): Promise<ThreadEntry | null> {
@@ -185,12 +193,14 @@ async function reviewedEntry(threadId: string, config: ReturnType<typeof clientC
   return { saved, tag };
 }
 
+function sameEntry(a: ThreadEntry, b: ThreadEntry): boolean {
+  return a.threadId === b.threadId && a.lastUsed === b.lastUsed &&
+    a.title === b.title && a.assistantId === b.assistantId &&
+    a.engagementName === b.engagementName && a.workspacePath === b.workspacePath;
+}
+
 function checkSelection(selected: ThreadEntry, current: ThreadEntry): void {
-  if (selected.threadId !== current.threadId || selected.lastUsed !== current.lastUsed ||
-      selected.title !== current.title || selected.assistantId !== current.assistantId ||
-      selected.engagementName !== current.engagementName || selected.workspacePath !== current.workspacePath) {
-    throw new SessionScopeError(current.threadId, sessionChanged);
-  }
+  if (!sameEntry(selected, current)) throw new SessionScopeError(current.threadId, sessionChanged);
 }
 
 /** Explicit user-confirmed adoption; callers must show the target engagement first. */
