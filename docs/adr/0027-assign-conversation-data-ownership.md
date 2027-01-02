@@ -41,6 +41,27 @@ change may also require a dependency review and compatibility checks before
 OSS can consume it. Record a gap explicitly until those checks pass.
 A source directory move alone cannot retire an existing data store.
 
+The 2027-01-02 source audit found distinct identities in the current product.
+[WorkStore](../../runtime/quantum-agent/src/work_store.rs) creates a `work-UUID`
+`WorkId` and keeps local drafts, intake, approvals and run records in SQLite.
+Its [quantum run](../../runtime/quantum-agent/src/work_store/quantum_run.rs)
+stores a separately created `checkpoint_thread_id` for the checkpoint saver.
+That value is not an API Thread metadata record merely because both use a UUID.
+Retiring WorkStore requires a reviewed mapping for each record type, a read-back
+under the intended authority and preservation of unmatched originals.
+
+The current [OSS authentication adapter](../../runtime/quantum-agent/src/api_auth.rs)
+maps the shared installation token to one `decepticon-operator` identity. It
+does not prove isolation between two accounts. The pinned Quantum Agent
+revision `5df85b17` also lacks a Thread ETag and conditional `If-Match` edit.
+The [TUI adoption reader](../../clients/tui/src/utils/threadStore.ts) therefore
+double-reads before an unguarded update when the server supplies no tag. A
+later public framework revision `a966a888` adds atomic conditional edits for
+one Thread update on its tested stores, but that behavior is not available
+from the current pin. It does not make separate checkpoint reads or an entire
+data migration atomic. Verify a framework revision, its stores and independent
+account credentials before claiming atomic adoption or account-scoped migration.
+
 The TUI composer keys drafts by server URL and engagement. Its key has
 no independent account component. Keep unmatched originals intact. Do not
 assign a legacy draft to a newly signed-in account based on the title,
