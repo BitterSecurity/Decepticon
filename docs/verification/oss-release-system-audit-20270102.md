@@ -34,3 +34,7 @@ This audit compares the published v3.0.0 release, the source pipeline, and the p
 - A tested v2-to-v3 upgrade or a channel policy that makes the new-install-only boundary safe for existing users. A v3 source change alone cannot change installed v2.2.2 launchers.
 - Installed v3 candidate smoke using downloaded binaries and the exact released image digests, including Rust agent health, TUI connection, stop/restart and saved conversation recovery on supported platforms. The v3 release notes state the current limit.
 - Production installer bytes equal a reviewed source containing current release safeguards, with the landing source pin, public endpoint, and integrity monitor aligned.
+
+## Follow-up: saved Rust runs across graph revisions
+
+At 08:19 UTC, protected `main` had advanced to `58841b866fea9f7dd611f68c36f51eac1bcaf309`. Its Work graph pin is `a96163c5f63699e9d85a3778ccbd281d4fdc6bd4fd905b2d1b898b3703b39023`; the published v3.0.0 tag has `cfd0890e4101579c9908c8b00e7ce9c579158766beadfee80157560f9d0c6aa1`. `SupportedWorkGraph::resolve` accepts only the current exact pin, so a later image built from this main could reject a saved v3.0.0 run with `UnsupportedGraphRevision`. This is separate from the development-version metadata sync: that sync preserves whichever graph pin is on its base. Before a new v3 release, qualify old saved-run resume or provide an explicit supported migration and rollback path; do not count a same-version restart as cross-version compatibility evidence.
