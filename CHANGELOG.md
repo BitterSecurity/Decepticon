@@ -17,6 +17,7 @@ merged entries into a dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review: docs\(changelog\): sync workspace backup CLI ([PR #2515](https://github.com/BitterSecurity/Decepticon/pull/2515)).
 - refactor\(backup\): isolate workspace backup CLI parsing and path display ([PR #2514](https://github.com/BitterSecurity/Decepticon/pull/2514)).
 - Changelog sync review: docs\(changelog\): sync privacy contract tests ([PR #2512](https://github.com/BitterSecurity/Decepticon/pull/2512)).
 - test\(privacy\): share offline consent cases across Python and Rust ([PR #2509](https://github.com/BitterSecurity/Decepticon/pull/2509)).
