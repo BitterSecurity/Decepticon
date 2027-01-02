@@ -570,6 +570,37 @@ def test_sarif_adapter_extracts_vuln_and_code_location(tmp_path: Path) -> None:
     assert any(e["kind"] == "DEFINED_IN" for e in vuln.get("edges_out", []))
 
 
+# Shared with the Rust importer, which must agree on every case.
+_SARIF_CASES = json.loads(
+    (
+        Path(__file__).resolve().parents[5] / "runtime/quantum-agent/fixtures/sarif_cases.json"
+    ).read_text(encoding="utf-8")
+)
+
+
+@pytest.mark.parametrize("case", _SARIF_CASES, ids=lambda case: case["name"])
+def test_sarif_severity_cwe_and_path(tmp_path: Path, case: dict[str, Any]) -> None:
+    location = {"physicalLocation": {"artifactLocation": {"uri": case["uri"]}}}
+    run = {
+        "tool": {"driver": {"name": "tool", "rules": case["rules"]}},
+        "results": [{**case["result"], "locations": [location]}],
+    }
+    f = tmp_path / "scan.sarif"
+    f.write_text(json.dumps({"runs": [run]}), encoding="utf-8")
+    store = _StubStore()
+    result = _adapt_sarif(f, store, "acme", "analyst", "ep-1")  # type: ignore[arg-type]
+    if case["expected"] is None:
+        assert result == {"results_processed": 1, "locations_rejected": 1, "ingested": 0}
+        assert store.calls == []
+        return
+    assert "locations_rejected" not in result
+    props = store.calls[0]["observations"][0]["props"]
+    actual = {"rule": props["rule_id"], "severity": props["severity"], "file": props["file"]}
+    if "cwe" in props:
+        actual["cwe"] = props["cwe"]
+    assert actual == case["expected"]
+
+
 def test_sarif_adapter_handles_empty_runs(tmp_path: Path) -> None:
     f = tmp_path / "empty.sarif"
     f.write_text(json.dumps({"runs": []}), encoding="utf-8")

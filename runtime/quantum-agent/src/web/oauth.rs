@@ -347,7 +347,7 @@ fn unquote_plus(input: &str) -> String {
     unquote(&input.replace('+', " "))
 }
 
-fn unquote(input: &str) -> String {
+pub(crate) fn unquote(input: &str) -> String {
     let bytes = input.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut index = 0;
