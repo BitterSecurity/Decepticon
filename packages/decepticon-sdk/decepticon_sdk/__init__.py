@@ -55,17 +55,17 @@ from decepticon_core.registry import (
     SkillSourceRegistry,
 )
 
-# Read the installed distribution version — release.yml stamps the git
-# tag into wheel metadata at build time; local checkouts read 2.2.2-dev.
-# Mirrors decepticon-core / decepticon so all three report consistently.
+# Refreshed from VERSION by scripts/maintenance/dev_versions.py.
+_DEV_VERSION = "3.0.0-dev"
+
 try:
     __version__ = _version("decepticon-sdk")
     if __version__ == "0.0.0":
-        __version__ = "2.2.2-dev"
+        __version__ = _DEV_VERSION
     elif __version__.endswith(".dev0"):
         __version__ = __version__[: -len(".dev0")] + "-dev"
 except PackageNotFoundError:
-    __version__ = "2.2.2-dev"
+    __version__ = _DEV_VERSION
 
 __all__ = [
     # Protocols (decepticon_core.protocols)

@@ -4,17 +4,17 @@ import os as _os
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _version
 
+# Refreshed from VERSION by scripts/maintenance/dev_versions.py.
+_DEV_VERSION = "3.0.0-dev"
+
 try:
-    # pyproject.toml carries the <VERSION>.dev0 dev version; release.yml stamps the
-    # real tag into the package metadata at Docker build time, and
-    # importlib.metadata reads it back here. Local checkouts read 2.2.2-dev.
     __version__ = _version("decepticon")
     if __version__ == "0.0.0":
-        __version__ = "2.2.2-dev"
+        __version__ = _DEV_VERSION
     elif __version__.endswith(".dev0"):
         __version__ = __version__[: -len(".dev0")] + "-dev"
 except PackageNotFoundError:
-    __version__ = "2.2.2-dev"
+    __version__ = _DEV_VERSION
 
 __package_name__ = "decepticon"
 

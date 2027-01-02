@@ -3,7 +3,7 @@ name = "decepticon-core"
 # Dev version (<root VERSION>.dev0) — replaced with the git tag at build
 # time, in lockstep with the workspace. See containers/quantum-agent.Dockerfile,
 # the release workflow, and the post-release sync in RELEASE.md.
-version = "2.2.2.dev0"
+version = "3.0.0.dev0"
 description = "Decepticon contract layer: pure types, protocols, plugin contracts, registry primitives"
 readme = "README.md"
 license = { text = "Apache-2.0" }

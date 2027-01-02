@@ -5,7 +5,7 @@ name = "decepticon-workspace"
 # shared tooling config (ruff/basedpyright/pytest/coverage) so the dev
 # workflow runs uniformly across the three published packages under
 # ``packages/``.
-version = "2.2.2.dev0"
+version = "3.0.0.dev0"
 description = "Decepticon monorepo workspace (core / framework / sdk split)"
 requires-python = ">=3.13"
 dependencies = [
