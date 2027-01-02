@@ -158,6 +158,10 @@ Use edit_artifact to record the evidence-backed status and commit_artifact to\n\
 save each changed candidate before retrying finalize_search.\n\
 Informational observations, negatives, blocked and untested coverage belong to\n\
 info_entry records in one information log; only vulnerabilities get finding files.\n\
+On a coverage entry set metadata.coverage to an object with surface, risk_area and\n\
+outcome: reported, no_issue_found, ruled_out, not_applicable or needs_follow_up. Use\n\
+needs_follow_up for blocked or untested work. goal_met and search_exhausted require the\n\
+report to link each needs_follow_up entry at its latest committed revision.\n\
 The orchestrator is the single registry writer. Specialists edit their assigned\n\
 committed finding in place; runtime imports verifier/reporter edits with their role.\n\
 For a candidate marked independently_verified, dispatch finding_verifier with the\n\

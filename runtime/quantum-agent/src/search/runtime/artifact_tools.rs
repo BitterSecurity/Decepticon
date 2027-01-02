@@ -11,6 +11,7 @@ use crate::artifact::{
     commit, create, materialize, pending_files, update_draft,
 };
 use crate::search::TERMINAL_CANDIDATE_STATUS_TEXT;
+use crate::search::coverage::check_coverage_metadata;
 
 const PUBLICATION_PENDING: &str =
     "Publication pending; retry publish_artifacts without recreating the document: ";
@@ -57,6 +58,7 @@ fn apply_create(state: &Value, args: &Map<String, Value>) -> Result<ArtifactRegi
     let registry = inspection_registry(state)?;
     let parsed: CreateArgs = serde_json::from_value(Value::Object(args.clone()))
         .map_err(|error| format!("Invalid create_artifact arguments: {error}"))?;
+    check_coverage_metadata(&parsed.draft)?;
     create(&registry, parsed.draft, &parsed.operation_key).map_err(mutation_error)
 }
 
@@ -65,6 +67,7 @@ fn apply_edit(state: &Value, args: &Map<String, Value>) -> Result<ArtifactRegist
     let registry = inspection_registry(state)?;
     let update: DraftUpdate = serde_json::from_value(Value::Object(args.clone()))
         .map_err(|error| format!("Invalid edit_artifact arguments: {error}"))?;
+    check_coverage_metadata(&update.draft)?;
     update_draft(&registry, update, &server_actor()).map_err(mutation_error)
 }
 
@@ -320,5 +323,63 @@ mod tests {
         });
         let error = apply_create(&state, args.as_object().unwrap()).unwrap_err();
         assert_eq!(error, SERVER_OWNED_ACTOR);
+    }
+
+    fn create_info(metadata: Value, body: &str) -> Result<ArtifactRegistry, String> {
+        let state = json!({"artifact_registry": serde_json::to_string(&ArtifactRegistry::default()).unwrap()});
+        let args = json!({
+            "operation_key": "coverage-1",
+            "draft": {
+                "kind": "info_entry",
+                "title": "Login authorization",
+                "slug": "login-authorization",
+                "body": body,
+                "metadata": metadata
+            }
+        });
+        apply_create(&state, args.as_object().unwrap())
+    }
+
+    #[test]
+    fn coverage_metadata_is_checked_on_create_and_edit() {
+        let covered = |outcome: Value| json!({"coverage": {"surface": "/login", "risk_area": "authz", "outcome": outcome}});
+        create_info(json!({}), "").expect("coverage is optional");
+        create_info(covered(json!("no_issue_found")), "").expect("clean result");
+        let registry =
+            create_info(covered(json!("needs_follow_up")), "No test account.").expect("open work");
+
+        for metadata in [
+            json!({"coverage": "blocked"}),
+            json!({"coverage": null}),
+            json!({"coverage": {"surface": "/login", "outcome": "reported"}}),
+            json!({"coverage": {"surface": " ", "risk_area": "authz", "outcome": "reported"}}),
+            covered(json!("untested")),
+            covered(json!(["reported"])),
+        ] {
+            let error = create_info(metadata.clone(), "Body").unwrap_err();
+            assert!(
+                error.starts_with("metadata.coverage on an info_entry"),
+                "{metadata}"
+            );
+        }
+        for outcome in ["ruled_out", "not_applicable", "needs_follow_up"] {
+            assert_eq!(
+                create_info(covered(json!(outcome)), "  ").unwrap_err(),
+                format!(
+                    "Coverage outcome {outcome} needs its evidence or reason in the entry body"
+                )
+            );
+        }
+
+        let item = registry.artifacts.values().next().unwrap();
+        let mut draft = serde_json::to_value(&item.draft).unwrap();
+        draft["metadata"]["coverage"]["outcome"] = json!("done");
+        let state = json!({"artifact_registry": serde_json::to_string(&registry).unwrap()});
+        let args = json!({"document_uuid": item.document_uuid, "expected_draft_version": 1, "draft": draft});
+        let error = apply_edit(&state, args.as_object().unwrap()).unwrap_err();
+        assert!(
+            error.starts_with("metadata.coverage on an info_entry"),
+            "{error}"
+        );
     }
 }

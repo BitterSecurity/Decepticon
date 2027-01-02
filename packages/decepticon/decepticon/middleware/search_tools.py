@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, TypeAdapter, ValidationError
 
 from decepticon.artifacts import ArtifactError, ArtifactKind, get_artifact
 from decepticon.middleware.artifact_tools import registry_from_state
+from decepticon.middleware.search_coverage import check_open_coverage
 from decepticon.middleware.search_evidence import (
     ProofContext,
     qualifying_findings,
@@ -111,7 +112,7 @@ def build_search_tools(backend: BackendProtocol) -> list[BaseTool]:
         )
 
     @tool(
-        description="Finalize a search with an explicit disposition and committed assessment-report UUID. Requires reconciled OPPLAN, reviewed specialist returns, matching revision and preserved report snapshot. goal_met requires independently verified High/Critical; negatives or report existence never satisfy it. search_exhausted requires every hypothesis and attack plan to be committed with metadata.status set to "
+        description="Finalize a search with an explicit disposition and committed assessment-report UUID. Requires reconciled OPPLAN, reviewed specialist returns, matching revision and preserved report snapshot. goal_met requires independently verified High/Critical; negatives or report existence never satisfy it. goal_met and search_exhausted require the report to link every info_entry whose coverage needs follow-up. search_exhausted requires every hypothesis and attack plan to be committed with metadata.status set to "
         + TERMINAL_CANDIDATE_STATUS_TEXT
         + "."
     )
@@ -184,6 +185,7 @@ def build_search_tools(backend: BackendProtocol) -> list[BaseTool]:
                             "Goal requires verified High/Critical and completed mandatory "
                             f"coverage; unresolved work is not success ({'; '.join(reasons)})"
                         )
+                    check_open_coverage(registry, reported)
                 case "budget_exhausted":
                     if session.max_dispatches is None or len(events) < session.max_dispatches:
                         raise SearchContractError("Runtime dispatch budget has not been exhausted")
@@ -257,6 +259,7 @@ def build_search_tools(backend: BackendProtocol) -> list[BaseTool]:
                             raise SearchContractError(
                                 f"{item.document_uuid}: independently_verified requires a current verifier attestation of this candidate and live evidence"
                             )
+                    check_open_coverage(registry, reported)
                 case "blocked":
                     if not any(row.status == "blocked" for row in objectives):
                         raise SearchContractError(
