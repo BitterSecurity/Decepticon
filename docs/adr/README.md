@@ -83,5 +83,6 @@ Use [`template.md`](template.md) as the starting point.
 | [0022](0022-expose-remaining-dc-v1-operations.md) | Expose remaining /dc/v1 operations on the Quantum preview | Proposed |
 | [0023](0023-carry-tui-content-on-work-execution-records.md) | Carry TUI content on Work execution records | Proposed |
 | [0024](0024-isolate-private-diagnostics.md) | Isolate private diagnostics in offline data utilities | Proposed |
+| [0027](0027-assign-conversation-data-ownership.md) | Assign conversation data ownership | Proposed |
 
 Keep this index in sync when you land a new ADR.

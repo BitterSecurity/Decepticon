@@ -37,6 +37,11 @@ cover `public` only. They do not verify rows in `document_archive`.
 
 ## Clients and data
 
+[ADR 0027](../../adr/0027-assign-conversation-data-ownership.md) describes
+how to decide whether a missing data guarantee belongs in Quantum Agent,
+Decepticon OSS or the local client. Apply it before adding a new owner under
+the proposed `crates/agent/` path.
+
 | Current owner | Decision |
 | --- | --- |
 | `clients/launcher/` | Go host CLI. A future `clients/cli/` rename needs a separate Go module and import review. Preserve the installed command, help text, JSON, exit status and output streams. |
