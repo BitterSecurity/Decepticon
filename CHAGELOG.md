@@ -17,9 +17,10 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed moving offline workspace and PostgreSQL backups to the root Rust workspace while retaining both command names ([PR #2466](https://github.com/BitterSecurity/Decepticon/pull/2466)).
+- Changelog sync review for offline backup and original skill snapshots ([PR #2475](https://github.com/BitterSecurity/Decepticon/pull/2475)).
+- Merged the move of offline workspace and PostgreSQL backups to the root Rust workspace while retaining both command names ([PR #2466](https://github.com/BitterSecurity/Decepticon/pull/2466)).
 - Changelog sync review for local privacy settings and CLI diagnostics ([PR #2465](https://github.com/BitterSecurity/Decepticon/pull/2465)).
-- Proposed organizing committed skill snapshots under `crates/skillogy` while preserving the document-archive command and SQL history ([PR #2474](https://github.com/BitterSecurity/Decepticon/pull/2474)).
+- Merged a change that groups committed skill snapshots under `crates/skillogy` while preserving the document-archive command and SQL history ([PR #2474](https://github.com/BitterSecurity/Decepticon/pull/2474)).
 - Merged safer telemetry settings reads that preserve malformed local secrets without panicking ([PR #2463](https://github.com/BitterSecurity/Decepticon/pull/2463)).
 - Changelog sync review for transcript paging and installation identity ([PR #2462](https://github.com/BitterSecurity/Decepticon/pull/2462)).
 - Merged a CLI fix that sends status and doctor errors to stderr so scripts can parse stdout ([PR #2464](https://github.com/BitterSecurity/Decepticon/pull/2464)).
