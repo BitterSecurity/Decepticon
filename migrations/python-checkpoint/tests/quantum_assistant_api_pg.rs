@@ -120,6 +120,15 @@ fn framework_delete_removes_live_assistant_without_touching_receipt() {
             "refuse non-fixture database"
         );
         let id = "b4beb031-4e87-5408-99e1-66c7ab19cfeb";
+        let receipt_sql = "SELECT to_jsonb(r) FROM public.decepticon_python_migration_receipt AS r";
+        let before: serde_json::Value = client.query_one(receipt_sql, &[]).await.unwrap().get(0);
+        assert_eq!(
+            before["assistant_baseline"]["rows"]
+                .as_array()
+                .unwrap()
+                .len(),
+            21
+        );
         let meta = PgMeta::connect(&uri, 1).await.unwrap();
         assert!(meta.assistant_delete(id).await.unwrap());
         assert!(
@@ -128,15 +137,8 @@ fn framework_delete_removes_live_assistant_without_touching_receipt() {
                 .unwrap()
                 .is_none()
         );
-        let receipt = client
-            .query_one(
-                "SELECT assistant_baseline FROM public.decepticon_python_migration_receipt WHERE id=1",
-                &[],
-            )
-            .await
-            .unwrap();
-        let baseline: serde_json::Value = receipt.get(0);
-        assert_eq!(baseline["rows"].as_array().unwrap().len(), 21);
+        let after: serde_json::Value = client.query_one(receipt_sql, &[]).await.unwrap().get(0);
+        assert!(before == after, "deletion changed the migration receipt");
         let source = std::env::var("DECEPTICON_ASSISTANT_SOURCE").expect("stopped SOURCE path");
         let output = std::process::Command::new(env!("CARGO_BIN_EXE_python_checkpoint_migrate"))
             .args(["verify", &source, &uri])
@@ -147,8 +149,9 @@ fn framework_delete_removes_live_assistant_without_touching_receipt() {
             "{}",
             String::from_utf8_lossy(&output.stderr)
         );
-        assert!(
-            String::from_utf8_lossy(&output.stdout).contains("live assistant journal authenticated")
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout).trim(),
+            "migration receipt verified; live assistant and cron state authenticated"
         );
     });
 }
