@@ -295,8 +295,11 @@ Blue, registered only when Blue is available:
 Binaries under `runtime/quantum-agent/src/bin`:
 `server` (`decepticon-quantum-server`), `time_window_resume`,
 `decepticon-mcp`, `work_server`, `quantum_local`, `skill_audit`, `legacy_checkpoint_audit`,
-`workspace_backup`, `quantum_checkpoint_backup`, `python_checkpoint_migrate`,
 `references_hydrate`, `blue_observer`.
+
+Offline binaries have separate build boundaries. The root workspace package
+`crates/backup` owns `workspace_backup` and `quantum_checkpoint_backup`.
+The independent `migrations/python-checkpoint` package owns `python_checkpoint_migrate`.
 
 Quantum operator routes: `GET /_decepticon/local/protocol`,
 `GET /_decepticon/roles/{role}/purpose`, `GET /_decepticon/bundles`,

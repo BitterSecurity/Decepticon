@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed moving offline workspace and PostgreSQL backups to the root Rust workspace while retaining both command names ([PR #2466](https://github.com/BitterSecurity/Decepticon/pull/2466)).
 - Changelog sync review for local privacy settings and CLI diagnostics ([PR #2465](https://github.com/BitterSecurity/Decepticon/pull/2465)).
 - Merged safer telemetry settings reads that preserve malformed local secrets without panicking ([PR #2463](https://github.com/BitterSecurity/Decepticon/pull/2463)).
 - Changelog sync review for transcript paging and installation identity ([PR #2462](https://github.com/BitterSecurity/Decepticon/pull/2462)).

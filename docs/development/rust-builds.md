@@ -1,6 +1,6 @@
 # Rust development builds
 
-Run these commands from the Decepticon task worktree. The wrapper runs Cargo in
+Run these commands from the Decepticon task worktree. The wrapper normally runs Cargo in
 `runtime/quantum-agent`; specify the required toolchain and lockfile as usual:
 
 ```bash
@@ -10,6 +10,13 @@ scripts/dev-rust.sh +1.100 test --locked --all-targets
 scripts/dev-rust.sh +1.100 clippy --locked --all-targets -- -D warnings
 scripts/dev-rust.sh +1.100 test --locked --all-targets --manifest-path ../../migrations/python-checkpoint/Cargo.toml
 ```
+
+The offline `workspace_backup` and `quantum_checkpoint_backup` binaries share
+the root workspace package `crates/backup`. Existing wrapper commands with
+`--bin` select this package and keep the same target directory. Build them
+separately from runtime targets. To test both from the repository root, run
+`cargo +1.100 test --locked -p decepticon-backup --all-targets`.
+An explicit `--manifest-path` is still resolved from the runtime directory.
 
 `--print-target-dir` prints the effective cache path without building or
 creating it. The default is `decepticon-cargo-target` inside the Git common
