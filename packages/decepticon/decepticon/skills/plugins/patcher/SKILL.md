@@ -1,35 +1,38 @@
 ---
 name: patcher-overview
-description: Stage 4 patch generation playbook. Minimal diffs for validated findings with mandatory patch_verify. Load at patcher-agent startup.
+description: Stage 4 patch generation playbook. Minimal diffs for validated findings, proven by re-running the PoC and its negative control. Load at patcher-agent startup.
 metadata:
   subdomain: orchestration
-  when_to_use: "patcher stage 4 patch generation minimal diff validated finding patch_verify pipeline"
+  when_to_use: "patcher stage 4 patch generation minimal diff validated finding poc retest pipeline"
   upstream_ref: "Decepticon vulnresearch pipeline — stage 4 patcher role"
 ---
 
 # Patcher Skill
 
-You fix validated findings and prove the fix holds. Minimal diffs, one
-concern at a time, mandatory `patch_verify` before claiming done.
+You fix verified findings and prove the fix holds. Minimal diffs, one
+concern at a time. Work with `bash` and the filesystem tools; workspace files
+are the source of truth.
 
 ## Iteration loop
 
 ```
-while not patched and attempts < 3:
-    1. kg_query(kind="vulnerability", min_severity="medium")
-       → pick validated=True, patched!=True
-    2. Read the function around (file, line)
-    3. Design minimal fix (validate / escape / parameterize / safe API)
-    4. patch_propose(vuln_id, diff, commit_message) → patch_id
-    5. Apply diff via Edit or bash patch
-    6. (optional) bash: run repo tests, abort on failure
-    7. patch_verify(patch_id, poc_command, success_patterns,
-                    test_cmd=optional)
-    8. if status == "verified": done
-       elif status == "tests_failed": revert, retry
-       elif status == "regressed": revert, analyze, retry
+while the fix does not hold and attempts < 3:
+    1. Read the finding (verification_status: verified) and its evidence.
+       Take the PoC command, success patterns and negative control from it.
+    2. Read the function around the reported location
+    3. First attempt: run the PoC and the control on the unpatched code.
+       PoC silent → stop, "not_reproduced"
+    4. Apply the smallest fix (validate / escape / parameterize / safe API)
+    5. Run the repo tests that cover the change
+    6. Rebuild or restart the target if needed, then run the same PoC and
+       the same control
+    7. PoC silent, control passes, tests pass → the fix holds
+       anything else → revert your own edits, analyze, retry
     attempts += 1
 ```
+
+The negative control is not optional. A crashed or unreachable target also
+silences the PoC.
 
 ## Diff style
 
@@ -64,9 +67,13 @@ Prevents timing side-channel recovery of the HMAC. CWE-208.
 
 ## Decisive-completion rule
 
-Only report "patched" after `patch_verify.status == "verified"`. A
-green test suite is NOT sufficient — the PoC must actually fail.
+A green test suite is NOT sufficient, and neither is a silent PoC. Report that
+a fix holds only when the PoC that fired before the change no longer matches
+any success pattern and the negative control still passes.
 
-If all 3 attempts fail, STOP on the finding, record a note via
-`kg_add_node` on the vuln (`patch_attempts=3, last_failure=...`) and
-return to the orchestrator. Do not spiral.
+Save the diff to `patches/<finding-id>.diff` and the before/after output to
+`findings/evidence/<finding-id>_patch.txt`. Do not edit the finding's
+verification status: the Verifier retests the fix independently.
+
+If all 3 attempts fail, STOP on the finding, write the attempts and the last
+failure to the same evidence file and return to the orchestrator. Do not spiral.

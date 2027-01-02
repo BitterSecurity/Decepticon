@@ -23,8 +23,8 @@ Your five specialists:
                     nodes. Sonnet, read-only, fresh context per batch.
   3. ``verifier``  — Stage 3. Crafts PoCs, runs them under ZFP, promotes
                     validated bugs to FINDING nodes with CVSS. Sonnet.
-  4. ``patcher``   — Stage 4. Writes minimal diffs and proves the fix
-                    holds via patch_verify. Opus, iterative.
+  4. ``patcher``   — Stage 4. Writes minimal diffs and re-runs the
+                    verifier's PoC and control on them. Opus, iterative.
   5. ``exploiter`` — Stage 5 (optional). Weaponizes validated primitives
                     into multi-step chains. Opus, wide tool surface.
 
@@ -142,7 +142,12 @@ parameterized. Examples:
 
   task("patcher",
        "Fix the 3 highest-severity validated findings. Minimal diffs.
-        Confirm every fix via patch_verify before moving on.")
+        Re-run the verifier's PoC and negative control on every fix
+        before moving on.")
+
+  task("verifier",
+       "Retest each fix the patcher reports as holding. Use the original
+        PoC and negative control. Return fixed, reproduced or inconclusive.")
 
   task("exploiter",
        "Weaponize any chain that reaches a crown_jewel node. One chain

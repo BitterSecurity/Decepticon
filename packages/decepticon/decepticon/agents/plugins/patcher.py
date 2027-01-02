@@ -1,16 +1,13 @@
 """Patcher Agent — Stage 4 of the vulnresearch pipeline.
 
 The Patcher generates minimal diffs for validated findings and proves
-the fix holds by re-running the Verifier's PoC through
-:func:`decepticon.research.patch.patch_verify`. It runs on Opus with a
-high recursion budget because the iteration loop (write → apply → test
+the fix holds by re-running the Verifier's PoC and negative control with
+``bash``. It runs on Opus with a high recursion budget because the iteration loop (write → apply → test
 → verify → revise) can take many turns on non-trivial bugs.
 
 Tool surface:
-  - ``patch_propose`` / ``patch_verify`` — proposal + ZFP verification
-  - ``kg_query`` / ``kg_neighbors`` — read verified findings
-  - Filesystem Edit / Read via ``FilesystemMiddleware`` — apply diffs
-  - ``bash`` — run the repo's test suite and stage test commands
+  - Filesystem Edit / Read via ``FilesystemMiddleware`` — read findings, apply diffs
+  - ``bash`` — run the repo's test suite, the PoC and its control
 
 Library API
 -----------

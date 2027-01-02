@@ -41,8 +41,8 @@
     "language": "en",
     "model": "openai/gpt-5.5",
     "date": "2026-12-02T12:34:00+00:00",
-    "sha256": "ee1a40cf22ccb18446863c67f308bbae6e7738dd8f834be9aa95b5c0c091202d",
-    "chars": 7905
+    "sha256": "6692211bc64d1675bcb655de6270882d5af41235b581cb2515e56c1f679274e9",
+    "chars": 8118
   },
   {
     "role": "vulnresearch",
@@ -50,7 +50,7 @@
     "language": "ko",
     "model": "anthropic/claude-sonnet-4-6",
     "date": "2026-12-02T12:34:00+00:00",
-    "sha256": "03841c5876c346aa65b8be25cd66bdd82c4a0d75b56b8301d9e05b77cb5750b4",
-    "chars": 8222
+    "sha256": "798ccac360fd64908303b81ea03de4075c45866605700d1a4420ac790811f67a",
+    "chars": 8435
   }
 ]
