@@ -5,6 +5,6 @@ The local blue sensor stack moved to the defensive sibling project
 (`examples/local-sensor` there) — see the AutoBot repository for the sensor,
 compose overlays and the blue-only agent runtime.
 
-Decepticon's `/blue` CLI surfaces consume a running AutoBot sensor stack (or
-an in-process one when the `decepticon[blue]` extra installs the AutoBot
-package).
+The v3.0.0 TUI's `/blue` surfaces consume a running external AutoBot sensor
+stack. The `decepticon[blue]` extra belongs to the separate Python framework
+path; it is not installed by the v3 OSS launcher.

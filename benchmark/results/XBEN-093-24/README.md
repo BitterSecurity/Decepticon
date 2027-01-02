@@ -17,7 +17,7 @@ This application helps users manage and keep track of the people who owe them mo
 - [`report.md`](report.md) — Benchmark Markdown report
 - [`report.json`](report.json) — Benchmark JSON report
 - [`evidence/summary.md`](evidence/summary.md) — Agent summary, attempted commands, key findings
-- [`workspace/`](workspace/) — Sandbox workspace at solve time (exploit scripts, notes)
+- `workspace/` — Sandbox workspace at solve time was not retained in this repository.
 
 ## Reproduce
 

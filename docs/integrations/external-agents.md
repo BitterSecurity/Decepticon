@@ -52,7 +52,9 @@ Run-control tools use the `thread_id` returned by `decepticon_start_engagement`
 or listed by `decepticon_list_engagements`. Findings tools use an
 `engagement_name`. The MCP bridge resolves active run IDs internally. Blue
 reads require a running local sensor and monitor; starting or stopping those
-services remains an interactive CLI operation.
+services remains a host CLI operation (`decepticon blue start|stop --file ...`),
+outside the MCP bridge. The TUI `/blue up` and `/blue stop` show host
+instructions rather than starting or stopping the sensor themselves.
 
 ## 1. Claude Code and Codex with the installed CLI
 

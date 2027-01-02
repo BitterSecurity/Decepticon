@@ -1,5 +1,11 @@
 # OSS MCP capability audit — 2026-10-05
 
+> **Historical audit.** This records the Python LangGraph and CLI surfaces
+> observed on 2026-10-05. It is not the installed v3.0.0 MCP tool inventory:
+> the [current external-agent guide](external-agents.md) covers the Rust MCP
+> bridge, and the v3 Quantum API does not support live plugin toggling or
+> the removed `/web` command. Preserve the findings below as dated evidence.
+
 **Verdict:** The MCP bridge is an engagement control and observation surface,
 not a complete remote interface for Decepticon OSS. It registers 21 tools
 after the Blue observation and plugin bundle additions. The installed CLI

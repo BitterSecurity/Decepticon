@@ -6,6 +6,10 @@ For agents, skills, business workflows and client adapters, start with the
 Audience: someone shipping a `pip install`-able Decepticon plugin —
 custom tools, middleware, agents, callbacks, skills, or prompt
 fragments.
+This is the Python framework extension surface. The published v3.0.0 OSS
+server is Rust Quantum Agent; installing a Python plugin on the host does not
+register it inside the versioned server image. For the runtime's startup
+bundle boundary, see the [agent guide](agents.md).
 
 The Decepticon framework is built around an extensible contract layer
 (`decepticon-core`) and an opinionated runtime (`decepticon`). Plugin

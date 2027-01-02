@@ -10,7 +10,8 @@ The shell retains the reference detached toolbar, expandable rail and single gla
 workspace. Its default rail shows engagement names. The background now uses
 SaaS's daybreak lake image, byte-for-byte equal to the SaaS source at
 `c81eca51a0298c884f41d74b487e9bcc25086dfd880b67dcfe572ae4d40f22fa`.
-The [asset attribution](../../clients/desktop/src/assets/backgrounds/ATTRIBUTION.md)
+The asset attribution in the separate private desktop repository
+(`clients/desktop/src/assets/backgrounds/ATTRIBUTION.md`)
 records the photographer and stock-photo license. The composer no longer
 repeats a scope or local-work label. No run, approval or instrument control is
 implied by these visual changes.

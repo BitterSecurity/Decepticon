@@ -151,7 +151,7 @@ realistic damage.
   within the container.
 - `mem_limit: 4g` — caps a runaway fuzzer at 4 GiB.
 
-[docs/security/sandbox-isolation.md](../../security/sandbox-isolation.md) documents
+[the v2 sandbox isolation design](https://github.com/BitterSecurity/Decepticon/blob/v2.2.2/docs/security/sandbox-isolation.md) documents
 the per-engagement-container design (named
 `decepticon-sandbox-<slug>`, per-engagement Docker network,
 per-acquire SANDBOX_TOKEN rotation, archive-on-release lifecycle)

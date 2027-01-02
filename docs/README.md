@@ -68,6 +68,8 @@ retired Electron package and remain supported.
 
 ## Historical and supporting records
 
+- [v3.0.0 public document audit](oss-v3-document-audit.md): full tracked-file
+  inventory, corrections and verification limits.
 - [Archive](archive/README.md): completed migration notes retained for provenance.
 - [Design records](design/README.md): current contracts and dated investigations; the extension contract
   is the current extension entry point.

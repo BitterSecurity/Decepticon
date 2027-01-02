@@ -64,8 +64,10 @@ by the user, use `decepticon stop`.
 ## Blue Cell
 
 Inside the interactive conversation, use `/blue status` to inspect a local
-Blue Cell. `/blue up` and `/blue stop` control its lifecycle. `/blue verify`
-and `/blue analyze` inspect coverage and request analysis. Read `/help` for the
+Blue Cell. `/blue up` and `/blue stop` show the host commands for starting and
+stopping the external sensor; they do not perform those host actions inside the
+TUI. `/blue verify` and `/blue analyze` inspect coverage and request analysis.
+Read `/help` for the
 version's supported arguments. No events with an unhealthy collector is not a
 clean security result.
 

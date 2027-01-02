@@ -1,10 +1,10 @@
 # SKILL.md Canonical Schema
 
 This is the authoring contract for every `SKILL.md` file in
-`packages/decepticon/decepticon/skills/**`. CI runs
-`python -m decepticon.skill_audit` against the tree; any violation listed
-below either fails the build (after Phase 0 completes) or surfaces as a
-warning (during Phase 0 cleanup).
+`packages/decepticon/decepticon/skills/**`. The v3 Quantum runtime reads this
+same tree in process. `make audit-skills` runs the Python audit in warn mode;
+`make audit-skills-strict` rejects violations. Check the current CI workflow
+before assuming a particular lane runs on every PR.
 
 ## Required frontmatter
 

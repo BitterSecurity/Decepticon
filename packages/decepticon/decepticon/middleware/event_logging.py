@@ -4,7 +4,7 @@
 engagement's ``events.jsonl``; until now nothing in the production agent
 stack actually drove it. This middleware closes that gap: it observes every
 model and tool round-trip and emits a compact event line per phase, so the
-orchestrator / dashboard can reconstruct an engagement timeline from disk.
+orchestrator and authorized readers can reconstruct a timeline from disk.
 
 Design mirrors :class:`decepticon.runtime.recording.RecordingMiddleware`
 (wraps BOTH model and tool calls) but writes *summaries*, never full

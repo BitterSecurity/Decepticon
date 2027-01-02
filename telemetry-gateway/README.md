@@ -14,6 +14,11 @@ cannot, and to hold the backend secret so the OSS client never has to.
 > `decepticon-cli telemetry` subcommand, and `TELEMETRY.md`. Remaining: MITRE
 > tagging at the agent layer (the heatmap source) and production hardening.
 
+The Python client and `decepticon-cli telemetry` command above are the
+separate framework path. The installed v3.0.0 Go launcher has no
+`decepticon-cli telemetry` subcommand; see [telemetry controls](../TELEMETRY.md)
+for the installed release's environment settings.
+
 ## Why a gateway (and not client → a third-party analytics backend directly)
 
 OSS can't ship a write credential — embedding a backend key is a key-leak. The

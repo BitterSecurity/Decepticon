@@ -4,10 +4,10 @@ Status: design for the backend migration and desktop product. The Rust Quantum
 runtime shipped for new OSS installations in v3.0.0; existing-data migration
 and full parity remain open. This document is the source of truth for that
 remaining migration; the goal and
-completion bar live in [GOAL.md](GOAL.md). Where the older
-[phased inventory](rust-migration-roadmap.md) disagrees with this document,
-this document wins. The inventory is kept for its accurate snapshot of what is
-already ported.
+completion bar live in [GOAL.md](GOAL.md). The superseded phased roadmap was
+removed from the current documentation; its pre-v3 snapshot remains available
+in Git history. The [A1 system map](system-map.md) records the original
+ownership investigation.
 The OSS installation, CLI/TUI roles, and image boundary are specified in
 [the distribution contract](oss-distribution-contract.md).
 

@@ -80,7 +80,7 @@ Runtime knowledge is authored in
 Skillogy for `SkillsMiddleware` unless `DECEPTICON_USE_SKILLOGY=0`. Skillogy
 exposes `find_skill`, `load_skill` and `traverse` through REST, and the Compose
 Skillogy service uses the same engagement Neo4j service, not a second
-Skillogy-only database container. Source Compose `langgraph` does not depend on
+Skillogy-only database container. The v3 Compose `langgraph` service does not depend on
 Skillogy. See [Skillogy](skillogy.md) for catalog synchronization and role path
 restrictions.
 
@@ -101,7 +101,7 @@ independently of model context summarization.
   An allowlisted workload name does not establish that a corresponding Compose
   service exists. Inspect the current Compose configuration before selecting one.
 - Blue graph `autobot` registers in the Quantum image when
-  `DECEPTICON_ENABLE_BLUE=1` and a Blue model name is set. Source Compose does
+  `DECEPTICON_ENABLE_BLUE=1` and a Blue model name is set. The v3 Compose stack does
   not install `bs-autobot`. `/mode blue` selects `autobot`. The local sensor
   stack stays with AutoBot. See [Blue Cell](features/blue-cell.md).
 - `decepticon start` prepares the OpenShell gateway and sets

@@ -27,7 +27,7 @@ symlinked destination. The `plan` directory must be real. The terminal importer
 can create that directory; the Python command requires it already to exist.
 
 Red enforces the installed machine block. `/mode red approve` and the Python
-`--approve-red` flag are retired; neither is supported by current main. No extra
+`--approve-red` flag are retired; neither is supported by v3.0.0. No extra
 approval marker or optional Plan bundle is required after scope creation.
 
 `POST /_decepticon/roe/validate` validates candidate bytes without writing files.
