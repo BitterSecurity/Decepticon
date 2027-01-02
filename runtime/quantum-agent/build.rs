@@ -51,8 +51,35 @@ fn digest(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
+// The local package version is release metadata, not a Work graph contract.
+// Use the v3.0.0 source value as a stable serialization anchor so a dev-version
+// sync does not introduce an additional graph revision change.
+const GRAPH_VERSION_ANCHOR: &str = "2.2.2-dev";
+
+fn graph_revision_bytes(path: &str, bytes: &[u8], local_version: &str) -> Vec<u8> {
+    let (needle, replacement) = match path {
+        "Cargo.toml" => (
+            format!("version = \"{local_version}\""),
+            format!("version = \"{GRAPH_VERSION_ANCHOR}\""),
+        ),
+        "Cargo.lock" => (
+            format!("name = \"decepticon-quantum-runtime\"\nversion = \"{local_version}\""),
+            format!("name = \"decepticon-quantum-runtime\"\nversion = \"{GRAPH_VERSION_ANCHOR}\""),
+        ),
+        _ => return bytes.to_vec(),
+    };
+    let text = std::str::from_utf8(bytes).expect("UTF-8 Cargo version source");
+    assert_eq!(
+        text.matches(&needle).count(),
+        1,
+        "expected one local package version in {path}"
+    );
+    text.replacen(&needle, &replacement, 1).into_bytes()
+}
+
 fn group_revision(root: &Path, files: &[InventoryFile]) -> String {
     let mut hasher = Sha256::new();
+    let local_version = env::var("CARGO_PKG_VERSION").expect("CARGO_PKG_VERSION");
     for file in files {
         let path = root.join(&file.path);
         let bytes = fs::read(&path).unwrap_or_else(|error| {
@@ -69,7 +96,7 @@ fn group_revision(root: &Path, files: &[InventoryFile]) -> String {
         );
         hasher.update(file.path.as_bytes());
         hasher.update([0]);
-        hasher.update(bytes);
+        hasher.update(graph_revision_bytes(&file.path, &bytes, &local_version));
         hasher.update([0]);
         println!("cargo:rerun-if-changed={}", file.path);
     }
