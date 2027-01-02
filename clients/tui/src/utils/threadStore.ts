@@ -1,6 +1,9 @@
 import { runtimeWorkspace, acceptsRuntimeWorkspace } from "./runtimeWorkspace.js";
 import { Client, type ThreadState } from "@langchain/langgraph-sdk";
 import { quantumClientConfig } from "./apiAuth.js";
+import { checkStateIdentity, SessionScopeError } from "../state/checkpoints.js";
+
+export { SessionScopeError };
 
 export interface ThreadEntry {
   readonly threadId: string;
@@ -131,40 +134,13 @@ export async function listThreads(options: ThreadListOptions = {}): Promise<Thre
 export async function loadThreadByIndex(index: number): Promise<ThreadEntry | null> {
   return (await listThreads({ limit: 1, offset: index }))[0] ?? null;
 }
-export class SessionScopeError extends Error {
-  constructor(readonly threadId: string, message: string) { super(message); this.name = "SessionScopeError"; }
-}
+
 async function fetchEntry(threadId: string, signal?: AbortSignal, reader = getClient()): Promise<ThreadEntry> {
   const thread = await reader.threads.get(threadId, { signal });
   if (!threadId.trim() || thread.thread_id !== threadId) {
     throw new SessionScopeError(threadId, "Session identity mismatch.");
   }
   return entry(thread);
-}
-
-function checkStateIdentity(threadId: string, state: ThreadState): void {
-  if (!state?.values || typeof state.values !== "object" || Array.isArray(state.values)) {
-    throw new SessionScopeError(threadId, "Invalid saved session state.");
-  }
-  const messages = state.values.messages;
-  if (messages != null && (!Array.isArray(messages) ||
-      messages.some(message => !message || typeof message !== "object" || Array.isArray(message)))) {
-    throw new SessionScopeError(threadId, "Invalid saved messages.");
-  }
-  // QuantumAgent also returns the IDs outside the SDK's checkpoint objects.
-  // Older servers may omit either copy, but conflicting revisions are unsafe.
-  const ids = state as ThreadState & { checkpoint_id?: unknown; parent_checkpoint_id?: unknown };
-  for (const [ref, id] of [
-    [state.checkpoint, ids.checkpoint_id],
-    [state.parent_checkpoint, ids.parent_checkpoint_id],
-  ] as const) {
-    const nested = ref?.checkpoint_id;
-    if ((ref != null && ref.thread_id !== threadId) ||
-        [id, nested].some(value => value != null && (typeof value !== "string" || !/[^\p{White_Space}\uFEFF]/u.test(value))) ||
-        (id != null && nested != null && id !== nested)) {
-      throw new SessionScopeError(threadId, "Session identity mismatch.");
-    }
-  }
 }
 
 export async function validateThread(threadId: string, signal?: AbortSignal): Promise<ThreadEntry> {
