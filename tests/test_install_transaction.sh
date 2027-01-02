@@ -11,6 +11,16 @@ mkdir -p "$fixture/bin" "$fixture/home"
 printf old-binary > "$fixture/bin/decepticon"
 printf '2.2.2\n' > "$fixture/home/.version"
 
+# A v3 install must reject a v2 home before any config, binary or marker write.
+INSTALLER_FUNCTIONS="$functions_file" FIXTURE="$fixture" bash -c '
+    source "$INSTALLER_FUNCTIONS"
+    DECEPTICON_VERSION=3.0.0
+    if guard_existing_home "$FIXTURE/home"; then exit 1; fi
+    [[ "$(cat "$FIXTURE/home/.version")" == 2.2.2 ]]
+    DECEPTICON_VERSION=2.2.3
+    guard_existing_home "$FIXTURE/home"
+' >/dev/null 2>&1
+
 run_case() {
     local mode="$1"
     if INSTALLER_FUNCTIONS="$functions_file" FIXTURE="$fixture" MODE="$mode" bash -c '

@@ -115,6 +115,21 @@ function Resolve-Version {
     }
 }
 
+function Assert-CompatibleHome {
+    param([string]$Version, [string]$InstallDir)
+    if ($Version -cnotmatch '^v?([0-9]+)\.' -or [int]$Matches[1] -lt 3) { return }
+    $marker = Join-Path $InstallDir '.version'
+    if (Test-Path -LiteralPath $marker) {
+        $installed = [string](Get-Content -LiteralPath $marker -TotalCount 1)
+        $installed = $installed.Trim()
+        if ($installed -cmatch '^v?([0-9]+)\.' -and [int]$Matches[1] -ge 3) { return }
+    } elseif (-not (Test-Path -LiteralPath (Join-Path $InstallDir '.env')) -and
+              -not (Test-Path -LiteralPath (Join-Path $InstallDir 'docker-compose.yml'))) {
+        return
+    }
+    throw "v$Version cannot be installed over an existing v2 or unknown Decepticon home. Keep $InstallDir and its Compose volumes; choose a separate DECEPTICON_HOME and DECEPTICON_STACK_NAME. See https://github.com/$Repo/blob/v3.0.0/docs/migration/v2-to-v3.md"
+}
+
 # ── SHA-256 helpers ──────────────────────────────────────────────────
 function Get-Sha256 { param($Path) (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash.ToLower() }
 
@@ -323,6 +338,7 @@ function Main {
     $arch       = Get-Arch
     $installDir = if ($env:DECEPTICON_HOME) { $env:DECEPTICON_HOME } else { Join-Path $env:USERPROFILE '.decepticon' }
     $binDir     = Join-Path $installDir 'bin'
+    Assert-CompatibleHome $version $installDir
 
     Write-Info "Installing Decepticon $version  (windows/$arch)"
     Write-Info "Directory: $installDir"

@@ -26,6 +26,10 @@ $binary = Join-Path $bin 'decepticon.exe'
 $marker = Join-Path $fixture '.version'
 [IO.File]::WriteAllText($binary, 'old-binary')
 [IO.File]::WriteAllText($marker, '2.2.2')
+$blocked = $false
+try { Assert-CompatibleHome '3.0.0' $fixture } catch { $blocked = $true }
+if (-not $blocked) { throw 'v3 installer accepted a v2 home' }
+Assert-CompatibleHome '2.2.3' $fixture
 $priorSkip = $env:DECEPTICON_SKIP_VERIFY
 $env:DECEPTICON_SKIP_VERIFY = '1'
 $script:failDownload = $true

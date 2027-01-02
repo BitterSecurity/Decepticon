@@ -75,6 +75,10 @@
 
 **Required:** [Docker](https://docs.docker.com/get-docker/) with Compose v2 must be running before installation.
 
+**Existing v2.2.2 users:** v3.0.0 is qualified for new installations only. Do
+not install it over your v2 home or run `decepticon update` from v2. Keep your
+v2 data and [install v3 in a separate home and Compose stack](docs/migration/v2-to-v3.md).
+
 **macOS, Linux or WSL2**
 
 ```bash
