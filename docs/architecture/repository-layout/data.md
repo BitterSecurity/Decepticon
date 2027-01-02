@@ -13,6 +13,11 @@ can look up a Thread by ID or search the first 100 candidates by name.
 A page with more results gives a lower bound on the total. A missing match on
 that page cannot establish that a conversation is absent.
 
+The [checkpoint reader](../../../clients/tui/src/state/checkpoints.ts) validates
+saved message structure and checks current and parent revision IDs independently.
+It has no network or filesystem dependency. Account authorization and checks
+for the engagement and workspace remain separate requirements.
+
 Use the authorized server's Thread ID as the persistent conversation identifier
 within that server and account. Keep titles and list positions as display values.
 Keep checkpoint IDs for individual state revisions. Never merge conversations by
