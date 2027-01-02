@@ -153,6 +153,7 @@ def test_large_output_without_engagement_workspace_does_not_create_root_scratch(
     sandbox = _fake_sandbox()
     sandbox.execute = MagicMock()
     sandbox.execute_tmux_async = AsyncMock(return_value="x" * 15_001)
+    sandbox.session_log_path = MagicMock(return_value="/workspace/.sessions/main.log")
     set_sandbox(sandbox)
 
     result = asyncio.run(
@@ -164,6 +165,7 @@ def test_large_output_without_engagement_workspace_does_not_create_root_scratch(
 
     assert "/workspace/.scratch" not in result
     assert "not written" in result
+    assert "full log at /workspace/.sessions/main.log" in result
     sandbox.execute.assert_not_called()
 
 

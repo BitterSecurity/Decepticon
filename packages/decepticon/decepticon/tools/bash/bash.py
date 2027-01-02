@@ -206,23 +206,22 @@ def _sanitize_output(text: str) -> str:
     return _strip_ansi(text)
 
 
-async def _bounded_diff(
-    diff: str, session: str, workspace_path: str, sandbox: BashSandboxProtocol
+async def _log_preview(
+    view: str, session: str, workspace_path: str, sandbox: BashSandboxProtocol
 ) -> str:
-    """Bound new session output for the model.
+    """Bound text that is not saved to ``.scratch/``.
 
-    The session log already holds the complete text, so a long diff points
-    there. Without a log path the diff is returned whole.
+    The session log already holds the complete output, so long text points
+    there. Without a log path it is returned whole.
     """
-    view = _collapse_identical_lines(_sanitize_output(diff))
     if len(view) <= INLINE_LIMIT:
         return view
     try:
         log_path = await to_thread.run_sync(
             partial(sandbox.session_log_path, session, workspace_path)
         )
-    except Exception:  # noqa: BLE001 — the read offset has moved on; never drop the diff
-        log.warning("session log path unavailable; returning the full diff", exc_info=True)
+    except Exception:  # noqa: BLE001 — nothing else keeps this text; never drop it
+        log.warning("session log path unavailable; returning the full text", exc_info=True)
         return view
     return (
         f"{view[:2000].rstrip()}\n\n"
@@ -405,20 +404,17 @@ async def _offload_large_output(
     if sandbox is None:
         raise RuntimeError("bash tool invoked without a sandbox set in the contextvar")
 
+    if workspace_path == "/workspace":
+        preview = await _log_preview(view, session, workspace_path, sandbox)
+        return (
+            "[No engagement workspace was available, so output was not written "
+            f"to the root scratch directory.]\n{preview}"
+        )
+
     head_preview = view[:2000].strip()
     tail_preview = view[-1000:].strip()
     line_count = output.count("\n") + 1
     char_count = len(output)
-
-    if workspace_path == "/workspace":
-        return (
-            f"{head_preview}\n\n"
-            f"[... {line_count} lines / {char_count} chars truncated. "
-            "No engagement workspace was available, so output was not written "
-            "to the root scratch directory. ...]\n\n"
-            f"...{tail_preview}"
-        )
-
     ts = int(time.time())
     filename = f"{workspace_path}/.scratch/{session}_{ts}_{uuid4().hex}.txt"
 
@@ -581,7 +577,8 @@ async def bash_output(session: str = "main", *, config: RunnableConfig) -> str:
             **_with_workspace_kwargs(workspace_path),
         )
     )
-    diff = await _bounded_diff(diff_raw, session, workspace_path, _sandbox) if diff_raw else ""
+    diff = _collapse_identical_lines(_sanitize_output(diff_raw)) if diff_raw else ""
+    diff = await _log_preview(diff, session, workspace_path, _sandbox)
 
     if job is None:
         _reset_passive_read(workspace_path, session)

@@ -145,13 +145,33 @@ fn collapse_identical_lines(text: &str) -> String {
     result.join("\n")
 }
 
+async fn save_to_scratch(
+    client: &SandboxDaemonClient,
+    output: String,
+    filename: &str,
+    workspace: &str,
+) -> Result<(), String> {
+    client
+        .execute(&format!("mkdir -p {workspace}/.scratch"), None)
+        .await?;
+    let uploaded = client
+        .upload_files(&[(filename.into(), output.into_bytes())])
+        .await?;
+    match uploaded.as_slice() {
+        [file] => file.error.clone().map_or(Ok(()), Err),
+        _ => Err("unexpected_response".into()),
+    }
+}
+
 /// Returns the collapsed output, or a preview of it once the complete output
-/// is saved to scratch.
+/// is saved to scratch. `/workspace` is a root shared between engagements
+/// unless `exact_work_root` says it belongs to one Work sandbox.
 async fn inline_or_scratch(
     client: &SandboxDaemonClient,
     output: String,
     session: &str,
     workspace: &str,
+    exact_work_root: bool,
 ) -> Result<String, String> {
     let view = collapse_identical_lines(&output);
     if view.chars().count() <= INLINE_LIMIT
@@ -160,6 +180,12 @@ async fn inline_or_scratch(
             .any(|prefix| view.starts_with(prefix))
     {
         return Ok(view);
+    }
+    if workspace == WorkGraphScope::WORKSPACE && !exact_work_root {
+        let preview = log_preview(client, view, session, workspace).await;
+        return Ok(format!(
+            "[No engagement workspace was available, so output was not written to the root scratch directory.]\n{preview}"
+        ));
     }
     let head = view.chars().take(2_000).collect::<String>();
     let tail = view
@@ -172,13 +198,6 @@ async fn inline_or_scratch(
         .collect::<String>();
     let lines = output.matches('\n').count() + 1;
     let chars = output.chars().count();
-    if workspace == "/workspace" {
-        return Ok(format!(
-            "{}\n\n[... {lines} lines / {chars} chars truncated. No engagement workspace was available, so output was not written to the root scratch directory. ...]\n\n...{}",
-            head.trim(),
-            tail.trim()
-        ));
-    }
     let stamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_err(|error| error.to_string())?
@@ -187,14 +206,10 @@ async fn inline_or_scratch(
         "{workspace}/.scratch/{session}_{stamp}_{}.txt",
         &Uuid::new_v4().simple().to_string()[..6]
     );
-    client
-        .execute(&format!("mkdir -p {workspace}/.scratch"), None)
-        .await?;
-    let uploaded = client
-        .upload_files(&[(filename.clone(), output.into_bytes())])
-        .await?;
-    if uploaded.len() != 1 || uploaded.iter().any(|item| item.error.is_some()) {
-        return Err("Sandbox could not save the command output".into());
+    // The command has already run, so a failed save must not fail the call.
+    if let Err(error) = save_to_scratch(client, output, &filename, workspace).await {
+        let preview = log_preview(client, view, session, workspace).await;
+        return Ok(format!("[Output offload failed: {error}]\n{preview}"));
     }
     Ok(format!(
         "{}\n\n[... {lines} lines / {chars} chars — full output saved to {filename} ...]\n\n...{}\n\n[Full output: {filename} — use read_file or grep to search specific content]",
@@ -203,15 +218,15 @@ async fn inline_or_scratch(
     ))
 }
 
-/// Bounds new session output. The session log already holds the complete text,
-/// so a long diff points there; without a log path it is returned whole.
-async fn bounded_diff(
+/// Bounds text that is not saved to scratch. The session log already holds the
+/// complete output, so long text points there; without a log path it is
+/// returned whole.
+async fn log_preview(
     client: &SandboxDaemonClient,
-    diff: &str,
+    view: String,
     session: &str,
     workspace: &str,
 ) -> String {
-    let view = collapse_identical_lines(&strip_ansi(diff));
     if view.chars().count() <= INLINE_LIMIT {
         return view;
     }
@@ -298,7 +313,7 @@ fn bash_tools_with_resolver(client: ClientResolver, exact_work_root: bool) -> Ve
                 if passive {
                     output.push_str(&reads.note(&workspace, &session, &output));
                 }
-                inline_or_scratch(&client, output, &session, &workspace).await.map_err(fail)
+                inline_or_scratch(&client, output, &session, &workspace, exact_work_root).await.map_err(fail)
             }
         },
     ).into_ref();
@@ -317,7 +332,8 @@ fn bash_tools_with_resolver(client: ClientResolver, exact_work_root: bool) -> Ve
                 let client = client(workspace.clone()).await.map_err(fail)?;
                 let job = client.poll_completion(&session, Some(&workspace)).await.map_err(fail)?;
                 let diff = client.read_session_log_diff(&session, Some(&workspace)).await.map_err(fail)?;
-                let diff = bounded_diff(&client, &diff, &session, &workspace).await;
+                let diff = collapse_identical_lines(&strip_ansi(&diff));
+                let diff = log_preview(&client, diff, &session, &workspace).await;
                 let Some(job) = job else {
                     reads.reset(&workspace, &session);
                     return Ok::<_, Fail>(format!("[IDLE] No background job in session '{session}'.{}", if diff.is_empty() { String::new() } else { format!("\n{diff}") }));
@@ -435,6 +451,7 @@ mod tests {
         completion: Mutex<Option<Value>>,
         output: Mutex<Option<String>>,
         fail_log_path: bool,
+        fail_upload: bool,
     }
 
     impl SessionRequest for FakeSession {
@@ -451,13 +468,16 @@ mod tests {
             let completion = self.completion.lock().expect("completion").clone();
             let output = self.output.lock().expect("output").clone();
             let fail_log_path = self.fail_log_path;
+            let upload_error = self.fail_upload.then_some("permission_denied");
             Box::pin(async move {
                 Ok(match path {
                     "/execute_tmux" => json!({
                         "output": output.unwrap_or("\u{1b}[31mprobe result\u{1b}[0m".into())
                     }),
                     "/execute" => json!({"output":"","exit_code":0}),
-                    "/upload_files" => json!({"files":[{"path":body["files"][0]["path"]}]}),
+                    "/upload_files" => json!({"files":[{
+                        "path": body["files"][0]["path"], "error": upload_error
+                    }]}),
                     "/start_background" => json!({"ok":true}),
                     "/poll_completion" => json!({"job":completion}),
                     "/read_session_log_diff" => json!({"diff":output.unwrap_or_default()}),
@@ -696,6 +716,56 @@ mod tests {
         let text = tool_text(&value);
         assert!(text.contains("[... 20 identical lines omitted ...]"));
         assert!(text.contains("full output saved to /workspace/eng/.scratch/main_"));
+    }
+
+    /// Runs `bash` with long output; returns the saved file, if any, and the reply.
+    async fn run_long_bash(
+        fake: FakeSession,
+        workspace: &str,
+        exact_work_root: bool,
+    ) -> (Option<String>, String) {
+        *fake.output.lock().expect("output") = Some(url_list(600));
+        let fake = Arc::new(fake);
+        let client = Arc::new(SandboxDaemonClient::with_request_transport(fake.clone()));
+        let resolve: ClientResolver = Arc::new(move |_| {
+            let client = client.clone();
+            Box::pin(async move { Ok(client) })
+        });
+        let value = invoke_with_tools(
+            "bash",
+            json!({"command":"httpx -l urls","description":"Probe URLs"}),
+            bash_tools_with_resolver(resolve, exact_work_root),
+            workspace,
+        )
+        .await;
+        (uploaded_text(&fake), tool_text(&value))
+    }
+
+    #[tokio::test]
+    async fn work_root_output_is_saved_but_a_shared_root_is_not() {
+        let (saved, text) = run_long_bash(FakeSession::default(), "/workspace", true).await;
+        assert_eq!(saved, Some(url_list(600)));
+        assert!(text.contains("full output saved to /workspace/.scratch/main_"));
+
+        let (saved, text) = run_long_bash(FakeSession::default(), "/workspace", false).await;
+        assert_eq!(saved, None);
+        assert!(text.contains("not written to the root scratch directory"));
+        assert!(text.contains("full log at /workspace/eng/.sessions/probe.log"));
+    }
+
+    #[tokio::test]
+    async fn failed_save_keeps_the_command_result() {
+        for (workspace, exact_work_root) in [("/workspace", true), ("/workspace/eng", false)] {
+            let fake = FakeSession {
+                fail_upload: true,
+                ..Default::default()
+            };
+            let (_, text) = run_long_bash(fake, workspace, exact_work_root).await;
+            assert!(text.starts_with("[Output offload failed: permission_denied]"));
+            assert!(text.contains("page0 [200]"));
+            assert!(text.contains("full log at "));
+            assert!(!text.contains("[Full output:"));
+        }
     }
 
     #[tokio::test]
