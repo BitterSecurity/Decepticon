@@ -1,33 +1,41 @@
-/**
- * CLI version — read from package.json at runtime.
- *
- * We use runtime fs.readFileSync (not JSON import) because the CLI's
- * tsconfig rootDir is src/ and package.json lives outside src/.
- */
-
 import { readFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
 
-function readVersion(): string {
-  // Prefer the injected release tag (set by the launcher from ~/.decepticon/.version)
-  // so the status bar reflects the actual running deployment version, not the
-  // npm package version baked into the Docker image.
-  const envVersion = process.env.DECEPTICON_VERSION?.trim()
+function launcherVersion(value: string | undefined): string | undefined {
+  const version = value?.trim()
     .replace(/^v/, "")
     .replace(/^(\d+\.\d+\.\d+)\.dev0$/, "$1-dev");
-  if (envVersion && !["0.0.0", "dev", "latest"].includes(envVersion)) return envVersion;
-
-  try {
-    const __filename = fileURLToPath(import.meta.url);
-    const __dirname = dirname(__filename);
-    // version.ts → src/utils/version.ts → ../../package.json
-    const pkgPath = join(__dirname, "..", "..", "package.json");
-    const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as { version?: string };
-    return pkg.version && pkg.version !== "0.0.0" ? pkg.version : "2.2.2-dev";
-  } catch {
-    return "2.2.2-dev";
-  }
+  return version && !["0.0.0", "dev", "latest"].includes(version) ? version : undefined;
 }
 
-export const CLI_VERSION = readVersion();
+function checkoutVersion(packageDir: string): string | undefined {
+  // Only consult the repo in the source layout. A standalone package may
+  // have an unrelated VERSION file somewhere above its installation.
+  const clients = dirname(packageDir);
+  if (basename(packageDir) !== "tui" || basename(clients) !== "clients") return undefined;
+  try {
+    const base = readFileSync(join(dirname(clients), "VERSION"), "utf8").trim();
+    if (/^\d+\.\d+\.\d+$/.test(base)) return base + "-dev";
+  } catch {
+    // Standalone packages need not include the repository metadata.
+  }
+  return undefined;
+}
+
+function localVersion(): string {
+  // Both src/utils and dist/utils are two levels below package.json.
+  const dir = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+  const checkout = checkoutVersion(dir);
+  if (checkout) return checkout;
+  try {
+    const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+    const version = pkg?.version;
+    if (typeof version === "string" && version.trim() && version !== "0.0.0") return version;
+  } catch {
+    // No trustworthy numeric version is available.
+  }
+  return "dev";
+}
+
+export const CLI_VERSION = launcherVersion(process.env.DECEPTICON_VERSION) ?? localVersion();

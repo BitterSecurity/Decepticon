@@ -56,10 +56,16 @@ def test_rust_and_js_source_versions_are_dev_of_latest_final() -> None:
     )
 
 
+def test_tui_reads_dev_base_without_a_pinned_fallback() -> None:
+    # The TUI reads VERSION directly. Its runtime precedence is tested in version.test.ts.
+    tui = _text("clients/tui/src/utils/version.ts")
+    assert '"VERSION"' in tui
+    assert not re.search(r"\b\d+\.\d+\.\d+-dev\b", tui)
+
+
 def test_runtime_fallbacks_and_docker_defaults_match_dev_base() -> None:
     assert f'DEV_VERSION = "{DEV}"' in _text("packages/decepticon/decepticon/telemetry/config.py")
     assert f'DEV_VERSION: &str = "{DEV}"' in _text("runtime/quantum-agent/src/telemetry/config.rs")
-    assert f'"{DEV}"' in _text("clients/tui/src/utils/version.ts")
     for path in (
         "packages/decepticon/decepticon/__init__.py",
         "packages/decepticon-core/decepticon_core/__init__.py",
