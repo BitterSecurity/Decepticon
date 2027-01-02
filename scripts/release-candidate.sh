@@ -39,8 +39,11 @@ trap 'rm -rf -- "$work"' EXIT
 
 gh api --paginate "repos/$repo/releases?per_page=100" | jq -es '[.[][]]' > "$work/releases.json"
 jq -e --arg tag "$tag" '
-  [.[] | select(.tag_name == $tag and .draft == true)] | if length == 1 then .[0] else empty end
-' "$work/releases.json" > "$work/draft.json" || fail "Expected exactly one draft release for $tag."
+  [.[] | select(.tag_name == $tag)] | if length == 1 then .[0] else empty end
+' "$work/releases.json" > "$work/draft.json" || fail "Expected exactly one release for $tag."
+if [[ $operation != publish ]] && [[ $(jq -r .draft "$work/draft.json") != true ]]; then
+  fail "Expected a draft release for $tag."
+fi
 
 require_current_final() {
   [[ $version != *-rc.* ]] || return 0
@@ -92,7 +95,8 @@ record_live_assets() {
   : > "$work/image-digests.txt"
   for name in "${images[@]}"; do
     ref=$registry/$name:$version
-    digest=$(docker buildx imagetools inspect "$ref" --format '{{.Manifest.Digest}}')
+    digest=$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' |
+      jq -er '.digest | strings | select(test("^sha256:[0-9a-f]{64}$"))')
     [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || fail "Missing registry digest: $ref"
     printf '%s@%s\n' "$ref" "$digest" >> "$work/image-digests.txt"
     printf 'image %s %s\n' "$digest" "$name"
@@ -184,13 +188,21 @@ case $operation in
     prerelease=false
     if [[ $version == *-rc.* ]]; then
       prerelease=true
-    else
+    fi
+    # Publish the verified release before changing the moving image aliases.
+    # If a later registry write fails, a rerun accepts this same published
+    # release and repairs the remaining aliases from the approved digests.
+    if [[ $(jq -r .draft "$work/draft.json") == true ]]; then
+      gh release edit "$tag" --repo "$repo" --draft=false --prerelease="$prerelease"
+    elif [[ $(jq -r .prerelease "$work/draft.json") != "$prerelease" ]]; then
+      fail "Published release $tag has the wrong prerelease classification."
+    fi
+    if [[ $prerelease == false ]]; then
       while IFS=@ read -r ref digest; do
         image=${ref%:*}
         docker buildx imagetools create --prefer-index=false --tag "$image:latest" "$image@$digest"
       done < "$work/image-digests.txt"
     fi
-    gh release edit "$tag" --repo "$repo" --draft=false --prerelease="$prerelease"
     ;;
   *) fail "Unknown release operation: $operation" ;;
 esac
