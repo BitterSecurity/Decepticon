@@ -175,7 +175,7 @@ The "AI + hacking" space is full of demos that run nmap and print a report. That
 | How it works | [Architecture](docs/architecture.md) · [Agents](docs/agents.md) · [Knowledge graph](docs/knowledge-graph.md) · [Engagement workflow](docs/engagement-workflow.md) |
 | Configuration | [Models and providers](docs/models.md) · [Skills](docs/skills.md) · [Extensions](docs/design/extension-contract.md) · [Coding agents](skills/decepticon/SKILL.md) |
 | Features | [REA and Ghidra](docs/features/rea-reversing.md) · [Blue Cell](docs/features/blue-cell.md) · [Offensive Vaccine](docs/offensive-vaccine.md) |
-| Project | [All docs](docs/README.md) · [Roadmap](docs/v3-parity.md) · [Changelog](CHAGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) |
+| Project | [All docs](docs/README.md) · [Roadmap](docs/v3-parity.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) |
 
 <p align="center">
 <a href="CONTRIBUTING.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-contribute-compact.webp"><img align="top" src="assets/readme/decepticon-contribute.webp" width="32%" alt="Contribute"></picture></a>
@@ -232,7 +232,7 @@ arguments.
 
 The new shortcuts and slash conveniences above describe current `main`, including
 unreleased changes. A source merge does not update installed images. See
-[version history](CHAGELOG.md), the [complete CLI reference](docs/cli-reference.md#slash-commands)
+[version history](CHANGELOG.md), the [complete CLI reference](docs/cli-reference.md#slash-commands)
 and [upgrade behavior](docs/cli-experience.md#upgrade-behavior).
 
 </details>

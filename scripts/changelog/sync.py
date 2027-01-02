@@ -2,7 +2,8 @@
 """Generate missing Unreleased entries from merged GitHub PR metadata.
 
 Run in a dedicated task worktree from latest main, then submit the resulting
-CHAGELOG.md in an ordinary PR. Feature PRs add Proposed entries to that file.
+CHANGELOG.md in an ordinary PR. Entries come from merged PR metadata.
+Do not hand-edit them.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ MARKER = re.compile(r"\[PR #(\d+)\]\(")
 PROPOSED = re.compile(r"^- Proposed .*?\[PR #(\d+)\]\(")
 MECHANICAL_SYNC = re.compile(r"^docs\(changelog\): sync(?:\s|$)", re.I)
 LEGACY_SYNC_MAX_PR = 2091  # Earlier sync PRs were deliberately omitted from history.
+AUTOMATION_BRANCH = "automation/changelog"
 PAGE_SIZE = 100
 
 
@@ -61,6 +63,7 @@ def merged_prs(repo: str) -> list[dict[str, Any]]:
                         "mergedAt": item["merged_at"],
                         "url": item["html_url"],
                         "labels": item["labels"],
+                        "headRefName": item.get("head", {}).get("ref", ""),
                     }
                 )
         if len(result) < PAGE_SIZE:
@@ -78,8 +81,12 @@ def has_skip_label(row: dict[str, Any]) -> bool:
 
 def skips_generated_entry(row: dict[str, Any]) -> bool:
     title = " ".join(row.get("title", "").split())
-    return has_skip_label(row) or (
-        int(row["number"]) <= LEGACY_SYNC_MAX_PR and MECHANICAL_SYNC.match(title) is not None
+    return (
+        has_skip_label(row)
+        or (
+            row.get("headRefName") == AUTOMATION_BRANCH and MECHANICAL_SYNC.match(title) is not None
+        )
+        or (int(row["number"]) <= LEGACY_SYNC_MAX_PR and MECHANICAL_SYNC.match(title) is not None)
     )
 
 
@@ -146,7 +153,7 @@ def main() -> None:
         help="fail without writing if a release needs a sync",
     )
     args = parser.parse_args()
-    path = Path(__file__).resolve().parents[2] / "CHAGELOG.md"
+    path = Path(__file__).resolve().parents[2] / "CHANGELOG.md"
     rows = json.loads(args.input.read_text()) if args.input else merged_prs(args.repo)
     original = path.read_text()
     changes = generate(original, rows)

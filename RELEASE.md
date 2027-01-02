@@ -138,24 +138,15 @@ authorization to publish; follow the user's or maintainer's actual release scope
 
 ## 4. Publication and change history
 
-1. Each ordinary PR adds a Proposed entry with its link to [CHAGELOG.md](CHAGELOG.md)
-   under Unreleased. A dedicated `docs(changelog): sync` PR adds a concise
-   status-neutral review record with its link; the linked PR is the source of
-   its current merge state. This avoids an endless protected-PR chain of
-   self-corrections while keeping the maintenance work recorded. The generator
-   fills missing sync review records from PR #2092 onward; older omitted sync
-   PRs remain omitted to avoid rewriting earlier release history. Review the
-   [daily batch](https://github.com/BitterSecurity/Decepticon/actions/workflows/changelog-append.yml).
-   When no sync PR is open it generates a review patch for missing merged entries
-   and merged-status corrections without repository write access. Use one
-   dedicated `docs(changelog): sync` PR against `main`, updating that PR
-   rather than opening another. Regenerate
-   with `python3 scripts/changelog/sync.py` from latest `main` in the sync
-   worktree; keep ordinary review and required checks. Before qualification,
+1. `CHANGELOG.md` entries are generated from merged PR metadata. Do not add
+   hand-written Proposed entries. The [daily/manual batch](https://github.com/BitterSecurity/Decepticon/actions/workflows/changelog-append.yml)
+   updates one protected review PR; use `python3 scripts/changelog/publish.py`
+   locally when Actions cannot run. See [the automation guide](scripts/changelog/README.md).
+   Mechanical publisher PRs do not generate further entries. Existing history,
+   including historical sync records, remains intact. Before qualification,
    run `python3 scripts/changelog/sync.py --require-current` at the proposed
    SHA. A nonzero exit blocks qualification. Unlike `--check`, this fails on
-   pending entries and merged-status corrections, including older Proposed
-   sync records. Neither check writes files.
+   pending entries and merged-status corrections without writing files.
 2. Record the selected SHA and version rationale. Tag only after the source gates
    pass and a maintainer authorizes building a candidate:
    ```bash
@@ -186,7 +177,7 @@ authorization to publish; follow the user's or maintainer's actual release scope
    push or from a single green build job.
 5. **After actual publication**, move only included merged entries to
    `[X.Y.Z] — YYYY-MM-DD`, using the real `published_at` date (UTC), and update
-   compare links in CHAGELOG.md. Do not invent a release date or
+   compare links in CHANGELOG.md. Do not invent a release date or
    mark a failed draft released. A small post-publication docs PR can record the
    real date; keep that post-tag documentation change under Unreleased and do not
    move the immutable tag to include it. No runtime version bump is needed.
