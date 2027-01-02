@@ -17,6 +17,7 @@ merged entries into a dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- test\(history\): share conversation pagination cases between CLI and TUI ([PR #2516](https://github.com/BitterSecurity/Decepticon/pull/2516)).
 - Changelog sync review: docs\(changelog\): sync workspace backup CLI ([PR #2515](https://github.com/BitterSecurity/Decepticon/pull/2515)).
 - refactor\(backup\): isolate workspace backup CLI parsing and path display ([PR #2514](https://github.com/BitterSecurity/Decepticon/pull/2514)).
 - Changelog sync review: docs\(changelog\): sync privacy contract tests ([PR #2512](https://github.com/BitterSecurity/Decepticon/pull/2512)).
