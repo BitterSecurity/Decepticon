@@ -17,7 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed rejecting ambiguous or malformed migration receipts without exposing stored values in validation errors ([PR #2450](https://github.com/BitterSecurity/Decepticon/pull/2450)).
+- Changelog sync review for migration receipt validation ([PR #2451](https://github.com/BitterSecurity/Decepticon/pull/2451)).
+- Merged checks that reject ambiguous or malformed migration receipts without exposing stored values in validation errors ([PR #2450](https://github.com/BitterSecurity/Decepticon/pull/2450)).
 - Changelog sync review for conversation page continuity ([PR #2448](https://github.com/BitterSecurity/Decepticon/pull/2448)).
 - Merged TUI checks that detect shifted session pages and withhold incomplete conversation history ([PR #2445](https://github.com/BitterSecurity/Decepticon/pull/2445)).
 - Changelog sync review for CLI conversation lookup ([PR #2444](https://github.com/BitterSecurity/Decepticon/pull/2444)).
