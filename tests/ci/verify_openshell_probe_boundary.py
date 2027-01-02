@@ -259,6 +259,18 @@ class Sandbox:
             found.update(run("docker", "inspect", "-f", template, container).stdout.split())
         return sorted(address for address in found if address != "invalid")
 
+    def network(self) -> dict[str, Any]:
+        """How the engine and the kernel see this sandbox's own network."""
+        template = "{{.Name}} {{.HostConfig.NetworkMode}}"
+        modes = [
+            run("docker", "inspect", "-f", template, container).stdout.strip()
+            for container in self.containers
+        ]
+        interfaces = self.python(
+            "import socket; print('RESULT ' + ' '.join(sorted(n for _, n in socket.if_nameindex())))"
+        )
+        return {"containers": modes, "interfaces": interfaces.split()}
+
     def memory(self) -> list[str]:
         if not self.containers:
             return []
@@ -347,7 +359,8 @@ def measure_fidelity(sandbox: Sandbox, certificate: str) -> dict[str, dict[str, 
             authority = f"{host}:{port}"
             cases = {
                 "plain_path": request_bytes("/plain?q=%7B1%7D", authority),
-                "unusual_path": request_bytes("/a/../b%2Fc", authority),
+                "dot_segments": request_bytes("/a/../b", authority),
+                "encoded_slash": request_bytes("/a%2Fb", authority),
                 "hop_headers": request_bytes(
                     "/plain", authority, "X-Hop: kept\r\nConnection: x-hop, close\r\n"
                 ),
@@ -443,8 +456,12 @@ def record(sandboxes: dict[str, Sandbox], fixture: Targets, report: Report) -> N
         (probe, agent, "probe cannot reach agent"),
     ):
         outcomes = reachable(source, destination)
-        report.observations[label] = outcomes or "no non-loopback address exists"
-        report.checks[label] = "REACHED" not in outcomes.values()
+        network = destination.network()
+        report.observations[label] = {"attempts": outcomes, "destination": network}
+        # With nothing to dial, the claim rests on the destination having loopback only.
+        report.checks[label] = "REACHED" not in outcomes.values() and (
+            bool(outcomes) or network["interfaces"] == ["lo"]
+        )
 
 
 def main() -> int:
