@@ -69,6 +69,16 @@
 
 [Explore the interactive preview](https://decepticon.red/#workspace-preview)
 
+## Smaller Docker images in v3.0.0
+
+| Compressed layers (Linux/amd64) | [v2.2.2](https://github.com/BitterSecurity/Decepticon/releases/tag/v2.2.2) | [v3.0.0](https://github.com/BitterSecurity/Decepticon/releases/tag/v3.0.0) | Reduction |
+| --- | ---: | ---: | ---: |
+| Agent (LangGraph → Quantum Agent) | 148.9 MB | 72.0 MB | 51.6% |
+| CLI | 199.2 MB | 147.1 MB | 26.1% |
+| **Both images, shared layers counted once** | **348.1 MB** | **190.9 MB** | **45.2%** |
+
+We measured the compressed bytes of each published layer. The two v3 images share a 28.3 MB layer. Other services are excluded.
+
 ## Install
 
 > General support for the legacy OSS web dashboard has ended. The terminal is the supported OSS interface. [Security coverage](SECURITY.md#legacy-oss-web-dashboard)
