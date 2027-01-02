@@ -1,6 +1,6 @@
 [package]
 name = "decepticon-quantum-runtime"
-version = "2.2.2-dev"
+version = "3.0.0-dev"
 edition = "2024"
 rust-version = "1.100"
 publish = false

@@ -115,7 +115,7 @@ fn unstamped_version_is_latest_release_dev_cohort() {
     for raw in ["", "0.0.0", "dev", "latest"] {
         assert_eq!(
             resolve_config(&env(&[("DECEPTICON_VERSION", raw)])).version,
-            "2.2.2-dev"
+            "3.0.0-dev"
         );
     }
     // PEP 440 dev metadata and stamped releases normalize/pass through.
