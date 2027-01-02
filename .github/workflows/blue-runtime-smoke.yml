@@ -15,6 +15,7 @@ on:
       - '.github/workflows/blue-runtime-smoke.yml'
       - 'tests/ci/verify_tui_image.py'
       - 'tests/ci/verify_launcher_tui.py'
+      - 'tests/ci/test_verify_launcher_tui.py'
 
 concurrency:
   group: blue-runtime-smoke-${{ github.ref }}
@@ -180,6 +181,9 @@ jobs:
         with:
           go-version-file: clients/launcher/go.mod
           cache-dependency-path: clients/launcher/go.sum
+      - name: Test source-built launcher
+        working-directory: clients/launcher
+        run: go test ./...
       - name: Run source-built launcher through a synthetic installation
         run: |
           smoke_home="$RUNNER_TEMP/launcher-smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
