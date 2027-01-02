@@ -4,6 +4,9 @@
 //! the database and its WAL sidecars into a private temporary directory,
 //! checks source bytes before and after, and queries only that copy.
 
+#[cfg(feature = "http-readback")]
+pub mod readback;
+
 use std::{
     collections::{BTreeMap, BTreeSet},
     error::Error,

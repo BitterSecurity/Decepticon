@@ -99,7 +99,7 @@ Additional existing directories keep their current owners. No new service, depen
 | P1 | Evaluate privacy extraction | Compare both readers against consent fixtures. Check disabled identity creation and product version independence. |
 | M1 | Review model data ownership | Regenerate existing outputs without drift. Verify separately embedded data and old readers. |
 | S1 | Review settings extraction | Preserve documented differences between environment readers. Require a concrete second consumer or separate test boundary. |
-| H1 | Reconcile stored conversation identities | Prove account isolation, retained drafts and migration of prior records. Keep unmatched data intact. |
+| H1 | Reconcile stored conversation identities | A stopped-v3 inventory and explicit authorized Thread read-back are preparation only. Prove account isolation, retained drafts and migration of prior records before cutover. Keep unmatched data intact. |
 | B2 | Review snapshot coverage | Check each claimed schema after restore, including any non-public schema, before broadening coverage. |
 | C2 | Review client directory and package names | Inventory module imports, external consumers, package contents and previous client compatibility. |
 | E1 | Formalize external contracts | Review the API decision record and compatibility policy. Verify an independently versioned consumer. |

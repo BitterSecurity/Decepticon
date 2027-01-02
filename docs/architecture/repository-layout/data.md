@@ -33,6 +33,12 @@ An inaccessible record must stay distinct from an empty conversation.
 The [ownership decision](../../adr/0027-assign-conversation-data-ownership.md)
 records the current single-operator token and the separate WorkStore identities.
 This OSS installation does not establish isolation between two signed-in accounts.
+The [read-only candidate check](../../../migrations/work-threads/README.md)
+uses an explicitly supplied API Thread UUID and authorized GET responses. Its
+result is neither a Work-to-Thread mapping nor an account-isolation proof. A
+404 may mean absent or hidden by authorization; a state without a visible
+checkpoint may mean the registered graph is unavailable. Existing v3 Work and
+v2 Python records remain intact.
 
 ## Unsent text
 
