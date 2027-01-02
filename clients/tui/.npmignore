@@ -5,3 +5,9 @@
 **/.codex/
 **/*.pem
 **/*.key
+**/.claude/
+**/.decepticon/
+**/.dogfood/
+**/.entire/
+**/.worktrees/
+**/CLAUDE.md

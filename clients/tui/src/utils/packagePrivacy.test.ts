@@ -13,12 +13,12 @@ it.each(["tui", "shared/streaming"])("keeps local work out of the %s tarball", (
       if (existsSync(join(source, file))) copyFileSync(join(source, file), join(root, file));
     }
     for (const parent of [root, join(root, "src"), join(root, "dist")]) {
-      for (const dir of [".agents", ".audit", ".codex"]) {
+      for (const dir of [".agents", ".audit", ".codex", ".claude", ".decepticon", ".dogfood", ".entire", ".worktrees"]) {
         const local = join(parent, dir, "nested");
         mkdirSync(local, { recursive: true });
         writeFileSync(join(local, "local.txt"), "synthetic");
       }
-      for (const file of [".env", ".env.local", "private.pem", "private.key"]) {
+      for (const file of [".env", ".env.local", "private.pem", "private.key", "CLAUDE.md"]) {
         writeFileSync(join(parent, file), "synthetic");
       }
     }
