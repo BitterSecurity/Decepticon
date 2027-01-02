@@ -50,11 +50,16 @@ Keep draft text and input history out of diagnostic reports.
   preserves regular files, directories, permission bits and modification times.
   It does not guarantee database snapshots, ownership, ACLs or extended attributes.
 - [Database backup](../../../crates/backup/src/bin/quantum_checkpoint_backup/postgres.rs)
-  dumps the database but computes the content digest over public tables.
+  dumps the database. V1 inventories and hashes rows in `public` tables only,
+  regardless of the database search path. A table in another schema can be
+  restored without its rows being checked. The [restore tests](../../../tests/ci/verify_quantum_checkpoint_backup.py)
+  check both copies of a same-named table independently. An older snapshot
+  created with a different table first on the search path may fail validation.
   [Restore checks](../../../crates/backup/src/bin/quantum_checkpoint_backup/main.rs)
-  also inspect public tables. Before adding schemas, specify which schemas the
-  manifest covers and verify them after restore. A successful database restore
-  does not establish recovery of local drafts or workspace files.
+  run after commit. On a mismatch, preserve the snapshot, source and target.
+  Use a new empty database for a retry. Before expanding the manifest, name
+  the covered schemas and verify each after restore. A successful database
+  restore does not establish recovery of local drafts or workspace files.
 
 ## Verify with synthetic data
 
