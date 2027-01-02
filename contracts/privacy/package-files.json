@@ -1,0 +1,13 @@
+{
+  "directories": [
+    ".agents",
+    ".audit",
+    ".claude",
+    ".codex",
+    ".decepticon",
+    ".dogfood",
+    ".entire",
+    ".worktrees"
+  ],
+  "files": [".env", ".env.local", "CLAUDE.md", "private.key", "private.pem"]
+}

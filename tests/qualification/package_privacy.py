@@ -4,6 +4,7 @@
 # ///
 """Run with uv run --script tests/qualification/package_privacy.py."""
 
+import json
 import shutil
 import subprocess
 import sys
@@ -19,6 +20,16 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class PackagePrivacy(unittest.TestCase):
     def test_archives_without_repository_ignore_rules(self) -> None:
+        fixture = ROOT / "contracts/privacy/package-files.json"
+        cases = json.loads(fixture.read_text(encoding="utf-8"))
+        self.assertIn("CLAUDE.md", cases["files"])
+        self.assertIn(".audit", cases["directories"])
+        self.assertGreaterEqual(len(cases["directories"]), 8)
+        self.assertGreaterEqual(len(cases["files"]), 5)
+        entries = cases["directories"] + cases["files"]
+        self.assertEqual(len(set(entries)), len(entries))
+        for entry in entries:
+            self.assertRegex(entry, r"^\.?[A-Za-z0-9_-][A-Za-z0-9_.-]*$")
         for name in ("decepticon", "decepticon-core", "decepticon-sdk"):
             with self.subTest(name=name), TemporaryDirectory() as temp:
                 root = Path(temp)
@@ -31,20 +42,14 @@ class PackagePrivacy(unittest.TestCase):
                     src = root / package
                     src.mkdir()
                     (src / "__init__.py").touch()
-                    for folder in (
-                        ".agents",
-                        ".audit",
-                        ".codex",
-                        ".claude",
-                        ".decepticon",
-                        ".dogfood",
-                        ".entire",
-                        ".worktrees",
-                    ):
-                        (src / folder).mkdir()
-                        (src / folder / "local.txt").touch()
-                    for file in (".env", ".env.local", "private.key", "private.pem"):
-                        (src / file).touch()
+                for parent in (root, *(root / package for package in packages)):
+                    for folder in cases["directories"]:
+                        local = parent / folder
+                        (local / "nested").mkdir(parents=True)
+                        (local / "local.txt").touch()
+                        (local / "nested/local.txt").touch()
+                    for filename in cases["files"]:
+                        (parent / filename).touch()
                 if name == "decepticon":
                     benchmark = root / "decepticon/skills/benchmark"
                     benchmark.mkdir(parents=True)
@@ -58,14 +63,9 @@ class PackagePrivacy(unittest.TestCase):
                 for files in (members, sources):
                     for package in packages:
                         self.assertIn(f"{package}/__init__.py", files)
-                    self.assertFalse(
-                        any(
-                            path.endswith(
-                                ("/local.txt", "/.env", "/.env.local", ".key", ".pem", "/CLAUDE.md")
-                            )
-                            for path in files
-                        )
-                    )
+                    for path in files:
+                        self.assertNotIn(Path(path).name, cases["files"])
+                        self.assertFalse(path.endswith(("/local.txt", ".key", ".pem")), path)
 
 
 if __name__ == "__main__":
