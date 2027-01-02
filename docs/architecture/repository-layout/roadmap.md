@@ -1,0 +1,78 @@
+# Change sequence and decision register
+
+[Layout index](README.md)
+
+The package map describes ownership. This register lists the evidence needed to change a boundary. Each item should be reviewable on its own. Numbers identify work, not releases.
+
+## Target map
+
+```text
+Cargo.toml                       virtual workspace and shared product metadata
+Cargo.lock                       resolution for root members
+crates/
+  agent/                         proposed product package boundary
+  backup/src/bin/
+    workspace_backup/
+      main.rs                    command coordination and publication
+      cli.rs                     operands and display
+      offline/
+        filesystem.rs            descriptor-relative access and metadata
+        manifest.rs              V1 archive encoding
+    quantum_checkpoint_backup/
+      main.rs                    backup, inspection and restore
+      cli.rs                     operands
+      postgres.rs                database access
+      manifest.rs                versioned snapshot data
+  skillogy/src/
+    main.rs                      existing document-archive command
+    source_id.rs                 source identity
+    snapshot.rs                  original document comparison
+    snapshot/
+      git.rs                     committed sources
+      manifest.rs                exact path inventory
+      postgres.rs                transaction and receipt
+  models/                        proposed Rust data types and validation
+  settings/                      proposed Rust setting types and parsing
+  privacy/                       proposed consent and redaction boundary
+clients/
+  cli/                           proposed name for the current Go launcher
+  tui/src/
+    components/                  editing and rendering
+    state/                       local drafts and view state
+contracts/                       shared data examples by subject
+packages/                        Python distribution and compatibility
+migrations/                      conversion programs and historical SQL
+model-catalog/                   reviewed inputs and generated output checks
+config/                          settings and existing provider integrations
+containers/                      existing image definitions
+telemetry-gateway/               independently managed telemetry service
+docs/adr/                        durable decisions
+docs/architecture/               implementation and ownership records
+tests/                           cross-package compatibility
+benchmark/                       separately measured workloads
+scripts/                         repository maintenance
+```
+
+Additional existing directories keep their current owners. No new service, dependency or public package follows from a directory name.
+
+## Independent work items
+
+| ID | Scope | Required before approval |
+| --- | --- | --- |
+| D1 | Document ownership, version policy and compatibility | Verify paths, mark proposals, distinguish supported interfaces from implementation details |
+| B1 | Separate offline file access from manifest encoding and publication | Compare V1 data with the prior binary and the independent reader. Exercise existing destinations and interrupted writes. |
+| C1 | Move local draft persistence into TUI state | Keep disk paths, bytes, permissions, editing behavior and reload semantics. Use isolated fixture homes. |
+| V1 | Resolve development-version differences | Recheck existing version work. Verify unstamped, standalone and release displays in every supported consumer. |
+| P1 | Evaluate privacy extraction | Compare both readers against consent fixtures. Check disabled identity creation and product version independence. |
+| M1 | Review model data ownership | Regenerate existing outputs without drift. Verify separately embedded data and old readers. |
+| S1 | Review settings extraction | Preserve documented differences between environment readers. Require a concrete second consumer or separate test boundary. |
+| H1 | Reconcile stored conversation identities | Prove account isolation, retained drafts and migration of prior records. Keep unmatched data intact. |
+| B2 | Review snapshot coverage | Check each claimed schema after restore, including any non-public schema, before broadening coverage. |
+| C2 | Review client directory and package names | Inventory module imports, external consumers, package contents and previous client compatibility. |
+| E1 | Formalize external contracts | Review the API decision record and compatibility policy. Verify an independently versioned consumer. |
+
+## Extension rules
+
+A new module names the data it owns, who reads it and how old readers behave. Add a private module before exposing a crate. Put wire examples in the contract directory only when the format is shared. Introduce a versioned API or event directory only once the corresponding proposal is accepted. Require round-trip examples for new persistent formats. Never expose unsubmitted input or locally stored preferences to another consumer by default.
+
+Keep private integrations in their own repositories. An API compatibility review should be possible with synthetic examples alone. Public examples must contain neither real accounts nor internal service addresses.
