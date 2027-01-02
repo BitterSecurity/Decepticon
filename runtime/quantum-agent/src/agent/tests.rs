@@ -1006,6 +1006,7 @@ async fn coordinator_delegates_parallel_specialist_calls() {
         &RunOpts {
             stream,
             recursion_limit: 80,
+            context: Some(json!({"workflow_id":"red-team"})),
             ..Default::default()
         },
         &mut |event| events.push(event),

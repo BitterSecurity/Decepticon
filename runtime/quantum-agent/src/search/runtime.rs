@@ -56,7 +56,8 @@ const SEARCH_SESSION_TOOLS: [&str; 7] = [
 ];
 const ARTIFACT_MUTATIONS: [&str; 3] = ["create_artifact", "edit_artifact", "commit_artifact"];
 
-const SERIALIZED_MUTATIONS: [&str; 12] = [
+const SERIALIZED_MUTATIONS: [&str; 13] = [
+    "select_workflow",
     "create_artifact",
     "edit_artifact",
     "commit_artifact",
@@ -81,7 +82,8 @@ const PROTECTED: [&str; 7] = [
     "search_recovery_events",
 ];
 
-const CONVERSATION_TOOLS: [&str; 7] = [
+const CONVERSATION_TOOLS: [&str; 8] = [
+    "select_workflow",
     "load_opplan",
     "inspect_artifacts",
     "ls",
@@ -579,7 +581,9 @@ fn eligible_workflow(
             serde_json::from_value(Value::Object(config.cloned().unwrap_or_default()))
                 .map_err(|error| search_error(format!("invalid workflow selection: {error}")))?;
         let catalog = WorkflowCatalog::bundled().map_err(search_error)?;
-        let workflow_id = selection.workflow_id.as_deref().unwrap_or("red-team");
+        let Some(workflow_id) = selection.workflow_id.as_deref() else {
+            return Ok(false);
+        };
         Cow::Owned(
             catalog
                 .resolve(workflow_id, selection.workflow_version.as_deref())
@@ -601,10 +605,6 @@ pub(crate) fn session_update(
     if policy.is_some_and(|version| !version.is_null() && !explicit_policy) {
         return Ok(None);
     }
-    if !explicit_policy && !eligible_workflow(state, config, pinned)? {
-        return Ok(None);
-    }
-
     let messages_in_state = state
         .get("messages")
         .and_then(Value::as_array)
@@ -626,6 +626,18 @@ pub(crate) fn session_update(
         .unwrap_or("");
     let autohunt = target_value && !matches!(target_type, "" | "direct_scope");
     let explicit_search = explicit_policy || run_id.is_some() || autohunt;
+    let has_pin = pinned.is_some()
+        || state
+            .get("workflow_snapshot")
+            .and_then(Value::as_str)
+            .is_some_and(|pin| !pin.is_empty());
+    // A pinned workflow decides its own eligibility. Only an unselected
+    // conversation may search on run configuration or saved search state alone.
+    let unselected_search =
+        !has_pin && (explicit_search || state.get("search_state").is_some_and(truthy));
+    if !explicit_policy && !unselected_search && !eligible_workflow(state, config, pinned)? {
+        return Ok(None);
+    }
     let turn_active = explicit_search
         || (!new_operator_turn
             && (state
@@ -965,7 +977,17 @@ pub(crate) mod unfinished_close {
 
     pub(crate) async fn from_graph(graph: Graph, thread: &str, input: Value) -> Value {
         let graph = Arc::new(graph);
-        checkpoint(&graph, &Saver::memory(), thread, input, RunOpts::default()).await
+        checkpoint(
+            &graph,
+            &Saver::memory(),
+            thread,
+            input,
+            RunOpts {
+                context: Some(json!({"workflow_id":"red-team"})),
+                ..Default::default()
+            },
+        )
+        .await
     }
 }
 

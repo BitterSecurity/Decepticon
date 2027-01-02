@@ -68,7 +68,8 @@ decepticon start --workflow pentest --workflow-version 1
 ```
 
 `start` is optional. Execution also accepts `DECEPTICON_WORKFLOW_ID` and
-`DECEPTICON_WORKFLOW_VERSION`. Optional Plan uses separate
+`DECEPTICON_WORKFLOW_VERSION`. Without either, the v3 orchestrator selects a
+workflow that fits your instructions, or none. Optional Plan uses separate
 `DECEPTICON_PLANNING_WORKFLOW_ID` (default `planning`) and
 `DECEPTICON_PLANNING_WORKFLOW_VERSION`. The workflow is pinned to the execution
 thread; changing the launch selection does not rewrite a resume pin. Use a new

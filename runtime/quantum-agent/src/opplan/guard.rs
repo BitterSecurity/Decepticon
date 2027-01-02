@@ -8,6 +8,7 @@ use quantum_agent_harness::quantum_agent::runtime::NodeCtx;
 use serde_json::{Map, Value, json};
 
 const OPPLAN_TOOLS: &[&str] = &[
+    "select_workflow",
     "update_objective",
     "get_objective",
     "list_objectives",
@@ -16,7 +17,9 @@ const OPPLAN_TOOLS: &[&str] = &[
     "record_plan_fact",
     "revoke_plan_fact",
 ];
+// Selecting a workflow changes the contract every other plan call is checked against.
 const MUTATIONS: &[&str] = &[
+    "select_workflow",
     "update_objective",
     "load_opplan",
     "commit_opplan",

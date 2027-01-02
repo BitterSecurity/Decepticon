@@ -3,21 +3,23 @@
 use std::sync::Arc;
 
 use quantum_agent_harness::agents::{
-    Fut, HookOut, Middleware, ModelCall, ModelResult, Next, content_blocks, system_message,
+    Fut, HookOut, Middleware, ModelCall, ModelResult, Next, append_to_system, content_blocks,
+    system_message,
 };
-use quantum_agent_harness::prelude::{CVal, Channel, CompiledSubAgent, Fail, StateKey};
+use quantum_agent_harness::prelude::{CVal, Channel, CompiledSubAgent, Fail, StateKey, ToolRef};
 use quantum_agent_harness::quantum_agent::runtime::NodeCtx;
 use serde_json::{Map, Value, json};
 
 use super::{
-    Purpose, WorkflowCatalog, WorkflowSelection, WorkflowSnapshot, legacy, resolve_workflow,
+    Purpose, WorkflowCatalog, WorkflowMetadata, WorkflowSelection, WorkflowSnapshot, legacy,
+    resolve_workflow, selection as choice,
 };
 
 fn workflow_error(message: impl Into<String>) -> Fail {
     Fail::Py("ValueError", message.into())
 }
 
-fn configurable(context: Option<&Value>) -> Option<&Map<String, Value>> {
+pub(super) fn configurable(context: Option<&Value>) -> Option<&Map<String, Value>> {
     let object = context?.as_object()?;
     match object.get("configurable") {
         Some(config) => config.as_object(),
@@ -48,7 +50,10 @@ fn selected_planning(config: Option<&Map<String, Value>>) -> Result<WorkflowSele
     })
 }
 
-fn checkpoint_pin<'a>(state: &'a Map<String, Value>, key: &str) -> Result<Option<&'a str>, Fail> {
+pub(super) fn checkpoint_pin<'a>(
+    state: &'a Map<String, Value>,
+    key: &str,
+) -> Result<Option<&'a str>, Fail> {
     match state.get(key) {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(pin)) if pin.is_empty() => Ok(None),
@@ -85,8 +90,10 @@ fn pinned_contract(state: &Map<String, Value>, key: &str, role: &str) -> Result<
 /// A server-selected execution or planning workflow lives in protected graph state.
 pub struct WorkflowMiddleware {
     role: String,
-    catalog: WorkflowCatalog,
+    catalog: Arc<WorkflowCatalog>,
     purpose: Purpose,
+    /// Workflows the orchestrator may choose; empty for every other role.
+    choices: Vec<WorkflowMetadata>,
 }
 
 /// A subagent is invoked from the parent's protected state, so its private
@@ -94,7 +101,7 @@ pub struct WorkflowMiddleware {
 /// The original graph keeps its public input schema unchanged.
 pub fn inherit_protected_state(mut subagent: CompiledSubAgent) -> CompiledSubAgent {
     let mut graph = (*subagent.graph).clone();
-    for key in ["workflow_snapshot", "objectives"] {
+    for key in ["workflow_snapshot", "workflow_unselected", "objectives"] {
         if graph.state_keys.iter().any(|candidate| candidate == key)
             && !graph.input_keys.iter().any(|candidate| candidate == key)
         {
@@ -107,26 +114,30 @@ pub fn inherit_protected_state(mut subagent: CompiledSubAgent) -> CompiledSubAge
 
 impl WorkflowMiddleware {
     pub fn bundled(role: impl Into<String>) -> Result<Self, String> {
-        Ok(Self {
-            role: role.into(),
-            catalog: WorkflowCatalog::bundled()?,
-            purpose: Purpose::Execution,
-        })
+        Ok(Self::new(role, WorkflowCatalog::bundled()?))
     }
 
     pub fn bundled_planning() -> Result<Self, String> {
         Ok(Self {
             role: "soundwave".into(),
-            catalog: WorkflowCatalog::bundled()?,
+            catalog: Arc::new(WorkflowCatalog::bundled()?),
             purpose: Purpose::Planning,
+            choices: Vec::new(),
         })
     }
 
     pub fn new(role: impl Into<String>, catalog: WorkflowCatalog) -> Self {
+        let role = role.into();
+        let choices = if role == "decepticon" {
+            catalog.execution_choices()
+        } else {
+            Vec::new()
+        };
         Self {
-            role: role.into(),
-            catalog,
+            role,
+            catalog: Arc::new(catalog),
             purpose: Purpose::Execution,
+            choices,
         }
     }
 
@@ -145,6 +156,13 @@ impl Middleware for WorkflowMiddleware {
             Purpose::Planning => "PlanningWorkflowMiddleware",
         }
         .into()
+    }
+
+    fn tools(&self) -> Vec<ToolRef> {
+        if self.choices.is_empty() {
+            return Vec::new();
+        }
+        vec![choice::tool(self.catalog.clone(), &self.choices)]
     }
 
     fn channels(&self) -> Vec<(String, StateKey)> {
@@ -172,6 +190,19 @@ impl Middleware for WorkflowMiddleware {
         )];
         if self.purpose == Purpose::Execution {
             channels.push(("objectives".into(), Channel::LastValue.into()));
+            channels.push((
+                "workflow_unselected".into(),
+                Channel::BinOp {
+                    reducer: Arc::new(|current: &CVal, update: &CVal| {
+                        Ok(CVal::json(json!(
+                            current.to_value().as_bool() == Some(true)
+                                || update.to_value().as_bool() == Some(true)
+                        )))
+                    }),
+                    init: None,
+                }
+                .into(),
+            ));
         }
         channels
     }
@@ -180,6 +211,7 @@ impl Middleware for WorkflowMiddleware {
         let mut keys = vec![self.pin_key().into()];
         if self.purpose == Purpose::Execution {
             keys.push("objectives".into());
+            keys.push("workflow_unselected".into());
         }
         keys
     }
@@ -201,12 +233,47 @@ impl Middleware for WorkflowMiddleware {
                 selected(config)?
             };
             let checkpoint = checkpoint_pin(state, self.pin_key())?;
+            let unselected =
+                state.get("workflow_unselected").and_then(Value::as_bool) == Some(true);
             let mut snapshot =
                 resolve_workflow(&self.catalog, &selection, checkpoint, self.purpose)
                     .map_err(workflow_error)?;
+            if snapshot.is_none()
+                && self.purpose == Purpose::Execution
+                && !unselected
+                && legacy::unbound_checkpoint(state)
+            {
+                let mut legacy_selection = selection.clone();
+                legacy_selection.workflow_id = Some("red-team".into());
+                snapshot =
+                    resolve_workflow(&self.catalog, &legacy_selection, checkpoint, self.purpose)
+                        .map_err(workflow_error)?;
+            }
+            let Some(mut snapshot) = snapshot else {
+                let mut updates = vec![("workflow_unselected".into(), json!(true))];
+                if self.role == "decepticon"
+                    && let Some(search_updates) =
+                        crate::search::runtime::session_update(state, config, None)?
+                {
+                    updates.extend(search_updates);
+                }
+                return Ok(Some(updates));
+            };
+            if self.purpose == Purpose::Execution
+                && checkpoint.is_none()
+                && unselected
+                && let Some(conflict) =
+                    choice::plan_conflict(&snapshot, state).map_err(workflow_error)?
+            {
+                return Err(workflow_error(format!(
+                    "cannot select workflow {} for an existing OPPLAN that does not follow it ({conflict}); resume without a workflow or start a new conversation",
+                    snapshot.id
+                )));
+            }
             if self.purpose == Purpose::Execution
                 && checkpoint.is_none()
                 && selection.workflow_snapshot.is_none()
+                && !unselected
                 && legacy::unbound_checkpoint(state)
             {
                 if selection.workflow_version.is_some() {
@@ -240,6 +307,21 @@ impl Middleware for WorkflowMiddleware {
         next: Next<'a>,
     ) -> Fut<'a, Result<ModelResult, Fail>> {
         Box::pin(async move {
+            if !self.choices.is_empty() {
+                if choice::open(&request.state)? {
+                    request.system = Some(append_to_system(
+                        request.system.as_ref(),
+                        &choice::guidance(&self.choices),
+                    ));
+                } else {
+                    request.tools.retain(|tool| tool.name() != choice::TOOL);
+                }
+            }
+            if self.purpose == Purpose::Execution
+                && checkpoint_pin(&request.state, self.pin_key())?.is_none()
+            {
+                return next.run(request).await;
+            }
             let contract = pinned_contract(&request.state, self.pin_key(), &self.role)?;
             let mut blocks = content_blocks(request.system.as_ref());
             blocks.push(json!({"type":"text","text":contract}));

@@ -158,7 +158,7 @@ async fn unix_socket_round_trip_and_engagement_scoped_notifications() {
         "ops-tool-thread",
         Input::Value(json!({"messages":[messages::human("Start AD tools.", None)]})),
         &RunOpts {
-            context: Some(json!({"engagement_name":"eng-1"})),
+            context: Some(json!({"engagement_name":"eng-1","workflow_id":"red-team"})),
             recursion_limit: 80,
             ..Default::default()
         },

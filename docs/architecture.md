@@ -48,8 +48,9 @@ Source Quantum registers graphs in
 The Python [graph_registry.py](../packages/decepticon/decepticon/graph_registry.py)
 remains the published `v2.2.2` catalog. Plugin graphs register on Quantum only
 when the plugins bundle is selected and OpenShell admission is present.
-The trusted client selects scope, engagement/workspace binding and execution
-workflow. The runtime pins the workflow source/version/hash to the thread.
+The trusted client selects scope and engagement/workspace binding. It may also
+select the execution workflow; otherwise the orchestrator may choose a registered
+one. The runtime pins the workflow source/version/hash to the thread.
 Plan is optional; approved Red execution can start without its document bundle.
 The execution orchestrator owns OPPLAN and dispatches specialists according to
 its versioned dependency graph, evidence and selected workflow.

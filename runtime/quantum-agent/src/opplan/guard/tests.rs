@@ -104,6 +104,22 @@ async fn parallel_opplan_read_only_executes_the_first_call() {
 }
 
 #[tokio::test]
+async fn workflow_selection_blocks_plan_and_task_in_same_model_step() {
+    let (state, invoked) = run(
+        vec![
+            messages::ToolCall::new("select_workflow", json!({}), "select-1"),
+            messages::ToolCall::new("commit_opplan", json!({}), "commit-2"),
+            messages::ToolCall::new("task", json!({}), "task-3"),
+        ],
+        &["commit_opplan", "task"],
+    )
+    .await;
+    assert!(invoked.is_empty());
+    assert!(messages::content_text(rejected(&state, "commit-2")).contains("parallel OPPLAN"));
+    assert!(messages::content_text(rejected(&state, "task-3")).contains("same model step"));
+}
+
+#[tokio::test]
 async fn plan_mutation_blocks_task_in_same_model_step() {
     let (state, invoked) = run(
         vec![

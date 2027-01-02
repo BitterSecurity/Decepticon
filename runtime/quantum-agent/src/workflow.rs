@@ -1,7 +1,7 @@
 //! Server-owned WORKFLOW catalog and content-addressed checkpoint snapshots.
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeSet, HashMap, HashSet},
     path::Path,
 };
 
@@ -11,6 +11,7 @@ use sha2::{Digest, Sha256};
 pub mod legacy;
 pub mod opplan;
 pub mod runtime;
+mod selection;
 
 fn slug(value: &str) -> bool {
     !value.is_empty()
@@ -285,6 +286,15 @@ impl WorkflowCatalog {
         )
     }
 
+    /// Execution workflows that resolve without an explicit version, ordered by ID.
+    pub fn execution_choices(&self) -> Vec<WorkflowMetadata> {
+        let ids: BTreeSet<_> = self.snapshots.keys().map(|(id, _)| id.as_str()).collect();
+        ids.into_iter()
+            .filter_map(|id| Some(self.resolve(id, None).ok()?.validate().ok()?.metadata))
+            .filter(|metadata| metadata.purpose == Purpose::Execution)
+            .collect()
+    }
+
     pub fn resolve(&self, id: &str, version: Option<&str>) -> Result<&WorkflowSnapshot, String> {
         let mut candidates: Vec<_> = self
             .snapshots
@@ -332,7 +342,7 @@ pub fn resolve_workflow(
     selection: &WorkflowSelection,
     checkpoint: Option<&str>,
     purpose: Purpose,
-) -> Result<WorkflowSnapshot, String> {
+) -> Result<Option<WorkflowSnapshot>, String> {
     if let (Some(checkpoint), Some(selected_pin)) =
         (checkpoint, selection.workflow_snapshot.as_deref())
         && checkpoint != selected_pin
@@ -363,15 +373,18 @@ pub fn resolve_workflow(
         if selection.workflow_version.is_some() && selection.workflow_id.is_none() {
             return Err("workflow_version requires workflow_id".into());
         }
+        let id = selection.workflow_id.as_deref().or_else(|| {
+            if purpose == Purpose::Planning {
+                selection.workflow_default_id.as_deref()
+            } else {
+                None
+            }
+        });
+        let Some(id) = id else {
+            return Ok(None);
+        };
         catalog
-            .resolve(
-                selection
-                    .workflow_id
-                    .as_deref()
-                    .or(selection.workflow_default_id.as_deref())
-                    .unwrap_or("red-team"),
-                selection.workflow_version.as_deref(),
-            )?
+            .resolve(id, selection.workflow_version.as_deref())?
             .clone()
     };
     if snapshot.validate()?.metadata.purpose != purpose {
@@ -381,7 +394,7 @@ pub fn resolve_workflow(
         };
         return Err(format!("{} is not a {label} workflow", snapshot.id));
     }
-    Ok(snapshot)
+    Ok(Some(snapshot))
 }
 
 #[cfg(test)]

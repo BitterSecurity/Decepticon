@@ -2,6 +2,7 @@ use super::*;
 use quantum_agent_harness::agents::{AgentOpts, create_quantum_agent};
 use quantum_agent_harness::prelude::{
     ChatModel, GenericFakeChatModel, RunOpts, Saver, SubAgentMiddleware, invoke_v2, messages,
+    tool_fn,
 };
 use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
 use quantum_agent_harness::quantum_agent::pregel::Input;
@@ -10,10 +11,10 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 struct CapturingModel(Arc<Mutex<Vec<Value>>>);
-
 struct ParentModel(AtomicUsize);
 
 struct LegacySeed;
+struct LaterUnboundPlan(AtomicUsize);
 
 impl Middleware for LegacySeed {
     fn name(&self) -> String {
@@ -34,6 +35,30 @@ impl Middleware for LegacySeed {
                 "objectives".into(),
                 json!([{"id":"OBJ-1","workflow_stage":null}]),
             )]))
+        })
+    }
+}
+
+impl Middleware for LaterUnboundPlan {
+    fn name(&self) -> String {
+        "LaterUnboundPlan".into()
+    }
+    fn has_before_agent(&self) -> bool {
+        true
+    }
+    fn before_agent<'a>(
+        &'a self,
+        _state: &'a Map<String, Value>,
+        _ctx: &'a NodeCtx,
+    ) -> Fut<'a, Result<HookOut, Fail>> {
+        let turn = self.0.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async move {
+            Ok((turn > 0).then(|| {
+                vec![(
+                    "objectives".into(),
+                    json!([{"id":"OBJ-1","workflow_stage":null}]),
+                )]
+            }))
         })
     }
 }
@@ -80,10 +105,19 @@ async fn model_receives_role_scoped_workflow_contract() {
         },
     )
     .unwrap();
-    Arc::new(graph)
-        .invoke(json!({"messages": [{"role":"user","content":"inspect"}]}))
-        .await
-        .unwrap();
+    let graph = Arc::new(graph);
+    invoke_v2(
+        &graph,
+        &Saver::memory(),
+        "scoped-contract",
+        Input::Value(json!({"messages": [{"role":"user","content":"inspect"}]})),
+        &RunOpts {
+            context: Some(json!({"workflow_id":"red-team"})),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
     let expected = WorkflowCatalog::bundled()
         .unwrap()
         .resolve("red-team", None)
@@ -95,6 +129,174 @@ async fn model_receives_role_scoped_workflow_contract() {
     let seen = seen.lock().unwrap();
     let system = messages::content_text(&seen[0]);
     assert!(system.contains(&expected));
+}
+
+#[tokio::test]
+async fn new_unselected_conversation_has_no_workflow_pin() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let graph = create_quantum_agent(
+        Arc::new(CapturingModel(seen.clone())),
+        AgentOpts {
+            middleware: vec![Arc::new(WorkflowMiddleware::bundled("decepticon").unwrap())],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let result = Arc::new(graph)
+        .invoke(json!({"messages": [{"role":"user","content":"hello"}]}))
+        .await
+        .unwrap();
+    assert!(
+        result
+            .value
+            .get("workflow_snapshot")
+            .is_none_or(Value::is_null)
+    );
+    assert_eq!(result.value["workflow_unselected"], true);
+    assert!(!messages::content_text(&seen.lock().unwrap()[0]).contains("<workflow-contract>"));
+}
+
+#[tokio::test]
+async fn unselected_conversation_keeps_ordinary_tools_available() {
+    let read = tool_fn(
+        "read_status",
+        "Read synthetic status",
+        json!({"type":"object","properties":{}}),
+        |_, _| async { Ok::<_, Fail>("status available") },
+    )
+    .into_ref();
+    let model = Arc::new(GenericFakeChatModel::new([
+        messages::ai(
+            "",
+            None,
+            &[messages::ToolCall::new(
+                "read_status",
+                json!({}),
+                "status-1",
+            )],
+        ),
+        messages::ai("done", None, &[]),
+    ]));
+    let graph = create_quantum_agent(
+        model,
+        AgentOpts {
+            tools: vec![read],
+            middleware: vec![Arc::new(WorkflowMiddleware::bundled("decepticon").unwrap())],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let result = Arc::new(graph)
+        .invoke(json!({"messages":[{"role":"user","content":"status"}]}))
+        .await
+        .unwrap();
+    assert!(
+        result
+            .value
+            .get("workflow_snapshot")
+            .is_none_or(Value::is_null)
+    );
+    assert!(
+        result.value["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|message| {
+                message["tool_call_id"] == "status-1"
+                    && messages::content_text(message).contains("status available")
+            })
+    );
+}
+
+#[tokio::test]
+async fn unselected_resume_with_opplan_does_not_become_legacy_red_team() {
+    let graph = Arc::new(
+        create_quantum_agent(
+            Arc::new(GenericFakeChatModel::new([json!("first"), json!("second")])),
+            AgentOpts {
+                middleware: vec![
+                    Arc::new(LaterUnboundPlan(AtomicUsize::new(0))),
+                    Arc::new(WorkflowMiddleware::bundled("decepticon").unwrap()),
+                ],
+                ..Default::default()
+            },
+        )
+        .unwrap(),
+    );
+    let saver = Saver::memory();
+    let input = Input::Value(json!({"messages":[{"role":"user","content":"continue"}]}));
+    let first = invoke_v2(
+        &graph,
+        &saver,
+        "unselected-plan",
+        input.clone(),
+        &RunOpts::default(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(first.value["workflow_unselected"], true);
+    let resumed = invoke_v2(
+        &graph,
+        &saver,
+        "unselected-plan",
+        input,
+        &RunOpts::default(),
+    )
+    .await
+    .unwrap();
+    assert!(
+        resumed
+            .value
+            .get("workflow_snapshot")
+            .is_none_or(Value::is_null)
+    );
+    assert_eq!(resumed.value["objectives"][0]["id"], "OBJ-1");
+}
+
+#[tokio::test]
+async fn later_trusted_selection_pins_an_unselected_conversation() {
+    let graph = Arc::new(
+        create_quantum_agent(
+            Arc::new(GenericFakeChatModel::new([json!("first"), json!("second")])),
+            AgentOpts {
+                middleware: vec![Arc::new(WorkflowMiddleware::bundled("decepticon").unwrap())],
+                ..Default::default()
+            },
+        )
+        .unwrap(),
+    );
+    let saver = Saver::memory();
+    let input = Input::Value(json!({"messages":[{"role":"user","content":"hello"}]}));
+    let first = invoke_v2(
+        &graph,
+        &saver,
+        "later-choice",
+        input.clone(),
+        &RunOpts::default(),
+    )
+    .await
+    .unwrap();
+    assert!(
+        first
+            .value
+            .get("workflow_snapshot")
+            .is_none_or(Value::is_null)
+    );
+    let selected = invoke_v2(
+        &graph,
+        &saver,
+        "later-choice",
+        input,
+        &RunOpts {
+            context: Some(json!({"workflow_id":"pentest"})),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    let pin: WorkflowSnapshot =
+        serde_json::from_str(selected.value["workflow_snapshot"].as_str().unwrap()).unwrap();
+    assert_eq!(pin.id, "pentest");
 }
 
 #[tokio::test]
