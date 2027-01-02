@@ -127,6 +127,76 @@ fn matches_python_oracle_for_polyglot_tree_shards_and_hit_cap() {
 }
 
 #[test]
+fn c_family_calls_are_judged_by_their_arguments() {
+    let cases: Value =
+        serde_json::from_str(include_str!("../fixtures/c_family_cases.json")).unwrap();
+    for case in cases.as_array().unwrap() {
+        let root = tempfile::tempdir().unwrap();
+        write(root.path(), "case.cc", case["code"].as_str().unwrap());
+        let mut hits = scan_shard(&options(root.path())).unwrap().hits;
+        hits.sort_by_key(|hit| hit.line);
+        let actual: Vec<Value> = hits
+            .iter()
+            .map(|hit| json!([hit.line, hit.sink_kind, hit.score]))
+            .collect();
+        assert_eq!(json!(actual), case["hits"], "{}", case["name"]);
+    }
+}
+
+#[test]
+fn c_checks_apply_only_to_c_files_and_do_not_add_density() {
+    let root = tempfile::tempdir().unwrap();
+    write(root.path(), "a.php", "strcpy($d, $s);\n");
+    write(root.path(), "b.hxx", "strcpy(a, b);\nstrcpy(c, d);\n");
+    let hits = scan_shard(&options(root.path())).unwrap().hits;
+    assert_eq!(hits.len(), 2);
+    assert!(hits.iter().all(|hit| hit.path.ends_with("b.hxx")));
+    assert!(hits.iter().all(|hit| hit.score == 0.75));
+}
+
+#[test]
+fn comments_silencing_an_analyzer_are_low_score_leads() {
+    let root = tempfile::tempdir().unwrap();
+    write(
+        root.path(),
+        "a.py",
+        "os.system(x)  # nosemgrep: rule\ny = 1  # nosec B602\nnosecurity = 1\n",
+    );
+    write(
+        root.path(),
+        "b.c",
+        "// NOLINTNEXTLINE(x)\n/* Flawfinder: ignore */\n",
+    );
+    let hits = scan_shard(&options(root.path())).unwrap().hits;
+    let found: Vec<_> = hits
+        .iter()
+        .map(|hit| (hit.sink_kind.as_str(), hit.line, hit.score))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("os_exec", 1, 0.85),
+            ("suppressed_finding", 1, 0.3),
+            ("suppressed_finding", 2, 0.3),
+            ("suppressed_finding", 1, 0.3),
+            ("suppressed_finding", 2, 0.3),
+        ]
+    );
+}
+
+#[test]
+fn hit_cap_keeps_the_best_hits_of_the_whole_shard() {
+    let root = tempfile::tempdir().unwrap();
+    write(root.path(), "a.c", "memcpy(d, s, n);\n".repeat(50));
+    write(root.path(), "z.c", "gets(d);\n");
+    let mut scan = options(root.path());
+    scan.max_hits = 2;
+    let response = scan_shard(&scan).unwrap();
+    let scores: Vec<_> = response.hits.iter().map(|hit| hit.score).collect();
+    assert_eq!(scores, [0.95, 0.4]);
+}
+
+#[test]
 fn cap_before_final_sort_preserves_python_shard_assignment() {
     let root = tempfile::tempdir().unwrap();
     write(root.path(), "b.py", b"os.system(1)\n");

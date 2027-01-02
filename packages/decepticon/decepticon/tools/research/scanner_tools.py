@@ -23,12 +23,18 @@ Each file is matched against two small regex tables:
   ``innerHTML``, ``SELECT ...``, ``pickle.loads``, ``yaml.load``, SSRF
   fetchers, deserialization, etc.)
 
+C/C++ files also get argument-aware call checks (:mod:`.c_sinks`): string
+copies, format strings, allocation sizes and shell commands. In every
+language, a comment silencing an analyzer (``nosemgrep``, ``NOLINT``, ...) is
+a low-score ``suppressed_finding`` lead: someone saw a warning there.
+
 A candidate is emitted whenever a sink hit is found. The score is a
 linear blend of:
 
     base_sink_weight
   + 0.3  if a source hit occurs in the same file
-  + 0.15 per additional sink hit (capped at +0.4)
+  + 0.15 per additional sink hit (capped at +0.4); C/C++ calls and
+         suppressions neither earn nor add to this, as they are routinely dense
   + 0.1  if the file path is in a known hot directory (routes/, views/,
          handlers/, api/, controllers/)
   - 0.2  for obvious test/vendor noise
@@ -44,12 +50,14 @@ from __future__ import annotations
 import json
 import os
 import re
+from bisect import bisect_left
 from pathlib import Path
 from typing import Any
 
 from langchain_core.tools import tool
 
 from decepticon.tools.research._state import _json, _load, _save
+from decepticon.tools.research.c_sinks import C_FAMILY_EXTS, find_c_sinks
 from decepticon_core.types.kg import Edge, EdgeKind, Node, NodeKind, Severity
 from decepticon_core.utils.logging import get_logger
 
@@ -170,6 +178,14 @@ _SINK_PATTERNS: dict[str, tuple[re.Pattern[str], float]] = {
     ),
 }
 
+_SUPPRESSION_KIND = "suppressed_finding"
+_SUPPRESSION_WEIGHT = 0.30
+_SUPPRESSION = re.compile(
+    r"\b(?:(?:nosemgrep|nosem|nosec|NOSONAR|NOLINT(?:NEXTLINE|BEGIN)?|cppcheck-suppress)\b"
+    r"|(?:coverity|lgtm|codeql)\["
+    r"|[Ff]lawfinder:\s*ignore\b)"
+)
+
 _HOT_DIR_HINTS = {
     "routes",
     "views",
@@ -218,8 +234,11 @@ _DEFAULT_EXTS = {
     ".c",
     ".cc",
     ".cpp",
+    ".cxx",
     ".h",
+    ".hh",
     ".hpp",
+    ".hxx",
     ".cs",
     ".sol",
     ".swift",
@@ -301,28 +320,44 @@ def _scan_one(path: Path, max_bytes: int = 512 * 1024) -> list[dict[str, Any]]:
         return []  # likely binary
 
     source_hits: list[str] = [name for name, pat in _SOURCE_PATTERNS.items() if pat.search(text)]
+    newlines = [m.start() for m in re.finditer("\n", text)]
+
+    def line_at(offset: int) -> int:
+        return bisect_left(newlines, offset) + 1
+
     sink_hits: list[tuple[str, float, int]] = []  # (key, weight, line)
     for key, (pat, weight) in _SINK_PATTERNS.items():
         for m in pat.finditer(text):
-            line_no = text.count("\n", 0, m.start()) + 1
-            sink_hits.append((key, weight, line_no))
+            sink_hits.append((key, weight, line_at(m.start())))
 
-    if not sink_hits:
+    total_sinks = len(sink_hits)
+
+    # Strongest check per (kind, line); kept out of the density bonus.
+    dense: dict[tuple[str, int], float] = {}
+    if path.suffix.lower() in C_FAMILY_EXTS:
+        for hit in find_c_sinks(text):
+            spot = (hit.kind, line_at(hit.offset))
+            dense[spot] = max(hit.weight, dense.get(spot, 0.0))
+    for m in _SUPPRESSION.finditer(text):
+        dense[(_SUPPRESSION_KIND, line_at(m.start()))] = _SUPPRESSION_WEIGHT
+
+    if not sink_hits and not dense:
         return []
 
     # One candidate per unique (sink_kind, line) — avoid spamming the graph.
     seen: set[tuple[str, int]] = set()
     hot = _is_hot(path)
     noisy = _is_noisy(path)
-    total_sinks = len(sink_hits)
+    lines = text.splitlines()
     out: list[dict[str, Any]] = []
-    for key, weight, line_no in sink_hits:
+    candidates = [(key, weight, line_no, total_sinks) for key, weight, line_no in sink_hits]
+    candidates += [(key, weight, line_no, 1) for (key, line_no), weight in dense.items()]
+    for key, weight, line_no, sink_count in candidates:
         sig = (key, line_no)
         if sig in seen:
             continue
         seen.add(sig)
         # Extract the matched line + 2 lines of context (small).
-        lines = text.splitlines()
         lo = max(0, line_no - 2)
         hi = min(len(lines), line_no + 1)
         snippet = "\n".join(lines[lo:hi])[:400]
@@ -334,7 +369,7 @@ def _scan_one(path: Path, max_bytes: int = 512 * 1024) -> list[dict[str, Any]]:
                 "source_hits": source_hits,
                 "score": _score_hit(
                     sink_weight=weight,
-                    sink_count=total_sinks,
+                    sink_count=sink_count,
                     has_source_in_file=bool(source_hits),
                     hot=hot,
                     noisy=noisy,
@@ -343,6 +378,11 @@ def _scan_one(path: Path, max_bytes: int = 512 * 1024) -> list[dict[str, Any]]:
             }
         )
     return out
+
+
+def _top_hits(hits: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
+    """The ``limit`` highest scores; ties keep walk order."""
+    return sorted(hits, key=lambda h: h["score"], reverse=True)[:limit]
 
 
 # ── Tools ───────────────────────────────────────────────────────────────
@@ -376,7 +416,8 @@ def scan_shard(
         extensions: Comma-separated file extensions to include (e.g.
             ``"py,js,ts"``). Empty string uses the built-in polyglot set.
         max_files: Hard cap on files inspected per shard (default 5000).
-        max_hits: Hard cap on hits returned per shard (default 400).
+        max_hits: Hard cap on hits returned per shard (default 400). Every
+            file is still scanned; the highest scores are kept.
 
     Returns:
         JSON object with ``shard_idx``, ``files_scanned``, ``hits_returned``,
@@ -399,16 +440,14 @@ def scan_shard(
     all_files = _iter_files(root_p, exts, max_files=max_files * shard_total)
     shard_files = [p for i, p in enumerate(all_files) if i % shard_total == shard_idx]
 
+    max_hits = max(0, max_hits)
     hits: list[dict[str, Any]] = []
     for p in shard_files:
         hits.extend(_scan_one(p))
-        if len(hits) >= max_hits:
-            break
-
-    # Sort shard-local by score desc so top-k callers can truncate cheaply.
-    hits.sort(key=lambda h: h["score"], reverse=True)
-    if len(hits) > max_hits:
-        hits = hits[:max_hits]
+        # Trim as we go: hostile files can hold millions of hits.
+        if len(hits) > 4 * max_hits:
+            hits = _top_hits(hits, max_hits)
+    hits = _top_hits(hits, max_hits)
 
     return _json(
         {
@@ -550,7 +589,8 @@ def kg_add_candidate(
         score: Suspicion score in ``[0,1]`` from the scanner heuristic.
         sink_kind: One of the sink keys (``code_exec``, ``os_exec``, ``sql``,
             ``ssrf``, ``deserialize``, ``xss``, ``path``, ``ssti``, ``crypto``,
-            ``auth``, ``secret_hardcode``, ``xxe``).
+            ``auth``, ``secret_hardcode``, ``xxe``, ``mem_copy``,
+            ``format_string``, ``alloc_size``, ``suppressed_finding``).
         reason: Optional free-text justification (keep it short).
         repo: Optional repo id (graph node id) to link with a ``LOCATED_AT``
             edge. Leave empty if not yet modelled.

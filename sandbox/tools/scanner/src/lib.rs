@@ -1,6 +1,8 @@
 //! Deterministic source-code prefilter for the sandbox executable.
 
-use std::collections::HashSet;
+mod c_sinks;
+
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
@@ -11,7 +13,7 @@ use serde::Serialize;
 const MAX_FILE_BYTES: u64 = 512 * 1024;
 const DEFAULT_EXTENSIONS: &[&str] = &[
     ".py", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".java", ".kt", ".php", ".rb", ".c", ".cc",
-    ".cpp", ".h", ".hpp", ".cs", ".sol", ".swift", ".m", ".mm", ".sh",
+    ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx", ".cs", ".sol", ".swift", ".m", ".mm", ".sh",
 ];
 const HOT_DIRS: &[&str] = &[
     "routes",
@@ -162,6 +164,18 @@ static SINKS: LazyLock<Vec<Pattern>> = LazyLock::new(|| {
             0.75,
         ),
     ]
+});
+
+const SUPPRESSION_KIND: &str = "suppressed_finding";
+const SUPPRESSION_WEIGHT: f64 = 0.30;
+/// Comments silencing an analyzer: someone saw a warning there.
+static SUPPRESSION: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"\b(?:(?:nosemgrep|nosem|nosec|NOSONAR|NOLINT(?:NEXTLINE|BEGIN)?|cppcheck-suppress)\b",
+        r"|(?:coverity|lgtm|codeql)\[",
+        r"|[Ff]lawfinder:\s*ignore\b)"
+    ))
+    .expect("valid suppression pattern")
 });
 
 #[derive(Clone, Debug)]
@@ -335,6 +349,59 @@ fn score(weight: f64, sink_count: usize, source: bool, hot: bool, noisy: bool) -
     (value.clamp(0.0, 1.0) * 1000.0).round_ties_even() / 1000.0
 }
 
+/// Line numbers by byte offset.
+struct Lines(Vec<usize>);
+
+impl Lines {
+    fn new(text: &str) -> Self {
+        Self(text.match_indices('\n').map(|(at, _)| at).collect())
+    }
+
+    fn at(&self, offset: usize) -> usize {
+        self.0.partition_point(|newline| *newline < offset) + 1
+    }
+}
+
+/// C/C++ calls and silenced findings, as the strongest check per kind and
+/// line. Both are routinely dense, so they stay out of the density bonus.
+fn dense_sinks(path: &Path, text: &str, numbers: &Lines) -> Vec<(&'static str, f64, usize)> {
+    let is_c = path.extension().is_some_and(|extension| {
+        let extension = extension.to_string_lossy().to_lowercase();
+        c_sinks::EXTENSIONS.contains(&extension.as_str())
+    });
+    let calls = if is_c {
+        c_sinks::find_c_sinks(text)
+    } else {
+        Vec::new()
+    };
+    let found = calls
+        .iter()
+        .map(|hit| (hit.kind, hit.weight, numbers.at(hit.offset)))
+        .chain(SUPPRESSION.find_iter(text).map(|comment| {
+            (
+                SUPPRESSION_KIND,
+                SUPPRESSION_WEIGHT,
+                numbers.at(comment.start()),
+            )
+        }));
+    let mut places = HashMap::new();
+    let mut sinks: Vec<(&'static str, f64, usize)> = Vec::new();
+    for (kind, weight, line) in found {
+        let index = *places.entry((kind, line)).or_insert(sinks.len());
+        match sinks.get_mut(index) {
+            Some(known) => known.1 = known.1.max(weight),
+            None => sinks.push((kind, weight, line)),
+        }
+    }
+    sinks
+}
+
+/// Keeps the `limit` highest scores; ties keep walk order.
+fn keep_top(hits: &mut Vec<Hit>, limit: usize) {
+    hits.sort_by(|left, right| right.score.total_cmp(&left.score));
+    hits.truncate(limit);
+}
+
 fn scan_one(path: &Path) -> Vec<Hit> {
     let Ok(metadata) = path.metadata() else {
         return Vec::new();
@@ -356,18 +423,15 @@ fn scan_one(path: &Path) -> Vec<Hit> {
         .filter(|pattern| pattern.regex.is_match(&text))
         .map(|pattern| pattern.key.to_owned())
         .collect();
+    let numbers = Lines::new(&text);
     let mut sinks = Vec::new();
     for pattern in SINKS.iter() {
         for found in pattern.regex.find_iter(&text) {
-            let line = text.as_bytes()[..found.start()]
-                .iter()
-                .filter(|byte| **byte == b'\n')
-                .count()
-                + 1;
-            sinks.push((pattern.key, pattern.weight, line));
+            sinks.push((pattern.key, pattern.weight, numbers.at(found.start())));
         }
     }
-    if sinks.is_empty() {
+    let dense = dense_sinks(path, &text, &numbers);
+    if sinks.is_empty() && dense.is_empty() {
         return Vec::new();
     }
     let lines = splitlines(&text);
@@ -375,7 +439,11 @@ fn scan_one(path: &Path) -> Vec<Hit> {
     let noisy = has_component(path, NOISE_DIRS);
     let mut seen = HashSet::new();
     let mut hits = Vec::new();
-    for (kind, weight, line) in &sinks {
+    let candidates = sinks
+        .iter()
+        .map(|sink| (sink, sinks.len()))
+        .chain(dense.iter().map(|sink| (sink, 1)));
+    for ((kind, weight, line), sink_count) in candidates {
         if !seen.insert((*kind, *line)) {
             continue;
         }
@@ -391,7 +459,7 @@ fn scan_one(path: &Path) -> Vec<Hit> {
             line: *line,
             sink_kind: (*kind).to_owned(),
             source_hits: source_hits.clone(),
-            score: score(*weight, sinks.len(), !source_hits.is_empty(), hot, noisy),
+            score: score(*weight, sink_count, !source_hits.is_empty(), hot, noisy),
             snippet,
         });
     }
@@ -432,12 +500,12 @@ pub fn scan_shard(options: &ScanOptions) -> Result<ScanResponse, String> {
     let mut hits = Vec::new();
     for path in &shard_files {
         hits.extend(scan_one(path));
-        if hits.len() >= max_hits {
-            break;
+        // Trim as we go: hostile files can hold millions of hits.
+        if hits.len() / 4 > max_hits {
+            keep_top(&mut hits, max_hits);
         }
     }
-    hits.sort_by(|left, right| right.score.total_cmp(&left.score));
-    hits.truncate(max_hits);
+    keep_top(&mut hits, max_hits);
     Ok(ScanResponse {
         shard_idx: options.shard_idx,
         shard_total: options.shard_total,

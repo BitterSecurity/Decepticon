@@ -1,0 +1,57 @@
+[
+  {
+    "name": "string copies skip literals and macros",
+    "code": "void f(char *d, char *s) {\n  strcpy(d, s);\n  strcpy(d, \"ok\");\n  strcat(d, SUFFIX);\n  std::strcpy(d, s);\n  gets(d);\n}\n",
+    "hits": [[2, "mem_copy", 0.75], [5, "mem_copy", 0.75], [6, "mem_copy", 0.95]]
+  },
+  {
+    "name": "format strings",
+    "code": "printf(msg);\nprintf(\"%s\", msg);\nfprintf(stderr, fmt, a);\nsyslog(LOG_ERR, msg);\nprintk(KERN_INFO \"x\" );\nsnprintf(b, sizeof(b), _(\"%d\"), n);\nprintf(USAGE);\n",
+    "hits": [[1, "format_string", 0.8], [3, "format_string", 0.6], [4, "format_string", 0.8]]
+  },
+  {
+    "name": "unbounded conversions",
+    "code": "sprintf(b, \"%s/%d\", p, n);\nsprintf(b, \"%.10s\", p);\nsprintf(b, \"%10s\", p);\nsprintf(b, \"100%%s %d\", n);\nsscanf(s, \"%s\", b);\nsscanf(s, \"%15s %*s %ms\", b, &q);\nscanf(\"%[a-z]\", b);\nvsprintf(b, fmt, ap);\n",
+    "hits": [[1, "mem_copy", 0.65], [3, "mem_copy", 0.65], [5, "mem_copy", 0.75], [7, "mem_copy", 0.75], [8, "mem_copy", 0.6]]
+  },
+  {
+    "name": "copy sizes",
+    "code": "memcpy(d, s, sizeof(d));\nmemcpy(d, s, sizeof(struct hdr) + 4);\nmemcpy(d, s, MAX_LEN);\nmemcpy(d, s, len);\nmemcpy(d, s, end - s);\nstrncpy(d, s, strlen(s));\nmemcpy(d, s, n * sizeof(*d));\nmemcpy(d, s, p->len);\nstrncat(d, s, sizeof(d));\nstrncat(d, s, sizeof d);\nstrncat(d, s, sizeof(d) - strlen(d) - 1);\n",
+    "hits": [[4, "mem_copy", 0.4], [5, "mem_copy", 0.45], [6, "mem_copy", 0.5], [7, "mem_copy", 0.5], [8, "mem_copy", 0.4], [9, "mem_copy", 0.7], [10, "mem_copy", 0.7], [11, "mem_copy", 0.45]]
+  },
+  {
+    "name": "allocation sizes",
+    "code": "p = malloc(n * sizeof(int));\np = malloc(16 * sizeof(int *));\np = malloc(len);\np = malloc(ROWS * COLS);\np = (char *)realloc(p, (size_t)w * h);\np = malloc(sizeof(*p));\nq = alloca(n);\nq = alloca(64);\n",
+    "hits": [[1, "alloc_size", 0.45], [5, "alloc_size", 0.45], [7, "alloc_size", 0.6]]
+  },
+  {
+    "name": "constant strings are as safe as literals",
+    "code": "static const char fmt[] = \"%d\";\nchar const cmd[4] = \"ls\";\nint f(const char arg[], int n) {\n  printf(fmt, n);\n  system(cmd);\n  printf(arg);\n}\n",
+    "hits": [[6, "format_string", 0.8]]
+  },
+  {
+    "name": "shell commands",
+    "code": "system(cmd);\nsystem(\"ls\");\nif (x) popen(buf, \"r\");\nshell.system(cmd);\nshell->system(cmd);\nShell::system(cmd);\n::system(cmd);\n",
+    "hits": [[1, "os_exec", 0.85], [3, "os_exec", 0.85], [7, "os_exec", 0.85]]
+  },
+  {
+    "name": "declarations and definitions are not calls",
+    "code": "#include <string.h>\nextern char *strcpy(char *d, const char *s);\n#define LIMIT 10\nint system(const char *c);\nstatic void *\nmalloc(size_t n) { return sys_alloc(n); }\nint g(char *d, char *s) {\n  return system(s);\n  else strcpy(d, s);\n}\n",
+    "hits": [[8, "os_exec", 0.85], [9, "mem_copy", 0.75]]
+  },
+  {
+    "name": "comments, literals and directives cannot fake or hide calls",
+    "code": "// strcpy(d, s);\n/* strcpy(d, s);\n   gets(b); */ gets(b);\nputs(\"gets(b); // \"); gets(b);\nchar q = '\"'; gets(b);\nint n = 1'000; gets(b);\nauto r = R\"x(\" gets(b) )x\"; gets(b);\n#if gets(b)\n#define COPY(d, s) \\\n  strcpy(d, s)\nstrcpy(d, /* \"lit\" */ s);\n",
+    "hits": [[3, "mem_copy", 0.95], [4, "mem_copy", 0.95], [5, "mem_copy", 0.95], [6, "mem_copy", 0.95], [7, "mem_copy", 0.95], [10, "mem_copy", 0.75], [11, "mem_copy", 0.75]]
+  },
+  {
+    "name": "multi-line calls, non-ASCII text and the strongest check per line",
+    "code": "// caf\u00e9 \u4e2d\u6587\nputs(\"caf\u00e9\");\nmemcpy(d,\n       s,\n       len);\nmemcpy(a, b, n); strcpy(a, b);\n",
+    "hits": [[3, "mem_copy", 0.4], [6, "mem_copy", 0.75]]
+  },
+  {
+    "name": "malformed calls are ignored",
+    "code": "strcpy(d);\nmemcpy(d, s);\nprintf();\nmalloc();\nsystem(\n",
+    "hits": []
+  }
+]
