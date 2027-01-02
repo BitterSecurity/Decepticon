@@ -47,13 +47,15 @@ async fn main() -> std::process::ExitCode {
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod offline {
+    mod manifest;
+
+    use manifest::{Entries, child_key, record};
     use rustix::fd::{AsFd, OwnedFd};
     use rustix::fs::{
         self, AtFlags, Dir, FileType, Mode, OFlags, RenameFlags, Stat, Timespec, Timestamps,
     };
     use rustix::io::Errno;
     use sha2::{Digest, Sha256};
-    use std::collections::BTreeMap;
     use std::ffi::{OsStr, OsString};
     use std::fmt::Write as _;
     use std::fs::File;
@@ -86,7 +88,6 @@ mod offline {
     const MAX_DEPTH: usize = 1024;
 
     type Identity = (i128, u64);
-    type Entries = BTreeMap<Vec<u32>, String>;
 
     #[derive(Default, PartialEq, Eq)]
     struct Counts {
@@ -239,63 +240,6 @@ mod offline {
     }
 
     // Python sorts by code point and represents undecodable filename bytes using surrogateescape.
-    fn child_key(path: &[u32], name: &OsStr) -> Vec<u32> {
-        let mut key = if path == [u32::from(b'.')] {
-            Vec::new()
-        } else {
-            path.to_vec()
-        };
-        if !key.is_empty() {
-            key.push(u32::from(b'/'));
-        }
-        for chunk in name.as_bytes().utf8_chunks() {
-            key.extend(chunk.valid().chars().map(u32::from));
-            key.extend(chunk.invalid().iter().map(|byte| 0xdc00 + u32::from(*byte)));
-        }
-        key
-    }
-
-    fn json_key(output: &mut String, path: Vec<u32>) {
-        output.push('"');
-        for point in path {
-            match point {
-                8 => output.push_str(r"\b"),
-                9 => output.push_str(r"\t"),
-                10 => output.push_str(r"\n"),
-                12 => output.push_str(r"\f"),
-                13 => output.push_str(r"\r"),
-                34 => output.push_str(r#"\""#),
-                92 => output.push_str(r"\\"),
-                32..=126 => output.push(point as u8 as char),
-                0..=0xffff => write!(output, "\\u{point:04x}").unwrap(),
-                _ => {
-                    let offset = point - 0x10000;
-                    write!(
-                        output,
-                        "\\u{:04x}\\u{:04x}",
-                        0xd800 + (offset >> 10),
-                        0xdc00 + (offset & 0x3ff)
-                    )
-                    .unwrap();
-                }
-            }
-        }
-        output.push('"');
-    }
-
-    fn record(info: &Stat, kind: &str, digest: Option<String>) -> String {
-        let mtime = i128::from(info.st_mtime) * 1_000_000_000 + i128::from(info.st_mtime_nsec);
-        let mut entry = format!(
-            r#"{{"kind": "{kind}", "mode": {}, "mtime_ns": {mtime}"#,
-            mode(info).bits()
-        );
-        if let Some(digest) = digest {
-            write!(entry, r#", "sha256": "{digest}""#).unwrap();
-        }
-        entry.push('}');
-        entry
-    }
-
     fn walk(
         source: &OwnedFd,
         target: Option<&OwnedFd>,
@@ -385,16 +329,7 @@ mod offline {
             &mut counts,
             0,
         )?;
-        let mut manifest = String::from(r#"{"entries": {"#);
-        for (index, (path, entry)) in entries.into_iter().enumerate() {
-            if index > 0 {
-                manifest.push_str(", ");
-            }
-            json_key(&mut manifest, path);
-            manifest.push_str(": ");
-            manifest.push_str(&entry);
-        }
-        manifest.push_str("}, \"version\": 1}\n");
+        let manifest = manifest::encode(entries);
         Ok(Inventory { manifest, counts })
     }
 
@@ -423,11 +358,7 @@ mod offline {
         (&file)
             .take(manifest.manifest.len() as u64 + 1)
             .read_to_end(&mut bytes)?;
-        if bytes != manifest.manifest.as_bytes() {
-            return Err(io::Error::other(
-                "backup workspace does not match its manifest",
-            ));
-        }
+        manifest::verify(&bytes, &manifest.manifest)?;
         unchanged(&info, file, MANIFEST)?;
         unchanged(&before, bundle, ".")?;
         Ok(manifest)
