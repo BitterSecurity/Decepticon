@@ -143,7 +143,8 @@ class WorkspaceLayout(unittest.TestCase):
         )
         subprocess.run(
             ["cargo", "generate-lockfile", "--offline", "-q"],
-            cwd=manifest.parent, check=True,
+            cwd=manifest.parent,
+            check=True,
         )
         manifests.add(manifest)
         locks.add(manifest.parent / "Cargo.lock")
@@ -158,13 +159,12 @@ class WorkspaceLayout(unittest.TestCase):
         (outsider.parent / "src").mkdir()
         (outsider.parent / "src/lib.rs").touch()
         root_manifest.write_text(
-            root_manifest.read_text().replace(
-                '"crates/agent"]', '"crates/agent", "crates/other"]'
-            )
+            root_manifest.read_text().replace('"crates/agent"]', '"crates/agent", "crates/other"]')
         )
         subprocess.run(
             ["cargo", "generate-lockfile", "--offline", "-q"],
-            cwd=outsider.parent, check=True,
+            cwd=outsider.parent,
+            check=True,
         )
         with self.assertRaisesRegex(ValueError, "Product membership mismatch"):
             check_layout(

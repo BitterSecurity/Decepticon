@@ -102,16 +102,12 @@ def test_gateway_schema_allows_dev_version() -> None:
 
 def test_quantum_work_graph_inventory_covers_version_files() -> None:
     """Cargo version bumps must refresh the build.rs inventory digests."""
-    inventory = json.loads(
-        (ROOT / "crates/agent/assets/work_graph_inventory.json").read_text()
-    )
+    inventory = json.loads((ROOT / "crates/agent/assets/work_graph_inventory.json").read_text())
     entries = {entry["path"]: entry["sha256"] for entry in inventory["groups"]["quantum_api"]}
     for name in ("Cargo.toml", "Cargo.lock"):
         digest = hashlib.sha256((ROOT / "crates/agent" / name).read_bytes()).hexdigest()
         assert entries[name] == digest, f"refresh work graph inventory digest for {name}"
-    manifest = json.loads(
-        (ROOT / "crates/agent/assets/work_graph_manifest.json").read_text()
-    )
+    manifest = json.loads((ROOT / "crates/agent/assets/work_graph_manifest.json").read_text())
     canonical = json.dumps(manifest, sort_keys=True, separators=(",", ":"))
     pin = (ROOT / "crates/agent/assets/work_graph_pin.sha256").read_text().strip()
     assert pin == hashlib.sha256(canonical.encode()).hexdigest(), "refresh work graph pin"

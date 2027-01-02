@@ -8,8 +8,7 @@ import pytest
 from decepticon_core.plugin_loader import explain_enabled_bundles
 
 FIXTURE = (
-    Path(__file__).resolve().parents[3]
-    / "crates/agent/tests/fixtures/plugin_allowlist_parity.json"
+    Path(__file__).resolve().parents[3] / "crates/agent/tests/fixtures/plugin_allowlist_parity.json"
 )
 CASES = json.loads(FIXTURE.read_text())["cases"]
 

@@ -44,6 +44,7 @@ service names or public API. It is an interim source ownership stage under
 | `python3 -m unittest tests.qualification.test_workspace tests.qualification.test_repository_layout` | 11 passed |
 | `bash scripts/tests/test-dev-rust-cache.sh` | Passed |
 | Path-related CI, version, catalog, Compose and architecture Python tests | 77 passed |
+| Lockfile Ruff 0.15.14 `format --check .` and `check .` | 1,111 files formatted; all lint checks passed after formatting eight path-related test files |
 | `scripts/dev-rust.sh +1.100 check --locked --lib` and `--bins` | Passed on initial stage; combined `--lib --bins` passed after rebase |
 | `scripts/dev-rust.sh +1.100 fmt --all -- --check` | Passed |
 | `scripts/dev-rust.sh +1.100 test --locked --lib canonical_manifest_pin_is_known_and_unsupported_stored_pin_is_not_dispatched` | Initial stage: 1 passed; 1,468 filtered out. The rebased tree has byte-identical graph inputs and an independently recomputed identical pin. |
@@ -57,6 +58,11 @@ the move. The old path remains in dated audit and verification records as
 revision-specific evidence. The historical system map now points readers to
 the current package map and data ownership decision without rewriting its
 grounding-revision table.
+
+The first PR head failed the full CI Python formatting job: eight test files
+with updated path expressions needed Ruff's line wrapping. The lockfile-pinned
+Ruff formatter changed whitespace only. The repository-wide format and lint
+checks passed before the corrected head was pushed for a new exact-head CI run.
 
 The local Python environment could not collect the package plugin parity,
 HITL or workspace tool tests because `pydantic_settings` and

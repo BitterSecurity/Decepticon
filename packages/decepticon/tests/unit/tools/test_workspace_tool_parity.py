@@ -22,9 +22,7 @@ from decepticon.tools.orchestration.finish_gate import FINISH_GATE_TOOLS
 from decepticon.tools.orchestration.parallel import PARALLEL_TOOLS
 from decepticon.tools.orchestration.think import THINK_TOOLS
 
-_FIXTURE = (
-    Path(__file__).resolve().parents[5] / "crates/agent/fixtures/workspace_tool_cases.json"
-)
+_FIXTURE = Path(__file__).resolve().parents[5] / "crates/agent/fixtures/workspace_tool_cases.json"
 _PORTED: list[Any] = [
     *THINK_TOOLS,
     *PARALLEL_TOOLS,
