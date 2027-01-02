@@ -17,6 +17,10 @@ merged entries into a dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review: docs\(changelog\): sync checkpoint and resource comparison entries ([PR #2483](https://github.com/BitterSecurity/Decepticon/pull/2483)).
+- fix\(clients\): align saved checkpoint identity checks across Go and TUI ([PR #2481](https://github.com/BitterSecurity/Decepticon/pull/2481)).
+- docs: simplify v3 resource comparison ([PR #2482](https://github.com/BitterSecurity/Decepticon/pull/2482)).
+- docs: publish v3 versus v2 WSL resource measurements ([PR #2435](https://github.com/BitterSecurity/Decepticon/pull/2435)).
 - Changelog sync review for shared revision attribution ([PR #2479](https://github.com/BitterSecurity/Decepticon/pull/2479)).
 - Merged separate attribution for repositories sharing an archived revision, with independent write permissions ([PR #2478](https://github.com/BitterSecurity/Decepticon/pull/2478)).
 - Changelog sync review for offline checkpoint manifest validation ([PR #2477](https://github.com/BitterSecurity/Decepticon/pull/2477)).
