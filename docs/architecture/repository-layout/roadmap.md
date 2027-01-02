@@ -52,6 +52,7 @@ clients/
   shared/streaming/              existing npm package
   tui/src/
     components/                  editing and rendering
+    settings/                    local environment file and process overrides
     state/                       local drafts and view state
       composerStorage.ts         local draft bytes and recovery copies
       checkpoints.ts             saved message and revision validation

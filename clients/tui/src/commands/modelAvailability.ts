@@ -1,21 +1,7 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { parseEnv } from "node:util";
+import type { Environment } from "../settings/environment.js";
 import { CONFIGURED_MODEL_ROUTES } from "./configuredModelRoutes.js";
 
-type Environment = Readonly<Record<string, string | undefined>>;
-
-// The CLI container receives its owner's home mount, but deliberately does not
-// receive the provider env_file. Read only the local config used by Compose;
-// never log or return credential values.
-export function modelEnvironment(): Environment {
-  const path = process.env.DECEPTICON_COMPOSE_ENV_FILE
-    ?? join(process.env.DECEPTICON_HOME ?? "/decepticon-home", ".env");
-  let configured: Record<string, string | undefined> = {};
-  try { configured = parseEnv(readFileSync(path, "utf8")); }
-  catch { /* Standalone CLI: fall back to its process environment. */ }
-  return { ...configured, ...process.env };
-}
+export { readEnvironment as modelEnvironment } from "../settings/environment.js";
 
 // Shared placeholder rule (kept identical across languages): empty,
 // none/null/-/n/a, a your- prefix or -here suffix, a __...__ or <...>

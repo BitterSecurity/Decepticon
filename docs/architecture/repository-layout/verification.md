@@ -22,7 +22,7 @@ Record the base commit and the exact proposed revision. Check pending changes to
 ## Local settings compatibility
 
 The [Go reader](../../../clients/launcher/internal/config/environment.go) returns
-file entries and discards partial results on read errors. The [TUI reader](../../../clients/tui/src/commands/modelAvailability.ts)
+file entries and discards partial results on read errors. The [TUI reader](../../../clients/tui/src/settings/environment.ts)
 uses Node's parser and overlays process values, including empty strings. If
 the file cannot be read, the TUI uses the process environment alone.
 
