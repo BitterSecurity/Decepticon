@@ -14,9 +14,22 @@ Record the base commit and the exact proposed revision. Check pending changes to
 | Offline files | Test the source and candidate independently. Compare the V1 manifest, file bytes, modes and modification times. Exercise both directions, interrupted operations, invalid inputs and existing destinations with [the parity suite](../../../tests/ci/verify_workspace_backup_rust.py). |
 | Drafts | Read an old file, retain Unicode, save and reopen, preserve unparseable bytes, and check private permissions on supported platforms. Test editing separately from on-disk encoding. |
 | Privacy | Run both language readers against [the same cases](../../../contracts/privacy/README.md). Disabled consent must not create identity files. |
-| Settings | Run the [environment fixtures](../../../contracts/settings/README.md) in each client. Expected differences are part of the contract. |
+| Model catalog | Check all four [generated files](../../../model-catalog/README.md) for drift. Check the two embedded role catalogs separately. Record which older readers were tested. |
+| Settings | Run the [environment fixtures](../../../contracts/settings/README.md) in each client. Compare each result with its own expected map. |
 | Version display | Check an unstamped package, an explicit release, a development version and a standalone client. Check [source parity](../../../tests/test_dev_version_sources.py) separately. |
 | External compatibility | Record the tested consumer release and format version, the evidence and the scope of support. Treat untested combinations as unknown. |
+
+## Local settings compatibility
+
+The [Go reader](../../../clients/launcher/internal/config/environment.go) returns
+file entries and discards partial results on read errors. The [TUI reader](../../../clients/tui/src/commands/modelAvailability.ts)
+uses Node's parser and overlays process values, including empty strings. If
+the file cannot be read, the TUI uses the process environment alone.
+
+Preserve the separate expectations for unquoted hashes, trailing comments,
+`export` prefixes and escaped newlines in double quotes. The shared fixtures
+cover synthetic file contents. Check file errors separately and limit test
+output to synthetic keys. Shell and Compose expansion are outside this contract.
 
 ## Evidence quality
 

@@ -53,3 +53,11 @@ func TestReadEnvRejectsPartialInput(t *testing.T) {
 		t.Fatal("read error disclosed a setting")
 	}
 }
+
+func TestLoadEnvMissingFileReturnsNoEntries(t *testing.T) {
+	t.Setenv("SETTING_TEST", "from-process")
+	entries, err := LoadEnv(filepath.Join(t.TempDir(), "absent.env"))
+	if entries != nil || !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("expected a missing-file error without any settings")
+	}
+}

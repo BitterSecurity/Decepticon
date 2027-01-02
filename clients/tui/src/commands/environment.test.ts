@@ -30,3 +30,20 @@ it.each(cases)("local settings: $name", ({ input, tui }) => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+it("uses only process settings after the local file disappears", () => {
+  const dir = mkdtempSync(join(tmpdir(), "local-settings-"));
+  try {
+    const path = join(dir, ".env");
+    vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", path);
+    vi.stubEnv("SETTING_TEST", undefined);
+    writeFileSync(path, "SETTING_TEST=from-file\n", { mode: 0o600 });
+    expect(modelEnvironment().SETTING_TEST).toBe("from-file");
+    rmSync(path);
+    expect(modelEnvironment().SETTING_TEST).toBeUndefined();
+    vi.stubEnv("SETTING_TEST", "from-process");
+    expect(modelEnvironment().SETTING_TEST).toBe("from-process");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
