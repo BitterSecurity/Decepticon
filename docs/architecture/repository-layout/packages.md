@@ -1,0 +1,41 @@
+# Package ownership
+
+[Layout index](README.md)
+
+## Cargo boundaries
+
+The [root manifest](../../../Cargo.toml) defines a virtual workspace. At the baseline it owns two packages and three binaries. The repository also has independent lockfiles for the runtime, a migration, two sandbox projects, the benchmark and two test projects. A successful root test run covers only the root members. The [workspace test](../../../tests/qualification/test_workspace.py) checks which manifest owns each package and lockfile.
+
+Use a flat workspace for product crates, consistent with the [Cargo workspace guide](https://doc.rust-lang.org/cargo/reference/workspaces.html). Reserve independent roots for demonstrated build isolation. Keep a package's binary names and public package identity independent from its directory name.
+
+| Location | Current responsibility | Proposed boundary |
+| --- | --- | --- |
+| `crates/backup/` | Offline file and PostgreSQL backup programs | Keep two binaries. Keep argument parsing, filesystem access, data encoding and database access distinct. |
+| `crates/skillogy/` | The `document-archive` program preserves committed originals | Keep the existing command, source IDs, database schema and migration numbers. This program does not establish feature parity with the Python service. |
+| `runtime/quantum-agent/` | Independently locked Rust package | `crates/agent/` is a candidate product name. Its current build and persisted-data contracts remain in force. No relocation is approved here. |
+| `crates/models/` | Proposed | Own Rust model identifier validation and inventory parsing when an independent package is justified. |
+| `crates/settings/` | Proposed | Own Rust setting types and pure value validation. Each client retains its file and process environment semantics. |
+| `crates/privacy/` | Proposed | Isolate consent decisions and redaction from transport. Resolve product version independently of package version. |
+
+A proposed path is not a request to create a placeholder crate. Prefer explicit ownership over a general `common`, `core`, `storage` or `utils` package. Keep each package's API small and make internal modules private by default. Use `src/lib.rs` for a library and `src/bin/<name>/main.rs` for multi-file executables. Use `module.rs` and `module/` for new nested Rust modules. Keep package names in kebab-case, Rust files and functions in snake_case, types in UpperCamelCase and constants in SCREAMING_SNAKE_CASE.
+
+## Clients and data
+
+| Current owner | Decision |
+| --- | --- |
+| `clients/launcher/` | Go host CLI. A future `clients/cli/` rename needs a separate Go module and import review. Preserve the installed command, help text, JSON, exit status and output streams. |
+| `clients/tui/` | TypeScript terminal UI. Components render and edit. Client state owns persisted drafts. Keep external file names stable even when internal modules move. |
+| `clients/shared/streaming/` | Existing npm package. Verify external imports and package distribution before considering a move to TUI. A single in-tree consumer is insufficient evidence to delete the package. |
+| `packages/` | Keep existing Python package names and plugin author interfaces. Maintain v2-only paths. Retire code only after testing replacements and resolving active v3 consumers, with incompatible removals deferred to a major version. |
+| `contracts/` | Shared examples for history, settings and privacy. Add format examples for other readers when two independently implemented consumers need them. |
+| `model-catalog/` | Shared sources and generator. Maintain both LiteLLM outputs and both TUI outputs. The two embedded role catalogs have a separate parity test. |
+| `config/` | Distinguish authored configuration, generated data and Python programs. A file extension alone does not determine whether a consumer requires the file. |
+| `migrations/` | Preserve previously released conversion inputs and SQL numbering. Keep conversion programs independently verifiable. |
+| `containers/`, Compose and installers | Treat external paths as compatibility obligations until all consumers are accounted for. |
+| `telemetry-gateway/` | Independent schema and service. A change to local consent logic must not require a live gateway. |
+
+## How to add a consumer
+
+For a new history viewer, first run the existing [identity and pagination examples](../../../contracts/history/README.md) against the new reader. If the consumer needs a missing distinction, document that distinction with a synthetic case and verify old readers before changing a response. Keep display names separate from stable identities. A commercial client owns its UI, accounts, billing, organizational policy and private configuration in its own repository.
+
+For a new catalog field, identify the source and every generator output, add a compatibility example, and verify an older consumer's behavior when the field is absent. Do not edit generated copies independently.

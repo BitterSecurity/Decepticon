@@ -1,0 +1,72 @@
+# User data boundaries
+
+[Layout index](README.md)
+
+Moving source files must preserve on-disk paths, serialized formats and user
+consent. The proposals below do not authorize deleting or uploading local data.
+
+## Saved conversations
+
+The [TUI list](../../../clients/tui/src/utils/threadStore.ts) reads scoped
+Thread metadata. The [CLI transcript reader](../../../clients/launcher/internal/engagement/transcript.go)
+can look up a Thread by ID or search the first 100 candidates by name.
+A page with more results gives a lower bound on the total. A missing match on
+that page cannot establish that a conversation is absent.
+
+Use the authorized server's Thread ID as the persistent conversation identifier
+within that server and account. Keep titles and list positions as display values.
+Keep checkpoint IDs for individual state revisions. Never merge conversations by
+name or infer that a local work ID equals a Thread ID. Preserve unresolved records
+until an explicit mapping and a read-back check establish the correspondence.
+An inaccessible record must stay distinct from an empty conversation.
+
+## Unsent text
+
+The [TUI composer](../../../clients/tui/src/components/composerStorage.ts)
+chooses a local file by API URL and engagement. Its [input history](../../../clients/tui/src/components/useComposer.ts)
+holds up to 200 distinct entries alongside an unsent draft. Separately,
+[WorkStore](../../../runtime/quantum-agent/src/work_store.rs) checks a per-work
+draft revision before accepting a replacement.
+
+Keep unsent text local by default. Thread metadata can appear in lists and
+copies, and a Thread-wide revision also changes on unrelated edits. Retain the
+existing file reader and draft conflict checks. Before retiring any local store,
+demonstrate that independent drafts survive restart, conflicting edits and
+offline use without being sent or assigned to another conversation.
+
+## Privacy
+
+Preserve the [consent rules](../../../runtime/quantum-agent/src/telemetry/config.rs).
+Do-not-track, benchmark mode and the opt-out marker take precedence over an
+explicit telemetry mode and saved preferences. Without an explicit mode or saved
+preference the configuration reader falls back to off. Fresh interactive CLI
+onboarding [preselects basic telemetry](../../../TELEMETRY.md). Loading settings
+with telemetry disabled or no endpoint must not create an identifier.
+Keep draft text and input history out of diagnostic reports.
+
+## Backup coverage
+
+- [Workspace backup](../../../crates/backup/src/bin/workspace_backup/main.rs)
+  preserves regular files, directories, permission bits and modification times.
+  It does not guarantee database snapshots, ownership, ACLs or extended attributes.
+- [Database backup](../../../crates/backup/src/bin/quantum_checkpoint_backup/postgres.rs)
+  dumps the database but computes the content digest over public tables.
+  [Restore checks](../../../crates/backup/src/bin/quantum_checkpoint_backup/main.rs)
+  also inspect public tables. Before adding schemas, specify which schemas the
+  manifest covers and verify them after restore. A successful database restore
+  does not establish recovery of local drafts or workspace files.
+
+## Verify with synthetic data
+
+1. Use a mock server with 101 conversations, duplicate titles and a deletion
+   between pages. Check stable IDs, incomplete lookups and stale selections in
+   the [list tests](../../../clients/tui/src/utils/threadStore.test.ts) and
+   [transcript tests](../../../clients/launcher/internal/engagement/transcript_test.go).
+2. Give each test a temporary home and state directory. Check two server URLs,
+   non-ASCII drafts, malformed files and stale edits. Compare original bytes
+   before and after reads. Exercise [consent tests](../../../runtime/quantum-agent/src/telemetry/consent_tests.rs)
+   without an external collector.
+3. Use disposable source and restore directories and isolated test databases.
+   Compare file contents, permissions and table rows after restore. Test
+   interrupted writes and refusal to overwrite an existing destination.
+   Record untested platforms and skipped database checks separately.

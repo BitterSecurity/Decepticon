@@ -2,6 +2,9 @@
 
 Status: in progress — top-level product implementation goal.
 
+See the [repository layout proposal](repository-layout/README.md) for package ownership,
+user data compatibility and evidence required before moving source files.
+
 The architecture, stages, data migration, switch gate, and desktop product that
 carry out this goal are specified in the consolidated design:
 [Rust + Quantum Agent migration — consolidated design](rust-quantum-migration-design.md).
