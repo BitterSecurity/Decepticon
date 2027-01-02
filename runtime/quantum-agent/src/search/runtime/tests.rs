@@ -1035,6 +1035,33 @@ fn tool_work_since_last_operator_message_activates_only_that_turn() {
 }
 
 #[test]
+fn run_configuration_does_not_start_search_on_an_ineligible_pin() {
+    let catalog = crate::workflow::WorkflowCatalog::bundled().unwrap();
+    let v1 = catalog.resolve("red-team", Some("1")).unwrap();
+    let v2 = catalog.resolve("red-team", None).unwrap();
+    let legacy = crate::workflow::legacy::legacy_snapshot(v2).unwrap();
+    for (pin, eligible) in [(v1, false), (&legacy, false), (v2, true)] {
+        let state = json!({
+            "messages":[{"role":"user","content":"continue"}],
+            "workflow_snapshot":serde_json::to_string(pin).unwrap()
+        });
+        for config in [
+            json!({"target_type":"web_url","target_value":"https://example.com"}),
+            json!({"search_run_id":"run-1"}),
+        ] {
+            assert_eq!(
+                updates(state.clone(), config.clone()).is_some(),
+                eligible,
+                "{}@{} {config}",
+                pin.id,
+                pin.version
+            );
+        }
+        assert!(updates(state, json!({"search_policy_version":2})).is_some());
+    }
+}
+
+#[test]
 fn autohunt_requires_a_target_beyond_direct_scope() {
     let state = json!({"messages":[{"role":"user","content":"assess"}]});
     assert!(

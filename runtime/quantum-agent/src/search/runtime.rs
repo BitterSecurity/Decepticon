@@ -56,7 +56,8 @@ const SEARCH_SESSION_TOOLS: [&str; 7] = [
 ];
 const ARTIFACT_MUTATIONS: [&str; 3] = ["create_artifact", "edit_artifact", "commit_artifact"];
 
-const SERIALIZED_MUTATIONS: [&str; 12] = [
+const SERIALIZED_MUTATIONS: [&str; 13] = [
+    "select_workflow",
     "create_artifact",
     "edit_artifact",
     "commit_artifact",
@@ -81,7 +82,8 @@ const PROTECTED: [&str; 7] = [
     "search_recovery_events",
 ];
 
-const CONVERSATION_TOOLS: [&str; 7] = [
+const CONVERSATION_TOOLS: [&str; 8] = [
+    "select_workflow",
     "load_opplan",
     "inspect_artifacts",
     "ls",
@@ -624,8 +626,16 @@ pub(crate) fn session_update(
         .unwrap_or("");
     let autohunt = target_value && !matches!(target_type, "" | "direct_scope");
     let explicit_search = explicit_policy || run_id.is_some() || autohunt;
-    let resumed_search = state.get("search_state").is_some_and(truthy);
-    if !explicit_search && !resumed_search && !eligible_workflow(state, config, pinned)? {
+    let has_pin = pinned.is_some()
+        || state
+            .get("workflow_snapshot")
+            .and_then(Value::as_str)
+            .is_some_and(|pin| !pin.is_empty());
+    // A pinned workflow decides its own eligibility. Only an unselected
+    // conversation may search on run configuration or saved search state alone.
+    let unselected_search =
+        !has_pin && (explicit_search || state.get("search_state").is_some_and(truthy));
+    if !explicit_policy && !unselected_search && !eligible_workflow(state, config, pinned)? {
         return Ok(None);
     }
     let turn_active = explicit_search

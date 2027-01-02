@@ -56,12 +56,15 @@ See [planning workflow](design/planning-workflow.md).
 
 ## Execution workflow and OPPLAN
 
-The trusted launch adapter supplies a registered execution workflow: `red-team`,
-`bug-bounty`, `pentest` or `vulnerability-research`. For example, launch with
+The registered execution workflows are `red-team`, `bug-bounty`, `pentest` and
+`vulnerability-research`. To choose one yourself, launch with
 `decepticon start --workflow pentest --workflow-version 1` (the `start` word is
-optional). The runtime pins its full
-source, version and hash. Resumes preserve that selection; a different workflow
-requires a new execution thread. Workflows do not broaden authorized scope.
+optional). Otherwise the v3 orchestrator reads your instructions and selects the
+workflow that fits before it creates an OPPLAN, or continues without one when none
+fits. The runtime pins the selected workflow's full source, version and hash.
+Resumes preserve that selection; a different workflow requires a new execution
+thread. So does adding a workflow after work was planned without one. Workflows do
+not broaden authorized scope.
 
 OPPLAN is the only execution task lifecycle. The orchestrator creates bounded
 objectives, selects eligible specialists, records dependencies and inspects real

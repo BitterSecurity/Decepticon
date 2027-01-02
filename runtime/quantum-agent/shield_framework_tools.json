@@ -8,6 +8,7 @@
   "read_file",
   "record_plan_fact",
   "revoke_plan_fact",
+  "select_workflow",
   "task",
   "update_objective",
   "write_file"

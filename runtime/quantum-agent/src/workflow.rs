@@ -1,7 +1,7 @@
 //! Server-owned WORKFLOW catalog and content-addressed checkpoint snapshots.
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeSet, HashMap, HashSet},
     path::Path,
 };
 
@@ -11,6 +11,7 @@ use sha2::{Digest, Sha256};
 pub mod legacy;
 pub mod opplan;
 pub mod runtime;
+mod selection;
 
 fn slug(value: &str) -> bool {
     !value.is_empty()
@@ -283,6 +284,15 @@ impl WorkflowCatalog {
                 .map(|source| WorkflowSnapshot::from_source(source.into()))
                 .collect::<Result<Vec<_>, _>>()?,
         )
+    }
+
+    /// Execution workflows that resolve without an explicit version, ordered by ID.
+    pub fn execution_choices(&self) -> Vec<WorkflowMetadata> {
+        let ids: BTreeSet<_> = self.snapshots.keys().map(|(id, _)| id.as_str()).collect();
+        ids.into_iter()
+            .filter_map(|id| Some(self.resolve(id, None).ok()?.validate().ok()?.metadata))
+            .filter(|metadata| metadata.purpose == Purpose::Execution)
+            .collect()
     }
 
     pub fn resolve(&self, id: &str, version: Option<&str>) -> Result<&WorkflowSnapshot, String> {

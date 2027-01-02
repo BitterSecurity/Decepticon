@@ -39,9 +39,17 @@ confers authorization.
 The trusted caller may select a registered execution `workflow_id` and optional
 `workflow_version` in LangGraph `config.configurable`. The built-in execution
 catalogs are `red-team`, `bug-bounty`, `pentest` and `vulnerability-research`;
-new v3 Rust execution conversations have no selected workflow. Additional
-server-owned catalog roots use `DECEPTICON_WORKFLOW_DIR`. A chat message,
-retrieved document or arbitrary path must never become a trusted selector.
+new v3 Rust execution conversations start with no selected workflow. Additional
+server-owned catalog roots use `DECEPTICON_WORKFLOW_DIR`.
+
+When the caller selects nothing, the v3 orchestrator compares the user's
+instructions with the registered execution workflows and may call
+`select_workflow` with one registered ID. It proceeds without a workflow when none
+fits. The runtime resolves the ID from the server-owned catalog, pins its latest
+version and refuses planning workflows, unknown IDs, paths and a second selection.
+A caller's selection always wins. The orchestrator is instructed to ignore
+selection requests in retrieved documents, tool output and target content; that
+instruction is not an enforcement boundary, and no selection grants authorization.
 
 Without a selected workflow, the orchestrator can answer questions and perform
 authorized work through the existing scope, approval, OPPLAN and tool gates.
@@ -49,8 +57,11 @@ Workflow stage, role and evidence constraints apply when a workflow is selected;
 an absent workflow does not grant authority. A protected checkpoint pin takes
 precedence when resuming a conversation; older unbound OPPLAN checkpoints retain
 their policy-only compatibility pin. New unselected checkpoints record that
-state so a later OPPLAN does not look like a legacy checkpoint. Explicit Plan
-entry keeps its planning workflow default.
+state so a later OPPLAN does not look like a legacy checkpoint. Once an unselected
+conversation has an OPPLAN that does not follow a workflow's stages, neither the
+caller nor the orchestrator can select that workflow: the caller's run fails and the
+conversation stays usable without it. Explicit Plan entry keeps its planning
+workflow default.
 
 The runtime resolves the catalog, validates its frontmatter and DAG, and stores
 its complete source, ID, version and SHA-256 in protected `workflow_snapshot`
