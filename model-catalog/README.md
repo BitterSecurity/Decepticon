@@ -19,13 +19,22 @@ The CI drift check rejects edits made only to generated files. No provider netwo
 calls occur during generation or tests. Public metadata retains the existing
 baseline, and is not a fresh claim about provider availability or current prices.
 
-`overlay.json` holds local credential references, legacy/private local routes,
-settings, provider admission and compatibility patches. It generates:
+The OSS generator combines `catalog.json` with local policy in `overlay.json`.
+The overlay owns provider admission, credential references, legacy and private
+local routes, settings and compatibility patches. After editing either source,
+regenerate all four outputs together.
 
-- `config/litellm.yaml`, retaining baseline routes/settings;
-- `config/litellm_prod_catalog.json`, containing credential-gated optional routes,
-  still enabled by `current_model_routes` only when required credentials exist;
-- the CLI's `currentProdModels.ts` catalog, retaining legacy groups/aliases.
+| Generated file | Reader and purpose |
+| --- | --- |
+| `config/litellm.yaml` | LiteLLM reads baseline routes and settings. |
+| `config/litellm_prod_catalog.json` | `current_model_routes` enables optional routes when required credentials exist. |
+| `clients/tui/src/commands/currentProdModels.ts` | The TUI model picker reads model groups and aliases. |
+| `clients/tui/src/commands/configuredModelRoutes.ts` | The TUI checks which environment names each route requires. This file lists names only. |
+
+The Go and Rust copies of `role_model_catalog.json` are maintained separately
+from these outputs. The [launcher parity test](../clients/launcher/internal/config/role_coverage_test.go)
+compares the embedded Go data with the Rust copy. Run it alongside the
+generator check when changing catalog ownership.
 
 A new model for an admitted provider appends automatically. Providers absent from
 an output's `providers` map remain disabled. The `exclude` list records baseline
