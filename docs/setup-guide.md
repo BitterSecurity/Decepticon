@@ -2,11 +2,11 @@
 
 Complete installation, authentication, and configuration reference.
 
-Live source Compose starts the Quantum agent image
+The published v3.0.0 Compose stack starts the Rust Quantum agent image
 (`decepticon-quantum-agent` / `decepticon-quantum-server`). The Compose
-service, container, and `LANGGRAPH_PORT` keep the historical `langgraph`
-names because the CLI, TUI, MCP, and launcher still use that client
-contract. Published `v2.2.2` still ships Python LangGraph.
+service and `LANGGRAPH_PORT` keep the historical `langgraph` names because
+the CLI, TUI, MCP, and launcher still use that client API contract. The
+Python LangGraph runtime belongs to the earlier v2.2.2 release.
 
 ---
 
@@ -353,9 +353,10 @@ the model chain. This also applies to `.env` files written by older
 releases — updating excludes leftover stock placeholders at runtime (and
 the launcher comments the exact stock lines out, after a backup), without
 touching real values you set. Onboarding requires at least one valid
-provider before it finishes, and `decepticon-cli auth doctor` fails fast
-when no usable provider is configured or a selected local model is not
-loaded on its server.
+provider before it finishes. In the separate Python CLI package,
+`decepticon-cli auth doctor` fails fast when no usable provider is configured
+or a selected local model is not loaded on its server. The installed v3
+launcher uses `decepticon doctor` for installation diagnostics.
 
 **Cloud platform providers:**
 
@@ -888,7 +889,11 @@ The wizard walks through 6 screens:
 | 5 | Profile | `eco` (balanced), `max` (performance), `test` (dev), `custom` (any model) |
 | 6 | Observability | Optional LangSmith tracing |
 
-The CLI asks about [usage telemetry](../TELEMETRY.md#version-specific-defaults) separately from LangSmith tracing. Fresh setups preselect sharing. In v2.2.2, accepting **Yes, share** saves `DECEPTICON_TELEMETRY=research`. In the current source, accepting **Basic** saves `DECEPTICON_TELEMETRY=basic`. Both can share your objectives, commands, and observations, which may contain sensitive details even after masking. Choose **No, keep it off** to save `off` in either version.
+The v3.0.0 CLI asks about [usage telemetry](../TELEMETRY.md#version-specific-defaults)
+separately from LangSmith tracing. Fresh setups preselect **Basic**, which
+saves `DECEPTICON_TELEMETRY=basic` and can share masked objectives, commands,
+and observations. Choose **No, keep it off** to save `off` before testing a
+sensitive target.
 
 Configuration saves to `~/.decepticon/.env`. Re-run anytime with `decepticon onboard --reset`.
 

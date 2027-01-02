@@ -8,9 +8,9 @@ current behavior.
 
 ## Selection and role access
 
-Source Quantum mounts `DecepticonSkillsMiddleware` and reads SKILL.md files in
-process. It does not call `maybe_install_skillogy`. Source Compose `langgraph`
-does not depend on the Skillogy service.
+The published v3.0.0 Quantum server mounts `DecepticonSkillsMiddleware` and
+reads SKILL.md files in process. It does not call `maybe_install_skillogy`.
+The v3 Compose `langgraph` service does not depend on the Skillogy service.
 
 On the Python package path,
 [maybe_install_skillogy](../packages/decepticon/decepticon/middleware/skillogy.py)

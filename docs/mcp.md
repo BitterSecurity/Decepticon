@@ -1,12 +1,18 @@
-# MCP tool servers (opt-in)
+# Optional MCP tool servers for the Python framework
 
-Decepticon can attach to external **Model Context Protocol** (MCP)
+This page describes the separate Python framework's outbound MCP adapter. The
+installed v3.0.0 OSS launcher instead exposes Decepticon *to* coding agents
+with `decepticon mcp serve`; see the [external-agent guide](integrations/external-agents.md).
+Installing `langchain-mcp-adapters` on the host does not add tools to the
+published Quantum Agent container.
+
+The Python framework can attach to external **Model Context Protocol** (MCP)
 servers — e.g. a Kali MCP daemon or HexStrike — and expose their
 tools to the agents alongside the built-in ones.
 
-The integration is **opt-in** and **additive**: nothing is loaded
+This Python integration is **opt-in** and **additive**: nothing is loaded
 unless you both (a) install the optional adapter package and (b)
-point Decepticon at one or more MCP servers via an env var.
+point that framework at one or more MCP servers via an env var.
 
 ## 1. Install the adapter
 

@@ -1,6 +1,6 @@
 # Blue Cell integration
 
-Source Quantum includes the `autobot` graph in
+The published v3.0.0 Quantum runtime includes the `autobot` graph in
 `runtime/quantum-agent`. The local sensor stays with
 [BitterSecurity/AutoBot](https://github.com/BitterSecurity/AutoBot). Current
 Decepticon source has no `decepticon.agents.standard.blue_cell` factory and no
@@ -8,15 +8,14 @@ built-in local sensor implementation.
 
 ## Installation and graph ownership
 
-`/mode blue` selects `autobot`. Source Quantum registers that graph when
+`/mode blue` selects `autobot`. Quantum registers that graph when
 `DECEPTICON_ENABLE_BLUE=1` and `DECEPTICON_BLUE_MODEL` or `AUTOBOT_MODEL` is set.
-Source Compose does not install `bs-autobot`. Startup fails if Blue is enabled
+The v3 Compose stack does not install `bs-autobot`. Startup fails if Blue is enabled
 and no model name is set.
 
-Published `v2.2.2` still uses the Python path. That release installs
-`bs-autobot` when `DECEPTICON_ENABLE_BLUE=1`. `decepticon[blue]` still declares
-the optional `bs-autobot` dependency for that Python package path. The local
-sensor stack stays with AutoBot.
+The `decepticon[blue]` extra belongs to the separate Python framework path;
+it declares an optional `bs-autobot` dependency. The local sensor stack stays
+with AutoBot and is not bundled into the v3 OSS installation.
 
 ## Sensor and CLI integration
 

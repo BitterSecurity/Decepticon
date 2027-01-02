@@ -9,7 +9,8 @@ This is a historical inventory at the grounding revision, not a live topology
 report. In source `main` on 2026-12-30, the default Compose service named
 `langgraph` starts `decepticon-quantum-server` from the Quantum image, the
 interactive client lives under `clients/tui`, and the separate public-web
-image check has been removed. Published v2.2.2 still uses Python LangGraph.
+image check has been removed. The later published v3.0.0 release now uses
+Quantum Agent for new installations.
 Use [the distribution contract](oss-distribution-contract.md) for the target
 install and client boundary, and [the release gate](GOAL.md) for what
 remains unverified.

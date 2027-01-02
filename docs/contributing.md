@@ -125,15 +125,16 @@ bundles (e.g. the `plugins` bundle that ships `vulnresearch`), use the
    ```
 4. **Hardcoded default** — `["standard"]`.
 
-Source Compose sets `DECEPTICON_PLUGINS` to `standard` unless the operator
+The v3 Compose stack sets `DECEPTICON_PLUGINS` to `standard` unless the operator
 overrides it. Quantum reads that environment value before `.decepticon.toml`
 or `pyproject.toml`. The repo `pyproject.toml` still lists `standard` and
 `plugins` for the Python package path. End-user `pip install decepticon`
 keeps the lean `standard` default.
 
-Source Quantum registers the selected bundles in process. The leftover
+Quantum registers the selected bundles in process. The leftover
 `langgraph.json` and `python -m decepticon.graph_registry` path belong to the
-published Python image. Do not start source Compose with `langgraph dev`.
+earlier v2 Python runtime and the separate framework package. Do not start
+v3 Compose with `langgraph dev`.
 
 ---
 

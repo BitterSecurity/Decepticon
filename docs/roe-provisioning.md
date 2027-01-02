@@ -47,7 +47,7 @@ does not approve a scope. Existing CLI import still uses `/roe/validate`.
    `${DECEPTICON_HOME:-$HOME/.decepticon}/workspace/itps/plan/roe-authorized.json`.
    Use the actual engagement directory instead of `itps`.
 3. In a second host terminal, import the reviewed file from a source
-   checkout with dependencies installed. Live source Compose runs
+   checkout with dependencies installed. The published v3 Compose stack runs
    `decepticon-quantum-server` in the historical `langgraph` service; that
    image has no Python interpreter, so do not `docker compose exec` the
    importer into that container.

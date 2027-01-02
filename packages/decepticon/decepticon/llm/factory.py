@@ -1020,7 +1020,7 @@ def auth_inventory() -> AuthInventory:
     """Introspect provider/auth configuration from the environment.
 
     Pure env + credential-file inspection (no network, no model
-    construction), safe to call from the CLI, SDK, web dashboard, or a CI
+    construction), safe to call from a CLI, SDK, host client, or a CI
     preflight. Reuses the same detection rules the runtime factory uses, so
     what this reports is exactly what the agent will route to.
     """

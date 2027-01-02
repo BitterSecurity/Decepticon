@@ -1,5 +1,10 @@
 # Decepticon as a Library
 
+This guide covers the separate Python framework package. The published
+v3.0.0 OSS installer runs the Rust Quantum Agent server and does not load
+`langgraph.json` or the Python graph factories as its agent runtime. Use
+[getting started](getting-started.md) for the installed product.
+
 For agents, skills, business workflows and client adapters, start with the
 [current extension contract](design/extension-contract.md).
 
@@ -18,10 +23,11 @@ integrators building on top of the agent code.
 
 ## Three usage paths
 
-### 1. Pre-built agents (OSS default)
+### 1. Pre-built Python framework agents
 
 The 16 agent factories ship preconfigured. Module-level `graph`
-constants are what LangGraph Platform picks up from `langgraph.json`.
+constants are what the separate LangGraph Platform path picks up from
+`langgraph.json`; this is not the v3 Compose service.
 
 ```python
 from decepticon.agents.standard.recon import create_recon_agent, graph

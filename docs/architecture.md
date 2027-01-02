@@ -1,7 +1,8 @@
 # Architecture
 
-This guide describes source at remote main `0fc3de26`. Installation and releases
-are separate; compare the deployed revision with [CHAGELOG.md](../CHAGELOG.md).
+This guide describes the published v3.0.0 OSS runtime and current source
+contracts. Installation and source changes are separate; compare the deployed
+revision with [CHAGELOG.md](../CHAGELOG.md).
 For capability, knowledge, workflow and client ownership, use the
 [extension contract](design/extension-contract.md).
 The [proposed v3 repository boundaries](design/v3-repository-boundaries.md)
@@ -10,9 +11,9 @@ describe the planned Rust consumer layout; this page describes current source.
 ## Runtime topology
 
 The default OSS deployment is defined by [docker-compose.yml](../docker-compose.yml).
-Live source Compose starts the Quantum image on the historical `langgraph`
-service. Published `v2.2.2` still uses Python LangGraph. The public installer
-downloads that release Compose.
+The v3.0.0 release Compose starts the Quantum image on the historically named
+`langgraph` service. The public installer downloads the matching release
+Compose and published images.
 
 | Component | Network membership | Responsibility |
 | --- | --- | --- |
@@ -26,8 +27,9 @@ downloads that release Compose.
 | Optional Sliver and REA workloads | `sandbox-net` | C2 and reversing services |
 | Optional BloodHound services | `decepticon-net` | AD analysis; BHCE has a separate Neo4j |
 
-Source Compose builds `containers/quantum-agent.Dockerfile` and execs
-`decepticon-quantum-server` on port 2024. Compose always sets
+The v3 `langgraph` service runs `decepticon-quantum-server` on port 2024.
+Source Compose also declares a build in `containers/quantum-agent.Dockerfile`.
+Compose sets
 `DECEPTICON_OPENSHELL_ENDPOINT` (`openshell-gateway:8080`) and mounts the
 gateway client certificate, so graph tools use the admitted OpenShell backend.
 A server run without that endpoint uses a development state backend and
@@ -43,11 +45,12 @@ application authentication and privileges separately.
 
 ## Agent execution and storage
 
-Source Quantum registers graphs in
+The Quantum server registers graphs in
 [runtime/quantum-agent/src/bin/server.rs](../runtime/quantum-agent/src/bin/server.rs).
 The Python [graph_registry.py](../packages/decepticon/decepticon/graph_registry.py)
-remains the published `v2.2.2` catalog. Plugin graphs register on Quantum only
-when the plugins bundle is selected and OpenShell admission is present.
+is the earlier v2 catalog and a separate Python package path. Plugin graphs
+register on Quantum only when the plugins bundle is selected and OpenShell
+admission is present.
 The trusted client selects scope, engagement/workspace binding and execution
 workflow. The runtime pins the workflow source/version/hash to the thread.
 Plan is optional; approved Red execution can start without its document bundle.
@@ -85,11 +88,11 @@ restrictions.
 the optional KG middleware. Tool names in a design proposal do not establish
 that those tools are registered on a live role.
 
-On source Quantum, bash tools attach only after OpenShell admission. The
+On v3 Quantum, bash tools attach only after OpenShell admission. The
 Python [tools/bash](../packages/decepticon/decepticon/tools/bash/) and
-[sandbox_kernel](../packages/decepticon/decepticon_sandbox/kernel/) path remains
-on published `v2.2.2`. Files and durable evidence survive independently of
-model context summarization.
+[sandbox_kernel](../packages/decepticon/decepticon_sandbox/kernel/) path is
+not the v3 installed execution path. Files and durable evidence survive
+independently of model context summarization.
 
 ## Optional capabilities
 

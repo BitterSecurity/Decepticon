@@ -1,6 +1,7 @@
 # Product goal: Rust backend and Quantum Agent runtime migration
 
-Status: in progress — top-level product implementation goal.
+Status: in progress for full parity and upgrades. The Rust Quantum runtime
+shipped for new OSS installations in v3.0.0; this broader goal remains open.
 
 The architecture, stages, data migration, switch gate, and desktop product that
 carry out this goal are specified in the consolidated design:

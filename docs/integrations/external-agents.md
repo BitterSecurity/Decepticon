@@ -3,9 +3,9 @@
 Decepticon ships an **engagement MCP server** so external agent runtimes can
 discover and observe engagements, launch a background run, send follow-up
 messages, inspect state, and cancel runs. The installed CLI also manages
-services, local Blue Cell sensors and plugin bundles.
-Plugin bundle listing and runtime toggling are also exposed through MCP;
-service and sensor lifecycle remain CLI operations.
+services and local Blue Cell sensors. The v3.0.0 MCP bridge lists plugin
+bundles; the Quantum API reports live bundle toggling as unsupported.
+Service and sensor lifecycle remain CLI operations.
 
 This makes Decepticon usable from Claude Code, Codex,
 [OpenClaw](https://github.com/openclaw/openclaw), and
@@ -16,8 +16,9 @@ Coding agent  ──MCP stdio──▶  decepticon mcp serve  ──container ex
 ```
 
 The bridge is a thin control plane. The red-team work runs inside the
-agent server on port 2024. Source Compose execs `decepticon-mcp` in the
-`langgraph` service. That service runs `decepticon-quantum-server`. The MCP
+agent server on port 2024. The published v3.0.0 Compose stack execs
+`decepticon-mcp` in the `langgraph` service, which runs
+`decepticon-quantum-server`. The MCP
 layer translates tool calls into compatible thread and run requests and reads
 persisted transcript/state.
 Its findings tool summarizes the canonical `findings/{severity}_{number}_{slug}.md`
@@ -45,7 +46,7 @@ engagement-level `report/` synthesis is not exposed.
 | `decepticon_blue_body` | Read a bounded captured request-body preview |
 | `decepticon_blue_search` / `decepticon_blue_timeline` | Correlate target events by exact ID/source or time window |
 | `decepticon_plugin_bundles` | List live plugin bundle state |
-| `decepticon_plugin_enable` / `decepticon_plugin_disable` | Toggle an optional agent bundle for this server session |
+| `decepticon_plugin_enable` / `decepticon_plugin_disable` | Listed for protocol compatibility; v3 Quantum reports live toggling unsupported |
 
 Run-control tools use the `thread_id` returned by `decepticon_start_engagement`
 or listed by `decepticon_list_engagements`. Findings tools use an
@@ -120,8 +121,7 @@ run is dispatched with it. The MCP tool can also observe the CLI thread through
 pip install 'decepticon[mcp]'        # or: uv sync --extra mcp
 
 # Start the source Docker stack. See docs/getting-started.md.
-# Source Compose starts decepticon-quantum-server on port 2024.
-# Published v2.2.2 still runs langgraph dev.
+# The published v3.0.0 Compose stack runs decepticon-quantum-server on port 2024.
 
 # Smoke-test the bridge over stdio (Ctrl-C to exit):
 DECEPTICON_SKIP_BOOT=1 decepticon-mcp --transport stdio

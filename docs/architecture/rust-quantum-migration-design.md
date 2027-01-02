@@ -1,7 +1,9 @@
 # Rust + Quantum Agent migration — consolidated design
 
-Status: authoritative design for the backend migration and the desktop
-product. This document is the source of truth for the migration; the goal and
+Status: design for the backend migration and desktop product. The Rust Quantum
+runtime shipped for new OSS installations in v3.0.0; existing-data migration
+and full parity remain open. This document is the source of truth for that
+remaining migration; the goal and
 completion bar live in [GOAL.md](GOAL.md). Where the older
 [phased inventory](rust-migration-roadmap.md) disagrees with this document,
 this document wins. The inventory is kept for its accurate snapshot of what is
@@ -104,18 +106,20 @@ binary, image, client path, and persisted state before changing the default.
   record / port-per-unit / diff / gate workflow and do not mark a unit done
   before its gate passes. Track open
   obligations in [rust-port-obligations.md](../design/rust-port-obligations.md).
-- **A4 Data migration (v3.0.0, major).** This is a major version that permits a
-  breaking data migration. Use a launcher-driven "migrate on consent": on
+- **A4 Data migration (original v3 target; still open).** The original major
+  version plan permitted a breaking data migration. Use a launcher-driven
+  "migrate on consent": on
   upgrade the launcher detects existing data and asks "migrate automatically?
   yes/no". Yes migrates to Postgres (originals preserved, rollback on failure,
   resume only for verified combinations); No starts fresh (originals kept
   readable and exportable). The desktop onboarding and the CLI offer the same
   choice. No data loss; the migration is verified against past and new sessions,
   interrupt recovery, and rollback.
-- **A5 Distribution cutover.** Source Compose already selects the Quantum
-  server, while published v2.2.2 still installs Python LangGraph. Qualify
-  `v3.0.0-rc.N` using the actual versioned images, Compose, and installer.
-  Do not claim that the OSS distribution switched until every gate passes:
+- **A5 Distribution cutover.** Published v3.0.0 selects the Quantum server for
+  fresh installs. The earlier v2.2.2 distribution installed Python LangGraph;
+  existing-data migration and full parity remain open. The original release
+  gate required qualifying `v3.0.0-rc.N` with versioned images, Compose, and
+  installer. Full migration completion still requires:
   required A3 units complete, equivalence verified, the A4 migration verified,
   CLI, TUI, MCP, and remaining supported features work, the default path does
   not fall back to another runtime, and independent review plus required CI

@@ -1,5 +1,9 @@
 # Agents
 
+This guide describes the v3.0.0 Quantum Agent runtime. The Python framework
+package remains available for library consumers, but its graph registry is
+not the installed OSS server.
+
 Decepticon combines stable specialist capabilities with selected business workflows. Decepticon owns execution OPPLAN, Soundwave is an optional standalone planner, and the optional Vulnresearch plugin retains its separate legacy pipeline. Blue Cell investigates local sensor evidence; the broader Offensive Vaccine loop remains planned. See the [extension contract](design/extension-contract.md). Each agent starts with a **fresh context window** per objective — no accumulated noise, no context degradation. Findings persist to disk (`workspace/`) and the knowledge graph, not agent memory.
 
 ---
@@ -21,16 +25,16 @@ Decepticon combines stable specialist capabilities with selected business workfl
 - `finding_verifier` independently adjudicates findings using reproduction and
   equivalent negative controls. `finding_reporter` writes the canonical report
   after verification; it has no shell tool.
-- Blue mode selects the `autobot` graph. Source Quantum registers that graph
+- Blue mode selects the `autobot` graph. Quantum registers that graph
   when `DECEPTICON_ENABLE_BLUE=1` and a Blue model name is set. It is not a
-  built-in Decepticon blue_cell factory. Published `v2.2.2` still loads AutoBot
-  from the optional package.
+  built-in Decepticon blue_cell factory. The local sensor remains an external
+  AutoBot component.
 
-Source Quantum registers graphs in
+Quantum registers graphs in
 [runtime/quantum-agent/src/bin/server.rs](../runtime/quantum-agent/src/bin/server.rs).
 The Python [graph registry](../packages/decepticon/decepticon/graph_registry.py)
-remains the published `v2.2.2` catalog. A fixed historical agent count is not a
-discovery API.
+belongs to the separate Python framework path. A fixed historical agent count
+is not a discovery API; inspect the running Quantum server's graph inventory.
 
 ### Reconnaissance
 
@@ -118,8 +122,8 @@ Bash-executing agents and the orchestrator additionally get:
 
 | Middleware | Slot | Purpose |
 |------------|------|---------|
-| `DecepticonSkillsMiddleware` | `skills` | Source Quantum mounts this slot. It loads `SKILL.md` frontmatter, filters by agent role, and injects matching skill descriptions into the system prompt. Full skill content is fetched on demand via the `load_skill` tool. `read_file` and `bash cat` do not resolve `/skills/*`. That tree is served in-process by a local `FilesystemBackend`, not the sandbox. Published `v2.2.2` uses `SkillsMiddleware`. |
-| `DecepticonFilesystemMiddleware` | `filesystem` | Source Quantum mounts this slot. It provides `read_file`, `write_file`, `edit_file`, `ls`, `glob`, and `grep`. It strips `execute` and `delete`. Agents use the dedicated `bash` tool for command execution. Published `v2.2.2` uses `FilesystemMiddleware`. |
+| `DecepticonSkillsMiddleware` | `skills` | Quantum mounts this slot. It loads `SKILL.md` frontmatter, filters by agent role, and injects matching skill descriptions into the system prompt. Full skill content is fetched on demand via the `load_skill` tool. `read_file` and `bash cat` do not resolve `/skills/*`. That tree is served in-process by a local `FilesystemBackend`, not the sandbox. |
+| `DecepticonFilesystemMiddleware` | `filesystem` | Quantum mounts this slot. It provides `read_file`, `write_file`, `edit_file`, `ls`, `glob`, and `grep`. It strips `execute` and `delete`. Agents use the dedicated `bash` tool for command execution. |
 | `SubAgentMiddleware` | `subagent` | Allows orchestrators (Decepticon, Vulnresearch) to delegate objectives to specialist sub-agents via the `task()` tool. |
 | `OPPLANMiddleware` | `opplan` | Injects the current OPPLAN progress table into every LLM call and provides CRUD tools for objective management. |
 | `ModelOverrideMiddleware` | `model-override` | Session/per-objective model selection; included in the common tail slots. |

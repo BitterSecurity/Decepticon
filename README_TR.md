@@ -192,7 +192,7 @@ Her Kırmızı angajman, operatörün onayladığı bir hedef ve RoE ile başlar
 <details>
 <summary><strong>Sürüm ve kaynak kodu arasındaki farklar</strong></summary>
 
-> **Kurabilecekleriniz:** [En son kararlı OSS sürümü](https://github.com/BitterSecurity/Decepticon/releases/latest) terminal CLI aracını ve Docker Compose yığınını sunar. `v2.2.2` sürümünde isteğe bağlı bir [web paneli](https://github.com/BitterSecurity/Decepticon/blob/v2.2.2/docs/web-dashboard.md) de bulunur. Bu panel `main` dalından kaldırıldı. Kaynak ağacındaki `main` dalında Compose, Quantum imajını kullanır. Masaüstü uygulaması henüz yayınlanmadı; mobil uygulama yoktur. İkisi de mevcut OSS kurulumunun parçası değildir.
+> **Kurabilecekleriniz:** [En son kararlı OSS sürümü v3.0.0](https://github.com/BitterSecurity/Decepticon/releases/tag/v3.0.0), Rust Quantum Agent ile çalışan terminal CLI aracını ve Docker Compose yığınını sunar. Önceki `v2.2.2` sürümündeki isteğe bağlı [web paneli](https://github.com/BitterSecurity/Decepticon/blob/v2.2.2/docs/web-dashboard.md) ve `/web` komutu v3.0.0 sürümünde yoktur. Masaüstü ve mobil uygulamalar OSS kurulumuna dahil değildir.
 
 </details>
 
@@ -282,8 +282,8 @@ Katman tabanlı, kimlik bilgilerini dikkate alan yedekleme zinciri. Hangi kimlik
 
 Ürün önceliği bu sıradadır. Sonraki bir madde, önceki maddeden önce yayınlanmaz. Durum bilgisi kamuya açık kaynak ağacının durumudur; bir yayın tarihi değildir.
 
-1. **Decepticon'u Rust'a taşı.** Devam ediyor. Kurulabilir sürüm hâlâ Python CLI aracı ve Compose yığınıdır. Kaynak ağacındaki `main` dalında Compose, Quantum imajını kullanır.
-2. **Ajan çalışma zamanını Quantum Agent'a taşı.** Rust taşımasıyla aynı geçiş, ikinci bir yeniden yazım değil. [v3.0.0 eşdeğerlik kapısı](https://github.com/BitterSecurity/Decepticon/issues/1254) altında izlenir. Yayımlanan `v2.2.2` sürümünde Compose hâlâ Python LangGraph kullanır. [Genel durum panosu](docs/v3-parity.md) tüm kapılar karşılanana kadar açık kalır.
+1. **Rust Quantum Agent çalışma zamanı.** Yeni OSS kurulumları için v3.0.0 ile yayımlandı. Compose hizmeti `langgraph` adını istemci uyumluluğu için korur.
+2. **v2 özellik eşdeğerliği ve mevcut veri geçişi.** Henüz doğrulanıyor. [Genel durum panosu](docs/v3-parity.md) kalan işleri yeni kurulum sürümünden ayrı izler. Mevcut v2 verilerinin v3'e yükseltilmesi henüz desteklenmiyor; [kurulum sınırına](docs/migration/v2-to-v3.md) bakın.
 3. **Masaüstü uygulamasını yayınla.** Masaüstü uygulaması özel olarak geliştiriliyor. Yalnızca kurulum dosyaları yayımlanacak. Rust çalışma servisi açık kaynaklı kalacak.
 4. **Mobil uygulamayı yayınla.** Kamuya açık ağaçta başlanmadı. `clients/mobile` dizini ve mobil deposu yoktur.
 5. **Decepticon ile AutoBot'u birleştir.** İnsan olmayan, yapay zekâ yerlisi bir güvenlik sistemi. Mekanizma sürekli saldırı ve savunma etkileşimidir, tek seferlik bir rapor değil. [AutoBot](https://github.com/BitterSecurity/AutoBot) ayrı bir yayın öncesi projesidir. Quantum sunucusu `autobot` kaydını belirli koşullarda yapar. Gerçek bir modelle doğrulama henüz tamamlanmadı ([#1301](https://github.com/BitterSecurity/Decepticon/issues/1301)).
@@ -317,7 +317,8 @@ Decepticon'un üzerine inşa edildiği, entegre olduğu ve öğrendiği projeler
 | Proje | Decepticon'daki rolü |
 |---------|--------------------|
 | [REA](https://github.com/morluto/rea) ve [Ghidra](https://github.com/NationalSecurityAgency/ghidra) | İsteğe bağlı tersine mühendislik iş yükü ve kanıta dayalı ikili analiz. [Entegrasyon ayrıntıları](docs/features/rea-reversing.md). |
-| [Deep Agents](https://github.com/langchain-ai/deepagents) ve [LangGraph](https://github.com/langchain-ai/langgraph) | Ajan altyapısı, orkestrasyon, akış ve kalıcı yürütme durumu. |
+| [Quantum Agent](runtime/quantum-agent/) | v3 OSS ajan çalışma zamanı ve orkestrasyon. |
+| [Deep Agents](https://github.com/langchain-ai/deepagents) ve [LangGraph](https://github.com/langchain-ai/langgraph) | Önceki Python çalışma zamanı ve ayrı çerçeve/kütüphane yolu. |
 | [LiteLLM](https://github.com/BerriAI/litellm) | Model ağ geçidi ve sağlayıcı yönlendirmesi. |
 | [insane-search](https://github.com/fivetaku/insane-search) | Sandbox web erişimi için uyarlanmış üst kaynak motor. [Uyarlama notu](packages/decepticon/decepticon_sandbox/web/NOTICE.md). |
 | [Playwright](https://github.com/microsoft/playwright) | Web incelemesi için tarayıcı otomasyonu. |

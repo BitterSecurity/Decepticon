@@ -1,7 +1,7 @@
 # OSS distribution and client boundary
 
-Status: proposed distribution contract for the Rust and Quantum Agent switch.
-The runtime completion gates remain in [GOAL.md](GOAL.md) and
+Status: the new-install distribution path shipped in v3.0.0; existing-data
+migration and full parity remain open. The completion gates remain in [GOAL.md](GOAL.md) and
 [the migration design](rust-quantum-migration-design.md).
 
 ## User contract
@@ -23,7 +23,7 @@ persisted state. These are code and process roles, not three user installs or
 three product versions. Both CLI and TUI operations use the same authorized
 server API and Engagement identity; neither runs a second agent runtime.
 
-## Current path (2026-12-29)
+## Published v3.0.0 path
 
 | Step | Current artifact | User-visible action |
 |---|---|---|
@@ -31,7 +31,7 @@ server API and Engagement identity; neither runs a second agent runtime.
 | Configure | Go launcher `onboard` | Create the installation's model and API settings. |
 | Start | Go launcher `start` (also the default command) | Prepare the engagement, start and check Compose services, then run the `cli` Compose service with a TTY. |
 | Interactive session | `decepticon-cli` Node/Ink image | Render the TUI and call the backend. |
-| Agent execution | `decepticon-quantum-agent` image in the source Compose path | Serve the API and run Quantum Agent graphs. |
+| Agent execution | Published `decepticon-quantum-agent:3.0.0` image | Serve the API and run Quantum Agent graphs. |
 
 The installed Go launcher is already the noninteractive CLI. The `cli`
 Compose service is actually the interactive TUI. The installer can report

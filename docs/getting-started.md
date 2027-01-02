@@ -1,8 +1,9 @@
 # Getting Started
 
 The installer selects a [published OSS release](https://github.com/BitterSecurity/Decepticon/releases/latest),
-not the source on `main`. Use the guide at your installed version's tag for the
-matching commands. See [version history](../CHAGELOG.md) for unreleased changes.
+currently v3.0.0, rather than source on `main`. Use the guide at your installed
+version's tag for matching commands. See [version history](../CHAGELOG.md) for
+changes after that release.
 
 ## Prerequisites
 
@@ -76,11 +77,16 @@ The interactive setup wizard guides you through:
 4. **Model Profile** — `eco` (balanced), `max` (performance), `test` (development)
 5. **LangSmith** — Optional tracing for LLM observability
 
-The CLI asks about [usage telemetry](../TELEMETRY.md#version-specific-defaults) separately from LangSmith tracing. Fresh setups preselect sharing. In v2.2.2, accepting **Yes, share** saves `DECEPTICON_TELEMETRY=research`. In the current source, accepting **Basic** saves `DECEPTICON_TELEMETRY=basic`. Both can share your objectives, commands, and observations, which may contain sensitive details even after masking. Choose **No, keep it off** to save `off` in either version.
+The v3.0.0 CLI asks about [usage telemetry](../TELEMETRY.md#version-specific-defaults)
+separately from LangSmith tracing. Fresh setups preselect **Basic**, which
+saves `DECEPTICON_TELEMETRY=basic` and can share masked objectives, commands,
+and observations. Choose **No, keep it off** to save `off` before testing a
+sensitive target.
 
 For detailed provider setup including OAuth configuration, see [Setup Guide](setup-guide.md).
 
-Configuration is saved to `~/.decepticon/.env`. Run `decepticon onboard --reset` to reconfigure.
+Configuration is saved to `${DECEPTICON_HOME:-$HOME/.decepticon}/.env`.
+Run `decepticon onboard --reset` to reconfigure.
 
 ---
 
@@ -91,7 +97,8 @@ Configuration is saved to `~/.decepticon/.env`. Run `decepticon onboard --reset`
 decepticon
 ```
 
-Starts the core management and sandbox services, then opens the interactive terminal UI. Specialist services such as the C2 server start on demand.
+Starts the Quantum agent and OpenShell gateway stack, then opens the interactive
+terminal UI. Specialist services such as the C2 server start on demand.
 
 ---
 
@@ -104,10 +111,9 @@ Starts the core management and sandbox services, then opens the interactive term
 
 The CLI accepts network targets such as domains, URLs, IPs/CIDRs and supported
 globs, normalizes them to host-level scope, and previews dropped or expanded
-entries. Published `v2.2.2` includes an optional
-[web dashboard](https://github.com/BitterSecurity/Decepticon/blob/v2.2.2/docs/web-dashboard.md),
-started with `/web`; current `main` has removed it. See
-[engagement workflow](engagement-workflow.md) and [RoE provisioning](roe-provisioning.md).
+entries. v3.0.0 supports the terminal interface; the earlier web dashboard and
+`/web` command are absent. See [engagement workflow](engagement-workflow.md)
+and [RoE provisioning](roe-provisioning.md).
 
 > **Important**: Only run Decepticon against systems you own or have explicit written authorization to test. See the disclaimer in the main README.
 
@@ -131,10 +137,10 @@ Finish or cancel active/paused work first. It preserves saved conversations and
 terminal scrollback. It does not create a new engagement. Leaving the chat
 disconnects its stream; waiting local messages are not submitted after exit.
 
-This guide describes current `main`; some controls are unreleased. Check
-[version history](../CHAGELOG.md) and [upgrade behavior](cli-experience.md#upgrade-behavior)
-against your installed version. See the [full command reference](cli-reference.md#slash-commands)
-for aliases and Blue sensor commands.
+The command reference below matches the v3.0.0 TUI registry. Check
+[version history](../CHAGELOG.md) for later changes and the
+[full command reference](cli-reference.md#slash-commands) for aliases and
+Blue sensor commands.
 
 ---
 
@@ -142,14 +148,11 @@ for aliases and Blue sensor commands.
 
 ```bash
 decepticon stop     # Stop all services, keep data
-make clean          # Stop services, remove this project's Compose volumes, delete .dogfood/
 ```
 
-`make clean` tears down the installed Compose project and the development
-project, then deletes `.dogfood/`. It removes named volumes labeled for
-those projects. Host files such as `~/.decepticon/.env` and
-`~/.decepticon/workspace/` stay in place, and data already sent to
-external services is not retracted. See [TELEMETRY.md](../TELEMETRY.md).
+`decepticon stop` keeps installation files and volumes. The development-only
+`make clean` target removes project volumes; do not use it to stop an installed
+engagement. See [TELEMETRY.md](../TELEMETRY.md) for externally retained data.
 
 ---
 
@@ -157,8 +160,9 @@ external services is not retracted. See [TELEMETRY.md](../TELEMETRY.md).
 
 ```bash
 decepticon status        # Show running services
-decepticon logs          # Follow the langgraph service logs (default)
+decepticon logs          # Follow Quantum server logs (service name: langgraph)
 decepticon logs litellm  # Follow a specific service's logs
+decepticon logs openshell-gateway  # Follow the sandbox gateway logs
 decepticon kg-health     # Diagnose the Quantum runtime and knowledge graph
 ```
 
