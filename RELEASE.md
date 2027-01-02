@@ -118,7 +118,8 @@ authorization to publish; follow the user's or maintainer's actual release scope
    this check. Keep evidence free of credentials, tokens and private target data.
    `tests/ci/test_release_image_inventory.py` must keep the Compose-owned GHCR
    image set equal to the release build, heavy-image manifest merge, candidate
-   record and stable promotion sets when services change.
+   record and stable promotion sets when services change. Its default-service
+   check also keeps candidate identity qualification aligned with Compose.
 6. **Publication readiness.** Verify the candidate's three wheels and sdists,
    launcher assets, config and skill checksums. For each distinct image in the
    [release build matrices](.github/workflows/release.yml), verify the version,

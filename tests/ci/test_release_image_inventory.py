@@ -1,6 +1,7 @@
 """Every Compose-owned GHCR image must be built, qualified and promoted together."""
 
 import re
+import runpy
 import shlex
 from pathlib import Path
 from unittest import TestCase, main
@@ -53,6 +54,19 @@ class ReleaseImageInventoryTests(TestCase):
             if (match := IMAGE.match(service.get("image", "")))
         }
         self.assertTrue(configured, "no Decepticon images found in Compose")
+        default_services = {
+            name: match.group(1)
+            for name, service in compose["services"].items()
+            if not service.get("profiles") and (match := IMAGE.match(service.get("image", "")))
+        }
+        qualified_services = runpy.run_path(
+            str(ROOT / "scripts/maintenance/candidate_identity.py")
+        )["SERVICES"]
+        self.assertDictEqual(
+            qualified_services,
+            default_services,
+            "candidate qualification omitted a default service",
+        )
         for stage, images in (
             ("candidate", set(candidate)),
             ("stable", set(stable)),
