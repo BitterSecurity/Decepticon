@@ -71,6 +71,19 @@ def seed(uri: str, marker: str) -> None:
         psql(uri, f"INSERT INTO \"{table}\" VALUES ('row', '{marker}')")
 
 
+def archive_rows(uri: str, level: int) -> dict[str, str]:
+    keys = {"snapshots": "revision", "originals": "revision, path"}
+    if level >= 3:
+        keys["source_copies"] = "revision, copy_id"
+    return {
+        table: psql(
+            uri,
+            f"SELECT row_to_json(t) FROM document_archive.{table} t ORDER BY {order}",
+        )
+        for table, order in keys.items()
+    }
+
+
 @unittest.skipUnless(ADMIN, "QCKPT_ADMIN_URI is required")
 @unittest.skipUnless(os.uname().sysname == "Linux", "Linux only")
 class QuantumCheckpointBackupTests(unittest.TestCase):
@@ -166,6 +179,68 @@ class QuantumCheckpointBackupTests(unittest.TestCase):
         psql(src, "UPDATE public.store SET body = 'changed'")
         failed = self.cli("validate", src, str(self.snapshot), status=1)
         self.assertIn("content digest", failed.stderr)
+
+    def test_restore_refuses_tables_outside_public_before_writing(self) -> None:
+        src, dst = db_uri(self.src), db_uri(self.dst)
+        self.cli("backup", src, str(self.snapshot))
+        create_database(self.dst)
+        psql(dst, "CREATE SCHEMA pgnotes; CREATE TABLE pgnotes.saved AS SELECT 42 AS marker")
+        failed = self.cli("restore", str(self.snapshot), dst, status=1)
+        self.assertIn("already has tables", failed.stderr)
+        self.assertNotIn("pgnotes", failed.stderr)
+        self.assertEqual(failed.stdout, "")
+        self.assertEqual(psql(dst, "SELECT marker FROM pgnotes.saved"), "42")
+        self.assertEqual(
+            psql(dst, "SELECT count(*) FROM pg_catalog.pg_tables WHERE schemaname = 'public'"), "0"
+        )
+
+    def test_restore_refuses_empty_partitioned_table_outside_public(self) -> None:
+        dst = db_uri(self.dst)
+        self.cli("backup", db_uri(self.src), str(self.snapshot))
+        create_database(self.dst)
+        psql(dst, "CREATE SCHEMA logs; CREATE TABLE logs.events (id int) PARTITION BY RANGE (id)")
+        failed = self.cli("restore", str(self.snapshot), dst, status=1)
+        self.assertIn("already has tables", failed.stderr)
+        self.assertEqual(psql(dst, "SELECT count(*) FROM logs.events"), "0")
+        self.assertEqual(psql(dst, "SELECT to_regclass('public.store') IS NULL"), "t")
+
+    def test_document_archive_rows_survive_restore_at_each_migration(self) -> None:
+        src, dst = db_uri(self.src), db_uri(self.dst)
+        migrations = ROOT / "migrations/document-archive"
+        inserts = (
+            """
+            INSERT INTO document_archive.snapshots (revision, document_count)
+            VALUES (repeat('a', 40), 1);
+            INSERT INTO document_archive.originals (revision, path, body)
+            VALUES (repeat('a', 40), decode('ff0a', 'hex'), decode('000aff', 'hex'));
+            """,
+            """
+            INSERT INTO document_archive.snapshots (revision, document_count, source_id)
+            VALUES (repeat('b', 64), 1, '11111111-1111-1111-1111-111111111111');
+            INSERT INTO document_archive.originals (revision, path, body)
+            VALUES (repeat('b', 64), 'empty', '');
+            """,
+            """
+            INSERT INTO document_archive.source_copies (revision, source_id, copy_id)
+            SELECT revision, source_id, '22222222-2222-2222-2222-222222222222'
+            FROM document_archive.snapshots WHERE source_id IS NOT NULL
+            """,
+        )
+        for level, insert in enumerate(inserts, start=1):
+            psql(src, (migrations / f"{level:03}.sql").read_text(encoding="utf-8"))
+            psql(src, insert)
+            snapshot = str(self.root / f"snap-{level}")
+            before = archive_rows(src, level)
+            self.cli("backup", src, snapshot)
+            create_database(self.dst)
+            self.cli("restore", snapshot, dst)
+            self.assertEqual(archive_rows(dst, level), before, f"migration {level:03}")
+            drop_database(self.dst)
+
+        # V1 hashes public rows only. This independent comparison also sees archive changes.
+        psql(src, "UPDATE document_archive.originals SET body = 'changed'")
+        self.cli("validate", src, snapshot)
+        self.assertNotEqual(archive_rows(src, level), before)
 
     def test_missing_database_does_not_echo_private_connection_details(self) -> None:
         # The disposable target does not exist yet. PostgreSQL names it on stderr.
