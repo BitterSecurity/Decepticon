@@ -264,16 +264,20 @@ fn invalid_identity_state_redirect_and_untrusted_origin_fail_closed() {
     ] {
         assert!(readback(&source, WORK, TARGET, origin, &token).is_err());
     }
-    assert!(readback(&source, WORK, "not-a-uuid", "https://example.com", &token).is_err());
-    assert!(
-        readback(
-            &source,
-            "work-00000000-0000-4000-8000-000000000099",
-            TARGET,
-            "https://example.com",
-            &token
-        )
-        .is_err()
+    assert_eq!(
+        readback(&source, WORK, "not-a-uuid", "http://127.0.0.1:9", &token)
+            .unwrap_err()
+            .to_string(),
+        "invalid target API Thread ID"
+    );
+    // The fixture inserts indices 1..=101; 99 was an existing Work and made
+    // this assertion depend on the external network's response.
+    let absent_work = "work-00000000-0000-4000-8000-000000000999";
+    assert_eq!(
+        readback(&source, absent_work, TARGET, "http://127.0.0.1:9", &token)
+            .unwrap_err()
+            .to_string(),
+        "source Work ID was not found"
     );
     assert_eq!(source_bytes(&source), before);
 }
