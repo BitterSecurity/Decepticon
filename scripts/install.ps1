@@ -12,7 +12,8 @@
 #   & ([scriptblock]::Create($installerSource))
 #
 # Environment variables:
-#   DECEPTICON_VERSION   — install a specific version (default: latest)
+#   DECEPTICON_VERSION   — install a specific version (overrides CHANNEL)
+#   CHANNEL              — stable (reviewed version) or latest (default)
 #   DECEPTICON_HOME      — install directory (default: %USERPROFILE%\.decepticon)
 #   SKIP_PULL            — set to "true" to skip the Docker image pull
 #   DECEPTICON_SKIP_VERIFY — set to "1" to opt out of checksum and signature
@@ -74,6 +75,34 @@ function Get-Arch {
 # ── Version resolution ───────────────────────────────────────────────
 function Resolve-Version {
     if ($env:DECEPTICON_VERSION) { return $env:DECEPTICON_VERSION }
+    if ($env:CHANNEL -and $env:CHANNEL.Trim().ToLowerInvariant() -eq 'stable') {
+        Write-Info 'Fetching reviewed stable version...'
+        try {
+            $decision = Invoke-RestMethod -Uri "https://raw.githubusercontent.com/$Repo/main/.github/stable-approval.json" `
+                -Headers @{ 'User-Agent' = 'decepticon-installer' }
+            if ($decision.status -notin @('hold', 'approved') -or
+                $decision.version -cnotmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
+                throw 'Invalid stable decision.'
+            }
+            if ($decision.status -eq 'approved' -and
+                $decision.evidence -cnotmatch '^https://github\.com/BitterSecurity/Decepticon/(pull|issues|actions/runs)/[1-9][0-9]*$') {
+                throw 'Invalid stable qualification evidence.'
+            }
+            $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/tags/v$($decision.version)" `
+                -Headers @{ 'User-Agent' = 'decepticon-installer' }
+            if ($rel.tag_name -cne "v$($decision.version)" -or $rel.draft -or $rel.prerelease) {
+                throw 'Stable decision does not name a final release.'
+            }
+            if ($decision.status -eq 'approved' -and
+                ([datetimeoffset]::UtcNow - [datetimeoffset]::Parse($rel.published_at)) -lt [timespan]::FromDays(7)) {
+                throw 'Approved stable release has not completed the seven-day soak.'
+            }
+            return $decision.version
+        } catch {
+            Write-Err "Could not resolve the reviewed stable release: $_"
+            exit 1
+        }
+    }
     Write-Info 'Fetching latest version...'
     try {
         $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" `
@@ -308,6 +337,9 @@ function Main {
     Invoke-WebRequest -Uri "$rawBase/.env.example"       -OutFile (Join-Path $installDir '.env.example')
     Invoke-WebRequest -Uri "$rawBase/config/litellm.yaml" -OutFile (Join-Path $installDir 'config\litellm.yaml')
 
+    $envFile = Join-Path $installDir '.env'
+    $selectedChannel = if ($env:CHANNEL -and $env:CHANNEL.Trim().ToLowerInvariant() -eq 'stable') { 'stable' } else { 'latest' }
+
     # Verify config files against the release-pinned manifest.
     if ($env:DECEPTICON_SKIP_VERIFY -ne '1') {
         $manifestPath = Join-Path $installDir '.config-checksums.txt'
@@ -360,6 +392,18 @@ function Main {
             throw
         } finally {
             Pop-Location
+        }
+    }
+
+    $channelMarker = Join-Path $installDir '.install-channel'
+    if (-not (Test-Path -LiteralPath $envFile)) {
+        [IO.File]::WriteAllText($channelMarker, "$selectedChannel`n")
+    } else {
+        if (-not (Select-String -LiteralPath $envFile -Pattern '^DECEPTICON_CHANNEL=' -Quiet)) {
+            Add-Content -LiteralPath $envFile -Value "DECEPTICON_CHANNEL=$selectedChannel"
+        }
+        if (Test-Path -LiteralPath $channelMarker) {
+            Remove-Item -LiteralPath $channelMarker -Force
         }
     }
 

@@ -12,9 +12,8 @@
 #
 # Environment variables:
 #   CHANNEL              — Update channel (default: latest):
-#                            stable — newest final release baked >= SOAK days
+#                            stable — reviewed version on protected main
 #                            latest — newest final release, immediately
-#   DECEPTICON_STABLE_SOAK_DAYS — stable soak window (default: 7)
 #   VERSION              — Install a specific version (overrides CHANNEL)
 #   DECEPTICON_HOME      — Install directory (default: ~/.decepticon)
 #   SKIP_PULL            — Skip Docker image pull (default: false)
@@ -26,16 +25,14 @@ set -euo pipefail
 REPO="BitterSecurity/Decepticon"
 BRANCH="${BRANCH:-main}"
 
-# Update channel (Claude-Code-style soak model; both are final-only):
-#   stable           — newest FINAL release baked >= STABLE_SOAK_DAYS
+# Update channels (both are final-only):
+#   stable           — reviewed version on protected main
 #   latest (default) — newest FINAL release, immediately
 CHANNEL="$(printf '%s' "${CHANNEL:-latest}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
 case "$CHANNEL" in
     stable) ;;
     *) CHANNEL="latest" ;;
 esac
-# Days the stable channel waits before adopting a final release.
-STABLE_SOAK_DAYS="${DECEPTICON_STABLE_SOAK_DAYS:-7}"
 RAW_BASE="https://raw.githubusercontent.com/$REPO/$BRANCH"
 # release asset base — same host every install, used for binary +
 # checksum manifests. raw.githubusercontent.com hosts the source-tree
@@ -269,46 +266,50 @@ assert_sha256() {
 }
 
 # ── Version resolution ───────────────────────────────────────────
-# Resolve the newest FINAL release that has baked >= STABLE_SOAK_DAYS.
-# Needs python3 for the published_at date filter; prints nothing (caller
-# falls back to /releases/latest) when python3 is absent or none qualify.
-resolve_stable_soaked() {
-    command -v python3 >/dev/null 2>&1 || return 0
-    curl -sSL "https://api.github.com/repos/$REPO/releases?per_page=30" | python3 -c '
-import sys, json, datetime
+# The reviewed decision is the only authority for stable, including a hold.
+# A missing or malformed decision must never fall through to latest.
+resolve_stable_version() {
+    command -v python3 >/dev/null 2>&1 || {
+        error "Python 3 is required to resolve the stable channel."
+        return 1
+    }
+    local decision selection status version release
+    decision=$(curl -fsSL "https://raw.githubusercontent.com/$REPO/main/.github/stable-approval.json") || return 1
+    selection=$(python3 -c '
+import json, re, sys
 try:
-    soak = float(sys.argv[1])
-except (IndexError, ValueError):
-    soak = 7.0
-now = datetime.datetime.now(datetime.timezone.utc)
+    d = json.load(sys.stdin)
+    version = d["version"]
+    if d["status"] not in ("hold", "approved") or not isinstance(version, str):
+        raise ValueError("invalid stable decision")
+    if not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", version):
+        raise ValueError("invalid stable version")
+    if d["status"] == "approved" and not re.fullmatch(
+        r"https://github\.com/BitterSecurity/Decepticon/(pull|issues|actions/runs)/[1-9][0-9]*",
+        d.get("evidence") or "",
+    ):
+        raise ValueError("invalid stable qualification evidence")
+    print(d["status"], version)
+except (ValueError, KeyError, TypeError) as exc:
+    sys.exit("Invalid stable decision: " + str(exc))
+' <<< "$decision") || return 1
+    read -r status version <<< "$selection"
+    release=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/tags/v$version") || return 1
+    python3 -c '
+import datetime, json, sys
 try:
-    rels = json.load(sys.stdin)
-except Exception:
-    sys.exit(0)
-def key(tag):
-    base = tag.split("-", 1)[0].split(".")
-    out = []
-    for i in range(3):
-        out.append(int(base[i]) if i < len(base) and base[i].isdigit() else 0)
-    return tuple(out)
-best = None
-for r in rels if isinstance(rels, list) else []:
-    if r.get("draft") or r.get("prerelease"):
-        continue
-    tag = (r.get("tag_name") or "").lstrip("v")
-    pub = r.get("published_at")
-    if not tag or not pub:
-        continue
-    try:
-        p = datetime.datetime.fromisoformat(pub.replace("Z", "+00:00"))
-    except Exception:
-        continue
-    if (now - p).total_seconds() < soak * 86400:
-        continue  # not yet soaked
-    if best is None or key(tag) > key(best):
-        best = tag
-print(best or "")
-' "$STABLE_SOAK_DAYS" 2>/dev/null
+    release = json.load(sys.stdin)
+    status, version = sys.argv[1:]
+    if release.get("tag_name") != "v" + version or release.get("draft") or release.get("prerelease"):
+        raise ValueError("stable decision does not name a final release")
+    if status == "approved":
+        published = datetime.datetime.fromisoformat(release["published_at"].replace("Z", "+00:00"))
+        if datetime.datetime.now(datetime.timezone.utc) - published < datetime.timedelta(days=7):
+            raise ValueError("approved stable release has not completed the seven-day soak")
+    print(version)
+except (ValueError, KeyError, TypeError) as exc:
+    sys.exit("Invalid stable release: " + str(exc))
+' "$status" "$version" <<< "$release"
 }
 
 resolve_version() {
@@ -320,27 +321,21 @@ resolve_version() {
 
     local resolved=""
     if [[ "$CHANNEL" == "stable" ]]; then
-        # stable: newest FINAL release baked >= STABLE_SOAK_DAYS.
-        info "Fetching stable version (soaked >= ${STABLE_SOAK_DAYS}d)..."
-        resolved=$(resolve_stable_soaked)
-    fi
-    if [[ -z "$resolved" ]]; then
-        # latest channel, OR stable with nothing soaked / no python3 —
-        # fall back to GitHub "latest" (newest final, excludes pre-releases).
-        [[ "$CHANNEL" == "latest" ]] && info "Fetching latest version (newest final)..."
-        resolved=$(curl -sSL "https://api.github.com/repos/$REPO/releases/latest" \
+        info "Fetching reviewed stable version..."
+        resolved=$(resolve_stable_version) || return 1
+    else
+        info "Fetching latest version (newest final)..."
+        resolved=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" \
             | sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p')
     fi
 
     if [[ -z "$resolved" ]]; then
-        # No releases at all — fall back to the moving channel image tag.
-        DECEPTICON_VERSION="$CHANNEL"
-        info "No releases found, using the :$CHANNEL image tag."
-    else
-        DECEPTICON_VERSION="$resolved"
-        # Pin config downloads to the release tag (not the moving main branch)
-        RAW_BASE="https://raw.githubusercontent.com/$REPO/v$DECEPTICON_VERSION"
+        error "Could not resolve a release for $CHANNEL."
+        return 1
     fi
+    DECEPTICON_VERSION="$resolved"
+    # Pin config downloads to the release tag (not the moving main branch)
+    RAW_BASE="https://raw.githubusercontent.com/$REPO/v$DECEPTICON_VERSION"
 }
 
 # ── Download files ────────────────────────────────────────────────
@@ -372,9 +367,6 @@ download_files() {
         info ".env already exists, preserving your configuration."
     else
         info "No .env yet — run 'decepticon onboard' to create one."
-        if [[ "$CHANNEL" == "stable" ]]; then
-            info "After onboarding, set DECEPTICON_CHANNEL=stable in .env to keep tracking the stable channel."
-        fi
     fi
 
     # LiteLLM config
@@ -728,6 +720,14 @@ main() {
 
     # Docker images
     pull_images "$install_dir"
+
+    # Onboarding creates .env later. Keep the install-time channel until the
+    # launcher can transfer it into that private file.
+    if [[ ! -f "$install_dir/.env" ]]; then
+        (umask 077; printf '%s\n' "$CHANNEL" > "$install_dir/.install-channel")
+    else
+        rm -f -- "$install_dir/.install-channel"
+    fi
 
     # Done
     echo ""

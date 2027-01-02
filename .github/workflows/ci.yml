@@ -118,6 +118,7 @@ jobs:
               # and no lane would run it. That is how the cli docker.sock
               # regression from #625 stayed red on main.
               - 'tests/**'
+              - '.github/stable-approval.json'
               - 'docker-compose.yml'
               - '.github/workflows/ci.yml'
               # Scanner policy tests must also run for config-only changes.

@@ -213,10 +213,10 @@ See [update-channels.md](docs/update-channels.md) for implemented behavior:
 - **latest** is the default and selects the newest published final. It does not
   track `main`. The final release moves `:latest` for each image in the
   approved digest manifest.
-- **stable** is opt-in and normally waits at least **seven days** after publication.
-  The scheduled promotion workflow enforces a seven-day minimum. Client-side
-  resolution has documented first-release/fallback exceptions; a channel is not
-  proof of successful tests or zero defects.
+- **stable** is opt-in and follows the exact reviewed version on protected
+  `main`. Approval and the promotion workflow require at least **seven days**
+  after publication. The installer and launcher fail closed if the stable
+  decision cannot be verified; a channel is not proof of zero defects.
 - Pre-releases are explicitly installed and advance neither final channel.
 - Update checks offer **Update now / Skip**, with Skip selected. Non-interactive
   startup does not install automatically. Users can explicitly run
@@ -225,7 +225,8 @@ See [update-channels.md](docs/update-channels.md) for implemented behavior:
   backup/rollback compatibility and supported prior versions when applicable;
   ordinary compatible updates must not require deleting credentials or volumes.
 
-**GHCR stable approval.** Age alone never authorizes a `:stable` retag.
+**Stable channel decision.** Age alone never authorizes a `:stable` retag or
+an installer/launcher update offer.
 The release owner submits a reviewed change to
 [stable-approval.json](.github/stable-approval.json) on protected `main`.
 Set `status` to `approved`, `version` to the exact final version without `v`,
@@ -233,11 +234,12 @@ and `evidence` to the full URL of this repository's qualification issue, PR or
 Actions run. Reviewers check the evidence and absence of blocking incidents.
 A newer eligible final does not inherit an older approval. Seven days is the floor.
 
-For an incident, stop any in-flight promotion, then set `status` to `hold`
-and both other fields to `null` by PR. The job reads current `main` before
-registry login, including on reruns. A hold does not undo earlier tag writes.
-Verify existing channel tags and warn users separately: installed launchers
-and installers can select GitHub releases directly, independently of GHCR.
+For an incident, stop any in-flight promotion, then set `status` to `hold`,
+keep `version` at the last qualified stable version, and set `evidence` to
+`null` by PR. The job reads current `main` before registry login, including
+on reruns. A hold does not undo earlier tag writes. To withdraw the current
+stable version, review a different known-safe version and the data rollback
+boundary explicitly; changing a registry tag alone cannot downgrade users.
 
 ## 6. Failure, recovery and hotfixes
 
@@ -273,7 +275,7 @@ and installers can select GitHub releases directly, independently of GHCR.
 | `stage-candidate` | Attach the image-digest manifest and candidate record to the draft. |
 | `publish-pypi` | Verify the approved candidate and upload its prebuilt distributions through Trusted Publishing. |
 | `publish-release` | Match published PyPI digests and image manifests, promote final `:latest`, undraft. |
-| `promote-stable.yml` | Promote the newest age-eligible final to `:stable`, separately. |
+| `promote-stable.yml` | Mirror the reviewed, age-eligible stable version to `:stable`, separately. |
 
 Images are signed with Cosign and have CycloneDX SBOM jobs. Consult workflow
 results for attestation warnings; the SBOM policy includes bounded retries and a

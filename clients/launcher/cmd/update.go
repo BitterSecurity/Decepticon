@@ -32,13 +32,13 @@ update check.`,
 	Example: `  decepticon update                Check for updates and apply them
   decepticon update --force        Re-sync config files and Docker images
   decepticon update --channel stable
-                                   Track the stable (soaked) channel for this run`,
+                                   Track the reviewed stable channel for this run`,
 	RunE: runUpdate,
 }
 
 func init() {
 	updateCmd.Flags().BoolVarP(&forceUpdate, "force", "f", false, "Refresh config files and Docker images even if version unchanged")
-	updateCmd.Flags().StringVar(&updateChannel, "channel", "", "Update channel for this run: stable (soaked final) or latest (newest final). Default: DECEPTICON_CHANNEL in .env, else latest")
+	updateCmd.Flags().StringVar(&updateChannel, "channel", "", "Update channel for this run: stable (reviewed final) or latest (newest final). Default: DECEPTICON_CHANNEL in .env, else latest")
 	rootCmd.AddCommand(updateCmd)
 }
 
