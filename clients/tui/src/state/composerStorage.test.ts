@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, wr
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { composerPath, loadComposer, saveComposer } from "./composerStorage.js";
+import { composerPath, loadComposer, openComposer, saveComposer } from "./composerStorage.js";
 
 let home: string;
 beforeEach(() => {
@@ -67,4 +67,25 @@ it("rejects invalid UTF-8 instead of silently replacing original draft bytes", (
   writeFileSync(path, stored);
   expect(() => loadComposer(path)).toThrow(TypeError);
   expect(readFileSync(path)).toEqual(stored);
+});
+
+it("tracks successive saves and does not recreate an externally deleted draft", () => {
+  const path = composerPath("deleted");
+  const file = openComposer(path);
+  file.save({ draft: "initial", history: [] });
+  file.save({ draft: "latest", history: ["prior"] });
+  expect(loadComposer(path)).toEqual({ draft: "latest", history: ["prior"] });
+  rmSync(path);
+  expect(() => file.save({ draft: "stale", history: [] })).toThrow("changed");
+  expect(readdirSync(dirname(path))).toEqual([]);
+});
+
+it("preserves a file that became unreadable after opening", () => {
+  const path = composerPath("damaged");
+  saveComposer(path, { draft: "valid", history: [] });
+  const file = openComposer(path);
+  const damaged = Buffer.from([0xff]);
+  writeFileSync(path, damaged);
+  expect(() => file.save({ draft: "pending", history: [] })).toThrow("changed");
+  expect(readFileSync(path)).toEqual(damaged);
 });

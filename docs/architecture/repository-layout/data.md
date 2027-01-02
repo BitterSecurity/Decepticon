@@ -28,6 +28,16 @@ holds up to 200 distinct entries alongside an unsent draft. Separately,
 [WorkStore](../../../runtime/quantum-agent/src/work_store.rs) checks a per-work
 draft revision before accepting a replacement.
 
+Opening an unchanged draft must preserve the file bytes. The editor compares
+the file with its last read or successful save before replacing it. If it
+detects an external change, it leaves the other version in place. On close
+or a switch to another draft, it saves pending text without input history to
+a private `*.conflict-<uuid>.json` file beside the original. The warning
+names this copy. Recover the text locally from its `draft` field, then
+remove the copy when it is no longer needed. Copies are never loaded
+automatically. This check cannot serialize simultaneous writes or guarantee
+recovery when the directory is missing or unwritable.
+
 Keep unsent text local by default. Thread metadata can appear in lists and
 copies, and a Thread-wide revision also changes on unrelated edits. Retain the
 existing file reader and draft conflict checks. Before retiring any local store,

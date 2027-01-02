@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { composerPath, loadComposer, saveComposer } from "../state/composerStorage.js";
+import { composerPath, openComposer } from "../state/composerStorage.js";
 
 export function useComposer(engagement: string) {
   const path = composerPath(engagement);
@@ -12,7 +12,7 @@ export function useComposer(engagement: string) {
   const history = useRef<readonly string[]>([]);
   const historyIndex = useRef(0);
   const savedDraft = useRef("");
-  const loadedPath = useRef("");
+  const storage = useRef<ReturnType<typeof openComposer> | undefined>(undefined);
   const currentValue = useRef(value);
   const currentCursor = useRef(cursor);
   const edits = useRef<{ readonly value: string; readonly cursor: number }[]>([]);
@@ -33,15 +33,15 @@ export function useComposer(engagement: string) {
   useEffect(() => {
     setError("");
     try {
-      const stored = loadComposer(path);
+      storage.current = openComposer(path);
+      const stored = storage.current.memory;
       history.current = stored.history;
       historyIndex.current = stored.history.length;
       replace(stored.draft);
-      loadedPath.current = path;
       setSavingPaused(false);
     } catch {
       // Both autosave and unmount must leave the original file recoverable.
-      loadedPath.current = "";
+      storage.current = undefined;
       setSavingPaused(true);
       history.current = [];
       historyIndex.current = 0;
@@ -50,18 +50,22 @@ export function useComposer(engagement: string) {
     edits.current = [];
   }, [path]);
   useEffect(() => {
-    if (loadedPath.current !== path) return;
+    const file = storage.current;
+    if (file?.path !== path) return;
     const persist = () => {
-      try { saveComposer(path, { draft: currentValue.current, history: history.current }); }
+      try { file.save({ draft: currentValue.current, history: history.current }); }
       catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
     };
     const timer = setTimeout(persist, 200);
     return () => { clearTimeout(timer); };
   }, [value, path]);
   useEffect(() => () => {
-    if (loadedPath.current !== path) return;
-    try { saveComposer(path, { draft: currentValue.current, history: history.current }); }
-    catch (cause) { process.stderr.write(`Unable to save prompt draft: ${cause instanceof Error ? cause.message : String(cause)}\n`); }
+    const file = storage.current;
+    if (file?.path !== path) return;
+    try {
+      const copy = file.save({ draft: currentValue.current, history: history.current }, "close");
+      if (copy) process.stderr.write(`Draft changed elsewhere. Unsent text saved in the composer directory as ${copy}\n`);
+    } catch (cause) { process.stderr.write(`Unable to save prompt draft: ${cause instanceof Error ? cause.message : String(cause)}\n`); }
   }, [path]);
   function remember(text: string) {
     history.current = [...history.current.filter((item) => item !== text), text].slice(-200);

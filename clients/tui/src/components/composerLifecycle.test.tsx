@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { useComposer } from "./useComposer.js";
@@ -89,4 +89,77 @@ it("resumes draft saving when changing from unreadable to readable storage", () 
   unmount();
   expect(loadComposer(composerPath("healthy")).draft).toBe("saved separately");
   expect(readFileSync(path, "utf8")).toBe("invalid");
+});
+
+it("keeps a changed draft when an older editor autosaves and closes", () => {
+  const root = mkdtempSync(join(tmpdir(), "composer-conflict-"));
+  roots.push(root);
+  vi.stubEnv("DECEPTICON_STATE_DIR", root);
+  const path = composerPath("conflict");
+  const stored = '{"history":["earlier"],"draft":"다른 초안"}\n';
+  vi.useFakeTimers();
+  const output = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+  try {
+    const { result, unmount } = renderHook(() => useComposer("conflict"));
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, stored);
+    act(() => result.current.replace("unsaved edit"));
+    act(() => vi.advanceTimersByTime(500));
+    expect(readFileSync(path, "utf8")).toBe(stored);
+    expect(result.current.value).toBe("unsaved edit");
+    expect(result.current.error).toContain("changed");
+    expect(result.current.error).not.toContain("다른 초안");
+    unmount();
+    expect(readFileSync(path, "utf8")).toBe(stored);
+    expect(output.mock.calls.flat().join("")).not.toContain("unsaved edit");
+  } finally {
+    output.mockRestore();
+    vi.useRealTimers();
+  }
+});
+
+it("preserves the original bytes when a draft is opened without edits", () => {
+  const root = mkdtempSync(join(tmpdir(), "composer-unedited-"));
+  roots.push(root);
+  vi.stubEnv("DECEPTICON_STATE_DIR", root);
+  const path = composerPath("unchanged");
+  const original = '{"history":["prior"],"draft":"미전송"}\n';
+  mkdirSync(dirname(path));
+  writeFileSync(path, original);
+  const { unmount } = renderHook(() => useComposer("unchanged"));
+  unmount();
+  expect(readFileSync(path, "utf8")).toBe(original);
+});
+
+it.each(["close", "switch"])("keeps a private recovery copy on immediate %s after a conflict", (action) => {
+  const root = mkdtempSync(join(tmpdir(), "composer-recover-"));
+  roots.push(root);
+  vi.stubEnv("DECEPTICON_STATE_DIR", root);
+  const path = composerPath("first");
+  mkdirSync(dirname(path));
+  writeFileSync(path, '{"draft":"first","history":["earlier"]}');
+  const output = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+  try {
+    const { result, rerender, unmount } = renderHook((key: string) => useComposer(key), {
+      initialProps: "first",
+    });
+    writeFileSync(path, '{"draft":"second","history":[]}');
+    act(() => result.current.replace("새로 편집한 초안"));
+    if (action === "switch") {
+      rerender("other");
+      expect(result.current.value).toBe("");
+    }
+    unmount();
+    expect(loadComposer(path).draft).toBe("second");
+    const copies = readdirSync(dirname(path)).filter(name => name !== basename(path));
+    expect(copies).toHaveLength(1);
+    const copy = join(dirname(path), copies[0]);
+    expect(loadComposer(copy)).toEqual({ draft: "새로 편집한 초안", history: [] });
+    if (process.platform !== "win32") expect(statSync(copy).mode & 0o077).toBe(0);
+    const warning = output.mock.calls.flat().join("");
+    expect(warning).toContain(copies[0]);
+    expect(warning).not.toContain("새로 편집한 초안");
+  } finally {
+    output.mockRestore();
+  }
 });
