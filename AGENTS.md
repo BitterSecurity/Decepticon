@@ -9,24 +9,20 @@ limitations. Inspect exact-head hosted checks when available; claim CI success
 only when it actually ran. Open qualified PRs ready for review and preserve
 repository protections.
 
-For every production, OSS, documentation or maintenance PR, add a concise
-Proposed entry with its PR link under Unreleased in the single root
-`CHAGELOG.md` before updating the PR. Preserve its history. After merge,
-`python3 scripts/changelog/sync.py` corrects Proposed to Merged and fills any
-missing merged entries in a dedicated sync worktree and protected PR. On actual
-release, move included entries into a dated section using the real version or
-immutable release identifier. Do not invent dates, bump unrelated versions or
-edit another dirty worktree. SaaS releases and OSS package versions are
-independent.
+`CHANGELOG.md` is the single generated version-history file. Humans and agents
+write accurate PR titles and descriptions, not changelog entries. The trusted
+daily/manual workflow runs `python3 scripts/changelog/publish.py` to generate
+merged-PR entries and update one `automation/changelog` review PR. If Actions
+cannot run, use that same command locally with `gh` authentication; it does not
+change the local checkout. Never hand-edit generated entries or add Proposed
+entries to feature, fix, documentation or maintenance PRs. Mechanical publisher
+PRs are excluded from new entries to prevent an endless sync loop; existing
+history is preserved. Ordinary review and branch protections still apply.
 
-For a dedicated `docs(changelog): sync` PR only, use a concise, status-neutral
-Unreleased review record with its PR link. A protected PR cannot truthfully mark
-its own merge before it happens, and requiring a follow-up status correction for
-every sync PR would never converge. The link gives its current review/merge
-state. The generator still corrects any older Proposed sync entries after merge;
-it also fills missing sync records from PR #2092 onward. Earlier sync PRs were
-historically omitted and are not retroactively added. Status-neutral sync
-records remain under Unreleased until an actual release.
+Before release qualification, run `python3 scripts/changelog/sync.py --require-current`.
+Record actual release versions and dates separately through the release process;
+a generated merged entry is not evidence of deployment or publication. Do not
+create another root changelog or modify another dirty worktree.
 
 For each task, fetch and confirm the latest remote main, then create a separate
 task branch/worktree from it. Preserve other dirty worktrees. After confirming

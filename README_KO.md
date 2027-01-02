@@ -172,7 +172,7 @@ AI 해킹 도구 데모에서 nmap을 실행하고 보고서를 출력하는 장
 | 작동 방식 | [아키텍처](docs/architecture.md) · [에이전트](docs/agents.md) · [지식 그래프](docs/knowledge-graph.md) · [인게이지먼트 흐름](docs/engagement-workflow.md) |
 | 구성 | [모델과 제공업체](docs/models.md) · [스킬](docs/skills.md) · [확장](docs/design/extension-contract.md) · [코딩 에이전트](skills/decepticon/SKILL.md) |
 | 기능 | [REA와 Ghidra](docs/features/rea-reversing.md) · [Blue Cell](docs/features/blue-cell.md) · [Offensive Vaccine](docs/offensive-vaccine.md) |
-| 프로젝트 | [전체 문서](docs/README.md) · [로드맵](docs/v3-parity.md) · [변경 이력](CHAGELOG.md) · [기여하기](CONTRIBUTING.md) · [보안](SECURITY.md) |
+| 프로젝트 | [전체 문서](docs/README.md) · [로드맵](docs/v3-parity.md) · [변경 이력](CHANGELOG.md) · [기여하기](CONTRIBUTING.md) · [보안](SECURITY.md) |
 
 <p align="center">
 <a href="CONTRIBUTING.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-contribute-ko-compact.webp"><img align="top" src="assets/readme/decepticon-contribute-ko.webp" width="32%" alt="기여하기"></picture></a>

@@ -20,13 +20,14 @@ def row(number, merged="2026-12-16T12:00:00Z", title="Fix [scope]", labels=()):
         "title": title,
         "url": f"https://github.com/BitterSecurity/Decepticon/pull/{number}",
         "labels": [{"name": label} for label in labels],
+        "headRefName": "feature/example",
     }
 
 
 def test_before_qualification_requires_clean_history(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    history = tmp_path / "CHAGELOG.md"
+    history = tmp_path / "CHANGELOG.md"
     original = "## [Unreleased]\n\n- Proposed work ([PR #2](url)).\n"
     history.write_text(original)
     source = tmp_path / "merged.json"
@@ -69,6 +70,7 @@ def test_merged_prs_fetches_every_page_and_preserves_metadata(monkeypatch):
                     "merged_at": item["mergedAt"],
                     "html_url": item["url"],
                     "labels": item["labels"],
+                    "head": {"ref": item["headRefName"]},
                 }
                 for item in pages[page - 1]
             ]
@@ -103,6 +105,7 @@ def test_merged_prs_rejects_repeated_page_rows(monkeypatch):
                 "merged_at": item["mergedAt"],
                 "html_url": item["url"],
                 "labels": item["labels"],
+                "head": {"ref": item["headRefName"]},
             }
         ]
     )
@@ -264,4 +267,14 @@ def test_corrects_existing_entry_without_adding_it_twice():
 def test_repository_keeps_one_root_changelog() -> None:
     root = Path(__file__).resolve().parents[2]
     histories = sorted(path.name for path in root.iterdir() if "gelog" in path.name.lower())
-    assert histories == ["CHAGELOG.md"]
+    assert histories == ["CHANGELOG.md"]
+
+
+def test_automatic_publisher_merge_does_not_require_another_sync():
+    automatic = row(2500, title="docs(changelog): sync generated entries")
+    automatic["headRefName"] = sync.AUTOMATION_BRANCH
+    ordinary = row(2501, title="fix: actual user-visible change")
+    result = sync.generate("## [Unreleased]\n\n", [automatic, ordinary])
+    assert result.added == [2501]
+    assert "PR #2500" not in result.text
+    assert sync.generate(result.text, [automatic, ordinary]).text == result.text
