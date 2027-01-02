@@ -31,6 +31,16 @@ Use when you have source code and are hunting a specific weakness class.
 | `/skills/standard/analyst/auth-bypass/SKILL.md`      | Broken auth state machine, missing session checks              |
 | `/skills/standard/analyst/prompt-injection/SKILL.md` | LLM prompts built from untrusted input                         |
 
+## Method playbooks
+
+| Skill | Use for |
+|---|---|
+| `/skills/standard/analyst/source-aware-discovery/SKILL.md` | What to enumerate during source review |
+| `/skills/shared/counterevidence/SKILL.md` | Confirming, ruling out or leaving a candidate open |
+| `/skills/shared/severity-calibration/SKILL.md` | Choosing honest CVSS metrics |
+| `/skills/standard/analyst/fix-verification/SKILL.md` | Proving that a fix is complete and safe to merge |
+| `/skills/standard/analyst/attack-chaining/SKILL.md` | Proving and scoring a chain of findings |
+
 ## Research expansion playbooks
 
 | Skill | Use for |

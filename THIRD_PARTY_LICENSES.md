@@ -17,6 +17,21 @@ submodule itself; this file is a summary attribution.
 
 The complete MIT license text ships in `skills/_corpus/payloads/LICENSE`.
 
+## Adapted
+
+### Strix
+- **Upstream**: https://github.com/usestrix/strix
+- **License**: Apache License 2.0
+- **Copyright**: © 2025 OmniSecure Inc.
+- **Use**: These skills are modified versions of the guides in
+  `strix/skills/analysis/`, rewritten for Decepticon's finding fields and tools:
+  - `packages/decepticon/decepticon/skills/shared/counterevidence/SKILL.md`
+  - `packages/decepticon/decepticon/skills/shared/severity-calibration/SKILL.md`
+  - `packages/decepticon/decepticon/skills/standard/analyst/fix-verification/SKILL.md`
+  - `packages/decepticon/decepticon/skills/standard/analyst/source-aware-discovery/SKILL.md`
+
+The Apache License 2.0 text is in `LICENSE` at the repo root.
+
 ## Referenced (not vendored)
 
 ### h4cker
