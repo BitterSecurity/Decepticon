@@ -241,7 +241,7 @@ def _extract_text(message_content: Any) -> str:
 
 
 def _emit_stream_event(category_counts: dict[str, int], tool_name: str) -> None:
-    """Emit a ``prompt_injection_detected`` custom stream event for the dashboard."""
+    """Emit a ``prompt_injection_detected`` custom stream event for clients."""
     try:
         from langgraph.config import get_stream_writer  # noqa: PLC0415
 

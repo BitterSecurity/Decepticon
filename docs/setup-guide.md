@@ -2,11 +2,11 @@
 
 Complete installation, authentication, and configuration reference.
 
-Live source Compose starts the Quantum agent image
+The published v3.0.0 Compose stack starts the Rust Quantum agent image
 (`decepticon-quantum-agent` / `decepticon-quantum-server`). The Compose
-service, container, and `LANGGRAPH_PORT` keep the historical `langgraph`
-names because the CLI, TUI, MCP, and launcher still use that client
-contract. Published `v2.2.2` still ships Python LangGraph.
+service and `LANGGRAPH_PORT` keep the historical `langgraph` names because
+the CLI, TUI, MCP, and launcher still use that client API contract. The
+Python LangGraph runtime belongs to the earlier v2.2.2 release.
 
 ---
 
@@ -35,10 +35,15 @@ contract. Published `v2.2.2` still ships Python LangGraph.
 | OS | Linux (x86_64, arm64), macOS (arm64, x86_64), WSL2 on Windows | Ubuntu 22.04+ / Kali 2024+ / macOS 14+ / WSL2 with Ubuntu or Kali |
 | Container runtime | Docker Engine 24+ with Compose v2 **OR** Podman 4.4+ with `podman compose` **OR** nerdctl with compose plugin | Docker Desktop / Podman Desktop |
 | RAM | 8 GB | 16 GB |
-| Disk | 10 GB free | 20 GB free |
+| Disk | No validated fixed minimum for the published v3.0.0 image set | Check free space in Docker's data root and allow image extraction headroom; the `vfs` driver can require substantially more space. |
 | Network | Outbound HTTPS | Low-latency connection |
 
 Docker is the only hard dependency. Everything else runs in containers.
+The former 10/20 GB disk figures were not established by a published-image
+pull and peak extraction measurement for v3.0.0. Before installation, inspect
+`docker info --format '{{.Driver}} {{.DockerRootDir}}'` and check free space on
+the filesystem holding that data root. A source-built image size does not
+establish the published installer's disk requirement.
 
 **Colima on macOS.** With Colima 0.10.3 and a virtiofs home share,
 [v2.2.2 can fail to start](https://github.com/BitterSecurity/Decepticon/issues/2138)
@@ -353,9 +358,10 @@ the model chain. This also applies to `.env` files written by older
 releases — updating excludes leftover stock placeholders at runtime (and
 the launcher comments the exact stock lines out, after a backup), without
 touching real values you set. Onboarding requires at least one valid
-provider before it finishes, and `decepticon-cli auth doctor` fails fast
-when no usable provider is configured or a selected local model is not
-loaded on its server.
+provider before it finishes. In the separate Python CLI package,
+`decepticon-cli auth doctor` fails fast when no usable provider is configured
+or a selected local model is not loaded on its server. The installed v3
+launcher uses `decepticon doctor` for installation diagnostics.
 
 **Cloud platform providers:**
 
@@ -888,7 +894,11 @@ The wizard walks through 6 screens:
 | 5 | Profile | `eco` (balanced), `max` (performance), `test` (dev), `custom` (any model) |
 | 6 | Observability | Optional LangSmith tracing |
 
-The CLI asks about [usage telemetry](../TELEMETRY.md#version-specific-defaults) separately from LangSmith tracing. Fresh setups preselect sharing. In v2.2.2, accepting **Yes, share** saves `DECEPTICON_TELEMETRY=research`. In the current source, accepting **Basic** saves `DECEPTICON_TELEMETRY=basic`. Both can share your objectives, commands, and observations, which may contain sensitive details even after masking. Choose **No, keep it off** to save `off` in either version.
+The v3.0.0 CLI asks about [usage telemetry](../TELEMETRY.md#version-specific-defaults)
+separately from LangSmith tracing. Fresh setups preselect **Basic**, which
+saves `DECEPTICON_TELEMETRY=basic` and can share masked objectives, commands,
+and observations. Choose **No, keep it off** to save `off` before testing a
+sensitive target.
 
 Configuration saves to `~/.decepticon/.env`. Re-run anytime with `decepticon onboard --reset`.
 

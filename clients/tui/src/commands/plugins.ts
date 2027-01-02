@@ -1,23 +1,22 @@
 /**
- * /plugins — runtime plugin bundle enable/disable.
+ * /plugins — inspect runtime plugin bundles.
  *
  * OSS default loads the ``standard`` bundle only (21 official graphs).
  * The ``plugins`` bundle ships extras (vulnresearch orchestrator + its
- * 5 specialists) but is off by default. /plugins lets the operator
- * toggle bundles without restarting the Python LangGraph container.
- * The Rust Quantum API exposes the inventory but currently cannot toggle
- * bundles, and marks that capability in its response.
+ * 5 specialists) but is off by default. The v3 Quantum API exposes the
+ * inventory but cannot toggle bundles at runtime; it marks that capability
+ * in its response. The Python framework path can toggle bundles.
  *
  * Usage:
  *   /plugins                  Show every bundle + enabled state
- *   /plugins enable <name>    Activate every graph in the bundle
- *   /plugins disable <name>   Drop every graph in the bundle
+ *   /plugins enable <name>    Python framework path only
+ *   /plugins disable <name>   Python framework path only
  *
- * Enabling a bundle adds its orchestrator(s) to the /agent switcher.
+ * Where runtime toggling is supported, enabling a bundle adds its
+ * orchestrator(s) to the /agent switcher.
  * For ``plugins`` that means ``vulnresearch`` becomes selectable.
  *
- * Persistence: runtime-only. Bundles activated here do NOT survive a
- * ``decepticon restart``. To make a selection permanent, set
+ * Python runtime toggles are transient. To select bundles for v3 startup, set
  * ``DECEPTICON_PLUGINS=standard,plugins`` in ``~/.decepticon/.env``.
  */
 
@@ -92,7 +91,7 @@ async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 const plugins: Command = {
   name: "plugins",
-  description: "List or toggle agent plugin bundles",
+  description: "Inspect agent plugin bundles (runtime changes may be unavailable)",
   argumentHint: "[enable|disable <bundle>]",
   aliases: ["plugin", "플러그인"],
   execute(args, ctx) {

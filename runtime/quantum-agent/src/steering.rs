@@ -141,7 +141,7 @@ pub fn tools() -> Vec<ToolRef> {
     vec![
         python_tool(
             "send_operator_guidance",
-            "Write operator guidance to the inbox for the running engagement.\n\nWHEN TO USE: Called by the operator (via CLI /guide or web dashboard)\nto steer the agent mid-run without restarting.\n\nArgs:\n    text: The guidance message.\n    kind: One of: guidance, reprioritize, exclude, credential, hint, abort_objective\n    priority: One of: low, normal, high, critical",
+            "Write operator guidance to the inbox for the running engagement.\n\nWHEN TO USE: An authorized operator client supplies guidance to steer the agent mid-run without restarting.\n\nArgs:\n    text: The guidance message.\n    kind: One of: guidance, reprioritize, exclude, credential, hint, abort_objective\n    priority: One of: low, normal, high, critical",
             &[
                 ("text", None),
                 ("kind", Some(json!("guidance"))),

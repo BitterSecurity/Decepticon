@@ -218,7 +218,7 @@ Red는 생성 시 운영자가 검토한 `plan/roe.json`의 기계 판독 범위
 <details>
 <summary><strong>릴리스와 소스 버전의 차이</strong></summary>
 
-[최신 OSS 릴리스](https://github.com/BitterSecurity/Decepticon/releases/latest)는 CLI와 Docker Compose 스택을 제공합니다. v2.2.2는 LangGraph와 선택형 [웹 대시보드](https://github.com/BitterSecurity/Decepticon/blob/v2.2.2/docs/web-dashboard.md)를 포함합니다. 현재 `main`은 Quantum Agent를 사용하고 웹 대시보드는 제거됐습니다. Desktop과 모바일 앱은 설치 프로그램에 포함되지 않습니다.
+[최신 OSS 릴리스 v3.0.0](https://github.com/BitterSecurity/Decepticon/releases/tag/v3.0.0)은 Rust Quantum Agent를 사용하는 터미널 CLI와 Docker Compose 스택을 제공합니다. 이전 v2.2.2의 선택형 [웹 대시보드](https://github.com/BitterSecurity/Decepticon/blob/v2.2.2/docs/web-dashboard.md)와 `/web` 명령은 v3.0.0에 없습니다. Desktop과 모바일 앱도 OSS 설치 프로그램에 포함되지 않습니다.
 
 </details>
 
@@ -295,8 +295,8 @@ Red는 생성 시 운영자가 검토한 `plan/roe.json`의 기계 판독 범위
 
 제품 우선순위입니다. 뒤의 항목이 앞의 항목보다 먼저 출시되지 않습니다. 상태는 공개 소스 기준이며, 출시일이 아닙니다.
 
-1. **Decepticon을 Rust로 이식.** 진행 중입니다. 설치 가능한 릴리스는 여전히 Python CLI와 Compose 스택입니다. 현재 `main`의 Compose는 Quantum 이미지를 사용합니다.
-2. **에이전트 런타임을 Quantum Agent로 이전.** Rust 이식과 같은 컷오버입니다. 두 번째 재작성이 아닙니다. [v3.0.0 동등성 게이트](https://github.com/BitterSecurity/Decepticon/issues/1254)로 추적합니다. 배포된 `v2.2.2`는 Python LangGraph를 사용합니다. 전환 완료 여부는 [검증 현황](docs/v3-parity.md)에서 확인할 수 있습니다.
+1. **Rust Quantum Agent 런타임.** v3.0.0 신규 OSS 설치에 배포됐습니다. Compose 서비스 이름 `langgraph`는 클라이언트 호환성을 위해 유지됩니다.
+2. **v2 기능 동등성과 기존 데이터 마이그레이션.** 아직 검증 중입니다. [검증 현황](docs/v3-parity.md)은 신규 설치 릴리스와 별도로 남은 항목을 추적합니다. 기존 v2 데이터의 v3 업그레이드는 아직 지원되지 않습니다. [설치 경계](docs/migration/v2-to-v3.md)를 확인하세요.
 3. **데스크톱 앱 출시.** 데스크톱 앱은 비공개로 개발하며 설치 파일만 공개할 예정입니다. Rust 작업 서비스는 오픈소스로 유지합니다.
 4. **모바일 앱 출시.** 공개 트리에서 시작되지 않았습니다. `clients/mobile`도, 모바일 저장소도 없습니다.
 5. **Decepticon과 AutoBot 통합.** 비인간, AI 네이티브 보안 시스템입니다. 메커니즘은 일회성 보고서가 아니라 지속적인 공방 상호작용입니다. [AutoBot](https://github.com/BitterSecurity/AutoBot)은 별도의 프리릴리스 프로젝트입니다. Quantum의 `autobot` 등록은 조건부이며 실제 모델을 사용한 검증이 남아 있습니다 ([#1301](https://github.com/BitterSecurity/Decepticon/issues/1301)).
@@ -329,7 +329,8 @@ Decepticon 개발에 기여한 오픈소스 프로젝트와 유지관리자 여�
 | 프로젝트 | 역할 |
 | --- | --- |
 | [REA](https://github.com/morluto/rea) · [Ghidra](https://github.com/NationalSecurityAgency/ghidra) | 바이너리 분석 |
-| [Deep Agents](https://github.com/langchain-ai/deepagents) · [LangGraph](https://github.com/langchain-ai/langgraph) | 에이전트 실행과 오케스트레이션 |
+| [Quantum Agent](runtime/quantum-agent/) | v3 OSS 에이전트 런타임과 오케스트레이션 |
+| [Deep Agents](https://github.com/langchain-ai/deepagents) · [LangGraph](https://github.com/langchain-ai/langgraph) | 이전 Python 런타임과 별도 프레임워크·라이브러리 경로 |
 | [LiteLLM](https://github.com/BerriAI/litellm) | 모델 라우팅 |
 | [insane-search](https://github.com/fivetaku/insane-search) | [샌드박스 웹 접근](packages/decepticon/decepticon_sandbox/web/NOTICE.md) |
 | [Playwright](https://github.com/microsoft/playwright) | 브라우저 자동화 |

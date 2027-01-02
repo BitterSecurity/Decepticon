@@ -167,7 +167,7 @@ class _SpendCache:
 
 
 def _emit_spend_untracked_event(methods: frozenset[AuthMethod]) -> None:
-    """Emit a ``budget_spend_untracked`` custom stream event for the dashboard."""
+    """Emit a ``budget_spend_untracked`` custom stream event for clients."""
     try:
         from langgraph.config import get_stream_writer  # noqa: PLC0415
 
@@ -188,7 +188,7 @@ def _emit_spend_untracked_event(methods: frozenset[AuthMethod]) -> None:
 
 
 def _emit_warning_event(scope: str, spent: float, cap: float, frac: float) -> None:
-    """Emit a ``budget_warning`` custom stream event for the dashboard."""
+    """Emit a ``budget_warning`` custom stream event for clients."""
     try:
         from langgraph.config import get_stream_writer  # noqa: PLC0415
 

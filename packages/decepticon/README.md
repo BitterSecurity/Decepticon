@@ -1,14 +1,15 @@
 # decepticon
 
-Opinionated agent framework that builds on top of `decepticon-core`. Carries
-the 16 agent factories, 11 middleware implementations, tools, LLM router,
-sandbox HTTP client, and skill catalogs.
+Opinionated Python agent framework built on `decepticon-core`. It contains
+agent factories, middleware, tools, model routing, sandbox adapters, and the
+runtime skill catalog. This package is available to library consumers; the
+published v3.0.0 OSS installation runs the Rust Quantum Agent server instead.
 
 This package lives in the workspace under `packages/decepticon/`. See the
 umbrella [`README.md`](../../README.md) for the project overview,
-[`docs/`](../../docs/) for architecture, and the spec at
-[`docs/superpowers/specs/2026-05-23-core-framework-sdk-split-design.md`](../../docs/superpowers/specs/2026-05-23-core-framework-sdk-split-design.md)
-for the rationale behind the core/framework/sdk split.
+[`docs/`](../../docs/) for architecture, and the current
+[extension contract](../../docs/design/extension-contract.md) for the
+core/framework/SDK boundaries.
 
 ## Install
 

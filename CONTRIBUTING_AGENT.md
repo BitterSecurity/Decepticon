@@ -262,7 +262,7 @@ another root changelog.
 Tests passing is necessary; it is not sufficient. Decepticon's value
 proposition rests on the philosophy in
 [docs/red-team/operations.md](docs/red-team/operations.md), the
-isolation in [docs/security/sandbox-isolation.md](docs/security/sandbox-isolation.md),
+isolation in [the OpenShell gateway guide](docs/deploy/openshell-gateway.md),
 and the tradecraft in the published docs. None of those are
 test-enforceable in their entirety. They are enforced by the people who
 review the PR — and, when the PR was AI-assisted, by the person who

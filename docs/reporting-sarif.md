@@ -1,5 +1,10 @@
 # SARIF sandbox transfers
 
+This page describes the separate Python framework's reporting and research
+tools. The published v3.0.0 Quantum runtime uses its own tool registry and
+OpenShell admission; inspect the live role's tool schemas before treating
+these Python signatures as installed OSS commands.
+
 `report_sarif(engagement_id, output_path)` writes to the same sandbox that the
 current run uses. `kg_ingest(scanner_kind="sarif", path=...)` downloads from
 that sandbox before parsing with the built-in adapter. Registered SARIF adapter

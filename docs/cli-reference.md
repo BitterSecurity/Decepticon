@@ -5,6 +5,8 @@
 | Command | Description |
 |---------|-------------|
 | `decepticon` | Start the core services and open the terminal UI |
+| `decepticon start [--no-update]` | Explicitly start the stack and open the terminal UI |
+| `decepticon --continue` | Restore the latest scoped conversation |
 | `decepticon onboard` | Interactive setup wizard (provider, API key, model profile, LangSmith) |
 | `decepticon onboard --reset` | Reconfigure even if `.env` already exists |
 | `decepticon stop` | Stop all services |
@@ -14,6 +16,7 @@
 | `decepticon logs --engagement <name-or-thread-id> --limit 20` | Replay recent conversation messages |
 | `decepticon cancel <name-or-thread-id>` | Request cancellation of the active run; services stay up |
 | `decepticon skill install [--client codex\|claude\|both]` | Install the external coding-agent wrapper skill |
+| `decepticon mcp serve` | Run the installed MCP bridge over stdio for a coding agent |
 | `decepticon doctor [--json]` | Read-only installation and connection diagnostics |
 | `decepticon logs [service]` | Follow service logs (default: `langgraph`) |
 | `decepticon kg-health` | Diagnose the Neo4j knowledge graph |
@@ -22,6 +25,11 @@
 | `decepticon remove --preserve-workspace` | Keep workspace files. Removal still deletes database volumes. |
 | `decepticon --version` | Show installed version |
 | `decepticon version` | Show installed version (same output as `--version`) |
+
+These commands describe the v3.0.0 installed launcher. `decepticon web` and
+the TUI `/web` command were removed with the dashboard. `decepticon migrate`
+exists but v2 checkpoint migration is experimental and is not a supported
+v3.0.0 upgrade path; see the [installation boundary](migration/v2-to-v3.md).
 
 ### Local data after uninstall
 
@@ -82,8 +90,11 @@ decepticon logs             # langgraph (default)
 decepticon logs litellm     # LiteLLM proxy
 decepticon logs postgres    # PostgreSQL
 decepticon logs neo4j       # Neo4j graph database
-decepticon logs sandbox     # Kali Linux sandbox
+decepticon logs openshell-gateway  # OpenShell sandbox gateway
 ```
+
+The gateway creates per-engagement sandboxes outside the Compose service list;
+there is no `sandbox` Compose service to pass to `decepticon logs` in v3.0.0.
 
 Keep service logs and conversation transcripts private. With
 `logs --engagement`, even a one-message excerpt includes the engagement
@@ -377,12 +388,14 @@ remain available through `/blue incidents` and the monitor's APIs.
 | `/plan` | Enter optional Plan mode; send the planning message afterward |
 | `/model [model-id \| clear]` | Search the model catalog and select an override |
 | `/agent` | Inspect or select an orchestrator |
-| `/plugins` | List or toggle agent bundles |
+| `/plugins` | Inspect agent bundles; the v3.0.0 Quantum API does not support live toggling |
+| `/doctor` | Inspect this session's scope, RoE, workflow pins, model and budget |
+| `/scope import <file> --confirm` | Create missing scope from an operator-reviewed file |
 | `/status` | Inspect the session, routing override and connections |
 | `/queue [clear]` | Manage waiting messages; `/queue edit N <message>` edits one |
 | `/alerts [incident-id]` | Inspect retained Blue incidents and full investigation details |
 | `/export [markdown \| json] [path]` | Write the current conversation to a new private file |
-| `/blue up 127.0.0.1:3000` | Connect the local sensor to a running service |
+| `/blue up 127.0.0.1:3000` | Show host setup instructions for the external Blue sensor |
 | `/blue status \| verify \| sources \| events \| incidents \| metrics \| analyze \| stop` | Inspect or manage Blue collection |
 | `/quit`, `/exit` | Exit the chat; services stay running |
 
@@ -408,9 +421,10 @@ still waiting in the local queue are not submitted after exit.
 4. Enter `/new` to start another conversation in the same mode and engagement.
    This does not switch back to Red; use `/mode red` explicitly when appropriate.
 
-These commands describe current `main`, including unreleased changes. Compare
-`/version` with [version history](../CHAGELOG.md); merging source does not update
-an installed launcher or CLI image. See [upgrade behavior](cli-experience.md#upgrade-behavior).
+These commands were checked against the v3.0.0 launcher and TUI command
+registry. Compare `/version` with [version history](../CHAGELOG.md); merging
+source does not update an installed launcher or CLI image. See
+[upgrade behavior](cli-experience.md#upgrade-behavior).
 
 These conveniences follow the official [Claude Code commands](https://code.claude.com/docs/en/commands),
 [Codex CLI commands](https://learn.chatgpt.com/docs/developer-commands?surface=cli)

@@ -143,9 +143,10 @@ is `{"kind": "decepticon.time_window", "phase", "code", "detail", "resume_at"}`.
 authorized window or the end of the current blackout. A tool call that is
 already executing finishes first, and no model call happens while paused.
 
-`decepticon-cli time-window-resume` resumes paused threads once `resume_at` has
-passed (`--watch` keeps it running; `--list` shows paused runs). Compose runs it
-as the `time-window-resumer` service. A resumed run re-enters the same hook: if
+The v3 Compose `time-window-resumer` service resumes paused Quantum threads
+once `resume_at` has passed. The separate Python CLI also has
+`decepticon-cli time-window-resume` (`--watch` keeps it running; `--list` shows
+paused runs). A resumed run re-enters the same hook: if
 the window is open it continues exactly where it stopped, otherwise it pauses
 again. Without a checkpointer, or when no future window exists, the run ends
 instead and its final `AIMessage` carries `decepticon_time_window_stop`. Codes
@@ -157,9 +158,10 @@ be planned and reported outside its testing window.
 
 ## Scheduled engagements
 
-`decepticon-cli schedule` starts engagement runs on the agent server cron.
-Source Compose serves that API from `decepticon-quantum-server`. Published
-`v2.2.2` still uses the Python LangGraph server. Two modes:
+`decepticon-cli schedule` belongs to the separate Python CLI package; it is
+not a command in the installed v3.0.0 Go launcher. The v3 Compose stack runs
+`decepticon-quantum-server` and a `time-window-resumer` worker. The historical
+Python scheduler offered two modes:
 
 - `--mode reassess` (default): each tick starts a fresh thread — periodic
   re-assessment / continuous monitoring. Pair it with a baseline diff

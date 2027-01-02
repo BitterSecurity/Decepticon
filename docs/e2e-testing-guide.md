@@ -1,6 +1,9 @@
 # E2E Testing Guide — LLM Gateway Enhancement
 
 Manual testing procedures for verifying the LLM gateway features.
+These commands exercise a source checkout with `make dev`; they do not verify
+the published v3.0.0 installer or versioned OCI images. Use the
+[getting-started guide](getting-started.md) for an installed OSS stack.
 
 ## Prerequisites
 

@@ -2,8 +2,8 @@
 
 Allows operators to inject guidance, reprioritize objectives, add exclusions,
 or provide hints without killing and restarting the run.  Guidance is written
-to ``workspace/<slug>/guidance/inbox.jsonl`` (by the CLI ``/guide`` command or
-the web dashboard) and drained by this middleware at the start of each agent
+to ``workspace/<slug>/guidance/inbox.jsonl`` by an authorized operator client
+and drained by this middleware at the start of each agent
 turn.
 
 Hook: ``before_model`` — runs every turn so injected guidance lands on the

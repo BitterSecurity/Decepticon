@@ -8,7 +8,7 @@ source tree or a completed runtime cutover. The v3 parity and upgrade gates in
 
 | Path | Current owner |
 | --- | --- |
-| `packages/decepticon` | Published Python LangGraph product, skills and workflow documents, and legacy tool code |
+| `packages/decepticon` | Python framework/library path, skills and workflow documents, and earlier runtime code; not the v3 installed agent server |
 | `packages/decepticon-core`, `packages/decepticon-sdk` | Python contracts and plugin author SDK |
 | `runtime/quantum-agent` | One large Decepticon Rust crate: graphs, Work state, adapters, API handlers and multiple binaries; consumes pinned external QuantumAgent crates |
 | `crates/backup` | Offline workspace and PostgreSQL backup binaries using the root lockfile |
@@ -17,8 +17,8 @@ source tree or a completed runtime cutover. The v3 parity and upgrade gates in
 | `clients/launcher`, `clients/tui` | Go host launcher and TypeScript TUI. The desktop app is maintained privately. |
 | `containers`, `docker-compose*.yml` | Image builds and service topology |
 
-The source Compose already selects the Rust server for its historical
-`langgraph` service. Published v2.2.2 still selects Python LangGraph. Neither
+The published v3.0.0 Compose stack selects the Rust server for its historical
+`langgraph` service. The earlier v2.2.2 release selected Python LangGraph. Neither
 fact turns the Decepticon runtime into a fork of QuantumAgent: its Cargo files
 pin QuantumAgent as an external framework dependency. The remaining structure
 problem is that Decepticon-specific Rust responsibilities share one crate and

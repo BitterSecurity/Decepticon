@@ -14,8 +14,8 @@ Three trust planes:
    keys.
 2. **Management plane.** Everything on `decepticon-net`: the historical
    `langgraph` service, LiteLLM, PostgreSQL, Neo4j. Source Compose runs
-   `decepticon-quantum-server` on that service. Published `v2.2.2` still runs
-   Python LangGraph.
+   `decepticon-quantum-server` on that service in v3.0.0. The earlier v2.2.2
+   release used Python LangGraph.
 3. **Operational plane.** The engagement sandboxes the OpenShell gateway
    creates, the Sliver C2 server on `sandbox-net` (when active), target
    infrastructure.
@@ -108,7 +108,7 @@ Per-asset analysis.
 | **Spoofing** | Plugin entry-point hijack | `DECEPTICON_PLUGINS` env explicit allowlist; signed bundles (planned) | Partial |
 | **Tampering** | Prompt-injection in subagent output reaches orchestrator | Untrusted-output wrapping covers listed attacker-influenceable tools. `task` is a trusted framework tool and is not wrapped. | Done |
 | **Repudiation** | OPPLAN object reordered post-hoc | OPPLAN edits land in `events.jsonl`. The former RoE decision ledger was removed. | Done |
-| **Information disclosure** | OPPLAN dumped to a tool that reads `/workspace` content | Source Quantum `EngagementBackend` scopes paths to the engagement workspace. Published `v2.2.2` uses `EngagementFilesystemBackend`. | Done |
+| **Information disclosure** | OPPLAN dumped to a tool that reads `/workspace` content | v3 Quantum `EngagementBackend` scopes paths to the engagement workspace. | Done |
 | **Denial of service** | Infinite recursion via `task()` -> orchestrator -> `task()` | Per-agent `recursion_limit` defaults (200-1000 depending on role) | Done |
 | **Elevation of privilege** | Compromised orchestrator dispatches arbitrary subagents | Source Quantum registers plugin graphs from `runtime_bundles.rs` when the plugins bundle is selected and OpenShell is admitted. The Python package path uses the `decepticon.subagents` entry-point group. | Partial. Relies on operator trust of installed plugins |
 

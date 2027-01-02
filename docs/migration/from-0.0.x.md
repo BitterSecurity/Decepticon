@@ -1,5 +1,9 @@
 # Migration: `decepticon` 0.0.x → core/framework/sdk split
 
+This is a Python package import migration reference, not an upgrade procedure
+for the published v3.0.0 OSS launcher or its saved conversations. For v2.2.2
+installation data, follow the [v2-to-v3 boundary](v2-to-v3.md).
+
 This guide records the completed split. Current source retains the legacy shims
 and aggregate PluginBundle; earlier removal targets were not executed at 2.0.0.
 Use canonical imports in new integrations and follow [RELEASE.md](../../RELEASE.md)

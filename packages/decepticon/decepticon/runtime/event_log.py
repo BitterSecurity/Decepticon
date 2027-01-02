@@ -252,8 +252,8 @@ class EventLog:
         """Build a log writing directly to ``<workspace_dir>/events.jsonl``.
 
         Unlike :meth:`__init__`, this skips the ``engagements/<id>`` nesting:
-        the engagement workspace root *is* the directory shutdown.py and the
-        web dashboard read from. ``engagement_id`` is retained only to tag
+        the engagement workspace root *is* the directory shutdown.py and host
+        tools read from. ``engagement_id`` is retained only to tag
         emitted events, never to shape the path.
         """
         self = cls.__new__(cls)

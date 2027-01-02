@@ -18,8 +18,8 @@ provider and optional LangSmith tracing have separate settings.
 - **Fresh Desktop bootstrap:** when no installation `.env` exists, Desktop
   writes `DECEPTICON_TELEMETRY=off`. It does not overwrite an existing `.env`.
 - **Turn it off anytime:** set `DECEPTICON_TELEMETRY=off` in
-  `~/.decepticon/.env`, run `decepticon-cli telemetry off`, or set
-  `DO_NOT_TRACK=1`.
+  `~/.decepticon/.env` or set `DO_NOT_TRACK=1`. The separate Python CLI also
+  offers `decepticon-cli telemetry off`.
 - **Basic mode:** set `DECEPTICON_TELEMETRY=basic` to share structural
   stats and identifier-masked reasoning steps, including objectives and messages.
 - **Legacy research values:** `research` resolves to `basic`.
@@ -37,27 +37,29 @@ provider and optional LangSmith tracing have separate settings.
   terminal sets `off` again.
 - **No usage telemetry is sent** without a `DECEPTICON_TELEMETRY_ENDPOINT` (shipped in the launcher's
   `.env` template; backfilled into existing installs on update).
-- **Preview structural events:** `decepticon-cli telemetry preview` shows
+- **Python CLI preview:** `decepticon-cli telemetry preview` shows
   a local sample even when sharing is off. It sends nothing. The sample
   omits the objectives and messages that `basic` can include. Keep the
   output private because it can contain your `install_id`.
 
 ## Version-specific defaults
 
-The defaults above describe the current source. Published releases can differ.
-In [v2.2.2](https://github.com/BitterSecurity/Decepticon/tree/v2.2.2), the
+The defaults above describe the published v3.0.0 launcher. Its fresh CLI
+onboarding preselects `basic`, which includes identifier-masked trajectories;
+choosing **No, keep it off** writes `off`. The launcher treats an existing
+`research` value as an alias for `basic`. For historical comparison, in
+[v2.2.2](https://github.com/BitterSecurity/Decepticon/tree/v2.2.2), the
 interactive CLI onboarding wizard preselected Yes and wrote `research` when
 accepted. Choosing No wrote `off`. Its launcher template also set `research`
 and configured the gateway endpoint. The v2.2.2 telemetry document incorrectly
 described that path as opt-in with No preselected. Fresh Desktop bootstrap
-wrote `off` when no installation `.env` existed. In current source, the CLI
-preselects `basic`, which includes identifier-masked trajectories.
-The current launcher treats `research` as a legacy alias for `basic`.
+wrote `off` when no installation `.env` existed.
 
-If you have the Python CLI installed, run `decepticon-cli telemetry status`
-to check its resolved settings.
-Do not infer its effective setting from the install method alone. For
-sensitive engagements, turn sharing off before starting.
+The installed OSS launcher does not provide `decepticon-cli telemetry status`;
+that command belongs to the separate Python CLI path. Inspect
+`DECEPTICON_TELEMETRY`, `DO_NOT_TRACK`, and the telemetry endpoint in your
+installation `.env` to review the OSS setting. For sensitive engagements,
+turn sharing off before starting.
 
 ## Controls
 
@@ -67,15 +69,16 @@ sensitive engagements, turn sharing off before starting.
 | `DO_NOT_TRACK=1` | standard kill switch — forces `off` |
 | `BENCHMARK_MODE=1` | forces `off` — benchmark prompts are harness-generated, not user activity |
 | `DECEPTICON_TELEMETRY_ENDPOINT=<url>` | gateway URL for usage telemetry. An unset or empty URL stops telemetry delivery. |
-| `decepticon-cli telemetry status` | show the resolved mode and endpoint, plus the installation ID when sharing is active |
-| `decepticon-cli telemetry preview` | show sample structural events without sending them |
-| `decepticon-cli telemetry off` | save an opt-out for this local profile that overrides the environment |
-| `decepticon-cli telemetry on` | clear the opt-out and save a `basic` preference, just like `enable basic` |
+| `decepticon-cli telemetry status` | Python CLI only: show the resolved mode and endpoint, plus the installation ID when sharing is active |
+| `decepticon-cli telemetry preview` | Python CLI only: show sample structural events without sending them |
+| `decepticon-cli telemetry off` | Python CLI only: save an opt-out for this local profile that overrides the environment |
+| `decepticon-cli telemetry on` | Python CLI only: clear the opt-out and save a `basic` preference, just like `enable basic` |
 
 An explicit `DECEPTICON_TELEMETRY` value takes precedence over the saved
 `basic` preference. If the launcher is waiting for your answer after an
-upgrade, `on` does not answer that prompt. Check `decepticon-cli telemetry status`
-locally to see whether sharing is active. Keep the output private.
+upgrade, the Python CLI's `on` does not answer that prompt. Check
+`decepticon-cli telemetry status` on that Python path to see whether sharing
+is active. Keep the output private.
 
 The Python CLI remembers your opt-out when you reuse the same profile.
 A fresh profile does not inherit your opt-out. If you reinstall with a

@@ -65,8 +65,8 @@ def send_operator_guidance(
 ) -> str:
     """Write operator guidance to the inbox for the running engagement.
 
-    WHEN TO USE: Called by the operator (via CLI /guide or web dashboard)
-    to steer the agent mid-run without restarting.
+    WHEN TO USE: An authorized operator client supplies guidance to steer the
+    agent mid-run without restarting.
 
     Args:
         text: The guidance message.

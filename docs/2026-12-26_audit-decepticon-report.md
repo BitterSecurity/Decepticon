@@ -2,6 +2,11 @@
 
 Audit date: 2026-12-26. Source snapshot: `11564c75893f44ca8f9c389036d8c11c1ba55e26`, fetched and confirmed against remote `main`. Branch: `audit/project-20261226`.
 
+This is a dated, pre-v3.0.0 audit. Its "latest release" statements describe
+the audit date, not the current published release. For current installation
+and commands, use the [v3.0.0 release notes](https://github.com/BitterSecurity/Decepticon/releases/tag/v3.0.0)
+and [getting started](getting-started.md).
+
 ## Remediation qualification
 
 The remediation branch `fix/audit-integration-20261227` integrates the audit

@@ -728,7 +728,7 @@ def _method_is_configured(method: AuthMethod) -> bool:
 
     Single source of truth shared by ``_detect_available_methods`` (which
     builds the runtime fallback chain) and ``auth_inventory`` (which reports
-    per-method status to the CLI / SDK / dashboard).
+    per-method status to the Python CLI and SDK).
     """
     if method == AuthMethod.BEDROCK_API:
         return _bedrock_configured()
@@ -861,7 +861,7 @@ def _resolve_credentials() -> Credentials:
     return Credentials(methods=methods)
 
 
-# ── Auth inventory (headless introspection for CLI / SDK / dashboard) ─────
+# ── Auth inventory (headless introspection for Python CLI / SDK) ─────
 
 _SUBSCRIPTION_METHODS: frozenset[AuthMethod] = frozenset(_OAUTH_METHOD_ENV)
 _LOCAL_METHODS: frozenset[AuthMethod] = frozenset(
@@ -1020,7 +1020,7 @@ def auth_inventory() -> AuthInventory:
     """Introspect provider/auth configuration from the environment.
 
     Pure env + credential-file inspection (no network, no model
-    construction), safe to call from the CLI, SDK, web dashboard, or a CI
+    construction), safe to call from a CLI, SDK, host client, or a CI
     preflight. Reuses the same detection rules the runtime factory uses, so
     what this reports is exactly what the agent will route to.
     """

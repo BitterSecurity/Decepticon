@@ -1,11 +1,11 @@
 # LiteLLM runtime identity
 
-The bundled LiteLLM process runs as a non-root UID. On a rebuilt image the
-Prisma CLI and schema engine live under `/opt/decepticon-prisma`, and the
-generated config and home are private to that UID under `/tmp`. The published
-`ghcr.io/bittersecurity/decepticon-litellm:latest` image still keeps Prisma
-under `/root/.cache`. The image and Compose health checks both use
-`/health/readiness`.
+The bundled LiteLLM process runs as a non-root UID. The v3.0.0 release
+Dockerfile moves the Prisma CLI and schema engine to
+`/opt/decepticon-prisma`, and the generated config and home are private to
+that UID under `/tmp`. Verify a pulled image by its versioned digest before
+making a claim about its contents; the mutable `:latest` tag is not that
+evidence. The image and Compose health checks use `/health/readiness`.
 
 Default Compose starts the LiteLLM container as root and runs an inline copy of
 `config/litellm_compose_start.py`, so an install needs no extra file. Compose sets

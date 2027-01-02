@@ -39,7 +39,7 @@ backend, not by shelling into the sandbox. Exact paths avoid ambiguous slugs.
 On the Python package path, [Skillogy](skillogy.md) provides graph-backed
 discovery by default through middleware substitution.
 `DECEPTICON_USE_SKILLOGY=0` retains the in-process skill path unless the legacy
-`skillogy_brain` selector is explicitly set. Source Quantum keeps the in-process
+`skillogy_brain` selector is explicitly set. The v3 Quantum runtime keeps the in-process
 skill path and does not call `maybe_install_skillogy`. A local file edit or
 restart is not proof that a serving graph has updated. Audit the corpus, rebuild
 the graph or catalog, publish through the deployment's synchronization path, and

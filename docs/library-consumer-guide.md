@@ -1,5 +1,10 @@
 # Library Consumer Guide
 
+This guide is for Python package consumers. The published v3.0.0 OSS launcher
+starts the Rust Quantum Agent and OpenShell stack; Python sandbox backend
+examples below do not describe that installed execution path. See
+[getting started](getting-started.md) for OSS operation.
+
 For agents, skills, business workflows and client adapters, start with the
 [current extension contract](design/extension-contract.md).
 

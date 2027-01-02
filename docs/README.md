@@ -1,9 +1,11 @@
 # Documentation index
 
-Start with the maintained guides below. Design notes, proposals, and dated
+Start with the maintained v3.0.0 guides below. Design notes, proposals, and dated
 verification records describe their own revision; they are not installation
 instructions or evidence that a change has shipped. Released behavior is recorded
-in the root [CHAGELOG.md](../CHAGELOG.md).
+in the [v3.0.0 release notes](https://github.com/BitterSecurity/Decepticon/releases/tag/v3.0.0)
+and root [CHAGELOG.md](../CHAGELOG.md). The v3 OSS installer uses Rust Quantum
+Agent and OpenShell; the Python framework documents a separate library path.
 
 ## Use Decepticon
 
@@ -30,7 +32,7 @@ in the root [CHAGELOG.md](../CHAGELOG.md).
 | Author business workflows | [Workflow authoring](design/workflow-authoring.md) |
 | Build plugins | [Plugin author guide](plugin-author-guide.md) |
 | Understand runtime design | [Architecture](architecture.md), [architecture decisions](adr/README.md) |
-| Evaluate a local-first Rust port | [Proposed architecture](design/2026-11-16-local-first-rust.md), [storage/framework research](research/2026-11-16-agent-storage-frameworks.md) |
+| Understand the shipped Rust runtime | [Runtime architecture](architecture.md), [Quantum server source](../runtime/quantum-agent/) |
 | Qualify a release | [Release policy](../RELEASE.md), [release evidence](releases/) |
 
 Runtime knowledge lives under
@@ -66,15 +68,17 @@ retired Electron package and remain supported.
 
 ## Historical and supporting records
 
+- [v3.0.0 public document audit](oss-v3-document-audit.md): full tracked-file
+  inventory, corrections and verification limits.
 - [Archive](archive/README.md): completed migration notes retained for provenance.
-- [Design](design/): contracts and design investigations; the extension contract
+- [Design records](design/README.md): current contracts and dated investigations; the extension contract
   is the current extension entry point.
 - [Proposals](proposals/): proposed approaches, not promises of current behavior.
 - [Research](research/): investigations and observations tied to their dates.
 - [Verification](verification/), [validation](validation/), and [releases](releases/):
   evidence for specific source revisions and environments.
-- [Superpowers](superpowers/): historical planning artifacts, not the current
-  contributor workflow. Follow the extension contract for current development.
+- Historical planning artifacts are not the current contributor workflow.
+  Follow the extension contract for current development.
 
 Retain ADRs and release/security evidence. Move or remove historical material
 only after checking its callers and updating maintained links.

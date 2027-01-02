@@ -1,10 +1,10 @@
-# `/dc/v1` Quantum preview server
+# `/dc/v1` Quantum server design stage
 
-Status: remaining `/dc/v1` operations stage of A2. Grounding revision
+Status: historical `/dc/v1` operations stage of A2. Grounding revision
 `67a4ab3515643b4a8e9988944bf1ba504c98db48`. This document records the
-Quantum preview HTTP surface for the resource contract in
-[dc-v1-contract.md](dc-v1-contract.md). It does not switch the default
-runtime or rewrite clients.
+then-preview Quantum HTTP surface for the resource contract in
+[dc-v1-contract.md](dc-v1-contract.md). The v3.0.0 new-install runtime now
+uses Quantum by default; this stage record does not qualify v2 upgrades.
 
 The first server stage mounted list, attach, and transcript observe.
 This stage adds prepare, start, message, cancel, and the live
@@ -20,9 +20,9 @@ contracts under `packages/decepticon-core` are unchanged.
 ## Mount
 
 `decepticon-quantum-server` merges these routes with the compatible API
-and the existing `/_decepticon` operator routes. Live source Compose
-starts that Quantum server on service `langgraph`. Published `v2.2.2`
-still ships the Python LangGraph image, and that image does not serve
+and the existing `/_decepticon` operator routes. The published v3.0.0 Compose
+stack starts that Quantum server on service `langgraph`. The earlier v2.2.2
+Python LangGraph image did not serve
 `/dc/v1`. `GET /dc/v1` reports `default_path: false`. Source Compose
 starting Quantum is not A5 completion.
 

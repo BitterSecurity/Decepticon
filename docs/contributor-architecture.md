@@ -17,8 +17,9 @@ LangChain/LangGraph/Deep Agents and runtime clients, not to avoid Pydantic.
 
 ## Source layout
 
-Source Compose starts the Quantum server from `runtime/quantum-agent`. The Python
-packages remain for the published path and library use. Those Python packages
+The published v3.0.0 Compose stack starts the Quantum server from
+`runtime/quantum-agent`. The Python packages remain for library use and
+historical v2 compatibility, but are not the installed v3 agent server. Those Python packages
 use direct package directories, not a `src/` layout:
 
 ```text

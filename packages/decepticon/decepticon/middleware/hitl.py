@@ -199,7 +199,7 @@ class FileBackedApprovalTransport:
 
     Writes ``approval_request`` records to ``requests_path`` and polls
     ``decisions_path`` for matching ``approval_decision`` records. Both
-    files are append-only; consumers (operator UI, web dashboard) tail
+    files are append-only; authorized operator clients tail
     ``requests_path`` and append to ``decisions_path``.
 
     Decisions are matched by ``request_id`` so multiple approvals can be

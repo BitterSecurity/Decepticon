@@ -11,8 +11,8 @@ import (
 
 var migrateCmd = &cobra.Command{
 	Use:     "migrate",
-	Short:   "Move an existing Python checkpoint store to the Quantum runtime",
-	Long:    "Review a one-time migration of existing Python LangGraph checkpoints into Quantum Postgres. The original store stays unchanged. Run this before starting an upgraded installation.",
+	Short:   "Review an experimental Python checkpoint migration to Quantum",
+	Long:    "Review an experimental migration of existing Python LangGraph checkpoints into Quantum Postgres. The original store stays unchanged. v3.0.0 qualifies new installations only; this command is not a supported upgrade path for existing v2 conversations. Back up and preserve the v2 home and volumes before any migration attempt.",
 	Example: "  decepticon migrate",
 	Args:    cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {

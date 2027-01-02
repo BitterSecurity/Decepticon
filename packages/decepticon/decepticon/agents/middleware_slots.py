@@ -332,8 +332,8 @@ class _SafeSummarizationProxy(AgentMiddleware):
         Scope resolution mirrors ``EventLogMiddleware._resolve_scope``
         (request.state -> ``DECEPTICON_ENGAGEMENT_ID`` -> default) and the
         log is opened with :meth:`EventLog.for_workspace`, so these events
-        land in the same ``<workspace>/events.jsonl`` the dashboard,
-        shutdown.py and resume read — not an orphaned
+        land in the same ``<workspace>/events.jsonl`` the shutdown and resume
+        readers use — not an orphaned
         ``engagements/<id>/events.jsonl`` no consumer opens.
         """
         from decepticon.middleware.run_controls import emit_custom_event

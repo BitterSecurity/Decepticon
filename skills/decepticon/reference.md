@@ -2,9 +2,9 @@
 
 Exact parameters, defaults, clamps, and return schemas for every `decepticon_*`
 tool. Read this when you need precise field names or edge-case behaviour. All
-tools are async. Engagement tools use LangGraph; Blue observation tools use
-the local receiver and monitor HTTP APIs. Plugin tools use the LangGraph
-server's bundle API.
+tools are async. Engagement tools use the installed Quantum server's
+LangGraph-compatible API; Blue observation tools use the local receiver and
+monitor HTTP APIs. Plugin tools use Quantum's bundle inventory API.
 
 ## Conventions
 
@@ -166,16 +166,15 @@ tool errors, so they must not be interpreted as empty evidence.
 ## Agent plugin bundle tools
 
 - `decepticon_plugin_bundles()` returns the live `{bundles: [{name, enabled,
-  graphs}]}` state from LangGraph.
-- `decepticon_plugin_enable(name)` activates an optional bundle for the running
-  server session and returns `{bundle, enabled, graphs, skipped}`.
-- `decepticon_plugin_disable(name)` deactivates an optional bundle for the
-  running session. The core `standard` bundle cannot be disabled.
+  graphs}]}` state from the installed Quantum server.
+- `decepticon_plugin_enable(name)` and `decepticon_plugin_disable(name)` are
+  listed for protocol compatibility, but v3.0.0 Quantum reports live toggling
+  as unsupported. Do not report either call as a successful bundle change.
 
 Bundle names are restricted to lowercase letters, digits, `_`, and `-`.
-Runtime changes do not persist across server restarts; set
-`DECEPTICON_PLUGINS` to change the startup bundle list. API errors are MCP
-tool errors, not an empty bundle list.
+Set `DECEPTICON_PLUGINS` in the installation environment to change the
+startup bundle list, then restart the service. API errors are MCP tool errors,
+not an empty bundle list.
 
 ---
 

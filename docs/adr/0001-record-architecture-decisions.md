@@ -15,7 +15,8 @@ those pivots lives in PR descriptions, issue threads, and the implicit
 memory of the people who made them.
 
 Several documents under `docs/` already serve a decision-record
-purpose — `docs/security/sandbox-isolation.md`,
+purpose — the former `docs/security/sandbox-isolation.md` (available at the
+[v2.2.2 tag](https://github.com/BitterSecurity/Decepticon/blob/v2.2.2/docs/security/sandbox-isolation.md)),
 `docs/security/neo4j-hardening.md`, `docs/security/prompt-injection-defense.md`,
 `docs/COWORK.md`. They are excellent narrative docs, but they are
 edited in place when the system changes, which makes it hard to

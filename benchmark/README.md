@@ -1,5 +1,12 @@
 # Benchmark Framework
 
+This is a source benchmark harness for the Python framework and the
+LangGraph-compatible agent API. Its historical runs do not measure the
+published v3.0.0 installer or prove Rust Quantum Agent performance. For
+versioned resource measurements, see
+[Python/Quantum resource records](python-quantum-resources.md) and their stated
+source-build limits; published-image comparisons require separate runs.
+
 Modular benchmark framework for the Decepticon main agent.
 Drives the full pipeline (OPPLAN approval → sub-agent delegation → flag
 capture) against CTF-style challenges and produces per-run evidence
@@ -25,7 +32,7 @@ motivation.
 
 - A reachable LangGraph server. Default URL is `http://localhost:2024`
   (`BenchmarkConfig.langgraph_url`).
-- The `langgraph` container must be started in benchmark mode
+- For the Python framework benchmark path, the `langgraph` container must be started in benchmark mode
   (`BENCHMARK_MODE=1` in its env) so `EngagementContextMiddleware`
   injects the per-challenge target / tags / flag-format / mission-brief
   on every model call.

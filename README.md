@@ -122,7 +122,7 @@ pip install decepticon              # core SDK
 pip install "decepticon[neo4j]"     # + the knowledge-graph attack-chain tools
 ```
 
-The `decepticon` **client SDK** requires separate runtime services. See [Using Decepticon as a library](docs/library-usage.md) for the SDK contract. The Compose configuration on `main` no longer includes the legacy sandbox service.
+The `decepticon` **client SDK** requires separate runtime services. See [Using Decepticon as a library](docs/library-usage.md) for the SDK contract. The v3.0.0 Compose stack uses the OpenShell gateway and has no legacy `sandbox` service.
 
 ## Benchmark
 
@@ -200,7 +200,7 @@ Every Red engagement starts with an operator-approved target and RoE. Optional P
 <details>
 <summary><strong>Release and source differences</strong></summary>
 
-**What you can install:** The [latest final OSS release](https://github.com/BitterSecurity/Decepticon/releases/latest) provides the terminal CLI and its Docker Compose stack. Published `v2.2.2` also includes an optional [web dashboard](https://github.com/BitterSecurity/Decepticon/blob/v2.2.2/docs/web-dashboard.md), started with `/web`; current `main` has removed it ([#1172](https://github.com/BitterSecurity/Decepticon/pull/1172)). Published `v2.2.2` Compose uses `decepticon-langgraph` and `langgraph dev`. Live source Compose starts `decepticon-quantum-agent` and execs `decepticon-quantum-server`. The desktop app is not released, and there is no mobile app. Neither is part of the current OSS installer.
+**What you can install:** The [latest final OSS release](https://github.com/BitterSecurity/Decepticon/releases/tag/v3.0.0) is v3.0.0. Its terminal CLI starts the Rust Quantum Agent (`decepticon-quantum-agent` / `decepticon-quantum-server`) through Docker Compose. The earlier v2.2.2 [web dashboard](https://github.com/BitterSecurity/Decepticon/blob/v2.2.2/docs/web-dashboard.md) and `/web` command are absent in v3.0.0. The desktop app is not released, and there is no mobile app. Neither is part of the OSS installer.
 
 </details>
 
@@ -304,17 +304,17 @@ Workspace preview · [Watch the walkthrough](https://github.com/user-attachments
 
 In priority order, with progress tracked in the [public scoreboard](docs/v3-parity.md).
 
-- [ ] Port Decepticon to Rust
-- [ ] Migrate the runtime to Quantum Agent
+- [x] Ship the Rust Quantum Agent runtime for new OSS installations (v3.0.0)
+- [ ] Qualify full v2 feature parity and existing-data migration
 - [ ] Release the desktop app
 - [ ] Release the mobile app
 - [ ] Integrate [AutoBot](https://github.com/BitterSecurity/AutoBot) for the [Offensive Vaccine](docs/offensive-vaccine.md) workflow
 
-1. **Port Decepticon to Rust.** In progress. The installable release is still the Python CLI and Compose stack. Live source Compose starts the Quantum image.
-2. **Migrate the agent runtime to Quantum Agent.** The same cutover as the Rust port, not a second rewrite. Live source Compose starts `decepticon-quantum-agent` and execs `decepticon-quantum-server`. Published `v2.2.2` still uses `decepticon-langgraph` and `langgraph dev`. The [public parity scoreboard](docs/v3-parity.md) tracks remaining v2 behavior and data migration separately from a new-install v3.0.0 release. Existing v2 data is not yet a supported v3 upgrade; see the [installation boundary](docs/migration/v2-to-v3.md).
+1. **Rust Quantum Agent runtime.** Shipped for new OSS installations in v3.0.0. The installed launcher starts the Quantum image, while the Compose service retains the `langgraph` name for client compatibility.
+2. **Full parity and existing-data migration.** Still under qualification. The [public parity scoreboard](docs/v3-parity.md) tracks remaining v2 behavior and migration separately from the new-install release. Existing v2 data is not yet a supported v3 upgrade; see the [installation boundary](docs/migration/v2-to-v3.md).
 3. **Release the desktop app.** Desktop development is private. Only packaged installers are intended for public distribution. The Rust work service remains open source.
 4. **Release the mobile app.** Not started in the public tree. There is no `clients/mobile` directory and no mobile repository.
-5. **Integrate Decepticon and AutoBot.** A non-human, AI-native security system. The mechanism is continuous offensive and defensive interaction, not a one-shot report. [AutoBot](https://github.com/BitterSecurity/AutoBot) is a separate pre-release project. The Quantum image registers graph `autobot` only when `DECEPTICON_ENABLE_BLUE=1` and a Blue model name is set. Live source Compose starts that Quantum image and does not install `bs-autobot`. Published `v2.2.2` still installs `bs-autobot` on the Python path when Blue is enabled. A measured Blue model turn remains open ([#1301](https://github.com/BitterSecurity/Decepticon/issues/1301)).
+5. **Integrate Decepticon and AutoBot.** A non-human, AI-native security system. The mechanism is continuous offensive and defensive interaction, not a one-shot report. [AutoBot](https://github.com/BitterSecurity/AutoBot) is a separate pre-release project. The v3 Quantum image registers graph `autobot` only when `DECEPTICON_ENABLE_BLUE=1` and a Blue model name is set; its local sensor is external. A measured Blue model turn remains open ([#1301](https://github.com/BitterSecurity/Decepticon/issues/1301)).
 
 </details>
 
@@ -347,7 +347,8 @@ integrates, and learns from.
 | Project | Role in Decepticon |
 |---------|--------------------|
 | [REA](https://github.com/morluto/rea) and [Ghidra](https://github.com/NationalSecurityAgency/ghidra) | Optional reverse engineering workload and evidence-backed binary analysis. [Integration details](docs/features/rea-reversing.md). |
-| [Deep Agents](https://github.com/langchain-ai/deepagents) and [LangGraph](https://github.com/langchain-ai/langgraph) | Agent harness, orchestration, streaming and persistent execution state. |
+| [Quantum Agent](runtime/quantum-agent/) | Shipped v3 OSS agent runtime, orchestration and persistent execution state. |
+| [Deep Agents](https://github.com/langchain-ai/deepagents) and [LangGraph](https://github.com/langchain-ai/langgraph) | Earlier Python runtime and separate framework/library integrations. |
 | [LiteLLM](https://github.com/BerriAI/litellm) | Model gateway and provider routing. |
 | [insane-search](https://github.com/fivetaku/insane-search) | Upstream engine adapted for sandbox web access. [Adaptation notice](packages/decepticon/decepticon_sandbox/web/NOTICE.md). |
 | [Playwright](https://github.com/microsoft/playwright) | Browser automation for web investigation. |

@@ -3,7 +3,7 @@
 Serves engagement data (findings, coverage, agent graph, notes) as a JSON
 API. Designed to be consumed by a future SPA dashboard or by curl/browser.
 
-Usage: from the CLI, `decepticon view [run-name]` starts the server.
+Usage: the separate Python CLI's `decepticon view [run-name]` starts the server.
 No external dependencies beyond stdlib.
 """
 

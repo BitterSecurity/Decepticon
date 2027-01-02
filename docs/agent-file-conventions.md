@@ -34,20 +34,18 @@ This document covers:
 
 ## 1. Where files physically live
 
-Agents see a single virtual root: **`/workspace`**. Three layers sit
-between that virtual path and the host disk:
+In the v3.0.0 Quantum runtime, agents see a single virtual root:
+**`/workspace`**. Three layers sit between that path and the host disk:
 
 | Layer | Component | Responsibility |
 |-------|-----------|----------------|
-| Agent-facing | Source Quantum mounts `DecepticonFilesystemMiddleware`. Published `v2.2.2` uses `FilesystemMiddleware` (`middleware/filesystem.py`). Both expose file tools and no `execute` tool. Shell goes through the bash tool. |
-| Engagement scoping | Source Quantum uses `EngagementBackend` and `WorkspaceScope`. Published `v2.2.2` uses `EngagementFilesystemBackend`. Both map virtual `/workspace` onto the run workspace and reject path traversal such as `/workspace/../etc`. Both write a `.engagement` marker at the root on first use. |
-| Transport | Source Quantum uses the admitted OpenShell backend when `DECEPTICON_OPENSHELL_ENDPOINT` is set. Published `v2.2.2` uses `HTTPSandbox` (`backends/http_sandbox.py`) over HTTP to the sandbox daemon. |
+| Agent-facing | Quantum mounts `DecepticonFilesystemMiddleware`. It exposes file tools but no `execute` tool; shell commands use the separate bash tool. |
+| Engagement scoping | `EngagementBackend` and `WorkspaceScope` bind virtual `/workspace` to the selected engagement and reject traversal such as `/workspace/../etc`. |
+| Transport | The installed stack uses admitted OpenShell sandboxes through `DECEPTICON_OPENSHELL_ENDPOINT`. An empty endpoint selects a development state backend without bash tools. |
 
-The Kali sandbox image runs `decepticon_sandbox.server` over
-`decepticon_sandbox.kernel`. Source Quantum file tools reach an admitted
-OpenShell sandbox when the endpoint is set. When the endpoint is empty, Quantum
-uses a development state backend. Published `v2.2.2` uses the HTTP sandbox
-daemon. The container `/workspace` is **bind-mounted** from the host:
+The installed Quantum service's `/workspace` is **bind-mounted** from the
+selected host engagement directory. OpenShell creates a separate sandbox for
+the engagement; that sandbox does not mount the host workspace directly:
 
 ```
 ~/.decepticon/workspace/<engagement-slug>/   (host)
@@ -59,11 +57,10 @@ So a write to `/workspace/findings/FIND-001.md` lands at
 `~/.decepticon/workspace/<slug>/findings/FIND-001.md` on the host, where
 operators and host tools can read it directly.
 
-**Engagement isolation is physical, not state-level.** Each engagement is
-its own subdirectory; the scoping backend prevents any agent from reaching
-another engagement's tree. This is why state-merge reducers between agents
-are minimal — agents don't pass files through LangGraph state, they share a
-bound directory.
+**Engagement isolation uses both a selected host directory and runtime
+scoping.** The launcher binds one engagement to the Quantum service and
+`WorkspaceScope` rejects access outside it. Agents share the bound directory
+rather than passing files through graph state.
 
 Two side-channel logs live alongside the workspace and are written by
 middleware, not agents:
@@ -156,9 +153,8 @@ The filesystem middleware exposes these tools to every agent that mounts it:
 | `download_files(...)` | Pull files out of the sandbox |
 
 There is no `execute`/shell tool in the filesystem middleware. Command
-execution flows through the bash tools. Source Quantum attaches those tools
-after OpenShell admission. Published `v2.2.2` uses `HTTPSandbox` and the
-sandbox kernel, which runs in persistent tmux sessions and logs to
+execution flows through the bash tools. Quantum attaches those tools
+after OpenShell admission. Persistent terminal sessions record logs under
 `.sessions/<name>.log`.
 
 **The `${WORKSPACE}` anchor (hard rule).** Operational agents'
@@ -376,8 +372,8 @@ entry-point group and declares `parent_agents=("decepticon",)`. That agent
 inherits the file contract for free if it:
 
 1. **Mounts the filesystem slot** so it gets the scoped `/workspace`
-   tools — never write outside `/workspace`. Source Quantum mounts
-   `DecepticonFilesystemMiddleware`. Published `v2.2.2` mounts
+   tools — never write outside `/workspace`. Quantum mounts
+   `DecepticonFilesystemMiddleware`; the separate Python package path mounts
    `FilesystemMiddleware`.
 2. **Anchors `${WORKSPACE}`** in its first bash call and uses absolute
    workspace paths for every artifact.

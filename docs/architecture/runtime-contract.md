@@ -2,8 +2,9 @@
 
 Status: first A2 unit. Grounding revision
 `141315b8ebf6723ca9b10aab1224d9182064b785`. This document records the
-LangGraph-compatible API that clients keep on port 2024. Live source Compose
-already starts Quantum on that port. This record does not rewrite clients.
+LangGraph-compatible API that clients keep on port 2024. It is a design-stage
+record, not an installation guide. The published v3.0.0 Compose stack now
+starts Quantum on that port; see [runtime architecture](../architecture.md).
 
 The migration design names this stage
 [A2 Runtime contract](rust-quantum-migration-design.md): first close the
@@ -21,10 +22,10 @@ every listed Quantum gap is closed.
 
 ## Switch rule
 
-Live source Compose starts `ghcr.io/bittersecurity/decepticon-quantum-agent`
-and runs `decepticon-quantum-server` on port 2024. Published `v2.2.2`
-still ships the Python LangGraph image and runs `langgraph dev`. Source
-Compose starting Quantum is not A5 completion.
+The published v3.0.0 Compose stack uses
+`ghcr.io/bittersecurity/decepticon-quantum-agent:3.0.0` and runs
+`decepticon-quantum-server` on port 2024. This new-install cutover does not
+qualify existing v2 checkpoint migration or full feature parity.
 
 Source Compose already starts `decepticon-quantum-server` on that client
 port. Clients keep this same LangGraph-compatible API. Client rewrites wait
@@ -67,8 +68,8 @@ state, workspace files, credentials, or volumes.
 
 ## LangGraph-compatible HTTP surface
 
-Source Compose Quantum and published Python LangGraph both listen on
-port 2024. Callers below are the current product sources, not a
+Published v3 Quantum and the earlier v2.2.2 Python LangGraph server both
+listen on port 2024. Callers below are the current product sources, not a
 generated OpenAPI dump.
 
 ### Health and catalog
@@ -151,8 +152,8 @@ toggle is part of the default contract.
 
 ### Quantum path
 
-Live source Compose starts this Quantum server. Published `v2.2.2`
-still uses the Python path above.
+The published v3.0.0 Compose stack starts this Quantum server. The earlier
+v2.2.2 release used the Python path above.
 
 | Method and path | Quantum state |
 |---|---|
@@ -195,7 +196,8 @@ IDs to thread IDs and does not add `/dc/v1`.
 
 ## Known compatibility gaps
 
-These gaps block treating source Compose Quantum as A5 complete. They
+These gaps were recorded at this A2 grounding revision and require fresh
+qualification before claiming full v2 parity. They
 stay on the obligation list until a merged PR verifies the remaining
 Rust path.
 
@@ -203,7 +205,7 @@ Rust path.
   Open PR 1836 claims that field set; this contract does not close it.
 - Quantum bundle toggle is unsupported. Source Compose TUI and MCP
   enable and disable fail closed while `toggle_supported` is false.
-  Published `v2.2.2` still uses the Python toggle path.
+  The earlier v2.2.2 release used the Python toggle path.
 - Plugin graphs remain incomplete on the Quantum server relative to
   the Python catalog. Quantum registers AutoBot graph
   `autobot` only when `DECEPTICON_ENABLE_BLUE=1` and
@@ -213,7 +215,7 @@ Rust path.
 - Source Compose Quantum serves `/dc/v1` beside the compatible API.
   `GET /dc/v1` still reports `default_path: false`. The Quantum
   `/dc/v1` server stages are [dc-v1-server.md](dc-v1-server.md).
-  Published `v2.2.2` Python LangGraph does not serve `/dc/v1`.
+  The earlier v2.2.2 Python LangGraph server did not serve `/dc/v1`.
 
 Open behavior obligations remain in
 [rust-port-obligations.md](../design/rust-port-obligations.md). This

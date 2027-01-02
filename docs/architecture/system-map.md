@@ -9,7 +9,8 @@ This is a historical inventory at the grounding revision, not a live topology
 report. In source `main` on 2026-12-30, the default Compose service named
 `langgraph` starts `decepticon-quantum-server` from the Quantum image, the
 interactive client lives under `clients/tui`, and the separate public-web
-image check has been removed. Published v2.2.2 still uses Python LangGraph.
+image check has been removed. The later published v3.0.0 release now uses
+Quantum Agent for new installations.
 Use [the distribution contract](oss-distribution-contract.md) for the target
 install and client boundary, and [the release gate](GOAL.md) for what
 remains unverified.
@@ -33,7 +34,6 @@ default-path evidence remains the Stage 0 and A0 measurement records.
 | Existing map | What it already records | How this document uses it |
 |---|---|---|
 | [rust-quantum-migration-design.md](rust-quantum-migration-design.md) | Target architecture and A0–A6 stages | Target owners follow this design. |
-| [rust-migration-roadmap.md](rust-migration-roadmap.md) | Snapshot of already-ported Rust crates | Current Rust surface is updated against that snapshot. |
 | [rust-port-obligations.md](../design/rust-port-obligations.md) | Open Rust behavior obligations | Obligations stay listed there; this map does not close them. |
 | [python-langgraph.v1.json](../../benchmark/product_runtime/implementations/python-langgraph.v1.json) | Stage 0 measured paths, 11 required services, source anchors | Default measured boundary is that implementation file. |
 | [product-runtime-baseline.md](../verification/product-runtime-baseline.md) | Stage 0 whole-product outer-cgroup baseline | Measurement boundary is unchanged. |

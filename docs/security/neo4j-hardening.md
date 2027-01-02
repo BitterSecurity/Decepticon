@@ -171,8 +171,9 @@ $engagement`. The `kg_add_node` and `kg_add_edge` paths in
 `tools/research/tools.py` should auto-inject this property from the
 agent state's `engagement_name`.
 
-This is the work tracked in the same change-set as the per-engagement
-sandbox lifecycle (`docs/security/sandbox-isolation.md`).
+This was originally tracked alongside the old shared-sandbox replacement.
+The v3 engagement sandbox boundary is described in the
+[OpenShell gateway guide](../deploy/openshell-gateway.md).
 
 ## Verifying the hardening
 
