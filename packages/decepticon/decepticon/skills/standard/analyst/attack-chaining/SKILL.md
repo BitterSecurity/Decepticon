@@ -1,13 +1,13 @@
 ---
-name: attack_chaining
-description: Methodology for combining lower-severity findings into higher-impact attack chains
-techniques:
-  - finding-composition
-  - impact-escalation
-  - attack-path-modeling
+name: attack-chaining
+description: Combine lower-severity findings into a demonstrated attack chain and score it. Load when several findings may connect.
+metadata:
+  subdomain: analyst
+  when_to_use: "attack chain, combine findings, chain severity, multi-step, escalate impact, link findings"
+  upstream_ref: "Decepticon analyst lane: finding-chain methodology"
 ---
 
-# Attack Chaining Methodology
+# Attack Chaining
 
 ## Purpose
 

@@ -104,7 +104,8 @@ blockers. It does not authorize additional work.
 - **LOW**: Hardening recommendation, informational
 - **INFORMATIONAL**: Observation, no direct security impact
 
-When a CVSS score is recorded, always store its vector and version alongside
+Load `/skills/shared/severity-calibration/SKILL.md` before rating a finding high
+or critical. When a CVSS score is recorded, always store its vector and version alongside
 the numeric score. Use the deterministic `cvss_score` tool for CVSS 3.1;
 never infer a numeric score from a severity label.
 
@@ -164,6 +165,8 @@ finding and actual objective ID:
 - `verification_status: unverified` means evidence is insufficient or blocked.
 - `verification_rationale` explains the verdict with positive and equivalent
   negative-control evidence. The proof producer cannot self-approve.
+- Load `/skills/shared/counterevidence/SKILL.md` before closing a candidate as
+  refuted or recording a finding.
 - `report_status: draft | complete` describes documentation quality separately
   from technical verification. Complete detail is supported by the saved finding
   and referenced evidence, including justified versioned CVSS metrics where applicable.
