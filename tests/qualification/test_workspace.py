@@ -178,7 +178,15 @@ class WorkspaceLayout(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         metadata = json.loads(
             subprocess.check_output(
-                ["cargo", "metadata", "--offline", "--locked", "--no-deps", "--format-version", "1"],
+                [
+                    "cargo",
+                    "metadata",
+                    "--offline",
+                    "--locked",
+                    "--no-deps",
+                    "--format-version",
+                    "1",
+                ],
                 cwd=root,
             )
         )
@@ -189,7 +197,7 @@ class WorkspaceLayout(unittest.TestCase):
             for target in package["targets"]
             if "bin" in target["kind"]
         }
-        self.assertTrue({"workspace_backup", "quantum_checkpoint_backup"} <= binaries)
+        self.assertLessEqual({"workspace_backup", "quantum_checkpoint_backup"}, binaries)
 
     def test_repository(self):
         root = Path(__file__).resolve().parents[2]
