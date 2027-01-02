@@ -1,7 +1,7 @@
 # Repository layout and compatibility
 
-**Status** — proposal based on [810b8047](https://github.com/BitterSecurity/Decepticon/tree/810b8047540cc206cfd181c8786605211a9fd337).
-Only the behavior covered by the referenced code and tests is current. The target map marks proposed paths explicitly. Other entries describe the source tree at this revision.
+**Status** — proposal first drafted against [810b8047](https://github.com/BitterSecurity/Decepticon/tree/810b8047540cc206cfd181c8786605211a9fd337).
+Only the behavior covered by code and tests is current. The [target map](roadmap.md#target-map) marks proposed paths explicitly. Its other entries are checked against the tree containing this document. The historical drafting revision is not the current implementation revision.
 
 ## Start here
 
