@@ -1,5 +1,5 @@
 //! V1 manifest encoding. Preserve key order, byte escapes, whitespace and final newline.
-use super::mode;
+use super::filesystem::mode;
 use rustix::fs::Stat;
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
