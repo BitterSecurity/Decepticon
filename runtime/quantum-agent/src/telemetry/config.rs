@@ -1,3 +1,5 @@
+mod identity;
+
 use std::collections::HashMap;
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
@@ -182,24 +184,6 @@ pub fn resolve_mode(env: &HashMap<String, String>) -> TelemetryMode {
     TelemetryMode::parse(raw).unwrap_or(TelemetryMode::Off)
 }
 
-pub fn install_id(env: &HashMap<String, String>) -> String {
-    let path = home(env).join("telemetry").join("install_id");
-    if let Ok(existing) = fs::read_to_string(&path) {
-        let trimmed = existing.trim();
-        if !trimmed.is_empty() {
-            return trimmed.to_owned();
-        }
-    }
-    let new_id = Uuid::new_v4().to_string();
-    if let Some(parent) = path.parent() {
-        let _ = fs::create_dir_all(parent);
-    }
-    if fs::write(&path, &new_id).is_err() {
-        return Uuid::new_v4().to_string();
-    }
-    new_id
-}
-
 pub fn process_env() -> HashMap<String, String> {
     std::env::vars().collect()
 }
@@ -223,7 +207,7 @@ pub fn resolve_config(env: &HashMap<String, String>) -> TelemetryConfig {
         .map(|value| value.trim().to_owned())
         .filter(|value| !value.is_empty());
     let install_id = if mode != TelemetryMode::Off && endpoint.is_some() {
-        install_id(env)
+        identity::load(&home(env).join("telemetry"))
     } else {
         NIL_INSTALL_ID.to_owned()
     };

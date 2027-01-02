@@ -1,4 +1,5 @@
 //! Read committed source objects without replacement or lazy network fetches.
+use crate::object_id;
 use std::{
     io::{self, Write},
     process::{Command, Stdio},
@@ -20,22 +21,20 @@ fn git(args: &[&str]) -> io::Result<Vec<u8>> {
     Ok(output.stdout)
 }
 
-fn object_id(args: &[&str]) -> io::Result<String> {
-    let head = String::from_utf8(git(args)?).map_err(io::Error::other)?;
-    let revision = head.trim();
-    if !matches!(revision.len(), 40 | 64) || !revision.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err(io::Error::other("invalid object id"));
-    }
-    Ok(revision.to_owned())
-}
-
 pub(super) fn revision() -> io::Result<String> {
-    object_id(&["rev-parse", "--verify", "HEAD^{commit}"])
+    let response = git(&[
+        "rev-parse",
+        "--show-object-format=output",
+        "--verify",
+        "HEAD^{commit}",
+    ])?;
+    object_id::revision(&response).map(str::to_owned)
 }
 
 pub(super) fn inventory(revision: &str) -> io::Result<Vec<u8>> {
     // Command::output supplies EOF on stdin. No -w: do not write a Git object.
-    let empty = object_id(&["hash-object", "-t", "tree", "--stdin"])?;
+    let response = git(&["hash-object", "-t", "tree", "--stdin"])?;
+    let empty = object_id::parse(&response, revision.len())?;
     git(&[
         "diff-tree",
         "-r",
@@ -46,7 +45,7 @@ pub(super) fn inventory(revision: &str) -> io::Result<Vec<u8>> {
         "--no-abbrev",
         "--no-renames",
         "--ignore-submodules=none",
-        &empty,
+        empty,
         revision,
         "--",
     ])

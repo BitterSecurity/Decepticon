@@ -1,6 +1,9 @@
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { expect, it, vi } from "vitest";
+// Load the SDK before starting the first timed fixture. A late import can
+// otherwise outlive the test and send its request to the next fixture.
+import { listThreads } from "./threadStore.js";
 
 it("reports session-list authentication failure instead of an empty history", async () => {
   const server = createServer((_request, response) => {
@@ -13,12 +16,9 @@ it("reports session-list authentication failure instead of an empty history", as
   if (!address || typeof address === "string") {
     throw new TypeError("Expected the fixture to listen on a TCP port");
   }
-  vi.resetModules();
   vi.stubEnv("DECEPTICON_API_URL", `http://127.0.0.1:${address.port}`);
 
   try {
-    const { listThreads } = await import("./threadStore.js");
-
     await expect(listThreads()).rejects.toThrow("Session access denied");
   } finally {
     vi.unstubAllEnvs();
@@ -38,12 +38,13 @@ it("retrieves scoped history beyond twenty and refuses foreign or legacy resumes
     if (request.url === "/threads/search") {
       const query = JSON.parse(body);
       requests.push(query);
-      if (extra && query.offset === 100) {
-        response.end(JSON.stringify(extra));
-        return;
-      }
-      const count = query.offset === 0 ? 100 : 5;
-      response.end(JSON.stringify(Array.from({ length: count }, (_, i) => ({ thread_id: `t-${query.offset + i}`, updated_at: "2026-10-17", metadata: { engagement_name: "A", assistantId: "soundwave" } }))));
+      const row = (i: number) => ({
+        thread_id: `t-${i}`, updated_at: "2026-10-17",
+        metadata: { engagement_name: "A", assistantId: "soundwave" },
+      });
+      const rows = Array.from({ length: 100 }, (_, i) => row(i));
+      const tail = extra ?? Array.from({ length: 5 }, (_, i) => row(i + 100));
+      response.end(JSON.stringify([...rows, ...tail].slice(query.offset, query.offset + query.limit)));
     } else response.end(JSON.stringify({ thread_id: request.url?.split("/").pop(), updated_at: "2026-10-17", metadata: request.url === "/threads/legacy" ? {} : { engagement_name: "B", assistantId: "soundwave" } }));
   });
   server.listen(0, "127.0.0.1");
@@ -59,7 +60,7 @@ it("retrieves scoped history beyond twenty and refuses foreign or legacy resumes
     const entries = await listThreads();
     // Then older entries remain accessible and scope is supplied on each request.
     expect(entries).toHaveLength(105);
-    expect(requests.map(request => request.offset)).toEqual([0, 100]);
+    expect(requests.map(request => request.offset)).toEqual([0, 99]);
     expect(requests.every(request => JSON.stringify(request.metadata) === JSON.stringify({ engagement_name: "A" }))).toBe(true);
     await expect(listThreads({ assistantId: "decepticon" })).rejects.toThrow("Session list scope mismatch");
     expect(await listThreads({ assistantId: "soundwave" })).toHaveLength(105);
@@ -210,6 +211,7 @@ it("rejects a different session before returning data or updating legacy metadat
   let legacy = false;
   let checkpoint: unknown = null;
   let parent: unknown = null;
+  let revisions: Record<string, unknown> = {};
   let values: unknown = { title: "비공개 🔒" };
   let writes = 0;
   let reads = 0;
@@ -218,7 +220,7 @@ it("rejects a different session before returning data or updating legacy metadat
     if (request.method === "PATCH") writes++;
     if (request.url?.endsWith("/state")) {
       reads++;
-      response.end(JSON.stringify({ checkpoint, parent_checkpoint: parent, values }));
+      response.end(JSON.stringify({ ...revisions, checkpoint, parent_checkpoint: parent, values }));
       return;
     }
     response.end(JSON.stringify({
@@ -254,6 +256,31 @@ it("rejects a different session before returning data or updating legacy metadat
     await expect(readThreadSnapshot("saved")).resolves.toMatchObject({ values: { title: "비공개 🔒" } });
     checkpoint = null;
     await expect(readThreadSnapshot("saved")).resolves.toBeTruthy();
+    revisions = { checkpoint_id: null, parent_checkpoint_id: null };
+    await expect(readThreadSnapshot("saved")).resolves.toBeTruthy();
+    revisions = { checkpoint_id: "c" };
+    await expect(readThreadSnapshot("saved")).resolves.toBeTruthy();
+    checkpoint = { thread_id: "saved", checkpoint_id: "c" };
+    parent = { thread_id: "saved", checkpoint_id: "p" };
+    revisions = {};
+    await expect(readThreadSnapshot("saved")).resolves.toBeTruthy();
+    revisions = { checkpoint_id: "c", parent_checkpoint_id: "p" };
+    await expect(readThreadSnapshot("saved")).resolves.toBeTruthy();
+    for (revisions of [
+      { checkpoint_id: "other" }, { parent_checkpoint_id: "other" },
+      { checkpoint_id: " " }, { parent_checkpoint_id: 42 },
+    ]) {
+      await expect(readThreadSnapshot("saved")).rejects.toThrow("Session identity mismatch");
+      legacy = true;
+      await expect(claimLegacyThread("saved")).rejects.toThrow("Session identity mismatch");
+      legacy = false;
+    }
+    expect(writes).toBe(0);
+    revisions = {};
+    checkpoint = { thread_id: "saved", checkpoint_id: "" };
+    await expect(readThreadSnapshot("saved")).rejects.toThrow("Session identity mismatch");
+    checkpoint = null;
+    parent = null;
     values = {};
     await expect(readThreadSnapshot("saved")).resolves.toMatchObject({ values: {} });
     for (values of [undefined, null, [], { messages: [null] }]) {
@@ -345,9 +372,9 @@ it("checks session page boundaries against the HTTP response before returning an
       return;
     }
     response.setHeader("Content-Type", "application/json");
-    response.setHeader("X-Pagination-Total", offset ? String(offset + tail) : total);
+    response.setHeader("X-Pagination-Total", offset ? String(100 + tail) : total);
     if (!offset && next !== undefined) response.setHeader("X-Pagination-Next", next);
-    response.end(JSON.stringify(Array.from({ length: offset ? tail : firstSize }, (_, i) => ({
+    response.end(JSON.stringify(Array.from({ length: offset ? tail + 1 : firstSize }, (_, i) => ({
       thread_id: String(offset + i), metadata: { engagement_name: "A", title: "기록 🔒" },
     }))));
   });
@@ -362,7 +389,7 @@ it("checks session page boundaries against the HTTP response before returning an
     const { listThreads } = await import("./threadStore.js");
     // The first total is a lower bound, not the final count.
     expect(await listThreads()).toHaveLength(102);
-    expect(offsets.splice(0)).toEqual([0, 100]);
+    expect(offsets.splice(0)).toEqual([0, 99]);
     denyTail = true;
     await expect(listThreads()).rejects.toThrow("History access revoked");
     denyTail = false;
@@ -386,6 +413,166 @@ it("checks session page boundaries against the HTTP response before returning an
     expect(await listThreads()).toHaveLength(100);
     expect(offsets).toEqual([0]);
     await expect(listThreads({ limit: 1 })).rejects.toThrow("Invalid session page");
+  } finally {
+    vi.unstubAllEnvs();
+    server.closeAllConnections();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+});
+
+it.each([
+  ["title before confirmation", { title: "다른 대화" }, true],
+  ["assistant before confirmation", { assistantId: "autobot" }, true],
+  ["revision before confirmation", { updated_at: "2027-01-02" }, true],
+  ["workspace during state read", { workspace_path: "/other" }, false],
+  ["engagement during state read", { engagement_name: "B" }, false],
+  ["assistant during state read", { assistantId: "autobot" }, false],
+  ["revision during state read", { updated_at: "2027-01-02" }, false],
+] as const)("does not write after a legacy conversation changes: %s", async (_, change, before) => {
+  let reads = 0;
+  let writes = 0;
+  let changed = false;
+  const server = createServer((request, response) => {
+    response.setHeader("Content-Type", "application/json");
+    if (request.method === "PATCH") writes++;
+    if (request.url?.endsWith("/state")) {
+      reads++;
+      changed = true;
+      response.end(JSON.stringify({ values: {} }));
+      return;
+    }
+    const { updated_at, ...metadata } = {
+      title: "대화 📚", assistantId: "soundwave", updated_at: "2027-01-01",
+      ...(changed ? change : {}),
+    };
+    const thread = { thread_id: "legacy", updated_at, metadata };
+    response.end(JSON.stringify(request.url?.endsWith("/search") ? [thread] : thread));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new TypeError("Expected TCP port");
+  vi.resetModules();
+  vi.stubEnv("DECEPTICON_API_URL", `http://127.0.0.1:${address.port}`);
+  vi.stubEnv("DECEPTICON_ENGAGEMENT", "A");
+  try {
+    const { listThreads, claimLegacyThread } = await import("./threadStore.js");
+    const [selected] = await listThreads({ scope: "legacy" });
+    expect(selected?.title).toBe("대화 📚");
+    changed = before;
+    await expect(claimLegacyThread("legacy", selected)).rejects.toThrow("Session changed");
+    expect(reads).toBe(before ? 0 : 1);
+    expect(writes).toBe(0);
+  } finally {
+    vi.unstubAllEnvs();
+    server.closeAllConnections();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+});
+
+it.each([
+  ["matching", '"v1"', '"v1"', 200],
+  ["conflict", '"v1"', '"v1"', 412],
+  ["different", '"v1"', '"v2"', 200],
+  ["lost", '"v1"', undefined, 200],
+  ["appeared", undefined, '"v1"', 200],
+  ["weak", 'W/"v1"', 'W/"v1"', 200],
+  ["wildcard", "*", "*", 200],
+  ["multiple", '"v1", "v2"', '"v1", "v2"', 200],
+] as const)("binds a legacy link to its reviewed version: %s", async (name, first, second, status) => {
+  const conditions: (string | undefined)[] = [];
+  let reads = 0;
+  let linked = false;
+  const server = createServer((request, response) => {
+    response.setHeader("Content-Type", "application/json");
+    if (request.method === "PATCH") {
+      conditions.push(request.headers["if-match"]);
+      if (status === 412) {
+        response.writeHead(412).end(JSON.stringify({ detail: "private title" }));
+        return;
+      }
+      linked = true;
+    } else if (request.url?.endsWith("/state")) {
+      response.setHeader("ETag", '"checkpoint"');
+      response.end(JSON.stringify({ values: {} }));
+      return;
+    } else {
+      const tag = reads++ === 0 ? first : second;
+      if (tag) response.setHeader("ETag", tag);
+    }
+    response.end(JSON.stringify({
+      thread_id: "legacy", updated_at: "2027-01-01",
+      metadata: { assistantId: "soundwave", engagement_name: linked ? "A" : undefined },
+    }));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new TypeError("Expected TCP port");
+  vi.resetModules();
+  vi.stubEnv("DECEPTICON_API_URL", `http://127.0.0.1:${address.port}`);
+  vi.stubEnv("DECEPTICON_ENGAGEMENT", "A");
+  try {
+    const { claimLegacyThread } = await import("./threadStore.js");
+    if (name === "matching") {
+      await expect(claimLegacyThread("legacy")).resolves.toMatchObject({ engagementName: "A" });
+    } else {
+      await expect(claimLegacyThread("legacy")).rejects.toThrow(/^Session changed\. Refresh the list and review it again\.$/);
+      expect(linked).toBe(false);
+    }
+    expect(conditions).toEqual(name === "matching" || name === "conflict" ? ['"v1"'] : []);
+  } finally {
+    vi.unstubAllEnvs();
+    server.closeAllConnections();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+});
+
+it("rejects a shifted session boundary even when IDs are unique and totals still fit", async () => {
+  const rows = Array.from({ length: 205 }, (_, i) => ({
+    thread_id: String(i), updated_at: "2026-10-17", metadata: { title: "같은 제목" },
+  }));
+  const offsets: number[] = [];
+  let change = "remove";
+  const server = createServer(async (request, response) => {
+    let body = "";
+    for await (const chunk of request) body += chunk;
+    const { offset, limit } = JSON.parse(body);
+    offsets.push(offset);
+    const current = change === "unmarked" ? rows.slice(0, 100)
+      : offset && change === "remove" ? rows.slice(1) : rows;
+    const page = current.slice(offset, offset + limit);
+    if (offset && change === "edit") {
+      page[0] = { ...page[0], metadata: { title: "private-marker" } };
+    }
+    const end = offset + page.length;
+    response.setHeader("Content-Type", "application/json");
+    if (change !== "unmarked") {
+      response.setHeader("X-Pagination-Total", String(Math.min(end + 1, current.length)));
+      if (end < current.length) response.setHeader("X-Pagination-Next", String(end));
+    }
+    response.end(JSON.stringify(page));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new TypeError("Expected TCP port");
+  vi.resetModules();
+  vi.stubEnv("DECEPTICON_API_URL", `http://127.0.0.1:${address.port}`);
+  try {
+    const { listThreads } = await import("./threadStore.js");
+    for (change of ["remove", "edit"]) {
+      await expect(listThreads({ scope: "all" })).rejects.toThrow("Invalid session page");
+      expect(offsets.splice(0)).toEqual([0, 99]);
+    }
+    change = "none";
+    expect((await listThreads({ scope: "legacy" })).map(row => row.threadId)).toEqual(rows.map(row => row.thread_id));
+    expect(offsets.splice(0)).toEqual([0, 99, 198]);
+    expect(await listThreads({ scope: "all", offset: 100, limit: 1 })).toMatchObject([{ threadId: "100" }]);
+    expect(offsets.splice(0)).toEqual([100]);
+    change = "unmarked";
+    expect(await listThreads({ scope: "all" })).toHaveLength(100);
+    expect(offsets).toEqual([0, 99]);
   } finally {
     vi.unstubAllEnvs();
     server.closeAllConnections();

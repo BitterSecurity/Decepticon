@@ -18,7 +18,27 @@ dated version section and add a comparison link.
 ## [Unreleased]
 
 - Proposed documenting public v3.0.0 install QA and measured v2.2.2 versus v3.0.0 image sizes, including the LiteLLM disk expansion on rootless Docker, and correcting the root changelog filename and live references; CPU, memory, and latency comparisons remain pending sufficient Docker storage ([PR #2435](https://github.com/BitterSecurity/Decepticon/pull/2435)).
-- Proposed requiring a verified CycloneDX SBOM asset for each image and candidate version ([PR #2433](https://github.com/BitterSecurity/Decepticon/pull/2433)).
+- Changelog sync review for transcript paging and installation identity ([PR #2462](https://github.com/BitterSecurity/Decepticon/pull/2462)).
+- Merged TUI tests that check rendered transcript pages after each interaction ([PR #2459](https://github.com/BitterSecurity/Decepticon/pull/2459)).
+- Changelog sync review for saved conversation revisions ([PR #2458](https://github.com/BitterSecurity/Decepticon/pull/2458)).
+- Merged checks that reject conflicting checkpoint revisions when reading saved conversations in the CLI and TUI ([PR #2455](https://github.com/BitterSecurity/Decepticon/pull/2455)).
+- Changelog sync review for migration operation IDs ([PR #2454](https://github.com/BitterSecurity/Decepticon/pull/2454)).
+- Merged a separate Rust installation ID module that keeps invalid file contents out of telemetry ([PR #2460](https://github.com/BitterSecurity/Decepticon/pull/2460)).
+- Merged checks that reject malformed operation IDs in completed migration records ([PR #2453](https://github.com/BitterSecurity/Decepticon/pull/2453)).
+- Changelog sync review for migration receipt validation ([PR #2451](https://github.com/BitterSecurity/Decepticon/pull/2451)).
+- Merged checks that reject ambiguous or malformed migration receipts without exposing stored values in validation errors ([PR #2450](https://github.com/BitterSecurity/Decepticon/pull/2450)).
+- Changelog sync review for conversation page continuity ([PR #2448](https://github.com/BitterSecurity/Decepticon/pull/2448)).
+- Merged TUI checks that detect shifted session pages and withhold incomplete conversation history ([PR #2445](https://github.com/BitterSecurity/Decepticon/pull/2445)).
+- Changelog sync review for CLI conversation lookup ([PR #2444](https://github.com/BitterSecurity/Decepticon/pull/2444)).
+- Merged CLI conversation lookups that sort by most recent update and refuse to substitute older results when a newer record cannot be verified ([PR #2443](https://github.com/BitterSecurity/Decepticon/pull/2443)).
+- Changelog sync review for document archive validation ([PR #2442](https://github.com/BitterSecurity/Decepticon/pull/2442)).
+- Merged checks that reject incomplete Git object identifiers before storing or verifying document archives ([PR #2441](https://github.com/BitterSecurity/Decepticon/pull/2441)).
+- Changelog sync review for conditional conversation links ([PR #2439](https://github.com/BitterSecurity/Decepticon/pull/2439)).
+- Merged using the reviewed thread ETag when linking a legacy conversation on servers that provide it ([PR #2438](https://github.com/BitterSecurity/Decepticon/pull/2438)).
+- Changelog sync review for legacy conversation selection checks ([PR #2437](https://github.com/BitterSecurity/Decepticon/pull/2437)).
+- Merged rechecking legacy conversation metadata before linking it to a workspace ([PR #2436](https://github.com/BitterSecurity/Decepticon/pull/2436)).
+- Changelog sync review for SBOM inventory checks ([PR #2434](https://github.com/BitterSecurity/Decepticon/pull/2434)).
+- Merged requiring a verified CycloneDX SBOM asset for each image and candidate version ([PR #2433](https://github.com/BitterSecurity/Decepticon/pull/2433)).
 - Changelog sync review for TUI patch updates ([PR #2432](https://github.com/BitterSecurity/Decepticon/pull/2432)).
 - Merged updating React and React DOM to 19.2.9 and fixing TUI cursor positions around spacing vowel signs with string-width 8.2.2 ([PR #2431](https://github.com/BitterSecurity/Decepticon/pull/2431)).
 - Changelog sync review for LiteLLM input checks ([PR #2430](https://github.com/BitterSecurity/Decepticon/pull/2430)).

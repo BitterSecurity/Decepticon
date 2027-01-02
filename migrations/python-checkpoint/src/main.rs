@@ -26,11 +26,15 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
 mod calendar;
+mod intent;
 mod manifest;
+mod receipt;
 mod source;
 mod target_schema;
 
+use intent::read_intent;
 use manifest::{OPS, RETRY, SHARDS};
+use receipt::read_receipt;
 use source::{SourceStore, copy_store, hashes, open_source, refuse_live};
 
 // Published Decepticon v2.2.2 image sha256:dfebfd8b01cab108abd66ce83b0ba30c4fbc43d3334b53c3504021f6640811cb,
@@ -222,13 +226,6 @@ struct SourceFile {
     name: String,
     bytes: u64,
     sha256: String,
-}
-
-struct MigrationReceipt {
-    files: Vec<SourceFile>,
-    /// Digest-only on new imports. Early unmerged receipts may contain full
-    /// rows; #2090 receipts without this column use legacy live checks.
-    assistant_baseline: Option<Value>,
 }
 
 #[derive(Deserialize)]
@@ -1489,45 +1486,6 @@ fn write_intent(target: &TargetDb, files: &[SourceFile]) -> io::Result<Migration
     })
 }
 
-fn read_intent(target: &TargetDb) -> io::Result<Option<MigrationIntent>> {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()?;
-    runtime.block_on(async {
-        let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
-            .await.map_err(io::Error::other)?;
-        tokio::spawn(async move { let _ = connection.await; });
-        let exists: bool = client.query_one("SELECT to_regclass('public.decepticon_python_migration_intent') IS NOT NULL", &[])
-            .await.map_err(io::Error::other)?.get(0);
-        if !exists {
-            return Ok(None);
-        }
-        let rows = client.query("SELECT id, format_version, operation_id, source_sha256, source_files, cluster_system_id, database_oid, database_name, completed FROM public.decepticon_python_migration_intent", &[])
-            .await.map_err(|_| io::Error::other("migration intent is unreadable"))?;
-        if rows.len() != 1
-            || rows[0].try_get::<_, i32>(0).ok() != Some(1)
-            || rows[0].try_get::<_, i32>(1).ok() != Some(1)
-        {
-            return Err(io::Error::other("migration intent is missing or malformed"));
-        }
-        let row = &rows[0];
-        let body: Value = row.try_get(4).map_err(io::Error::other)?;
-        let source_files = serde_json::from_value(body)
-            .map_err(|_| io::Error::other("migration intent source manifest is malformed"))?;
-        Ok(Some(MigrationIntent {
-            operation_id: row.try_get(2).map_err(io::Error::other)?,
-            source_sha256: row.try_get(3).map_err(io::Error::other)?,
-            source_files,
-            target: TargetIdentity {
-                cluster_system_id: row.try_get(5).map_err(io::Error::other)?,
-                database_oid: row.try_get(6).map_err(io::Error::other)?,
-                database_name: row.try_get(7).map_err(io::Error::other)?,
-            },
-            completed: row.try_get(8).map_err(io::Error::other)?,
-        }))
-    })
-}
-
 fn verify_intent(
     target: &TargetDb,
     files: &[SourceFile],
@@ -1658,25 +1616,6 @@ fn write_receipt(
             return Err(io::Error::other("migration intent changed before receipt commit"));
         }
         transaction.commit().await.map_err(io::Error::other)
-    })
-}
-
-fn read_receipt(target: &TargetDb) -> io::Result<MigrationReceipt> {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()?;
-    runtime.block_on(async {
-        let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
-            .await.map_err(io::Error::other)?;
-        tokio::spawn(async move { let _ = connection.await; });
-        let row = client.query_opt("SELECT source_files, to_jsonb(r)->'assistant_baseline' FROM public.decepticon_python_migration_receipt AS r WHERE id = 1 AND format_version = 1", &[])
-            .await.map_err(|_| io::Error::other("migration receipt is missing or unreadable"))?
-            .ok_or_else(|| io::Error::other("migration receipt is missing"))?;
-        let body: Value = row.get(0);
-        Ok(MigrationReceipt {
-            files: serde_json::from_value(body).map_err(io::Error::other)?,
-            assistant_baseline: row.get(1),
-        })
     })
 }
 
@@ -5265,11 +5204,12 @@ mod tests {
             .build()
             .unwrap();
         rt.block_on(async {
-            let store = Store::new(
-                PostgresStore::connect(&uri, 1, None, Default::default(), None)
-                    .await
-                    .unwrap(),
-            );
+            let backend = PostgresStore::connect(&uri, 1, None, Default::default(), None)
+                .await
+                .unwrap();
+            // A fresh connection must journal its writes to the sealed target.
+            backend.enable_mutation_journal().await.unwrap();
+            let store = Store::new(backend);
             let namespace = ["qa".to_owned(), "profile".to_owned()];
             let value = serde_json::json!({"post_start": true})
                 .as_object()

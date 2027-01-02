@@ -105,6 +105,43 @@ fn verify_rejects_schema_drift_without_applying_migrations() {
     );
     assert!(!String::from_utf8_lossy(&current.stderr).contains("target schema"));
 
+    // A damaged table may no longer enforce the singleton receipt constraint.
+    runtime
+        .block_on(client.batch_execute(
+            "CREATE TABLE public.decepticon_python_migration_receipt (\
+                id integer, format_version integer, source_files jsonb); \
+             INSERT INTO public.decepticon_python_migration_receipt VALUES \
+                (1, 1, '[]'), (2, 2, '[]')",
+        ))
+        .unwrap();
+    let reject_receipt = || {
+        let result = verify();
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        assert_eq!(result.status.code(), Some(1), "verification must not panic");
+        assert!(stderr.contains("migration receipt is malformed"));
+        assert!(!stderr.contains("private-marker"));
+    };
+    reject_receipt();
+    let count: i64 = runtime
+        .block_on(client.query_one(
+            "SELECT count(*) FROM public.decepticon_python_migration_receipt",
+            &[],
+        ))
+        .unwrap()
+        .get(0);
+    assert_eq!(count, 2, "verification changed the receipt table");
+    for sql in [
+        "DELETE FROM public.decepticon_python_migration_receipt WHERE id = 1",
+        "UPDATE public.decepticon_python_migration_receipt SET id=1",
+        "UPDATE public.decepticon_python_migration_receipt SET id=2, format_version=1",
+        "UPDATE public.decepticon_python_migration_receipt SET id=1, source_files=NULL",
+        r#"UPDATE public.decepticon_python_migration_receipt SET source_files='"private-marker"'"#,
+        "ALTER TABLE public.decepticon_python_migration_receipt ALTER COLUMN source_files TYPE text USING source_files::text",
+    ] {
+        runtime.block_on(client.batch_execute(sql)).unwrap();
+        reject_receipt();
+    }
+
     runtime
         .block_on(client.batch_execute(
             "ALTER TABLE public.lgs_migrations DROP CONSTRAINT lgs_migrations_pkey; \
@@ -167,6 +204,17 @@ fn verify_rejects_schema_drift_without_applying_migrations() {
         String::from_utf8_lossy(&incomplete.stderr)
             .contains("migration intent is incomplete; preserve the original and partial target")
     );
+    runtime
+        .block_on(client.batch_execute(
+            "UPDATE public.decepticon_python_migration_intent \
+             SET completed = true, operation_id = 'private-test-marker'",
+        ))
+        .unwrap();
+    let malformed = verify();
+    assert!(!malformed.status.success());
+    let error = String::from_utf8_lossy(&malformed.stderr);
+    assert!(error.contains("migration intent is missing or malformed"));
+    assert!(!error.contains("private-test-marker"));
     drop(client);
     runtime.block_on(connection).unwrap();
 }

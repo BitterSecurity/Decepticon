@@ -51,7 +51,10 @@ func ResolveThreadID(ctx context.Context, client *http.Client, baseURL, engageme
 		return state.ThreadID, nil
 	}
 
-	page, err := searchThreadIDs(ctx, client, baseURL, threadQuery{Limit: 100})
+	// Match the conversation list even when storage defaults to creation order.
+	page, err := searchThreadIDs(ctx, client, baseURL, threadQuery{
+		Limit: 100, SortBy: "updated_at", SortOrder: "desc",
+	})
 	if err != nil {
 		return "", err
 	}
@@ -62,8 +65,10 @@ func ResolveThreadID(ctx context.Context, client *http.Client, baseURL, engageme
 		}
 		state, err := FetchThreadState(ctx, client, baseURL, id)
 		if err != nil {
+			// A newer unreadable thread could match. Never silently substitute
+			// an older conversation with the same name.
 			incomplete = true
-			continue
+			break
 		}
 		// The run's input engagement_name is the authoritative identity: the
 		// thread state's copy is mutable — when a workspace's plan documents
@@ -75,7 +80,7 @@ func ResolveThreadID(ctx context.Context, client *http.Client, baseURL, engageme
 		runName, runErr := latestRunEngagementName(ctx, client, baseURL, id)
 		if runErr != nil {
 			incomplete = true
-			continue // A mutable state name cannot authenticate an unreadable run.
+			break // A mutable state name cannot authenticate an unreadable run.
 		}
 		if runName != "" {
 			stateName = runName
@@ -166,8 +171,10 @@ func FindBusyThread(ctx context.Context, client *http.Client, baseURL string) (s
 }
 
 type threadQuery struct {
-	Status string `json:"status,omitempty"`
-	Limit  int    `json:"limit"`
+	SortBy    string `json:"sort_by,omitempty"`
+	SortOrder string `json:"sort_order,omitempty"`
+	Status    string `json:"status,omitempty"`
+	Limit     int    `json:"limit"`
 }
 
 type threadPage struct {
@@ -245,12 +252,15 @@ func FetchThreadState(ctx context.Context, client *http.Client, baseURL, threadI
 		return nil, fmt.Errorf("thread state returned HTTP %d", resp.StatusCode)
 	}
 	type checkpointRef struct {
-		ThreadID string `json:"thread_id"`
+		ThreadID     string  `json:"thread_id"`
+		CheckpointID *string `json:"checkpoint_id"`
 	}
 	var payload struct {
-		Checkpoint       *checkpointRef `json:"checkpoint"`
-		ParentCheckpoint *checkpointRef `json:"parent_checkpoint"`
-		Values           *struct {
+		CheckpointID       *string        `json:"checkpoint_id"`
+		ParentCheckpointID *string        `json:"parent_checkpoint_id"`
+		Checkpoint         *checkpointRef `json:"checkpoint"`
+		ParentCheckpoint   *checkpointRef `json:"parent_checkpoint"`
+		Values             *struct {
 			EngagementName string        `json:"engagement_name"`
 			Messages       []*rawMessage `json:"messages"`
 			PlanRevision   int           `json:"plan_revision"`
@@ -268,11 +278,21 @@ func FetchThreadState(ctx context.Context, client *http.Client, baseURL, threadI
 	if len(body) > maxState || json.Unmarshal(body, &payload) != nil || payload.Values == nil {
 		return nil, fmt.Errorf("invalid or incomplete thread state reply")
 	}
-	// Empty and older states may omit references. Never attribute a
-	// conflicting checkpoint to the ID supplied by the caller.
+	// Older responses can omit either copy of a checkpoint ID. When both
+	// are supplied, they must identify the same revision of this thread.
+	matches := func(ref *checkpointRef, id *string) bool {
+		if id != nil && strings.TrimSpace(*id) == "" {
+			return false
+		}
+		if ref == nil {
+			return true
+		}
+		return ref.ThreadID == threadID && (ref.CheckpointID == nil ||
+			(strings.TrimSpace(*ref.CheckpointID) != "" && (id == nil || *id == *ref.CheckpointID)))
+	}
 	if strings.TrimSpace(threadID) == "" ||
-		(payload.Checkpoint != nil && payload.Checkpoint.ThreadID != threadID) ||
-		(payload.ParentCheckpoint != nil && payload.ParentCheckpoint.ThreadID != threadID) {
+		!matches(payload.Checkpoint, payload.CheckpointID) ||
+		!matches(payload.ParentCheckpoint, payload.ParentCheckpointID) {
 		return nil, fmt.Errorf("thread state identity mismatch")
 	}
 	state := &ThreadState{
