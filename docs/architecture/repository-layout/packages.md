@@ -27,6 +27,14 @@ Both [backup](../../../crates/backup/Cargo.toml) and
 library has no third-party dependencies. It does not parse successful output
 or send telemetry.
 
+The Python [telemetry configuration](../../../packages/decepticon/decepticon/telemetry/config.py)
+still owns consent precedence and local identity access. Its private
+[client metadata module](../../../packages/decepticon/decepticon/telemetry/client.py)
+calculates host and version labels without reading consent or identity files.
+The Rust [client metadata module](../../../runtime/quantum-agent/src/telemetry/config/client.rs)
+has the same ownership boundary, but each reader retains its existing version
+fallback. This separation does not alter the open Rust consent change in #2484.
+
 The [workspace inventory](../../../crates/backup/src/bin/workspace_backup/offline/inventory.rs)
 uses the filesystem and V1 manifest modules. Publication remains in the
 [command](../../../crates/backup/src/bin/workspace_backup/main.rs).

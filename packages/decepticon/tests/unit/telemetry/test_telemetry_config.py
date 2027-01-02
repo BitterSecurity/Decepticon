@@ -62,6 +62,21 @@ def test_off_config_does_not_mint_install_id(tmp_path) -> None:
     assert not (tmp_path / "telemetry").exists()  # purely side-effect-free when off
 
 
+def test_version_metadata_does_not_grant_consent_or_create_identity(tmp_path) -> None:
+    for raw, expected in (("v3.0.0", "3.0.0"), ("3.0.0.dev0", "3.0.0-dev")):
+        cfg = resolve_config(
+            {
+                "DECEPTICON_HOME": str(tmp_path),
+                "DECEPTICON_VERSION": raw,
+                "DECEPTICON_TELEMETRY_ENDPOINT": "https://example.invalid",
+            }
+        )
+        assert cfg.version == expected
+        assert cfg.mode is TelemetryMode.OFF
+        assert cfg.install_id == "00000000-0000-0000-0000-000000000000"
+        assert not (tmp_path / "telemetry").exists()
+
+
 def test_finding_key_uses_persistent_private_secret(tmp_path) -> None:
     env = {"DECEPTICON_HOME": str(tmp_path)}
     first = finding_key_secret(env)
