@@ -226,7 +226,7 @@ fn sandbox_error(error: String) -> Fail {
     Fail::Py("RuntimeError", error)
 }
 
-fn format_output(diff: &str, log_path: Option<&str>) -> String {
+pub(crate) fn format_output(diff: &str, log_path: Option<&str>) -> String {
     let chars = diff.chars().count();
     if chars == 0 {
         return "(no output captured)".into();

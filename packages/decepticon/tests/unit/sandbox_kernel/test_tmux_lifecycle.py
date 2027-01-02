@@ -13,6 +13,8 @@ init tests under ``tests/unit/backends/``.
 
 from __future__ import annotations
 
+import base64
+import json
 from typing import Any
 from unittest.mock import patch
 
@@ -20,6 +22,7 @@ import pytest
 from decepticon_sandbox.kernel.tmux import (
     MAX_OUTPUT_CHARS,
     TmuxSessionManager,
+    _CompletedCommand,
     _extract_interactive_output,
     _extract_output,
     _interpret_exit_code,
@@ -93,6 +96,31 @@ class TestTruncateEdges:
         # Head split is asymmetric (60% of MAX_OUTPUT_CHARS); the literal
         # prefix must survive byte-for-byte at the start of the result.
         assert result.startswith("ABCDE")
+
+
+BRIDGE_LIMIT = 8 * 1024 * 1024
+
+
+def test_completed_output_over_30k_is_returned_whole() -> None:
+    output = "\n".join(f"https://app.example.com/page{i} [200]" for i in range(5_000))
+    assert len(output) > MAX_OUTPUT_CHARS * 5
+
+    rendered = _CompletedCommand(output, 0, "/workspace").render()
+
+    assert rendered == f"{output}\n[cwd: /workspace]\n[DCPTN_COMPLETE exit=0]"
+
+
+@pytest.mark.parametrize("char", ["x", "\n", "한", "😀", "\x01"])
+def test_completed_output_always_fits_the_bridge(char: str) -> None:
+    output = f"start{char * 4_900_000}end"
+
+    rendered = _CompletedCommand(output, 0, "/workspace").render()
+
+    assert rendered.startswith("start")
+    assert "end\n[cwd: /workspace]" in rendered
+    response = json.dumps({"status": 200, "body": {"output": rendered, "background": False}})
+    assert len(response) < BRIDGE_LIMIT
+    assert len(base64.b64encode(rendered.encode())) < BRIDGE_LIMIT - 1024
 
 
 # ── _interpret_exit_code additional paths ──────────────────────────────

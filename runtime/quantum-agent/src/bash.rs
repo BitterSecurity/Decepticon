@@ -1,5 +1,6 @@
 //! Decepticon's four Bash tools on an admitted OpenShell sandbox session.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -13,8 +14,11 @@ use uuid::Uuid;
 use crate::sandbox::client::{SandboxDaemonClient, normalize_workspace};
 use crate::sandbox::local::LocalBindingResolver;
 use crate::sandbox::work_graph::WorkGraphScope;
+use crate::sandbox_notification::format_output;
 
 const INLINE_LIMIT: usize = 15_000;
+/// Copies kept at each end of a collapsed run of identical lines.
+const REPEAT_KEEP: usize = 5;
 const STATUS_PREFIXES: &[&str] = &[
     "[BACKGROUND]",
     "[RUNNING",
@@ -113,60 +117,52 @@ fn exit_hint(code: i64) -> String {
     format!(" — {message}")
 }
 
-fn sanitize(output: &str) -> String {
-    let escape = Regex::new(r"\x1b\[[0-9;]*[a-zA-Z]|\x1b\][^\x07]*\x07|\x1b[()][AB012]")
-        .expect("static ANSI pattern");
-    let stripped = escape.replace_all(output, "");
-    let lines: Vec<_> = stripped.split('\n').collect();
-    if lines.len() <= 10 {
-        return stripped.into_owned();
-    }
-    let mut result = Vec::with_capacity(lines.len());
-    let mut index = 0;
-    while index < lines.len() {
-        let signature = lines[index].chars().take(20).collect::<String>();
-        let signature = signature.trim();
-        if signature.is_empty() {
-            result.push(lines[index].to_string());
-            index += 1;
+fn strip_ansi(output: &str) -> String {
+    Regex::new(r"\x1b\[[0-9;]*[a-zA-Z]|\x1b\][^\x07]*\x07|\x1b[()][AB012]")
+        .expect("static ANSI pattern")
+        .replace_all(output, "")
+        .into_owned()
+}
+
+/// Shortens runs of identical lines. Lines that differ anywhere are kept:
+/// scanner results often share a long prefix and differ only at the end.
+fn collapse_identical_lines(text: &str) -> String {
+    let lines: Vec<&str> = text.split('\n').collect();
+    let mut result: Vec<Cow<str>> = Vec::with_capacity(lines.len());
+    for run in lines.chunk_by(|left, right| left == right) {
+        if run.len() <= REPEAT_KEEP * 2 || run[0].trim().is_empty() {
+            result.extend(run.iter().map(|line| Cow::Borrowed(*line)));
             continue;
         }
-        let mut end = index + 1;
-        while end < lines.len()
-            && lines[end].chars().take(20).collect::<String>().trim() == signature
-        {
-            end += 1;
-        }
-        if end - index > 10 {
-            result.extend(lines[index..index + 5].iter().map(ToString::to_string));
-            result.push(format!(
-                "  [... {} similar lines omitted ...]",
-                end - index - 10
-            ));
-            result.extend(lines[end - 5..end].iter().map(ToString::to_string));
-        } else {
-            result.extend(lines[index..end].iter().map(ToString::to_string));
-        }
-        index = end;
+        let kept = || std::iter::repeat_n(Cow::Borrowed(run[0]), REPEAT_KEEP);
+        result.extend(kept());
+        result.push(Cow::Owned(format!(
+            "  [... {} identical lines omitted ...]",
+            run.len() - REPEAT_KEEP * 2
+        )));
+        result.extend(kept());
     }
     result.join("\n")
 }
 
+/// Returns the collapsed output, or a preview of it once the complete output
+/// is saved to scratch.
 async fn inline_or_scratch(
     client: &SandboxDaemonClient,
     output: String,
     session: &str,
     workspace: &str,
 ) -> Result<String, String> {
-    if output.chars().count() <= INLINE_LIMIT
+    let view = collapse_identical_lines(&output);
+    if view.chars().count() <= INLINE_LIMIT
         || STATUS_PREFIXES
             .iter()
-            .any(|prefix| output.starts_with(prefix))
+            .any(|prefix| view.starts_with(prefix))
     {
-        return Ok(output);
+        return Ok(view);
     }
-    let head = output.chars().take(2_000).collect::<String>();
-    let tail = output
+    let head = view.chars().take(2_000).collect::<String>();
+    let tail = view
         .chars()
         .rev()
         .take(1_000)
@@ -205,6 +201,24 @@ async fn inline_or_scratch(
         head.trim(),
         tail.trim()
     ))
+}
+
+/// Bounds new session output. The session log already holds the complete text,
+/// so a long diff points there; without a log path it is returned whole.
+async fn bounded_diff(
+    client: &SandboxDaemonClient,
+    diff: &str,
+    session: &str,
+    workspace: &str,
+) -> String {
+    let view = collapse_identical_lines(&strip_ansi(diff));
+    if view.chars().count() <= INLINE_LIMIT {
+        return view;
+    }
+    match client.session_log_path(session, Some(workspace)).await {
+        Ok(path) => format_output(&view, Some(&path)),
+        Err(_) => view,
+    }
 }
 
 type ClientResolver =
@@ -280,7 +294,7 @@ fn bash_tools_with_resolver(client: ClientResolver, exact_work_root: bool) -> Ve
                     reads.reset(&workspace, &session);
                 }
                 let output = client.execute_tmux_async(&command, &session, Some(timeout), is_input, Some(&workspace)).await.map_err(fail)?;
-                let mut output = sanitize(&output);
+                let mut output = strip_ansi(&output);
                 if passive {
                     output.push_str(&reads.note(&workspace, &session, &output));
                 }
@@ -302,7 +316,8 @@ fn bash_tools_with_resolver(client: ClientResolver, exact_work_root: bool) -> Ve
                 let session = session(argument(&args, "session", "main"))?;
                 let client = client(workspace.clone()).await.map_err(fail)?;
                 let job = client.poll_completion(&session, Some(&workspace)).await.map_err(fail)?;
-                let diff = sanitize(&client.read_session_log_diff(&session, Some(&workspace)).await.map_err(fail)?);
+                let diff = client.read_session_log_diff(&session, Some(&workspace)).await.map_err(fail)?;
+                let diff = bounded_diff(&client, &diff, &session, &workspace).await;
                 let Some(job) = job else {
                     reads.reset(&workspace, &session);
                     return Ok::<_, Fail>(format!("[IDLE] No background job in session '{session}'.{}", if diff.is_empty() { String::new() } else { format!("\n{diff}") }));
@@ -418,6 +433,8 @@ mod tests {
     struct FakeSession {
         seen: Mutex<Vec<(String, Value)>>,
         completion: Mutex<Option<Value>>,
+        output: Mutex<Option<String>>,
+        fail_log_path: bool,
     }
 
     impl SessionRequest for FakeSession {
@@ -427,15 +444,25 @@ mod tests {
             body: Value,
             _timeout: f64,
         ) -> Fut<'a, Result<Value, String>> {
-            self.seen.lock().expect("routes").push((path.into(), body));
+            self.seen
+                .lock()
+                .expect("routes")
+                .push((path.into(), body.clone()));
             let completion = self.completion.lock().expect("completion").clone();
+            let output = self.output.lock().expect("output").clone();
+            let fail_log_path = self.fail_log_path;
             Box::pin(async move {
                 Ok(match path {
-                    "/execute_tmux" => json!({"output":"\u{1b}[31mprobe result\u{1b}[0m"}),
+                    "/execute_tmux" => json!({
+                        "output": output.unwrap_or("\u{1b}[31mprobe result\u{1b}[0m".into())
+                    }),
+                    "/execute" => json!({"output":"","exit_code":0}),
+                    "/upload_files" => json!({"files":[{"path":body["files"][0]["path"]}]}),
                     "/start_background" => json!({"ok":true}),
                     "/poll_completion" => json!({"job":completion}),
-                    "/read_session_log_diff" => json!({"diff":""}),
+                    "/read_session_log_diff" => json!({"diff":output.unwrap_or_default()}),
                     "/kill_session" => json!({"ok":true}),
+                    "/session_log_path" if fail_log_path => Err("log path unavailable")?,
                     "/session_log_path" => json!({"path":"/workspace/eng/.sessions/probe.log"}),
                     _ => Err(format!("unexpected route {path}"))?,
                 })
@@ -603,14 +630,93 @@ mod tests {
     }
 
     #[test]
-    fn python_output_contract_sanitizes_repetitive_lines() {
+    fn only_identical_lines_are_collapsed() {
         let original = format!(
             "\u{1b}[31m{}\u{1b}[0m",
             "repeated-line-1234567890\n".repeat(13)
         );
-        let output = sanitize(&original);
+        let output = collapse_identical_lines(&strip_ansi(&original));
         assert!(!output.contains('\u{1b}'));
-        assert!(output.contains("[... 3 similar lines omitted ...]"));
+        assert!(output.contains("[... 3 identical lines omitted ...]"));
+
+        let urls = url_list(200);
+        assert_eq!(collapse_identical_lines(&urls), urls);
+        let at_limit = ["same"; REPEAT_KEEP * 2].join("\n");
+        assert_eq!(collapse_identical_lines(&at_limit), at_limit);
+        let blank = "\n".repeat(40);
+        assert_eq!(collapse_identical_lines(&blank), blank);
+    }
+
+    fn url_list(count: usize) -> String {
+        (0..count)
+            .map(|index| format!("https://app.example.com/page{index} [200]"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    fn tool_text(value: &Value) -> String {
+        value["messages"]
+            .as_array()
+            .expect("messages")
+            .iter()
+            .find(|message| message["type"] == "tool")
+            .map(messages::content_text)
+            .expect("tool message")
+    }
+
+    fn uploaded_text(fake: &FakeSession) -> Option<String> {
+        use base64::Engine;
+        fake.seen
+            .lock()
+            .expect("routes")
+            .iter()
+            .find(|(path, _)| path == "/upload_files")
+            .map(|(_, body)| {
+                let data = body["files"][0]["data_b64"].as_str().expect("upload data");
+                let bytes = base64::engine::general_purpose::STANDARD
+                    .decode(data)
+                    .expect("base64");
+                String::from_utf8(bytes).expect("UTF-8")
+            })
+    }
+
+    #[tokio::test]
+    async fn scratch_file_holds_every_output_line() {
+        let output = format!("{}\n{}", "same line\n".repeat(30), url_list(600));
+        let fake = Arc::new(FakeSession::default());
+        *fake.output.lock().expect("output") = Some(output.clone());
+        let client = Arc::new(SandboxDaemonClient::with_request_transport(fake.clone()));
+        let value = invoke_tool(
+            "bash",
+            json!({"command":"httpx -l urls","description":"Probe URLs"}),
+            client,
+        )
+        .await;
+        assert_eq!(uploaded_text(&fake).as_deref(), Some(output.as_str()));
+        let text = tool_text(&value);
+        assert!(text.contains("[... 20 identical lines omitted ...]"));
+        assert!(text.contains("full output saved to /workspace/eng/.scratch/main_"));
+    }
+
+    #[tokio::test]
+    async fn long_session_diff_points_to_the_log_or_stays_whole() {
+        let output = url_list(600);
+        for fail_log_path in [false, true] {
+            let fake = Arc::new(FakeSession {
+                fail_log_path,
+                ..Default::default()
+            });
+            *fake.output.lock().expect("output") = Some(output.clone());
+            let client = Arc::new(SandboxDaemonClient::with_request_transport(fake.clone()));
+            let text =
+                tool_text(&invoke_tool("bash_output", json!({"session":"probe"}), client).await);
+            if fail_log_path {
+                assert!(text.contains(&output));
+            } else {
+                assert!(text.contains("full log at /workspace/eng/.sessions/probe.log"));
+                assert!(text.chars().count() < INLINE_LIMIT);
+            }
+        }
     }
 
     #[test]

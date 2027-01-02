@@ -21,6 +21,7 @@ keeps its original timing.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
 import re
@@ -107,6 +108,10 @@ STALL_SECONDS: float = 3.0
 # treat as possibly-hung instead of mislabeling as interactive.
 HUNG_PROCESS_SECONDS: float = 30.0
 MAX_OUTPUT_CHARS: int = 30_000
+# The OpenShell bridge rejects any message over 8 MiB. Long output crosses it
+# twice: as ASCII-escaped JSON here, then base64-encoded when the bash tool
+# saves it to .scratch/. 5 MiB of escaped text fits both ways.
+MAX_TRANSPORT_BYTES: int = 5 * 1024 * 1024
 AUTO_BACKGROUND_SECONDS: float = 60.0
 SIZE_WATCHDOG_CHARS: int = 5_000_000
 # Consecutive transient capture failures (docker-exec stall / tmux-server
@@ -281,7 +286,7 @@ class _CompletedCommand:
     cwd: str
 
     def render(self) -> str:
-        result = _truncate(self.output).strip()
+        result = _fit_transport(self.output).strip()
         hint = _interpret_exit_code(self.exit_code)
         if not result:
             result = f"[Command completed with no output. Exit code: {self.exit_code}{hint}]"
@@ -850,7 +855,7 @@ class TmuxSessionManager:
                     )
                     output = _extract_interactive_output(screen, baseline)
                     return (
-                        f"{_truncate(output).strip()}\n"
+                        f"{_fit_transport(output).strip()}\n"
                         f"[session: {self.session} — interactive, "
                         f"send next command with is_input=True]"
                     )
@@ -862,7 +867,7 @@ class TmuxSessionManager:
                     )
                     output = _extract_interactive_output(screen, baseline)
                     return (
-                        f"{_truncate(output).strip()}\n"
+                        f"{_fit_transport(output).strip()}\n"
                         f"[session: {self.session} — no interactive prompt detected "
                         f"after {int(stalled_for)}s of silence; the program may be hung. "
                         f"Send input with is_input=True as an escape hatch, "
@@ -1067,7 +1072,7 @@ class TmuxSessionManager:
                     )
                     output = _extract_interactive_output(screen, baseline)
                     return (
-                        f"{_truncate(output).strip()}\n"
+                        f"{_fit_transport(output).strip()}\n"
                         f"[session: {self.session} — interactive, "
                         f"send next command with is_input=True]"
                     )
@@ -1079,7 +1084,7 @@ class TmuxSessionManager:
                     )
                     output = _extract_interactive_output(screen, baseline)
                     return (
-                        f"{_truncate(output).strip()}\n"
+                        f"{_fit_transport(output).strip()}\n"
                         f"[session: {self.session} — no interactive prompt detected "
                         f"after {int(stalled_for)}s of silence; the program may be hung. "
                         f"Send input with is_input=True as an escape hatch, "
@@ -1186,6 +1191,17 @@ def _extract_output(screen: str, command: str, since_count: int = 0) -> tuple[st
     if lines and command and lines[0].strip().endswith(command.strip()):
         lines = lines[1:]
     return "\n".join(lines).strip(), exit_code, cwd
+
+
+def _fit_transport(text: str) -> str:
+    """Return ``text`` whole unless its encoded form could exceed the bridge limit.
+
+    The bash tool bounds what the model sees and saves the rest, so cutting
+    here would lose output that nothing else has kept.
+    """
+    if len(json.dumps(text)) <= MAX_TRANSPORT_BYTES:
+        return text
+    return _truncate(text)
 
 
 def _truncate(text: str) -> str:

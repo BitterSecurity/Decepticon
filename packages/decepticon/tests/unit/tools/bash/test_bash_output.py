@@ -5,6 +5,7 @@ import importlib
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
 from decepticon_sandbox.kernel import BackgroundJobTracker
 from decepticon_sandbox.kernel.protocol import FileUploadResponse
 
@@ -185,6 +186,80 @@ def test_large_output_upload_error_returns_unsaved_output():
     assert result.startswith("[Output offload failed: permission_denied]")
     assert output in result
     assert "[Full output:" not in result
+
+
+def _url_list(count):
+    return "\n".join(f"https://app.example.com/page{i} [200]" for i in range(count))
+
+
+def _run_bash(output):
+    sandbox = _fake_sandbox()
+    sandbox.execute_tmux_async = AsyncMock(return_value=output)
+    sandbox.upload_files.side_effect = lambda files: [
+        FileUploadResponse(path=path) for path, _ in files
+    ]
+    set_sandbox(sandbox)
+    result = asyncio.run(
+        bash.ainvoke(
+            {"command": "httpx -l urls", "session": "scan", "description": "Probe URLs"},
+            config={"configurable": {"workspace_path": "/workspace/engagement"}},
+        )
+    )
+    return sandbox, result
+
+
+def test_distinct_lines_with_a_shared_prefix_are_kept():
+    output = _url_list(200)
+    sandbox, result = _run_bash(output)
+
+    assert result == output
+    sandbox.upload_files.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("output", "expected"),
+    [
+        ("same\n" * 13 + "end", "same\n" * 5 + "  [... 3 identical lines omitted ...]\n"),
+        ("same\n" * 10 + "end", "same\n" * 10 + "end"),
+        ("a" + "\n" * 40 + "b", "a" + "\n" * 40 + "b"),
+    ],
+)
+def test_only_long_runs_of_identical_lines_are_collapsed(output, expected):
+    _, result = _run_bash(output)
+
+    assert result.startswith(expected)
+    assert result.endswith(output[-5:])
+
+
+def test_scratch_file_holds_every_output_line():
+    output = "same line\n" * 30 + _url_list(600)
+    sandbox, result = _run_bash(output)
+
+    [(path, saved)] = sandbox.upload_files.call_args.args[0]
+    assert saved.decode() == output
+    assert f"[Full output: {path}" in result
+    assert "[... 20 identical lines omitted ...]" in result
+
+
+@pytest.mark.parametrize("log_path_fails", [False, True])
+def test_long_session_diff_points_to_the_log_or_stays_whole(log_path_fails):
+    output = _url_list(600)
+    sandbox = _fake_sandbox()
+    sandbox.poll_completion = MagicMock(return_value=None)
+    sandbox.read_session_log_diff = MagicMock(return_value=output)
+    sandbox.session_log_path = MagicMock(
+        return_value="/workspace/.sessions/scan.log",
+        side_effect=RuntimeError("unavailable") if log_path_fails else None,
+    )
+    set_sandbox(sandbox)
+
+    result = asyncio.run(bash_output.ainvoke({"session": "scan"}))
+
+    if log_path_fails:
+        assert output in result
+    else:
+        assert "full log at /workspace/.sessions/scan.log" in result
+        assert len(result) < 15_000
 
 
 def test_large_outputs_from_same_command_keep_both_scratch_files(tmp_path, monkeypatch):

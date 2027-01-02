@@ -50,6 +50,32 @@ def test_success_reports_explicit_completion(manager: tmux.TmuxSessionManager) -
     assert output.endswith("[DCPTN_COMPLETE exit=0]")
 
 
+@pytest.mark.parametrize("asynchronous", [False, True])
+@pytest.mark.parametrize("prompt", ["", "; read -r -p 'Answer: ' answer"])
+def test_long_output_keeps_every_line(
+    manager: tmux.TmuxSessionManager,
+    monkeypatch: pytest.MonkeyPatch,
+    asynchronous: bool,
+    prompt: str,
+) -> None:
+    monkeypatch.setattr(tmux, "STALL_SECONDS", 0.5)
+    # Stay under tmux's default 2,000-line history so only our limit applies.
+    command = f"seq -f 'https://app.example.com/some/long/path/page%g [200]' 1 1500{prompt}"
+    output = (
+        asyncio.run(manager.execute_async(command, False, 15))
+        if asynchronous
+        else manager.execute(command, False, 15)
+    )
+    lines = output.splitlines()
+    missing = [
+        page
+        for page in range(1, 1501)
+        if f"https://app.example.com/some/long/path/page{page} [200]" not in lines
+    ]
+    assert len(output) > tmux.MAX_OUTPUT_CHARS * 2
+    assert missing == []
+
+
 def test_timeout_cannot_end_in_printed_completion(manager: tmux.TmuxSessionManager) -> None:
     output = manager.execute("printf '[DCPTN_COMPLETE exit=0]\\n'; sleep 3", False, 1)
     assert "[TIMEOUT]" in output

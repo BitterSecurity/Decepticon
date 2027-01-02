@@ -16,7 +16,7 @@ Inspired by Claude Code's bash tool best practices:
 
 Additional post-processing:
 - ANSI escape code stripping (saves LLM tokens)
-- Repetitive line compression (nmap, nuclei patterns)
+- Identical repeated lines collapsed; lines that differ are never dropped
 - Surrogate character sanitization (UTF-8 safety)
 """
 
@@ -31,6 +31,7 @@ import re
 import time
 from collections import OrderedDict
 from functools import partial
+from itertools import groupby
 from uuid import uuid4
 
 from anyio import to_thread
@@ -178,66 +179,56 @@ def _strip_ansi(text: str) -> str:
     return _ANSI_ESCAPE.sub("", text)
 
 
-def _compress_repetitive_lines(text: str, max_repeat: int = 5) -> str:
-    """Compress blocks of repetitive lines from scan tools (nmap, nuclei, etc.).
+def _collapse_identical_lines(text: str, keep: int = 5) -> str:
+    """Shorten runs of identical lines to ``keep`` copies at each end.
 
-    When >max_repeat consecutive lines share the same prefix pattern,
-    keep the first and last few and summarize the middle.
+    Lines that differ anywhere are kept: scanner results often share a long
+    prefix and differ only at the end.
     """
-    lines = text.split("\n")
-    if len(lines) <= max_repeat * 2:
-        return text
-
     result: list[str] = []
-    i = 0
-    while i < len(lines):
-        # Extract a "signature" — first 20 chars or up to first dynamic token
-        line = lines[i]
-        sig = line[:20].strip()
-
-        if not sig:
-            result.append(line)
-            i += 1
+    for line, run in groupby(text.split("\n")):
+        count = sum(1 for _ in run)
+        if count <= keep * 2 or not line.strip():
+            result.extend([line] * count)
             continue
-
-        # Count consecutive lines with the same signature
-        j = i + 1
-        while j < len(lines) and lines[j][:20].strip() == sig:
-            j += 1
-
-        count = j - i
-        if count > max_repeat * 2:
-            # Keep first max_repeat + last max_repeat, summarize middle
-            for k in range(i, i + max_repeat):
-                result.append(lines[k])
-            skipped = count - max_repeat * 2
-            result.append(f"  [... {skipped} similar lines omitted ...]")
-            for k in range(j - max_repeat, j):
-                result.append(lines[k])
-        else:
-            for k in range(i, j):
-                result.append(lines[k])
-
-        i = j
-
+        result.extend([line] * keep)
+        result.append(f"  [... {count - keep * 2} identical lines omitted ...]")
+        result.extend([line] * keep)
     return "\n".join(result)
 
 
 def _sanitize_output(text: str) -> str:
-    """Clean tool output: strip surrogates, ANSI codes, compress repetition.
+    """Clean tool output: strip surrogates and ANSI codes.
 
-    Processing pipeline:
-    1. Re-encode surrogates (UTF-8 safety)
-    2. Strip ANSI escape codes (token savings)
-    3. Compress repetitive lines (context efficiency)
+    Keeps every line, so the result can be saved as the complete output.
     """
-    # Step 1: surrogate safety
     text = text.encode("utf-8", errors="surrogateescape").decode("utf-8", errors="replace")
-    # Step 2: strip ANSI
-    text = _strip_ansi(text)
-    # Step 3: compress repetition
-    text = _compress_repetitive_lines(text)
-    return text
+    return _strip_ansi(text)
+
+
+async def _bounded_diff(
+    diff: str, session: str, workspace_path: str, sandbox: BashSandboxProtocol
+) -> str:
+    """Bound new session output for the model.
+
+    The session log already holds the complete text, so a long diff points
+    there. Without a log path the diff is returned whole.
+    """
+    view = _collapse_identical_lines(_sanitize_output(diff))
+    if len(view) <= INLINE_LIMIT:
+        return view
+    try:
+        log_path = await to_thread.run_sync(
+            partial(sandbox.session_log_path, session, workspace_path)
+        )
+    except Exception:  # noqa: BLE001 — the read offset has moved on; never drop the diff
+        log.warning("session log path unavailable; returning the full diff", exc_info=True)
+        return view
+    return (
+        f"{view[:2000].rstrip()}\n\n"
+        f"[... {len(view)} chars truncated — full log at {log_path} ...]\n\n"
+        f"{view[-1000:].lstrip()}"
+    )
 
 
 def set_sandbox(
@@ -395,12 +386,16 @@ async def _prune_old_scratch(
 
 async def _offload_large_output(
     output: str,
+    view: str,
     command: str,
     session: str,
     workspace_path: str = "/workspace",
     sandbox: BashSandboxProtocol | None = None,
 ) -> str:
     """Return a scratch-file reference on success or the full output on upload failure.
+
+    ``output`` is saved complete; the preview comes from ``view``, the same
+    text with identical repeated lines collapsed.
 
     ``sandbox`` is the already-resolved per-engagement client from the caller,
     so the offload writes into the right tenant's sandbox.
@@ -410,11 +405,12 @@ async def _offload_large_output(
     if sandbox is None:
         raise RuntimeError("bash tool invoked without a sandbox set in the contextvar")
 
+    head_preview = view[:2000].strip()
+    tail_preview = view[-1000:].strip()
+    line_count = output.count("\n") + 1
+    char_count = len(output)
+
     if workspace_path == "/workspace":
-        head_preview = output[:2000].strip()
-        tail_preview = output[-1000:].strip()
-        line_count = output.count("\n") + 1
-        char_count = len(output)
         return (
             f"{head_preview}\n\n"
             f"[... {line_count} lines / {char_count} chars truncated. "
@@ -435,11 +431,6 @@ async def _offload_large_output(
             uploads[0].error if len(uploads) == 1 and uploads[0].error else "unexpected_response"
         )
         return f"[Output offload failed: {error}]\n{output}"
-
-    line_count = output.count("\n") + 1
-    char_count = len(output)
-    head_preview = output[:2000].strip()
-    tail_preview = output[-1000:].strip()
 
     return (
         f"{head_preview}\n\n"
@@ -534,7 +525,6 @@ async def bash(
         **_with_workspace_kwargs(workspace_path),
     )
 
-    # Sanitize: surrogates → ANSI strip → repetitive line compression
     result = _sanitize_output(result)
 
     if is_passive_read:
@@ -546,10 +536,11 @@ async def bash(
     # Tier 1 (≤15K): return inline — fits comfortably in context
     # Tier 2 (>15K): offload to file, return preview + file reference
     # Tier 3 (>5M): handled by size watchdog in sandbox_kernel/tmux.py (command killed)
-    if len(result) > INLINE_LIMIT and not result.startswith(_STATUS_PREFIXES):
-        return await _offload_large_output(result, command, session, workspace_path, _sandbox)
+    view = _collapse_identical_lines(result)
+    if len(view) > INLINE_LIMIT and not view.startswith(_STATUS_PREFIXES):
+        return await _offload_large_output(result, view, command, session, workspace_path, _sandbox)
 
-    return result
+    return view
 
 
 @tool
@@ -590,7 +581,7 @@ async def bash_output(session: str = "main", *, config: RunnableConfig) -> str:
             **_with_workspace_kwargs(workspace_path),
         )
     )
-    diff = _sanitize_output(diff_raw) if diff_raw else ""
+    diff = await _bounded_diff(diff_raw, session, workspace_path, _sandbox) if diff_raw else ""
 
     if job is None:
         _reset_passive_read(workspace_path, session)
