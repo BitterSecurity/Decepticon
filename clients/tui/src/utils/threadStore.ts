@@ -160,7 +160,7 @@ function checkStateIdentity(threadId: string, state: ThreadState): void {
   ] as const) {
     const nested = ref?.checkpoint_id;
     if ((ref != null && ref.thread_id !== threadId) ||
-        [id, nested].some(value => value != null && (typeof value !== "string" || !value.trim())) ||
+        [id, nested].some(value => value != null && (typeof value !== "string" || !/[^\p{White_Space}\uFEFF]/u.test(value))) ||
         (id != null && nested != null && id !== nested)) {
       throw new SessionScopeError(threadId, "Session identity mismatch.");
     }

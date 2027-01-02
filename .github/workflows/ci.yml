@@ -128,6 +128,7 @@ jobs:
               - '.github/workflows/discord-contribute.yml'
               - '.github/workflows/vouch-command.yml'
             cli:
+              - 'contracts/history/**'
               - 'clients/tui/**'
               - 'clients/shared/**'
               - 'package.json'
@@ -165,6 +166,7 @@ jobs:
               - '.github/workflows/work-attach-windows.yml'
               - '.github/workflows/ci.yml'
             launcher:
+              - 'contracts/history/**'
               - 'clients/launcher/**'
               - 'scripts/install.sh'
               - 'scripts/install.ps1'
