@@ -14,6 +14,8 @@ on:
       - 'crates/agent/**'
       - '.github/workflows/blue-runtime-smoke.yml'
       - 'tests/ci/verify_tui_image.py'
+      - 'tests/ci/verify_launcher_tui.py'
+      - 'tests/ci/test_verify_launcher_tui.py'
 
 concurrency:
   group: blue-runtime-smoke-${{ github.ref }}
@@ -175,8 +177,41 @@ jobs:
         run: |
           docker compose build cli
           python3 tests/ci/verify_tui_image.py --compose-service cli --timeout 90
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: clients/launcher/go.mod
+          cache-dependency-path: clients/launcher/go.sum
+      - name: Test source-built launcher
+        working-directory: clients/launcher
+        run: go test ./...
+      - name: Run source-built launcher through a synthetic installation
+        run: |
+          smoke_home="$RUNNER_TEMP/launcher-smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir -p "$RUNNER_TEMP/launcher-bin"
+          (cd clients/launcher && go build -trimpath -o "$RUNNER_TEMP/launcher-bin/decepticon" .)
+          # Release the default stack's host ports, but preserve its volumes.
+          # The launcher starts a separate decepticon-launcher-ci project.
+          docker compose stop
+          printf 'DECEPTICON_LAUNCHER_SMOKE_HOME=%s\n' "$smoke_home" >> "$GITHUB_ENV"
+          python3 tests/ci/verify_launcher_tui.py \
+            --launcher "$RUNNER_TEMP/launcher-bin/decepticon" \
+            --home "$smoke_home" --timeout 900
       - name: Logs and cleanup
         if: always()
         run: |
           docker compose logs langgraph || true
-          docker compose down --volumes --remove-orphans || true
+          if [ -n "${DECEPTICON_LAUNCHER_SMOKE_HOME:-}" ] && [ -x "$RUNNER_TEMP/launcher-bin/decepticon" ]; then
+            DECEPTICON_HOME="$DECEPTICON_LAUNCHER_SMOKE_HOME" \
+              DECEPTICON_STACK_NAME=launcher-ci \
+              HOME="$DECEPTICON_LAUNCHER_SMOKE_HOME/host-home" \
+              "$RUNNER_TEMP/launcher-bin/decepticon" stop || true
+          fi
+          if [ -f "${DECEPTICON_LAUNCHER_SMOKE_HOME:-}/docker-compose.yml" ] && [ -f "${DECEPTICON_LAUNCHER_SMOKE_HOME:-}/.env" ]; then
+            DECEPTICON_HOME="$DECEPTICON_LAUNCHER_SMOKE_HOME" \
+              DECEPTICON_STACK_NAME=launcher-ci \
+              docker compose -p decepticon-launcher-ci \
+                -f "$DECEPTICON_LAUNCHER_SMOKE_HOME/docker-compose.yml" \
+                --env-file "$DECEPTICON_LAUNCHER_SMOKE_HOME/.env" \
+                down --remove-orphans || true
+          fi
+          docker compose down --remove-orphans || true
