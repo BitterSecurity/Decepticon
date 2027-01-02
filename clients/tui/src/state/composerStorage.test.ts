@@ -60,3 +60,11 @@ it.each([
   expect(() => loadComposer(path)).toThrow(error);
   expect(readFileSync(path, "utf8")).toBe(stored);
 });
+
+it("rejects invalid UTF-8 instead of silently replacing original draft bytes", () => {
+  const path = join(home, "invalid-encoding.json");
+  const stored = Buffer.concat([Buffer.from('{"draft":"'), Buffer.from([0xff]), Buffer.from('","history":[]}')]);
+  writeFileSync(path, stored);
+  expect(() => loadComposer(path)).toThrow(TypeError);
+  expect(readFileSync(path)).toEqual(stored);
+});

@@ -59,6 +59,9 @@ it("preserves an unreadable draft across autosave and unmount", () => {
     const { result, unmount } = renderHook(() => useComposer("saved"));
     expect(result.current.error).toContain("saving is paused");
     expect(result.current.error).not.toContain("미전송");
+    act(() => result.current.setError("Editor closed"));
+    expect(result.current.error).toContain("Editor closed");
+    expect(result.current.error).toContain("saving is paused");
     act(() => result.current.replace("edited"));
     act(() => vi.advanceTimersByTime(500));
     expect(readFileSync(path, "utf8")).toBe(original);
