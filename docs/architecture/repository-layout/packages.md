@@ -11,13 +11,29 @@ Use a flat workspace for product crates, consistent with the [Cargo workspace gu
 | Location | Current responsibility | Proposed boundary |
 | --- | --- | --- |
 | `crates/backup/` | Offline file and PostgreSQL backup programs | Keep two binaries. Keep argument parsing, filesystem access, data encoding and database access distinct. |
-| `crates/skillogy/` | The `document-archive` program preserves committed originals | Keep the existing command, source IDs, database schema and migration numbers. This program does not establish feature parity with the Python service. |
+| `crates/skillogy/` | The `document-archive` program preserves committed regular `SKILL.md` files | Keep the existing command, source IDs, database schema and migration numbers. This program does not establish feature parity with the Python service. |
 | `runtime/quantum-agent/` | Independently locked Rust package | `crates/agent/` is a candidate product name. Its current build and persisted-data contracts remain in force. No relocation is approved here. |
 | `crates/models/` | Proposed | Own Rust model identifier validation and inventory parsing when an independent package is justified. |
 | `crates/settings/` | Proposed | Own Rust setting types and pure value validation. Each client retains its file and process environment semantics. |
 | [`crates/privacy/`](../../../crates/privacy/src/lib.rs) | Suppress private subprocess diagnostics for the backup and document archive commands. See [ADR 0024](../../adr/0024-isolate-private-diagnostics.md). | Consent and product version resolution remain with the current readers. Separate them only after verifying consent precedence and product version independence. |
 
 A proposed path is not a request to create a placeholder crate. Prefer explicit ownership over a general `common`, `core`, `storage` or `utils` package. Keep each package's API small and make internal modules private by default. Use `src/lib.rs` for a library and `src/bin/<name>/main.rs` for multi-file executables. Use `module.rs` and `module/` for new nested Rust modules. Keep package names in kebab-case, Rust files and functions in snake_case, types in UpperCamelCase and constants in SCREAMING_SNAKE_CASE.
+
+### Offline data dependencies
+
+Both [backup](../../../crates/backup/Cargo.toml) and
+[document archive](../../../crates/skillogy/Cargo.toml) depend on
+[privacy](../../../crates/privacy/Cargo.toml) for diagnostics. The privacy
+library has no third-party dependencies. It does not parse successful output
+or send telemetry.
+
+The [workspace inventory](../../../crates/backup/src/bin/workspace_backup/offline/inventory.rs)
+uses the filesystem and V1 manifest modules. Publication remains in the
+[command](../../../crates/backup/src/bin/workspace_backup/main.rs).
+The archive's [SQL statements](../../../crates/skillogy/src/snapshot/postgres)
+belong to its transaction code. Keep [numbered schema migrations](../../../migrations/document-archive)
+separate. The database backup's [V1 row checks](data.md#backup-coverage)
+cover `public` only. They do not verify rows in `document_archive`.
 
 ## Clients and data
 

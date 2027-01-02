@@ -6,6 +6,10 @@ The package map describes ownership. This register lists the evidence needed to 
 
 ## Target map
 
+Paths marked proposed describe decisions still under review. The other entries
+show source ownership in this revision. A directory move does not establish a
+new external package or a data migration.
+
 ```text
 Cargo.toml                       virtual workspace and shared product metadata
 Cargo.lock                       resolution for root members
@@ -30,16 +34,27 @@ crates/
     snapshot.rs                  original document comparison
     snapshot/
       git.rs                     committed sources
+      git/object_id.rs           Git object format and revision IDs
       manifest.rs                exact path inventory
-      postgres.rs                transaction and receipt
+      postgres.rs                transaction coordination
+      postgres/
+        copy.rs                  binary-safe COPY row encoding
+        receipt.rs               post-commit response checks
+        compare.sql              compare stored originals
+        record_copy.sql          record provenance for a copy
+        store.sql                store an original revision
   models/                        proposed Rust data types and validation
   settings/                      proposed Rust setting types and parsing
   privacy/src/lib.rs             private diagnostics for offline data utilities
 clients/
-  cli/                           proposed name for the current Go launcher
+  launcher/                      current Go module and host CLI
+  cli/                           proposed rename of launcher/
+  shared/streaming/              existing npm package
   tui/src/
     components/                  editing and rendering
     state/                       local drafts and view state
+      composerStorage.ts         local draft bytes and recovery copies
+      checkpoints.ts             saved message and revision validation
 contracts/                       shared data examples by subject
 packages/                        Python distribution and compatibility
 migrations/                      conversion programs and historical SQL
