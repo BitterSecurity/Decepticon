@@ -30,10 +30,16 @@ running stacks, so this document makes no performance claim about them.
 | CLI | `sha256:195745a09473ed57382264841a6f80c52538a4450d58e64cde808e7782a0efa8` | 199,164,566 | `sha256:3ce39a5e555080500b342cf1d5fdbb1b9c684d8831cc5c4c845d0b12875561d3` | 147,096,489 | 26.14% smaller |
 
 The digests above come from each release's public `image-digests.txt`. Docker
-locally reported the same v3 digests for both pulled images. Docker reported
-202 MB for the v3 agent image and 445 MB for the v3 CLI image; the equivalent
-v2 images were not pulled, so there is no comparable local installed-size
-result.
+locally reported matching digests for all four images. On 2027-01-02 UTC, the
+published v2.2.2 agent and CLI images were also pulled to the same daemon.
+`docker image inspect .Size` then reported the following uncompressed image
+layer totals. These are Docker image sizes, not physical `vfs` disk use; shared
+layers and container writable layers make filesystem consumption different.
+
+| Component | v2.2.2 image bytes | v3.0.0 image bytes | Change |
+| --- | ---: | ---: | ---: |
+| Agent (`langgraph` → `quantum-agent`) | 433,503,195 | 201,701,380 | 53.47% smaller |
+| CLI | 589,417,424 | 444,666,895 | 24.56% smaller |
 
 ## Public-install QA observations
 
