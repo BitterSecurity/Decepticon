@@ -55,7 +55,9 @@ class TestCompilation:
         endpoint = _roe_section(compiled)["endpoints"][0]
         assert endpoint["allowed_ips"] == ["10.10.0.0/24"]
         assert "host" not in endpoint
-        assert "protocol" not in endpoint
+        # Anything beyond this makes OpenShell parse the traffic.
+        assert set(endpoint) == {"ports", "allowed_ips", "tls"}
+        assert endpoint["tls"] == "skip"
 
     def test_engagement_policy_has_no_public_web_exception(self) -> None:
         compiled = _compile({"in_scope": ["example.com"]})
@@ -220,9 +222,12 @@ class TestMixedScopeGrammar:
         endpoints = compiled.policy["network_policies"]["roe_in_scope"]["endpoints"]
         hosts = {ep.get("host") for ep in endpoints}
         assert hosts == {"example.com", None}
-        cidr = next(ep for ep in endpoints if "allowed_ips" in ep)
+        host, cidr = (next(ep for ep in endpoints if key in ep) for key in ("host", "allowed_ips"))
         assert cidr["allowed_ips"] == ["10.10.0.0/24"]
-        assert cidr["enforcement"] == "enforce"
+        assert cidr["tls"] == "skip"
+        # The hostname stays inspected, so Host must match the approval.
+        assert host["protocol"] == "rest"
+        assert "tls" not in host
 
     def test_every_ip_scope_shares_one_endpoint(self) -> None:
         # The gateway refuses hostless endpoints with different allowed_ips.
@@ -241,7 +246,7 @@ class TestMixedScopeGrammar:
         assert set(sections) == {"roe_in_scope"}
         endpoint = sections["roe_in_scope"]["endpoints"][0]
         assert endpoint["allowed_ips"] == ["10.10.0.0/24"]
-        assert endpoint["enforcement"] == "enforce"
+        assert endpoint["tls"] == "skip"
 
 
 @pytest.mark.parametrize(

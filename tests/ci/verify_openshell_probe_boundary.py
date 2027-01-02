@@ -7,7 +7,7 @@ that the `openshell` CLI is registered with, `openssl`, and the name
 
     uv run python tests/ci/verify_openshell_probe_boundary.py --report report.json
 
-It creates a fixture network, two inert echo servers and five sandboxes, and
+It creates a fixture network, two inert echo servers and eight sandboxes, and
 removes them on exit. No external target, credential or model is involved.
 
 The report separates `checks`, which the design needs and which fail the run,
@@ -212,7 +212,7 @@ def policy(endpoints: list[dict[str, Any]], binary: str) -> str:
 
 
 def inspected(**destination: Any) -> dict[str, Any]:
-    """The endpoint shape that the RoE compiler emits today."""
+    """The shape for hostnames, and for addresses up to v3.0.0."""
     shape: dict[str, Any] = {"enforcement": "enforce", "access": "full"}
     if "host" in destination:
         shape["protocol"] = "rest"
@@ -220,7 +220,7 @@ def inspected(**destination: Any) -> dict[str, Any]:
 
 
 def passthrough(**destination: Any) -> dict[str, Any]:
-    """The endpoint shape proposed for the probe."""
+    """The shape for addresses, and the one proposed for the probe."""
     return {**destination, "ports": [HTTP_PORT, HTTPS_PORT], "tls": "skip"}
 
 
@@ -249,6 +249,11 @@ class Sandbox:
             self.cli, "sandbox", "exec", "--name", self.name,
             "--no-tty", "--no-login-shell", "--", *command,
         ]  # fmt: skip
+
+    def update_policy(self, policy_text: str, directory: Path) -> None:
+        path = directory / f"{self.name}-update.yaml"
+        path.write_text(policy_text, encoding="utf-8")
+        run(self.cli, "policy", "set", self.name, "--policy", str(path), "--wait")
 
     def python(self, code: str, *args: str) -> str:
         output = self.exec(PYTHON, "-c", code, *args)
@@ -377,6 +382,9 @@ def measure_fidelity(sandbox: Sandbox, certificate: str) -> dict[str, dict[str, 
                 "hop_headers": request_bytes(
                     "/plain", authority, "X-Hop: kept\r\nConnection: x-hop, close\r\n"
                 ),
+                "websocket_upgrade": request_bytes(
+                    "/plain", authority, "Upgrade: websocket\r\nConnection: Upgrade\r\n"
+                ),
                 "other_host_header": request_bytes("/plain", "other.test"),
             }
             for label, sent in cases.items():
@@ -415,16 +423,75 @@ def measure(cli: str, directory: Path, report: Report) -> None:
         "probe": policy(wide, PYTHON),
         "agent": policy(wide, "**"),
         "ranges": policy(compiled_endpoints(RANGE_SCOPE), "**"),
+        "scope": policy(compiled_endpoints([TARGET_HOST, TARGET_IP]), "**"),
+        "host-only": policy(compiled_endpoints([TARGET_HOST]), "**"),
+        "upgraded": policy([inspected(host=TARGET_HOST), inspected(allowed_ips=[TARGET_IP])], "**"),
     }  # fmt: skip
     sandboxes: dict[str, Sandbox] = {}
     with targets(directory) as fixture:
         try:
             for label, text in policies.items():
                 sandboxes[label] = Sandbox(cli, label, text, directory)
+            record_scopes(sandboxes, fixture.certificate, report)
+            update_running_sandbox(sandboxes["upgraded"], directory, fixture.certificate, report)
             record(sandboxes, fixture, report)
         finally:
             for sandbox in sandboxes.values():
                 sandbox.delete()
+
+
+def address_cases(measured: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    return [case for label, case in measured.items() if label.startswith(TARGET_IP)]
+
+
+def refuses_other_hosts(measured: dict[str, dict[str, Any]]) -> bool:
+    """OpenShell, not the target, answers a request that names another site."""
+    plain, encrypted = (
+        measured[f"{TARGET_HOST}:{port} other_host_header"] for port in (HTTP_PORT, HTTPS_PORT)
+    )
+    return " 403 " in plain["status_line"] and not (
+        plain["answered_by_target"] or encrypted["answered_by_target"]
+    )
+
+
+def record_scopes(sandboxes: dict[str, Sandbox], certificate: str, report: Report) -> None:
+    """Check compiled scopes: addresses pass through, hostnames stay enforced."""
+    scope = measure_fidelity(sandboxes["scope"], certificate)
+    report.observations["host_and_address_scope"] = scope
+    report.checks["an approved address receives the exact request"] = all(
+        case["request_unchanged"] and case["response_head_unchanged"]
+        for case in address_cases(scope)
+    )
+    report.checks["an approved address presents its own certificate"] = all(
+        case["target_certificate"] is not False for case in address_cases(scope)
+    )
+    report.checks["an approved hostname refuses another Host"] = refuses_other_hosts(scope)
+    control = scope[f"{TARGET_HOST}:{HTTP_PORT} plain_path"]["answered_by_target"]
+    report.checks["an approved hostname is reachable"] = control
+
+    host_only = sandboxes["host-only"]
+    dialed = {
+        port: host_only.send(TARGET_IP, port, request_bytes("/plain", TARGET_HOST))
+        for port in (HTTP_PORT, HTTPS_PORT)
+    }
+    report.observations["address_of_a_host_scope"] = {p: e.error for p, e in dialed.items()}
+    report.checks["a hostname scope does not open its address"] = all(
+        exchange.response == b"" for exchange in dialed.values()
+    )
+
+
+def update_running_sandbox(
+    sandbox: Sandbox, directory: Path, certificate: str, report: Report
+) -> None:
+    """Replace the v3.0.0 policy of a running sandbox with the compiled one."""
+    before = measure_fidelity(sandbox, certificate)
+    sandbox.update_policy(policy(compiled_endpoints([TARGET_HOST, TARGET_IP]), "**"), directory)
+    after = measure_fidelity(sandbox, certificate)
+    report.observations["running_sandbox"] = {"before": before, "after": after}
+    report.checks["a policy update reaches a running sandbox"] = not all(
+        case["request_unchanged"] for case in address_cases(before)
+    ) and all(case["request_unchanged"] for case in address_cases(after))
+    report.checks["and keeps its hostname enforced"] = refuses_other_hosts(after)
 
 
 def record(sandboxes: dict[str, Sandbox], fixture: Targets, report: Report) -> None:
@@ -449,13 +516,12 @@ def record(sandboxes: dict[str, Sandbox], fixture: Targets, report: Report) -> N
     )
 
     ranges = sandboxes["ranges"]
-    # The inspecting endpoint answers 403 unless Host carries the port.
-    sent = request_bytes("/plain", f"{TARGET_IP}:{HTTP_PORT}")
+    sent = request_bytes("/plain", TARGET_IP)
     inside = ranges.send(TARGET_IP, HTTP_PORT, sent)
     beyond = ranges.send(OUTSIDE_IP, HTTP_PORT, request_bytes("/outside", OUTSIDE_IP))
     report.observations["several_ranges"] = {"inside": inside.status_line, "beyond": beyond.error}
     report.checks["a compiled scope with several ranges reaches its targets"] = (
-        inside.request_at_target is not None
+        inside.request_at_target == sent
     )
     report.checks["and nothing outside them"] = beyond.response == b""
 

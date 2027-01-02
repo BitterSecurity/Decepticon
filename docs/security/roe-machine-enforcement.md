@@ -20,6 +20,13 @@ not register those Python research tools.
 | Network scope (`in_scope`, `out_of_scope`, `forbidden_destinations`, `allow_cloud_metadata`, `allow_sensitive_tlds`) | The engagement sandbox's OpenShell policy, compiled by [`policy_compiler`](../../packages/decepticon/decepticon/middleware/policy_compiler.py) |
 | Execution time (`authorized_windows`, `blackout_windows`) | Source Quantum [`time_window.rs`](../../runtime/quantum-agent/src/time_window.rs). Python package path [`TimeWindowMiddleware`](../../packages/decepticon/decepticon/middleware/time_window.py) |
 
+For a hostname scope, OpenShell also reads the HTTP request and refuses a `Host`
+that differs from the approval. For an IP address or range it checks the address,
+port and program, then relays the traffic unread. A request can name any site on
+an approved address, so approve the hostname when you mean one site on shared
+infrastructure. See
+[ADR-0026](../adr/0026-pass-address-scopes-through-openshell-unread.md).
+
 There is no application-layer target or command check for sandboxed tools. The former RoE guardrail
 middleware (target extraction, `forbidden_command_patterns`, request pacing,
 concurrency limits, the `.abort` marker and the `audit/roe-decisions.jsonl`

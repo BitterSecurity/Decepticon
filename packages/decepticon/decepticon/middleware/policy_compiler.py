@@ -207,18 +207,12 @@ def _in_scope_sections(
             errors.append(f"in_scope {pattern!r}: unknown rule kind {kind!r}")
     if not ranges:
         return host_endpoints, []
-    # Hostless allowlist rides the forward proxy; protocol: tcp requires a DNS
-    # hostname and cannot represent IP scopes. The endpoint still declares
-    # enforce/full metadata: hostless rules overlap the rest endpoints' ports
-    # (they match any domain), and the gateway validator rejects ambiguous
-    # overlaps with conflicting enforcement metadata. It also refuses hostless
-    # endpoints that differ in allowed_ips, so one carries every range (#2456).
-    hostless = {
-        "ports": ports,
-        "allowed_ips": sorted(ranges),
-        "enforcement": "enforce",
-        "access": "full",
-    }
+    # protocol: tcp requires a DNS hostname and cannot represent IP scopes. The
+    # gateway refuses hostless endpoints that differ in allowed_ips, so one
+    # carries every range (#2456). An approved address has no hostname to
+    # enforce, so its traffic passes through unread: inspection would rewrite
+    # requests and answer for the target (#2452).
+    hostless = {"ports": ports, "allowed_ips": sorted(ranges), "tls": "skip"}
     return host_endpoints, [hostless]
 
 

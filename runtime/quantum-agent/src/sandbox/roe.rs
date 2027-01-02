@@ -543,11 +543,11 @@ pub fn compile_openshell_policy(machine: &Value, options: &PolicyOptions) -> Com
         }
     }
     // The gateway refuses hostless endpoints that share a port and differ in
-    // `allowed_ips`, so one endpoint carries every range (#2456).
+    // `allowed_ips`, so one endpoint carries every range (#2456). An approved
+    // address has no hostname to enforce, so its traffic passes through unread:
+    // inspection would rewrite requests and answer for the target (#2452).
     if !ranges.is_empty() {
-        endpoints.push(json!({
-            "ports":ports,"allowed_ips":ranges,"enforcement":"enforce","access":"full"
-        }));
+        endpoints.push(json!({"ports":ports,"allowed_ips":ranges,"tls":"skip"}));
     }
     if !errors.is_empty() {
         return CompiledRoePolicy {
