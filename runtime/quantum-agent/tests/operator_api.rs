@@ -346,7 +346,7 @@ async fn local_protocol_reports_only_implemented_read_only_contracts() {
 }
 
 #[tokio::test]
-#[ignore = "requires Node.js 24 for the actual TypeScript CLI command"]
+#[ignore = "requires Node.js 24 and a built @decepticon/streaming for the actual TypeScript CLI command"]
 async fn live_cli_scope_import_uses_rust_roe_preflight() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
@@ -364,7 +364,7 @@ async fn live_cli_scope_import_uses_rust_roe_preflight() {
     let loader = workspace.path().join("ts-loader.mjs");
     std::fs::write(
         &loader,
-        "import { registerHooks } from 'node:module'; registerHooks({ resolve(specifier, context, nextResolve) { if (specifier.startsWith('./') && specifier.endsWith('.js')) return nextResolve(`${specifier.slice(0, -3)}.ts`, context); return nextResolve(specifier, context); } });",
+        "import { registerHooks } from 'node:module'; registerHooks({ resolve(specifier, context, nextResolve) { if (context.parentURL?.endsWith('.ts') && specifier.startsWith('.') && specifier.endsWith('.js')) return nextResolve(`${specifier.slice(0, -3)}.ts`, context); return nextResolve(specifier, context); } });",
     )
     .unwrap();
     let output = Command::new("node")
