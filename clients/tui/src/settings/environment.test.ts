@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
@@ -43,6 +43,28 @@ it("uses only process settings after the local file disappears", () => {
     expect(readEnvironment().SETTING_TEST).toBeUndefined();
     vi.stubEnv("SETTING_TEST", "from-process");
     expect(readEnvironment().SETTING_TEST).toBe("from-process");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it("uses the selected home file until an explicit Compose file is selected", () => {
+  const dir = mkdtempSync(join(tmpdir(), "local-settings-"));
+  try {
+    const home = join(dir, "home");
+    mkdirSync(home);
+    writeFileSync(join(home, ".env"), "SETTING_TEST=from-home\n", { mode: 0o600 });
+    const explicit = join(dir, "selected.env");
+    writeFileSync(explicit, "SETTING_TEST=from-selected\n", { mode: 0o600 });
+    vi.stubEnv("SETTING_TEST", undefined);
+    vi.stubEnv("DECEPTICON_HOME", home);
+    vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", undefined);
+    expect(readEnvironment().SETTING_TEST).toBe("from-home");
+
+    vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", explicit);
+    expect(readEnvironment().SETTING_TEST).toBe("from-selected");
+    vi.stubEnv("SETTING_TEST", "");
+    expect(readEnvironment().SETTING_TEST).toBe("");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

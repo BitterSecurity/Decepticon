@@ -1,7 +1,7 @@
 {
   "name": "@decepticon/streaming",
   "version": "0.1.0",
-  "description": "Shared LangGraph streaming types, constants, and utilities for Web and CLI",
+  "description": "Client streaming event types, options, and utilities",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

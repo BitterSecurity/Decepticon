@@ -1,12 +1,11 @@
 /**
- * @decepticon/streaming — Shared LangGraph streaming infrastructure.
+ * @decepticon/streaming — Client stream event helpers.
  *
- * Provides the canonical event types, stream configuration, and utility
- * functions used by both the Web dashboard and CLI clients.
+ * Provides event shapes, stream options, and client-side helpers used by
+ * the terminal client. The backend owns the events on the wire.
  *
  * Built to ESM via tsc; relative specifiers carry the `.js` suffix so
- * Node's ESM resolver accepts the emitted dist/ at runtime (Next.js and
- * TS resolve the source via package `exports`).
+ * Node's ESM resolver accepts the emitted dist/ at runtime.
  */
 
 // Types
