@@ -17,7 +17,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed rejecting malformed operation IDs in completed migration records ([PR #2453](https://github.com/BitterSecurity/Decepticon/pull/2453)).
+- Changelog sync review for migration operation IDs ([PR #2454](https://github.com/BitterSecurity/Decepticon/pull/2454)).
+- Merged checks that reject malformed operation IDs in completed migration records ([PR #2453](https://github.com/BitterSecurity/Decepticon/pull/2453)).
 - Changelog sync review for migration receipt validation ([PR #2451](https://github.com/BitterSecurity/Decepticon/pull/2451)).
 - Merged checks that reject ambiguous or malformed migration receipts without exposing stored values in validation errors ([PR #2450](https://github.com/BitterSecurity/Decepticon/pull/2450)).
 - Changelog sync review for conversation page continuity ([PR #2448](https://github.com/BitterSecurity/Decepticon/pull/2448)).
