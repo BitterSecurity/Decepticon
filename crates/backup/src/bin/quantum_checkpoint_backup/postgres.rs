@@ -3,7 +3,7 @@ use super::hex;
 use sha2::{Digest, Sha256};
 use std::ffi::OsString;
 use std::io;
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 pub(super) fn uri(value: &OsString) -> io::Result<String> {
     let text = value
@@ -35,28 +35,12 @@ pub(super) fn database_name(uri: &str) -> io::Result<String> {
     }
 }
 
-fn tool(program: &str, args: &[&str]) -> io::Result<Vec<u8>> {
-    let output = Command::new(program)
-        .args(args)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|error| io::Error::other(format!("{program} is required: {error}")))?;
-    if output.status.success() {
-        Ok(output.stdout)
-    } else {
-        Err(io::Error::other(format!(
-            "{program} failed: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        )))
-    }
-}
-
 fn psql(uri: &str, sql: &str, tuples: bool) -> io::Result<Vec<u8>> {
     let mut args = vec!["--no-psqlrc", "-v", "ON_ERROR_STOP=1", "-d", uri, "-c", sql];
     if tuples {
         args.insert(3, "-At");
     }
-    tool("psql", &args)
+    decepticon_privacy::read_stdout(Command::new("psql").args(args), "psql failed")
 }
 
 fn psql_text(uri: &str, sql: &str) -> io::Result<String> {
@@ -104,31 +88,31 @@ pub(super) fn content_digest(uri: &str, tables: &[String]) -> io::Result<String>
 }
 
 pub(super) fn dump(source: &str, dump_arg: &str) -> io::Result<()> {
-    tool(
-        "pg_dump",
-        &[
+    decepticon_privacy::read_stdout(
+        Command::new("pg_dump").args([
             "--format=custom",
             "--no-owner",
             "--file",
             dump_arg,
             "--dbname",
             source,
-        ],
+        ]),
+        "pg_dump failed",
     )?;
     Ok(())
 }
 
 pub(super) fn restore(target: &str, dump_arg: &str) -> io::Result<()> {
-    tool(
-        "pg_restore",
-        &[
+    decepticon_privacy::read_stdout(
+        Command::new("pg_restore").args([
             "--dbname",
             target,
             "--no-owner",
             "--single-transaction",
             "--exit-on-error",
             dump_arg,
-        ],
+        ]),
+        "pg_restore failed",
     )?;
     Ok(())
 }

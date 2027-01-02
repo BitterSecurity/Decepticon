@@ -33,7 +33,7 @@ crates/
       postgres.rs                transaction and receipt
   models/                        proposed Rust data types and validation
   settings/                      proposed Rust setting types and parsing
-  privacy/                       proposed consent and redaction boundary
+  privacy/src/lib.rs             private diagnostics for offline data utilities
 clients/
   cli/                           proposed name for the current Go launcher
   tui/src/
