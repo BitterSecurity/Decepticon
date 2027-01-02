@@ -62,7 +62,7 @@ elif cli == "gh" and args[:2] == ["release", "download"]:
     target = Path(args[args.index("--dir") + 1]) / name
     shutil.copyfile(release / name, target)
 elif cli == "docker" and args[:3] == ["buildx", "imagetools", "inspect"]:
-    print("sha256:" + hashlib.sha256((args[3] + os.getenv("IMAGE_GENERATION", "")).encode()).hexdigest())
+    print(json.dumps({"digest": "sha256:" + hashlib.sha256((args[3] + os.getenv("IMAGE_GENERATION", "")).encode()).hexdigest()}))
 elif cli == "curl":
     project = args[-1].split("/")[-3]
     result = root / f"{project}.json"
@@ -219,13 +219,13 @@ class ReleaseCandidateTests(unittest.TestCase):
         self.run_shell(str(SCRIPT), "verify")
         self.run_shell(str(SCRIPT), "publish")
         approved_refs = (self.draft / "image-digests.txt").read_text().splitlines()
-        pushes = self.mutations()[:-1]
+        self.assertEqual(self.mutations()[0][-2:], ["--draft=false", "--prerelease=false"])
+        pushes = self.mutations()[1:]
         self.assertEqual(len(pushes), 8)
         for push, ref in zip(pushes, approved_refs, strict=True):
             name, digest = ref.split("@")
             image = name.rsplit(":", 1)[0]
             self.assertEqual(push[-2:], [f"{image}:latest", f"{image}@{digest}"])
-        self.assertEqual(self.mutations()[-1][-2:], ["--draft=false", "--prerelease=false"])
 
     def test_preview_undrafts_without_moving_a_channel(self) -> None:
         self.stage("2.2.3-rc.1")
