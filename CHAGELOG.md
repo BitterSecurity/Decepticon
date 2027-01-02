@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed checking rendered transcript pages instead of relying on fixed delays in TUI tests ([PR #2459](https://github.com/BitterSecurity/Decepticon/pull/2459)).
 - Changelog sync review for saved conversation revisions ([PR #2458](https://github.com/BitterSecurity/Decepticon/pull/2458)).
 - Merged checks that reject conflicting checkpoint revisions when reading saved conversations in the CLI and TUI ([PR #2455](https://github.com/BitterSecurity/Decepticon/pull/2455)).
 - Changelog sync review for migration operation IDs ([PR #2454](https://github.com/BitterSecurity/Decepticon/pull/2454)).
