@@ -17,6 +17,9 @@ merged entries into a dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review: docs\(changelog\): sync version display and export errors ([PR #2501](https://github.com/BitterSecurity/Decepticon/pull/2501)).
+- refactor\(tui\): derive checkout version display from repository metadata ([PR #2493](https://github.com/BitterSecurity/Decepticon/pull/2493)).
+- fix\(cli\): report filesystem failures when exporting saved records ([PR #2497](https://github.com/BitterSecurity/Decepticon/pull/2497)).
 - Changelog sync review: docs\(changelog\): sync saved message rendering ([PR #2492](https://github.com/BitterSecurity/Decepticon/pull/2492)).
 - refactor\(launcher\): separate saved message rendering from history requests ([PR #2490](https://github.com/BitterSecurity/Decepticon/pull/2490)).
 - Changelog sync review: docs\(changelog\): sync workspace backup refactor ([PR #2489](https://github.com/BitterSecurity/Decepticon/pull/2489)).
