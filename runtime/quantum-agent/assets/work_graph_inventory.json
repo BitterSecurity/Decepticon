@@ -46,7 +46,7 @@
     ],
     "tools": [
       {"path":"src/work_quantum.rs","sha256":"8f88a14a5de163701fcb9e43fca6f9da702c09448045c24639df7df38d3d292a"},
-      {"path":"src/bash.rs","sha256":"280b7481ddf120a5c8cdc396a7cb98f81fd1024bd0a6f32e35a4abf91fe15ae0"},
+      {"path":"src/bash.rs","sha256":"37e05b70b1e7df806467ab0f818421869b6f66ee6b8d279cc1f30c4ffe7a0531"},
       {"path":"src/browser.rs","sha256":"c20bf7dc41fd7d7200d972adafc7f00cf08e0325aac4e2e86dcc457e738f0855"},
       {"path":"src/verification.rs","sha256":"743bf740393d5661837d5787fdc3dca4d663edc022f0cb32cdcf051e92154eb7"},
       {"path":"src/sandbox/backend.rs","sha256":"f6bff435f4e6be3b97b6732abd5defda7f17cc46cc70084c5a6c84d82af52bc5"},
