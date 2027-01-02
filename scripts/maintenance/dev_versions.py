@@ -1,4 +1,4 @@
-"""Check Python and TUI development metadata against VERSION, or refresh it with --write.
+"""Check development metadata against VERSION, or refresh it with --write.
 
 Only local development versions are eligible. No network or dependency resolution.
 """
@@ -6,6 +6,7 @@ Only local development versions are eligible. No network or dependency resolutio
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -75,6 +76,63 @@ def changes(root: Path) -> dict[Path, str]:
         metadata = data if path.name == "package.json" else data["packages"]["clients/tui"]
         if metadata["name"] != "@decepticon/tui" or metadata["version"] != dev:
             raise ValueError(f"{path}: unexpected TUI metadata")
+
+    rust = root / "runtime/quantum-agent"
+    cargo = rust / "Cargo.toml"
+    cargo_lock = rust / "Cargo.lock"
+    manifest = update(cargo, rf'^(version = "){FINAL}-dev(?="$)', dev)
+    if tomllib.loads(manifest)["package"]["version"] != dev:
+        raise ValueError(f"{cargo}: unexpected Rust package version")
+    locked = update(
+        cargo_lock,
+        rf'^(name = "decepticon-quantum-runtime"\nversion = "){FINAL}-dev(?="$)',
+        dev,
+    )
+    packages = [
+        package
+        for package in tomllib.loads(locked)["package"]
+        if package["name"] == "decepticon-quantum-runtime"
+    ]
+    if len(packages) != 1 or packages[0]["version"] != dev:
+        raise ValueError(f"{cargo_lock}: unexpected Rust lock version")
+
+    inventory = rust / "assets/work_graph_inventory.json"
+    recorded = {
+        entry["path"]: entry["sha256"]
+        for entry in json.loads(inventory.read_text(encoding="utf-8"))["groups"]["quantum_api"]
+    }
+    for path in (cargo, cargo_lock):
+        old_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+        if recorded.get(path.name) != old_hash:
+            raise ValueError(f"{inventory}: stale digest for {path.name}")
+        new_hash = hashlib.sha256(
+            pending.get(path, path.read_text(encoding="utf-8")).encode()
+        ).hexdigest()
+        update(inventory, rf'(\{{"path":"{path.name}","sha256":")[0-9a-f]{{64}}(?="\}})', new_hash)
+    json.loads(pending.get(inventory, inventory.read_text(encoding="utf-8")))
+
+    update(
+        rust / "src/telemetry/config.rs",
+        rf'^(pub const DEV_VERSION: &str = "){FINAL}-dev(?=";)',
+        dev,
+    )
+    update(
+        rust / "src/telemetry/tests.rs",
+        rf'(resolve_config\(&env\(&\[\("DECEPTICON_VERSION", raw\)\]\)\)\.version,\n\s+"){FINAL}-dev(?=")',
+        dev,
+    )
+    cli = root / "containers/cli.Dockerfile"
+    quantum = root / "containers/quantum-agent.Dockerfile"
+    update(cli, rf"^(ARG VERSION=){FINAL}-dev(?=$)", dev)
+    update(quantum, rf"^(ARG VERSION=){FINAL}-dev(?=$)", dev)
+    update(
+        quantum,
+        rf"^(# Release builds pass VERSION=<tag>; unstamped local builds report ){FINAL}-dev(?=$)",
+        dev,
+    )
+    update(
+        root / "docker-compose.yml", rf"^(        VERSION: \$\{{VERSION:-){FINAL}-dev(?=\}}$)", dev
+    )
     return pending
 
 
