@@ -1,0 +1,22 @@
+[package]
+name = "decepticon-work-thread-inventory"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+# The inventory has a separate lock and never links the product agent.
+[workspace]
+resolver = "3"
+
+[[bin]]
+name = "work_thread_inventory"
+path = "src/main.rs"
+
+[dependencies]
+rusqlite = { version = "=0.37.0", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tempfile = "3"
+uuid = "1"
