@@ -172,7 +172,7 @@ pip install "decepticon[neo4j]"     # + bilgi grafiği saldırı zinciri araçla
 | İşleyiş | [Mimari](docs/architecture.md) · [Ajanlar](docs/agents.md) · [Bilgi grafiği](docs/knowledge-graph.md) · [Angajman akışı](docs/engagement-workflow.md) |
 | Yapılandırma | [Modeller ve sağlayıcılar](docs/models.md) · [Beceriler](docs/skills.md) · [Uzantılar](docs/design/extension-contract.md) · [Kodlama ajanları](skills/decepticon/SKILL.md) |
 | Özellikler | [REA ve Ghidra](docs/features/rea-reversing.md) · [Blue Cell](docs/features/blue-cell.md) · [Offensive Vaccine](docs/offensive-vaccine.md) |
-| Proje | [Tüm belgeler](docs/README.md) · [Yol haritası](docs/v3-parity.md) · [Değişiklikler](CHAGELOG.md) · [Katkı](CONTRIBUTING.md) · [Güvenlik](SECURITY.md) |
+| Proje | [Tüm belgeler](docs/README.md) · [Yol haritası](docs/v3-parity.md) · [Değişiklikler](CHANGELOG.md) · [Katkı](CONTRIBUTING.md) · [Güvenlik](SECURITY.md) |
 
 <p align="center">
 <a href="CONTRIBUTING.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-contribute-tr-compact.webp"><img align="top" src="assets/readme/decepticon-contribute-tr.webp" width="32%" alt="Katkı"></picture></a>
@@ -192,7 +192,7 @@ Her Kırmızı angajman, operatörün onayladığı bir hedef ve RoE ile başlar
 <details>
 <summary><strong>Sürüm ve kaynak kodu arasındaki farklar</strong></summary>
 
-> **Kurabilecekleriniz:** [En son kararlı OSS sürümü](https://github.com/BitterSecurity/Decepticon/releases/latest) terminal CLI aracını ve Docker Compose yığınını sunar. `v2.2.2` sürümünde isteğe bağlı bir [web paneli](https://github.com/BitterSecurity/Decepticon/blob/v2.2.2/docs/web-dashboard.md) de bulunur. Bu panel `main` dalından kaldırıldı. Kaynak ağacındaki `main` dalında Compose, Quantum imajını kullanır. Masaüstü uygulaması henüz yayınlanmadı; mobil uygulama yoktur. İkisi de mevcut OSS kurulumunun parçası değildir.
+> **Kurabilecekleriniz:** [En son kararlı OSS sürümü v3.0.0](https://github.com/BitterSecurity/Decepticon/releases/tag/v3.0.0), Quantum Agent ile çalışan terminal CLI aracını ve Docker Compose yığınını sunar. Önceki `v2.2.2` sürümünde isteğe bağlı bir [web paneli](https://github.com/BitterSecurity/Decepticon/blob/v2.2.2/docs/web-dashboard.md) vardı; v3.0.0 sürümünde web paneli ve `/web` komutu yoktur. Masaüstü ve mobil uygulamalar OSS kurulumuna dahil değildir.
 
 </details>
 
@@ -216,7 +216,7 @@ Enter gönderir; Shift+Enter, Alt+Enter veya Ctrl+J yeni satır ekler. Yukarı/A
 
 `/new` kayıtlı görüşmeleri ve terminal kaydırmasını korur; yeni bir angajman oluşturmaz veya hedef yetkilendirmesini değiştirmez. `/plan` ve `/new` argüman almaz.
 
-Yukarıdaki yeni kısayollar ve eğik çizgi kolaylıkları, yayınlanmamış değişiklikler dahil olmak üzere mevcut `main` dalını anlatır. Kaynak birleştirme, kurulu imajları güncellemez. [Sürüm geçmişine](CHAGELOG.md), [eksiksiz CLI başvurusuna](docs/cli-reference.md#slash-commands) ve [yükseltme davranışına](docs/cli-experience.md#upgrade-behavior) bakın.
+Yukarıdaki yeni kısayollar ve eğik çizgi kolaylıkları, yayınlanmamış değişiklikler dahil olmak üzere mevcut `main` dalını anlatır. Kaynak birleştirme, kurulu imajları güncellemez. [Sürüm geçmişine](CHANGELOG.md), [eksiksiz CLI başvurusuna](docs/cli-reference.md#slash-commands) ve [yükseltme davranışına](docs/cli-experience.md#upgrade-behavior) bakın.
 
 </details>
 

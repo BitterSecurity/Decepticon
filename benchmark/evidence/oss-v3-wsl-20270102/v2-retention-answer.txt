@@ -1,0 +1,42 @@
+ Decepticon · 2.2.2 · Conversation · /tui inline · /mouse off
+ ❯ Do not call any tools. Reply with only the sum of 12138 and 23174.
+● 35312
+ ❯ Do not call any tools. Reply with only the sum of 12275 and 23347.
+● 35622
+ ❯ Do not call any tools. Reply with only the sum of 12412 and 23520.
+● 35932
+ ❯ Do not call any tools. Reply with only the sum of 12549 and 23693.
+● 36242
+ ❯ Do not use tools. Remember the marker QA-PERSIST-2 for our next conversation turn. Reply only: saved.
+● saved.
+ ❯ Without using any tools, what exact QA-PERSIST marker did I ask you to remember? Reply only with that marker.
+● QA-PERSIST-2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ›                                                                                                                                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Mode  RED    Agent Decepticon   Session qa-decepticon-red-v2   Model auth/gpt-6-astra
+ Served auth/gpt-6-astra  Effort provider default (requested)  Context ≈222
+ Enter send · Shift+Enter newline · /resume sessions · ? shortcuts

@@ -79,8 +79,8 @@ jobs:
             fi
             number=${url##*/}
           fi
-          python3 -c 'import pathlib,sys; p=pathlib.Path("CHAGELOG.md"); s=p.read_text(); entry=f"- Proposed LiteLLM catalog refresh for curated model routes ([PR #{sys.argv[1]}](https://github.com/BitterSecurity/Decepticon/pull/{sys.argv[1]})).\n"; marker="## [Unreleased]\n\n"; p.write_text(s.replace(marker, marker+entry, 1)) if entry not in s else None' "$number"
-          git add CHAGELOG.md
+          python3 -c 'import pathlib,sys; p=pathlib.Path("CHANGELOG.md"); s=p.read_text(); entry=f"- Proposed LiteLLM catalog refresh for curated model routes ([PR #{sys.argv[1]}](https://github.com/BitterSecurity/Decepticon/pull/{sys.argv[1]})).\n"; marker="## [Unreleased]\n\n"; p.write_text(s.replace(marker, marker+entry, 1)) if entry not in s else None' "$number"
+          git add CHANGELOG.md
           if ! git diff --cached --quiet; then
             git commit -m 'docs(changelog): link LiteLLM review PR'
             git push origin "HEAD:refs/heads/$branch"

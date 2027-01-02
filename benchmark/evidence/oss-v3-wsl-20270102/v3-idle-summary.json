@@ -1,0 +1,163 @@
+{
+  "samples": 15,
+  "start_unix": 1798861712.7973716,
+  "end_unix": 1798861776.220526,
+  "containers": {
+    "openshell-default--dcpt-ypzuyseppbqdkl-32d14699-ec75-488c-b91d-7acdaee5f3fa-supervisor": {
+      "cpu_percent_one_core": {
+        "median": 0.05,
+        "min": 0.03,
+        "max": 0.74
+      },
+      "memory_mib": {
+        "median": 32.09,
+        "min": 31.52,
+        "max": 32.87
+      }
+    },
+    "openshell-default--dcpt-ypzuyseppbqdkl-32d14699-ec75-488c-b91d-7acdaee5f3fa": {
+      "cpu_percent_one_core": {
+        "median": 0.37,
+        "min": 0.21,
+        "max": 4.06
+      },
+      "memory_mib": {
+        "median": 97.92,
+        "min": 96.97,
+        "max": 99.03
+      }
+    },
+    "decepticon-publicqa3-cli-run-4a6fefc9f3b1": {
+      "cpu_percent_one_core": {
+        "median": 0.03,
+        "min": 0.01,
+        "max": 5.22
+      },
+      "memory_mib": {
+        "median": 121.4,
+        "min": 114.2,
+        "max": 122.7
+      }
+    },
+    "decepticon-publicqa3-cli": {
+      "cpu_percent_one_core": {
+        "median": 0.02,
+        "min": 0.01,
+        "max": 0.26
+      },
+      "memory_mib": {
+        "median": 114.1,
+        "min": 112.7,
+        "max": 115.0
+      }
+    },
+    "decepticon-publicqa3-time-window-resumer-1": {
+      "cpu_percent_one_core": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 6.71
+      },
+      "memory_mib": {
+        "median": 7.496,
+        "min": 6.789,
+        "max": 8.625
+      }
+    },
+    "decepticon-publicqa3-langgraph": {
+      "cpu_percent_one_core": {
+        "median": 9.59,
+        "min": 4.56,
+        "max": 49.79
+      },
+      "memory_mib": {
+        "median": 177.5,
+        "min": 176.6,
+        "max": 178.7
+      }
+    },
+    "decepticon-publicqa3-skillogy": {
+      "cpu_percent_one_core": {
+        "median": 0.3,
+        "min": 0.18,
+        "max": 37.57
+      },
+      "memory_mib": {
+        "median": 163.6,
+        "min": 163.4,
+        "max": 165.2
+      }
+    },
+    "decepticon-publicqa3-openshell-gateway": {
+      "cpu_percent_one_core": {
+        "median": 1.23,
+        "min": 0.63,
+        "max": 3.33
+      },
+      "memory_mib": {
+        "median": 97.6,
+        "min": 96.21,
+        "max": 98.87
+      }
+    },
+    "decepticon-publicqa3-litellm": {
+      "cpu_percent_one_core": {
+        "median": 0.35,
+        "min": 0.2,
+        "max": 70.72
+      },
+      "memory_mib": {
+        "median": 716.7,
+        "min": 714.6,
+        "max": 720.7
+      }
+    },
+    "decepticon-publicqa3-quantum-db-init": {
+      "cpu_percent_one_core": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 23.89
+      },
+      "memory_mib": {
+        "median": 8.027,
+        "min": 7.098,
+        "max": 9.637
+      }
+    },
+    "decepticon-publicqa3-postgres": {
+      "cpu_percent_one_core": {
+        "median": 1.95,
+        "min": 1.18,
+        "max": 8.81
+      },
+      "memory_mib": {
+        "median": 96.71,
+        "min": 95.52,
+        "max": 98.68
+      }
+    },
+    "decepticon-publicqa3-neo4j": {
+      "cpu_percent_one_core": {
+        "median": 5.12,
+        "min": 1.17,
+        "max": 30.58
+      },
+      "memory_mib": {
+        "median": 880.9,
+        "min": 879.4,
+        "max": 882.1
+      }
+    },
+    "TOTAL": {
+      "cpu_percent_one_core": {
+        "median": 41.769999999999996,
+        "min": 8.61,
+        "max": 168.35999999999999
+      },
+      "memory_mib": {
+        "median": 2513.4220000000005,
+        "min": 2508.3950000000004,
+        "max": 2518.421
+      }
+    }
+  }
+}

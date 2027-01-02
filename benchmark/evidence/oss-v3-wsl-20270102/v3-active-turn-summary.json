@@ -1,0 +1,37 @@
+{
+  "version": "v3",
+  "completed_correct_turns": 10,
+  "failures": 0,
+  "container": "decepticon-publicqa3-langgraph",
+  "metrics": {
+    "cpu_seconds": {
+      "median": 0.3196195,
+      "min": 0.187206,
+      "max": 1.016689
+    },
+    "mean_cpu_percent_one_core": {
+      "median": 9.039057930921373,
+      "min": 7.05828465339255,
+      "max": 28.498813678269443
+    },
+    "median_working_set_mib": {
+      "median": 66.12109375,
+      "min": 63.86328125,
+      "max": 68.91796875
+    },
+    "peak_sampled_working_set_mib": {
+      "median": 66.7421875,
+      "min": 64.3203125,
+      "max": 74.6484375
+    },
+    "elapsed_seconds": {
+      "median": 3.340606702004152,
+      "min": 2.559753189998446,
+      "max": 4.93218968900328
+    }
+  },
+  "served_models": [
+    "auth/gpt-6-astra"
+  ],
+  "sample_count": 151
+}

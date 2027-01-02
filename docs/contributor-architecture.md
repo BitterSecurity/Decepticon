@@ -100,6 +100,6 @@ public contract requires compatibility assessment and migration guidance. A patc
 number is not an example of a SemVer minor bump.
 
 Contributors add a Proposed entry with its PR link to
-[CHAGELOG.md](../CHAGELOG.md). A dedicated sync or release PR uses
+[CHANGELOG.md](../CHANGELOG.md). A dedicated sync or release PR uses
 `scripts/changelog/sync.py` to correct merged status and fill missing merged
 entries. A merged change is not automatically released.

@@ -1,0 +1,65 @@
+total 12
+-rw------- 1 1000 1000 1343 Jan  2 03:43 SUMMARY.md
+-rw-r--r-- 1 1000 1000 1058 Jan  2 03:43 connectivity-raw.txt
+-rw-r--r-- 1 1000 1000 1427 Jan  2 03:43 head-headers.txt
+# Bounded connectivity check — observations
+
+Date: 2027-01-02 (UTC). Target: `decepticon.red` only. Collection time: 2027-01-02T03:43:46Z–03:43:47Z. Work was limited to configured DNS A/AAAA queries and exactly one HTTPS HEAD request; no redirect was followed and no other HTTP method or target was contacted.
+
+## Observations
+
+- **A lookup:** DNS status `NOERROR`; one answer: `decepticon.red. 30 IN A 198.18.0.2`. Resolver shown by `dig`: `127.0.0.53#53`. Command exit 0.
+- **AAAA lookup:** DNS status `NOERROR`; zero answers. Resolver shown by `dig`: `127.0.0.53#53`. Command exit 0.
+- **HTTPS HEAD:** One invocation to `https://decepticon.red/`, `--max-redirs 0`, connect timeout 5s, total timeout 15s. `curl` exit 0. Response `HTTP/1.1 200 OK`; response headers include `Server: cloudflare`, `cf-cache-status: DYNAMIC`, `Content-Type: text/html; charset=utf-8`, and `Connection: keep-alive`. Exact captured headers are in `head-headers.txt`.
+
+## Evidence
+
+- `/workspace/recon/connectivity-raw.txt` — timestamps, full A/AAAA `dig` outputs, their exits, single HEAD invocation timing and curl exit.
+- `/workspace/recon/head-headers.txt` — raw response headers from the single HEAD request.
+
+No credentials, sessions, retries, redirects, vulnerability tests, or additional network requests were used. No vulnerability claim is made.
+start_utc=2027-01-02T03:43:46Z
+
+[A query]
+
+; <<>> DiG 9.20.32-1-Debian <<>> decepticon.red A
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 19368
+;; flags: qr rd ra; QUERY: 1, ANSWER: 1, AUTHORITY: 0, ADDITIONAL: 0
+
+;; QUESTION SECTION:
+;decepticon.red.			IN	A
+
+;; ANSWER SECTION:
+decepticon.red.		30	IN	A	198.18.0.2
+
+;; Query time: 277 msec
+;; SERVER: 127.0.0.53#53(127.0.0.53) (UDP)
+;; WHEN: Sat Jan 02 03:43:46 UTC 2027
+;; MSG SIZE  rcvd: 48
+
+A_exit=0
+
+[AAAA query]
+
+; <<>> DiG 9.20.32-1-Debian <<>> decepticon.red AAAA
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 26897
+;; flags: qr rd ra; QUERY: 1, ANSWER: 0, AUTHORITY: 0, ADDITIONAL: 0
+
+;; QUESTION SECTION:
+;decepticon.red.			IN	AAAA
+
+;; Query time: 3 msec
+;; SERVER: 127.0.0.53#53(127.0.0.53) (UDP)
+;; WHEN: Sat Jan 02 03:43:46 UTC 2027
+;; MSG SIZE  rcvd: 32
+
+AAAA_exit=0
+
+[HTTPS HEAD: exactly one attempt, redirects disabled]
+head_start_utc=2027-01-02T03:43:46Z
+curl_exit=0
+head_end_utc=2027-01-02T03:43:47Z

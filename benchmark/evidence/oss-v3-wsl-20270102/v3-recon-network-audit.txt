@@ -1,0 +1,4 @@
+2027-01-02T03:43:46.810Z OCSF CONFIG:PUBLISHED [INFO] Policy DNS mapped decepticon.red resolved=104.21.76.241,172.67.202.79 synthetic=198.18.0.2 ports=80,443,8000,8080,8443 mapping_id=1ce1f775-d88d-47fd-84de-98510c6143da
+2027-01-02T03:43:46.989Z OCSF CONFIG:PUBLISHED [INFO] Policy DNS mapped decepticon.red resolved=104.21.76.241,172.67.202.79 synthetic=198.18.0.2 ports=80,443,8000,8080,8443 mapping_id=0bf78a92-44f2-467c-961f-36648df78599
+2027-01-02T03:43:47.259Z OCSF NET:OPEN [INFO] ALLOWED /usr/bin/curl(404) -> decepticon.red:443 [policy:roe_in_scope engine:opa]
+2027-01-02T03:43:47.647Z OCSF HTTP:HEAD [INFO] ALLOWED HEAD https://decepticon.red/ [policy:roe_in_scope engine:l7] [http_event_kind:decision request_sequence:1]

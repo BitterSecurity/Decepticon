@@ -54,5 +54,5 @@ def test_work_readback_exposes_execution_content() -> None:
     assert "decepticon.time_window" in service
     assert "ask_user_question" in service
     assert "langgraph" in compose
-    changelog = (ROOT / "CHAGELOG.md").read_text(encoding="utf-8")
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "desktop Work execution-record" not in changelog

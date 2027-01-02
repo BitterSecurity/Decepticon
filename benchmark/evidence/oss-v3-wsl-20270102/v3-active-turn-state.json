@@ -1,0 +1,106 @@
+{
+  "values": {
+    "messages": [
+      {
+        "type": "human",
+        "content": "Do not call any tools. Reply with only the sum of 22001 and 33001.",
+        "tool_calls": []
+      },
+      {
+        "type": "ai",
+        "content": "55002",
+        "tool_calls": []
+      },
+      {
+        "type": "human",
+        "content": "Do not call any tools. Reply with only the sum of 22138 and 33174.",
+        "tool_calls": []
+      },
+      {
+        "type": "ai",
+        "content": "55312",
+        "tool_calls": []
+      },
+      {
+        "type": "human",
+        "content": "Do not call any tools. Reply with only the sum of 22275 and 33347.",
+        "tool_calls": []
+      },
+      {
+        "type": "ai",
+        "content": "55622",
+        "tool_calls": []
+      },
+      {
+        "type": "human",
+        "content": "Do not call any tools. Reply with only the sum of 22412 and 33520.",
+        "tool_calls": []
+      },
+      {
+        "type": "ai",
+        "content": "55932",
+        "tool_calls": []
+      },
+      {
+        "type": "human",
+        "content": "Do not call any tools. Reply with only the sum of 22549 and 33693.",
+        "tool_calls": []
+      },
+      {
+        "type": "ai",
+        "content": "56242",
+        "tool_calls": []
+      },
+      {
+        "type": "human",
+        "content": "Do not call any tools. Reply with only the sum of 22686 and 33866.",
+        "tool_calls": []
+      },
+      {
+        "type": "ai",
+        "content": "56552",
+        "tool_calls": []
+      },
+      {
+        "type": "human",
+        "content": "Do not call any tools. Reply with only the sum of 22823 and 34039.",
+        "tool_calls": []
+      },
+      {
+        "type": "ai",
+        "content": "56862",
+        "tool_calls": []
+      },
+      {
+        "type": "human",
+        "content": "Do not call any tools. Reply with only the sum of 22960 and 34212.",
+        "tool_calls": []
+      },
+      {
+        "type": "ai",
+        "content": "57172",
+        "tool_calls": []
+      },
+      {
+        "type": "human",
+        "content": "Do not call any tools. Reply with only the sum of 23097 and 34385.",
+        "tool_calls": []
+      },
+      {
+        "type": "ai",
+        "content": "57482",
+        "tool_calls": []
+      },
+      {
+        "type": "human",
+        "content": "Do not call any tools. Reply with only the sum of 23234 and 34558.",
+        "tool_calls": []
+      },
+      {
+        "type": "ai",
+        "content": "57792",
+        "tool_calls": []
+      }
+    ]
+  }
+}

@@ -6,14 +6,14 @@ follows [Semantic Versioning](https://semver.org/) from `1.0.0`
 onward (the `0.x` cycle is pre-stable per the core/framework/sdk split
 design spec, §13.4).
 
-Each ordinary PR adds a concise **Proposed** entry with its link under
-Unreleased. Dedicated changelog sync PRs use a status-neutral linked review
-record because a protected PR cannot record its own merge before it happens;
-follow the link for its current status.
-`python3 scripts/changelog/sync.py` corrects merged status and generates any
-missing merged entries in a protected sync PR. Existing entries and dated
-release history are preserved; at release, move included merged entries into a
-dated version section and add a comparison link.
+Generate additions mechanically from PR metadata with
+`python3 scripts/changelog/sync.py` and review the result in a dedicated
+protected sync PR. People and agents must not hand-write Proposed entries.
+Changelog sync PRs use a status-neutral linked review record because a PR
+cannot record its own merge before it happens. Follow its link for current status.
+The generator corrects merged status and fills missing merged entries.
+Preserve existing entries and dated release history. At release, move included
+merged entries into a dated version section and add a comparison link.
 
 ## [Unreleased]
 

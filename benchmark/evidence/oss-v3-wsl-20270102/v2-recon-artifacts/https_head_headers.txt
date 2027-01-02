@@ -1,0 +1,23 @@
+HTTP/2 103 
+link: </brand/bitter-security-lockup-on-dark.svg>; as=image; rel=preload, </brand/carbon-titanium-transparent.png>; as=image; rel=preload
+
+HTTP/2 200 
+date: Sat, 02 Jan 2027 04:09:15 GMT
+content-type: text/html; charset=utf-8
+report-to: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://b.nel.cloudflare.com/report?s=v2%3AkB8OL6qN6KjKoVxTdIzqq7tyUHkMiTZl8WUOrCPeUiAHdqlsCGcbdSk9XVIfmr6S5fKZ17aTTqNM9t3BSZIpuU%2Bv54cdgRU6RNdREfqYrb4kZuR%2Fq%2BZy1vnRdnkwVxqnig%3D%3D"}]}
+nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+access-control-allow-origin: *
+cache-control: public, max-age=0, must-revalidate
+link: </brand/bitter-security-lockup-on-dark.svg>; rel="preload"; as=image, </brand/carbon-titanium-transparent.png>; rel="preload"; as=image
+content-security-policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://us-assets.i.posthog.com https://coda.decepticon.red; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://us.i.posthog.com https://coda.decepticon.red; font-src 'self' data:; connect-src 'self' https://us.i.posthog.com https://us-assets.i.posthog.com https://coda.decepticon.red; media-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+permissions-policy: camera=(), microphone=(), geolocation=()
+referrer-policy: strict-origin-when-cross-origin
+x-content-type-options: nosniff
+x-frame-options: DENY
+server: cloudflare
+cf-cache-status: DYNAMIC
+speculation-rules: "/cdn-cgi/speculation"
+cf-ray: a736e8403b106cc2-SEA
+alt-svc: h3=":443"; ma=86400
+server-timing: earlyhints
+

@@ -1,0 +1,115 @@
+{
+  "samples": 30,
+  "start_unix": 1798862856.2191744,
+  "end_unix": 1798862997.2062435,
+  "containers": {
+    "decepticon-publicqa2-cli-run-1e05c8f1718d": {
+      "cpu_percent_one_core": {
+        "median": 38.370000000000005,
+        "min": 12.33,
+        "max": 94.53
+      },
+      "memory_mib": {
+        "median": 168.60000000000002,
+        "min": 128.7,
+        "max": 243.0
+      }
+    },
+    "decepticon-publicqa2-cli": {
+      "cpu_percent_one_core": {
+        "median": 0.045,
+        "min": 0.02,
+        "max": 5.26
+      },
+      "memory_mib": {
+        "median": 125.25,
+        "min": 124.0,
+        "max": 173.8
+      }
+    },
+    "decepticon-publicqa2-langgraph": {
+      "cpu_percent_one_core": {
+        "median": 83.715,
+        "min": 44.68,
+        "max": 195.44
+      },
+      "memory_mib": {
+        "median": 553.4000000000001,
+        "min": 551.5,
+        "max": 564.5
+      }
+    },
+    "decepticon-publicqa2-skillogy": {
+      "cpu_percent_one_core": {
+        "median": 10.254999999999999,
+        "min": 0.3,
+        "max": 64.04
+      },
+      "memory_mib": {
+        "median": 166.05,
+        "min": 149.4,
+        "max": 171.9
+      }
+    },
+    "decepticon-publicqa2-litellm": {
+      "cpu_percent_one_core": {
+        "median": 9.65,
+        "min": 0.36,
+        "max": 140.39
+      },
+      "memory_mib": {
+        "median": 1106.944,
+        "min": 1104.896,
+        "max": 1117.184
+      }
+    },
+    "decepticon-publicqa2-sandbox": {
+      "cpu_percent_one_core": {
+        "median": 0.51,
+        "min": 0.31,
+        "max": 104.38
+      },
+      "memory_mib": {
+        "median": 112.6,
+        "min": 110.4,
+        "max": 126.2
+      }
+    },
+    "decepticon-publicqa2-postgres": {
+      "cpu_percent_one_core": {
+        "median": 0.060000000000000005,
+        "min": 0.0,
+        "max": 41.45
+      },
+      "memory_mib": {
+        "median": 64.14500000000001,
+        "min": 62.44,
+        "max": 65.98
+      }
+    },
+    "decepticon-publicqa2-neo4j": {
+      "cpu_percent_one_core": {
+        "median": 142.76,
+        "min": 2.23,
+        "max": 828.3
+      },
+      "memory_mib": {
+        "median": 854.4,
+        "min": 809.8,
+        "max": 909.0
+      }
+    },
+    "TOTAL": {
+      "cpu_percent_one_core": {
+        "median": 302.28999999999996,
+        "min": 68.94,
+        "max": 1089.28
+      },
+      "memory_mib": {
+        "median": 3158.7110000000002,
+        "min": 3093.4400000000005,
+        "max": 3300.158
+      }
+    }
+  }
+}

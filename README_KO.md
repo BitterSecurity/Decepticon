@@ -172,7 +172,7 @@ AI 해킹 도구 데모에서 nmap을 실행하고 보고서를 출력하는 장
 | 작동 방식 | [아키텍처](docs/architecture.md) · [에이전트](docs/agents.md) · [지식 그래프](docs/knowledge-graph.md) · [인게이지먼트 흐름](docs/engagement-workflow.md) |
 | 구성 | [모델과 제공업체](docs/models.md) · [스킬](docs/skills.md) · [확장](docs/design/extension-contract.md) · [코딩 에이전트](skills/decepticon/SKILL.md) |
 | 기능 | [REA와 Ghidra](docs/features/rea-reversing.md) · [Blue Cell](docs/features/blue-cell.md) · [Offensive Vaccine](docs/offensive-vaccine.md) |
-| 프로젝트 | [전체 문서](docs/README.md) · [로드맵](docs/v3-parity.md) · [변경 이력](CHAGELOG.md) · [기여하기](CONTRIBUTING.md) · [보안](SECURITY.md) |
+| 프로젝트 | [전체 문서](docs/README.md) · [로드맵](docs/v3-parity.md) · [변경 이력](CHANGELOG.md) · [기여하기](CONTRIBUTING.md) · [보안](SECURITY.md) |
 
 <p align="center">
 <a href="CONTRIBUTING.md"><picture><source media="(max-width: 760px)" srcset="assets/readme/decepticon-contribute-ko-compact.webp"><img align="top" src="assets/readme/decepticon-contribute-ko.webp" width="32%" alt="기여하기"></picture></a>
@@ -218,7 +218,7 @@ Red는 생성 시 운영자가 검토한 `plan/roe.json`의 기계 판독 범위
 <details>
 <summary><strong>릴리스와 소스 버전의 차이</strong></summary>
 
-[최신 OSS 릴리스](https://github.com/BitterSecurity/Decepticon/releases/latest)는 CLI와 Docker Compose 스택을 제공합니다. v2.2.2는 LangGraph와 선택형 [웹 대시보드](https://github.com/BitterSecurity/Decepticon/blob/v2.2.2/docs/web-dashboard.md)를 포함합니다. 현재 `main`은 Quantum Agent를 사용하고 웹 대시보드는 제거됐습니다. Desktop과 모바일 앱은 설치 프로그램에 포함되지 않습니다.
+[최신 OSS 릴리스 v3.0.0](https://github.com/BitterSecurity/Decepticon/releases/tag/v3.0.0)은 Quantum Agent를 사용하는 터미널 CLI와 Docker Compose 스택을 제공합니다. 이전 v2.2.2에는 선택형 [웹 대시보드](https://github.com/BitterSecurity/Decepticon/blob/v2.2.2/docs/web-dashboard.md)가 있었지만, v3.0.0에는 웹 대시보드와 `/web` 명령이 없습니다. Desktop과 모바일 앱도 OSS 설치 프로그램에 포함되지 않습니다.
 
 </details>
 

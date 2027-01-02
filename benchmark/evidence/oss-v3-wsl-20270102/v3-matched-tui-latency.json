@@ -1,0 +1,42 @@
+[
+  {
+    "trial": 1,
+    "submitted_unix": 1798864460.3158755,
+    "prompt": "Do not call any tools. Reply with only the sum of 12001 and 23001.",
+    "expected": "35002",
+    "success": true,
+    "elapsed_seconds": 4.580805452002096
+  },
+  {
+    "trial": 2,
+    "submitted_unix": 1798864468.9010675,
+    "prompt": "Do not call any tools. Reply with only the sum of 12138 and 23174.",
+    "expected": "35312",
+    "success": true,
+    "elapsed_seconds": 3.034691433000262
+  },
+  {
+    "trial": 3,
+    "submitted_unix": 1798864475.9400585,
+    "prompt": "Do not call any tools. Reply with only the sum of 12275 and 23347.",
+    "expected": "35622",
+    "success": true,
+    "elapsed_seconds": 2.0297305150015745
+  },
+  {
+    "trial": 4,
+    "submitted_unix": 1798864481.975469,
+    "prompt": "Do not call any tools. Reply with only the sum of 12412 and 23520.",
+    "expected": "35932",
+    "success": true,
+    "elapsed_seconds": 2.57618824900419
+  },
+  {
+    "trial": 5,
+    "submitted_unix": 1798864488.5677872,
+    "prompt": "Do not call any tools. Reply with only the sum of 12549 and 23693.",
+    "expected": "36242",
+    "success": true,
+    "elapsed_seconds": 2.5673378520004917
+  }
+]

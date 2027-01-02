@@ -1,0 +1,18 @@
+{
+  "v2": {
+    "protocol": "2025-03-26",
+    "tools": 21,
+    "tool_call": "decepticon_list_graphs",
+    "isError": false,
+    "assistants": 21,
+    "doctor_ok": true
+  },
+  "v3": {
+    "protocol": "2025-03-26",
+    "tools": 21,
+    "tool_call": "decepticon_list_graphs",
+    "isError": false,
+    "assistants": 22,
+    "doctor_ok": true
+  }
+}

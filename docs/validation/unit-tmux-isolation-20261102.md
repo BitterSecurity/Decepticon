@@ -6,4 +6,4 @@ Stub initialization for this timeout-only unit case and assert initialize/captur
 
 Local verification: 26 affected cases pass; Ruff check and format pass; basedpyright errors-only exits 0 (0 errors). Full fast Python suite through the shared coordinator exits 0: 6,133 passed, 3 Windows-only skips and 15 existing warnings in 197.72 seconds. Post-suite inspection finds no live `hung` tmux server/session. [Measured receipt and logs](evidence/unit-tmux-isolation-20261102/receipt.json). Actual OSS CI also runs; inspect its exact-head statuses rather than assuming the previously reported account limit still applies. No release, tag or SaaS production deployment.
 
-[CHAGELOG.md](../../CHAGELOG.md).
+[CHANGELOG.md](../../CHANGELOG.md).

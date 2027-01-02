@@ -1,0 +1,16 @@
+{
+  "started_utc": "2027-01-02T04:09:13.845740+00:00",
+  "completed_utc": "2027-01-02T04:09:14.381689+00:00",
+  "queries": {
+    "A": {
+      "exit_status": 0,
+      "stdout": ";; Got answer:\n;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1932\n;; flags: qr rd ra; QUERY: 1, ANSWER: 2, AUTHORITY: 0, ADDITIONAL: 1\n\n;; OPT PSEUDOSECTION:\n; EDNS: version: 0, flags:; udp: 4096\n;; ANSWER SECTION:\ndecepticon.red.\t\t223\tIN\tA\t172.67.202.79\ndecepticon.red.\t\t223\tIN\tA\t104.21.76.241\n\n",
+      "stderr": ""
+    },
+    "AAAA": {
+      "exit_status": 0,
+      "stdout": ";; Got answer:\n;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 52022\n;; flags: qr rd ra; QUERY: 1, ANSWER: 2, AUTHORITY: 0, ADDITIONAL: 1\n\n;; OPT PSEUDOSECTION:\n; EDNS: version: 0, flags:; udp: 4096\n;; ANSWER SECTION:\ndecepticon.red.\t\t223\tIN\tAAAA\t2606:4700:3030::ac43:ca4f\ndecepticon.red.\t\t223\tIN\tAAAA\t2606:4700:3033::6815:4cf1\n\n",
+      "stderr": ""
+    }
+  }
+}

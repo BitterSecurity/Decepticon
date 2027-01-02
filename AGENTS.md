@@ -9,24 +9,19 @@ limitations. Inspect exact-head hosted checks when available; claim CI success
 only when it actually ran. Open qualified PRs ready for review and preserve
 repository protections.
 
-For every production, OSS, documentation or maintenance PR, add a concise
-Proposed entry with its PR link under Unreleased in the single root
-`CHAGELOG.md` before updating the PR. Preserve its history. After merge,
-`python3 scripts/changelog/sync.py` corrects Proposed to Merged and fills any
-missing merged entries in a dedicated sync worktree and protected PR. On actual
-release, move included entries into a dated section using the real version or
-immutable release identifier. Do not invent dates, bump unrelated versions or
-edit another dirty worktree. SaaS releases and OSS package versions are
-independent.
+Use the single root `CHANGELOG.md` for production/SaaS and OSS history.
+Generate additions mechanically from PR metadata through the deterministic
+changelog generator and protected review-PR publisher. People and agents must
+not hand-write Proposed entries. When Actions cannot run, use the same
+authenticated local generator/publisher without bypassing review or branch
+protections. Do not claim automation is active until its workflow and required
+repository permissions are enabled.
 
-For a dedicated `docs(changelog): sync` PR only, use a concise, status-neutral
-Unreleased review record with its PR link. A protected PR cannot truthfully mark
-its own merge before it happens, and requiring a follow-up status correction for
-every sync PR would never converge. The link gives its current review/merge
-state. The generator still corrects any older Proposed sync entries after merge;
-it also fills missing sync records from PR #2092 onward. Earlier sync PRs were
-historically omitted and are not retroactively added. Status-neutral sync
-records remain under Unreleased until an actual release.
+Group pending changes under Unreleased and preserve existing history and
+references. Record releases using their real dates and product versions or
+immutable release identifiers. Do not invent dates, bump unrelated versions,
+create a second changelog, or edit another dirty worktree. SaaS releases and OSS
+package versions remain independent. Link `CHANGELOG.md` from PR descriptions.
 
 For each task, fetch and confirm the latest remote main, then create a separate
 task branch/worktree from it. Preserve other dirty worktrees. After confirming
