@@ -24,7 +24,11 @@ from decepticon.artifacts import (
 )
 from decepticon.middleware.artifact_backend import ArtifactFilesystemBackend
 from decepticon.middleware.filesystem import _rebind_sandbox_per_run
-from decepticon.middleware.search_policy import TERMINAL_CANDIDATE_STATUS_TEXT
+from decepticon.middleware.search_coverage import check_coverage_metadata
+from decepticon.middleware.search_policy import (
+    TERMINAL_CANDIDATE_STATUS_TEXT,
+    SearchContractError,
+)
 
 
 def registry_from_state(raw: str | None) -> ArtifactRegistry:
@@ -44,7 +48,7 @@ def persist_artifacts(
 
 
 def artifact_tool_error(
-    error: ArtifactError | ValidationError, runtime: ToolRuntime
+    error: ArtifactError | SearchContractError | ValidationError, runtime: ToolRuntime
 ) -> Command[str]:
     return Command(
         update={
@@ -112,11 +116,12 @@ def build_artifact_tools(backend: BackendProtocol) -> list[BaseTool]:
         draft: ArtifactDraft, operation_key: str, runtime: ToolRuntime
     ) -> Command[str]:
         try:
+            check_coverage_metadata(draft)
             registry = create(
                 registry_from_state(runtime.state.get("artifact_registry")), draft, operation_key
             )
             return publish_artifact(registry, runtime, backend)
-        except (ArtifactError, ValidationError) as error:
+        except (ArtifactError, SearchContractError, ValidationError) as error:
             return artifact_tool_error(error, runtime)
 
     @tool(
@@ -126,13 +131,14 @@ def build_artifact_tools(backend: BackendProtocol) -> list[BaseTool]:
     )
     def edit_artifact(update: DraftUpdate, runtime: ToolRuntime) -> Command[str]:
         try:
+            check_coverage_metadata(update.draft)
             registry = update_draft(
                 registry_from_state(runtime.state.get("artifact_registry")),
                 update,
                 artifact_context(runtime),
             )
             return publish_artifact(registry, runtime, backend)
-        except (ArtifactError, ValidationError) as error:
+        except (ArtifactError, SearchContractError, ValidationError) as error:
             return artifact_tool_error(error, runtime)
 
     @tool(

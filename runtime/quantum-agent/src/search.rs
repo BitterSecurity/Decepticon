@@ -9,6 +9,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error as _};
 
 use crate::opplan::ObjectiveStatus;
 
+mod coverage;
 pub(crate) mod evidence;
 pub mod runtime;
 pub mod specialist_return;
