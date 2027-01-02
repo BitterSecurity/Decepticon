@@ -81,4 +81,6 @@ pub fn reset_sink() {
 }
 
 #[cfg(test)]
+mod consent_tests;
+#[cfg(test)]
 mod tests;

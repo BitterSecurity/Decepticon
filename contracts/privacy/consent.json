@@ -1,0 +1,14 @@
+[
+  {"name":"unset","mode":"off","enabled":false},
+  {"name":"endpoint alone","endpoint":"https://example.invalid","mode":"off","enabled":false},
+  {"name":"no endpoint","choice":"basic","mode":"basic","enabled":false},
+  {"name":"blank endpoint","saved":"basic","endpoint":"  ","mode":"basic","enabled":false},
+  {"name":"unknown choice","choice":"unknown","saved":"basic","endpoint":"https://example.invalid","mode":"off","enabled":false},
+  {"name":"unknown saved choice","saved":"unknown","endpoint":"https://example.invalid","mode":"off","enabled":false},
+  {"name":"explicit refusal","choice":" OFF ","saved":"basic","endpoint":"https://example.invalid","mode":"off","enabled":false},
+  {"name":"opt out marker","opt_out":true,"choice":"basic","saved":"research","endpoint":"https://example.invalid","mode":"off","enabled":false},
+  {"name":"do not track","dnt":" YES ","choice":"basic","endpoint":"https://example.invalid","mode":"off","enabled":false},
+  {"name":"benchmark","benchmark":"1","saved":"basic","endpoint":"https://example.invalid","mode":"off","enabled":false},
+  {"name":"saved legacy consent","choice":" ","saved":" Research\n","endpoint":"https://example.invalid","mode":"basic","enabled":true},
+  {"name":"explicit consent","choice":"BASIC","dnt":"0","endpoint":"https://example.invalid","mode":"basic","enabled":true}
+]

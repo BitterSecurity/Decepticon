@@ -97,6 +97,7 @@ jobs:
               - 'Makefile'
               - '.github/workflows/ci.yml'
             rust:
+              - 'contracts/privacy/**'
               - 'runtime/quantum-agent/**'
               - 'migrations/python-checkpoint/**'
               - 'containers/quantum-agent.Dockerfile'
@@ -105,6 +106,7 @@ jobs:
               - 'sandbox/tools/scanner/**'
               - '.github/workflows/ci.yml'
             python:
+              - 'contracts/privacy/**'
               - 'packages/decepticon/**'
               - 'packages/decepticon-core/**'
               - 'packages/decepticon-sdk/**'
