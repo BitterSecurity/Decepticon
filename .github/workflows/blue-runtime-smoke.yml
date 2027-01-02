@@ -177,6 +177,16 @@ jobs:
         run: |
           docker compose build cli
           python3 tests/ci/verify_tui_image.py --compose-service cli --timeout 90
+      - name: Reject repeated default-assistant limit conflicts
+        run: |
+          # An active Quantum system default rejects config PATCH with 409.
+          # Retrying that permanent conflict filled the idle server log.
+          docker compose logs --no-color langgraph > "$RUNNER_TEMP/decepticon-assistant-limit.log"
+          if grep -Eq 'assistant recursion_limit seed retry: .* patch status 409' \
+              "$RUNNER_TEMP/decepticon-assistant-limit.log"; then
+            echo 'Default assistant recursion-limit PATCH is retrying after 409' >&2
+            exit 1
+          fi
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: clients/launcher/go.mod
